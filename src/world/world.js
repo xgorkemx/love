@@ -86,6 +86,7 @@ export class GameWorld {
     await nextFrame();
     this.previews = location.search.includes('nopreview') ? {} : this._cityPreviews();
     this.ambience = new Ambience(this.audio);
+    this.ambience.fallsNear = (p) => this.env.fallsNear(p);
     this.env.sky.onThunder = () => { if (this.active) this.ambience.thunder(); };
     this.gathered = new Map();   // interactable id → respawn time (session)
     progress(0.86, 'Waking the townsfolk');

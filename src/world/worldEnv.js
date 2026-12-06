@@ -15,6 +15,7 @@ import { stoneTiles } from '../textures.js';
 import { batchStatic } from './batch.js';
 import { buildVegetation, vegetationPBR } from './vegetation.js';
 import { buildWater } from './water.js';
+import { createOcean } from './ocean.js';
 import { buildDunhuangOuter, buildAurelion } from './cities.js';
 import { buildWilds } from './wilds.js';
 import { createSky } from './sky.js';
@@ -273,6 +274,8 @@ export function createWorldEnvironment(engine, onProgress = () => {}, pbr = null
   onProgress('water');
   const waterGroup = buildWater(hf, scene);
   ctx.waterfall = waterGroup.userData.waterfall;
+  ctx.waterfalls = waterGroup.userData.waterfalls;
+  const ocean = createOcean(hf, scene, engine.camera);
   onProgress('settlements');
   const inCity = (x, z, pad = 0) => !!cityAt(x, z, pad);
   ctx.inCity = inCity;
@@ -306,13 +309,13 @@ export function createWorldEnvironment(engine, onProgress = () => {}, pbr = null
   const sky = createSky({ scene, sun, sunDir, hemi, dome, fogColor, terrainMat: ground.userData.material, ambient, ibl: !!pbr });
 
   const focus = new THREE.Vector3();
-  let lodT = 0;
+  let lodT = 0, lastFocus = null;
   return {
     name: 'world',
     scene, heightfield: hf, collision: col, mapFeatures, roads,
     ground, waterLevel: hf.waterLevel,
-    sun, sunDir, sky, interactables, guards, portals, wildlife, models: lib,
-    surfaceAt(x, z) { const c = cityAt(x, z); if (c) return 'stone'; const st = dominantStyle(x, z); return st === 'desert' || st === 'canyon' || st === 'citadel' || st === 'ruins' ? 'sand' : st === 'snow' ? 'snow' : 'grass'; },
+    sun, sunDir, sky, interactables, guards, portals, wildlife, models: lib, ocean,
+    surfaceAt(x, z) { const c = cityAt(x, z); if (c) return 'stone'; if (z > 900 && hf.ground(x, z) < 3) return 'sand'; const st = dominantStyle(x, z); return st === 'desert' || st === 'canyon' || st === 'ravine' || st === 'citadel' || st === 'ruins' || st === 'island' ? 'sand' : st === 'snow' ? 'snow' : 'grass'; },
     /** Keep shadows, LOD, vegetation and ambient particles centred on the player. */
     setFocus(p, dt = 0, t = 0) {
       focus.copy(p);
@@ -322,12 +325,18 @@ export function createWorldEnvironment(engine, onProgress = () => {}, pbr = null
       sun.position.set(fx, p.y, fz).addScaledVector(sky.lightDir, 90);
       ambient.position.set(p.x, p.y - 2, p.z);
       dome.position.set(p.x, 0, p.z);
-      if ((lodT -= dt) <= 0) { lodT = 0.25; ground.userData.updateLod(p); }
+      const jump = !lastFocus || Math.hypot(p.x - lastFocus.x, p.z - lastFocus.z) > 60;
+      if (jump || (lodT -= dt) <= 0) { lodT = 0.25; ground.userData.updateLod(p, 520, jump ? 64 : 2); }
+      (lastFocus ||= new THREE.Vector3()).copy(p);
       veg.update(p, t);
       if (lib) lib.update(p, dt);
       wildlife.update(dt, p, t);
       sky.update(dt, p, t);
+      ocean.update(t);
+      ocean.applyFog(scene.fog);
     },
+    /** Distance to the nearest waterfall (for the ambient roar). */
+    fallsNear(p) { let d = Infinity; for (const f of waterGroup.userData.waterfalls) d = Math.min(d, Math.hypot(p.x - f.x, p.z - f.z)); return d; },
   };
 }
 

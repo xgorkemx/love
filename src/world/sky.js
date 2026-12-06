@@ -9,13 +9,15 @@ import { WIND } from './vegetation.js';
 
 export const DAY_SECONDS = 40 * 60;      // one full day = 40 real minutes
 export const WEATHER_SLOT = 6 * 60;      // weather may change every 6 minutes
-const CLIMATE = { desert: 'arid', canyon: 'arid', citadel: 'arid', ruins: 'arid', snow: 'snow', swamp: 'swamp', volcanic: 'ash' };
+const CLIMATE = { desert: 'arid', canyon: 'arid', ravine: 'arid', citadel: 'arid', ruins: 'arid', snow: 'snow', swamp: 'swamp', volcanic: 'ash', coast: 'coastal', island: 'tropical', jungle: 'tropical' };
 const TABLE = {
   temperate: [['clear', 0.38], ['cloudy', 0.2], ['rain', 0.16], ['storm', 0.08], ['fog', 0.18]],
   arid: [['clear', 0.55], ['windy', 0.25], ['sandstorm', 0.2]],
   snow: [['clear', 0.3], ['snow', 0.45], ['blizzard', 0.25]],
   swamp: [['fog', 0.5], ['rain', 0.3], ['cloudy', 0.2]],
   ash: [['ash', 1]],
+  coastal: [['clear', 0.4], ['cloudy', 0.2], ['windy', 0.15], ['fog', 0.15], ['rain', 0.1]],
+  tropical: [['clear', 0.45], ['rain', 0.25], ['storm', 0.15], ['fog', 0.15]],
 };
 export const WEATHER_NAMES = { clear: 'Clear', cloudy: 'Overcast', rain: 'Rain', storm: 'Thunderstorm', fog: 'Fog', windy: 'Windy', sandstorm: 'Sandstorm', snow: 'Snowfall', blizzard: 'Blizzard', ash: 'Ashfall' };
 

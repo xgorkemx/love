@@ -1578,6 +1578,431 @@
    "license": "project-original",
    "runtime": true
   },
+  "nk_bush": {
+   "id": "nk_bush",
+   "file": "props/nk_bush.glb",
+   "category": "props",
+   "style": "atlas",
+   "size": [
+    1.123,
+    0.729,
+    1.007
+   ],
+   "tris": [
+    60,
+    60
+   ],
+   "materials": [
+    "foliage"
+   ],
+   "bytes": 11656,
+   "source": "https://kenney.nl/assets/nature-kit",
+   "sourceFile": "plant_bushLarge.glb",
+   "author": "Kenney",
+   "pack": "Nature Kit (2.1)",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "nk_campfire": {
+   "id": "nk_campfire",
+   "file": "props/nk_campfire.glb",
+   "category": "props",
+   "style": "atlas",
+   "size": [
+    1.352,
+    0.194,
+    1.289
+   ],
+   "tris": [
+    264,
+    264
+   ],
+   "materials": [
+    "stone"
+   ],
+   "bytes": 32780,
+   "source": "https://kenney.nl/assets/nature-kit",
+   "sourceFile": "campfire_stones.glb",
+   "author": "Kenney",
+   "pack": "Nature Kit (2.1)",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "nk_canoe": {
+   "id": "nk_canoe",
+   "file": "props/nk_canoe.glb",
+   "category": "props",
+   "style": "atlas",
+   "size": [
+    1.05,
+    0.639,
+    4.025
+   ],
+   "tris": [
+    200,
+    200
+   ],
+   "materials": [
+    "wood"
+   ],
+   "bytes": 28924,
+   "source": "https://kenney.nl/assets/nature-kit",
+   "sourceFile": "canoe.glb",
+   "author": "Kenney",
+   "pack": "Nature Kit (2.1)",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "nk_column_broken": {
+   "id": "nk_column_broken",
+   "file": "props/nk_column_broken.glb",
+   "category": "props",
+   "style": "atlas",
+   "size": [
+    1.8,
+    4.2,
+    1.8
+   ],
+   "tris": [
+    108,
+    108
+   ],
+   "materials": [
+    "stone"
+   ],
+   "bytes": 15368,
+   "source": "https://kenney.nl/assets/nature-kit",
+   "sourceFile": "statue_columnDamaged.glb",
+   "author": "Kenney",
+   "pack": "Nature Kit (2.1)",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "nk_corn": {
+   "id": "nk_corn",
+   "file": "props/nk_corn.glb",
+   "category": "props",
+   "style": "atlas",
+   "size": [
+    0.795,
+    2.25,
+    0.795
+   ],
+   "tris": [
+    300,
+    300
+   ],
+   "materials": [
+    "foliage"
+   ],
+   "bytes": 46776,
+   "source": "https://kenney.nl/assets/nature-kit",
+   "sourceFile": "crops_cornStageD.glb",
+   "author": "Kenney",
+   "pack": "Nature Kit (2.1)",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "nk_fence": {
+   "id": "nk_fence",
+   "file": "props/nk_fence.glb",
+   "category": "props",
+   "style": "atlas",
+   "size": [
+    2.6,
+    0.897,
+    0.182
+   ],
+   "tris": [
+    64,
+    64
+   ],
+   "materials": [
+    "wood"
+   ],
+   "bytes": 9532,
+   "source": "https://kenney.nl/assets/nature-kit",
+   "sourceFile": "fence_simple.glb",
+   "author": "Kenney",
+   "pack": "Nature Kit (2.1)",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "nk_fence_gate": {
+   "id": "nk_fence_gate",
+   "file": "props/nk_fence_gate.glb",
+   "category": "props",
+   "style": "atlas",
+   "size": [
+    2.6,
+    0.897,
+    0.182
+   ],
+   "tris": [
+    524,
+    524
+   ],
+   "materials": [
+    "wood"
+   ],
+   "bytes": 55088,
+   "source": "https://kenney.nl/assets/nature-kit",
+   "sourceFile": "fence_gate.glb",
+   "author": "Kenney",
+   "pack": "Nature Kit (2.1)",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "nk_fence_planks": {
+   "id": "nk_fence_planks",
+   "file": "props/nk_fence_planks.glb",
+   "category": "props",
+   "style": "atlas",
+   "size": [
+    2.6,
+    0.897,
+    0.249
+   ],
+   "tris": [
+    96,
+    96
+   ],
+   "materials": [
+    "wood"
+   ],
+   "bytes": 14004,
+   "source": "https://kenney.nl/assets/nature-kit",
+   "sourceFile": "fence_planks.glb",
+   "author": "Kenney",
+   "pack": "Nature Kit (2.1)",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "nk_greens": {
+   "id": "nk_greens",
+   "file": "props/nk_greens.glb",
+   "category": "props",
+   "style": "atlas",
+   "size": [
+    0.779,
+    1.354,
+    0.779
+   ],
+   "tris": [
+    84,
+    84
+   ],
+   "materials": [
+    "foliage"
+   ],
+   "bytes": 14412,
+   "source": "https://kenney.nl/assets/nature-kit",
+   "sourceFile": "crops_leafsStageB.glb",
+   "author": "Kenney",
+   "pack": "Nature Kit (2.1)",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "nk_lily": {
+   "id": "nk_lily",
+   "file": "props/nk_lily.glb",
+   "category": "props",
+   "style": "atlas",
+   "size": [
+    0.816,
+    0.294,
+    0.942
+   ],
+   "tris": [
+    86,
+    86
+   ],
+   "materials": [
+    "foliage"
+   ],
+   "bytes": 12828,
+   "source": "https://kenney.nl/assets/nature-kit",
+   "sourceFile": "lily_large.glb",
+   "author": "Kenney",
+   "pack": "Nature Kit (2.1)",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "nk_logstack": {
+   "id": "nk_logstack",
+   "file": "props/nk_logstack.glb",
+   "category": "props",
+   "style": "atlas",
+   "size": [
+    1.902,
+    1.039,
+    2.13
+   ],
+   "tris": [
+    310,
+    310
+   ],
+   "materials": [
+    "wood"
+   ],
+   "bytes": 35140,
+   "source": "https://kenney.nl/assets/nature-kit",
+   "sourceFile": "log_stackLarge.glb",
+   "author": "Kenney",
+   "pack": "Nature Kit (2.1)",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "nk_mushrooms": {
+   "id": "nk_mushrooms",
+   "file": "props/nk_mushrooms.glb",
+   "category": "props",
+   "style": "atlas",
+   "size": [
+    0.674,
+    0.626,
+    0.635
+   ],
+   "tris": [
+    144,
+    144
+   ],
+   "materials": [
+    "foliage"
+   ],
+   "bytes": 28176,
+   "source": "https://kenney.nl/assets/nature-kit",
+   "sourceFile": "mushroom_redGroup.glb",
+   "author": "Kenney",
+   "pack": "Nature Kit (2.1)",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "nk_rock_tall_a": {
+   "id": "nk_rock_tall_a",
+   "file": "props/nk_rock_tall_a.glb",
+   "category": "props",
+   "style": "atlas",
+   "size": [
+    6.881,
+    6.971,
+    4.782
+   ],
+   "tris": [
+    136,
+    136
+   ],
+   "materials": [
+    "stone"
+   ],
+   "bytes": 21068,
+   "source": "https://kenney.nl/assets/nature-kit",
+   "sourceFile": "rock_tallA.glb",
+   "author": "Kenney",
+   "pack": "Nature Kit (2.1)",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "nk_rock_tall_e": {
+   "id": "nk_rock_tall_e",
+   "file": "props/nk_rock_tall_e.glb",
+   "category": "props",
+   "style": "atlas",
+   "size": [
+    3.193,
+    3.106,
+    3.687
+   ],
+   "tris": [
+    38,
+    38
+   ],
+   "materials": [
+    "stone"
+   ],
+   "bytes": 7792,
+   "source": "https://kenney.nl/assets/nature-kit",
+   "sourceFile": "rock_tallE.glb",
+   "author": "Kenney",
+   "pack": "Nature Kit (2.1)",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "nk_stump": {
+   "id": "nk_stump",
+   "file": "props/nk_stump.glb",
+   "category": "props",
+   "style": "atlas",
+   "size": [
+    1.07,
+    0.799,
+    1.113
+   ],
+   "tris": [
+    120,
+    120
+   ],
+   "materials": [
+    "wood"
+   ],
+   "bytes": 17784,
+   "source": "https://kenney.nl/assets/nature-kit",
+   "sourceFile": "stump_old.glb",
+   "author": "Kenney",
+   "pack": "Nature Kit (2.1)",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "nk_tent": {
+   "id": "nk_tent",
+   "file": "props/nk_tent.glb",
+   "category": "props",
+   "style": "atlas",
+   "size": [
+    3.937,
+    2.525,
+    2.999
+   ],
+   "tris": [
+    232,
+    232
+   ],
+   "materials": [
+    "cloth"
+   ],
+   "bytes": 27096,
+   "source": "https://kenney.nl/assets/nature-kit",
+   "sourceFile": "tent_detailedOpen.glb",
+   "author": "Kenney",
+   "pack": "Nature Kit (2.1)",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "nk_wheat": {
+   "id": "nk_wheat",
+   "file": "props/nk_wheat.glb",
+   "category": "props",
+   "style": "atlas",
+   "size": [
+    1.295,
+    1.284,
+    1.072
+   ],
+   "tris": [
+    360,
+    360
+   ],
+   "materials": [
+    "foliage"
+   ],
+   "bytes": 57968,
+   "source": "https://kenney.nl/assets/nature-kit",
+   "sourceFile": "crops_wheatStageB.glb",
+   "author": "Kenney",
+   "pack": "Nature Kit (2.1)",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
   "obelisk": {
    "id": "obelisk",
    "file": "props/obelisk.glb",

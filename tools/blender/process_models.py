@@ -51,6 +51,7 @@ def import_any(path):
     bpy.context.view_layer.objects.active = meshes[0]
     # bake parents / transforms, then join into one object
     bpy.ops.object.parent_clear(type='CLEAR_KEEP_TRANSFORM')
+    bpy.ops.object.make_single_user(object=True, obdata=True)  # instanced meshes (e.g. a row of corn)
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     if len(meshes) > 1:
         bpy.ops.object.join()
@@ -123,9 +124,40 @@ def classify(rgb, nz, kind, spread):
     return 'paint' if kind == 'building' else 'cloth'
 
 
-def atlas_to_classes(obj, kind):
+def material_colours(obj):
+    """Per-loop colours from each face's material base colour (kits without a palette texture)."""
+    me = obj.data
+    base = []
+    for slot in obj.material_slots:
+        m = slot.material
+        c = (0.8, 0.8, 0.8)
+        if m and m.use_nodes:
+            bsdf = next((n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+            if bsdf:
+                c = tuple(bsdf.inputs['Base Color'].default_value[:3])
+        elif m:
+            c = tuple(m.diffuse_color[:3])
+        base.append(c)
+    if not base:
+        base = [(0.8, 0.8, 0.8)]
+    lin = np.empty((len(me.loops), 3), np.float32)
+    for p in me.polygons:
+        lin[p.loop_start:p.loop_start + p.loop_total] = base[min(p.material_index, len(base) - 1)]
+    return lin
+
+
+def linear_to_srgb(c):
+    return np.where(c <= 0.0031308, c * 12.92, 1.055 * np.power(np.maximum(c, 0), 1 / 2.4) - 0.055)
+
+
+def atlas_to_classes(obj, kind, plain=False, remap=None):
     img = atlas_image(obj)
     me = obj.data
+    if img is None:
+        loop_lin = material_colours(obj)
+        loop_srgb = linear_to_srgb(loop_lin)
+        uv = np.zeros((len(me.loops), 2), np.float32)
+        return _classes_from(obj, kind, loop_lin, loop_srgb, uv, plain, remap)
     w, h = img.size
     px = np.empty(w * h * 4, np.float32)
     img.pixels.foreach_get(px)
@@ -142,7 +174,11 @@ def atlas_to_classes(obj, kind):
     yi = np.clip((uv[:, 1] * h).astype(int), 0, h - 1)
     loop_lin = lin[yi, xi]
     loop_srgb = srgb[yi, xi]
+    return _classes_from(obj, kind, loop_lin, loop_srgb, uv, plain, remap)
 
+
+def _classes_from(obj, kind, loop_lin, loop_srgb, uv, plain=False, remap=None):
+    me = obj.data
     cols = np.ones((len(me.loops), 4), np.float32)
     cols[:, :3] = loop_lin
 
@@ -168,7 +204,9 @@ def atlas_to_classes(obj, kind):
         sl = slice(p.loop_start, p.loop_start + p.loop_total)
         rgb = loop_srgb[sl].mean(0)
         spread = float((uv[sl].max(0) - uv[sl].min(0)).max())
-        c = classify(rgb, p.normal.z, kind, spread)
+        c = 'foliage' if plain else classify(rgb, p.normal.z, kind, spread)
+        if remap:
+            c = remap.get(c, remap.get('*', c))
         if c == 'water':
             cols[sl, :3] = (0.05, 0.16, 0.2)
         elif c in ('roof', 'paint', 'cloth'):
@@ -256,7 +294,7 @@ def process(m):
         obj = import_any(src)
         size = normalize(obj, m.get('scale', 1.0), m.get('height'))
         kind = 'building' if m['category'] in ('castles', 'buildings') else 'prop'
-        classes = atlas_to_classes(obj, kind)
+        classes = atlas_to_classes(obj, kind, m.get('plain', False), m.get('remap'))
         t0 = tris(obj)
         lod = make_lod1(obj, m['id'], 0.45 if t0 > 600 else 1.0)
     else:

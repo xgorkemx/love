@@ -18,7 +18,7 @@ export class Ambience {
       src.connect(f).connect(g).connect(a.sfxBus); src.start();
       return { src, f, g };
     };
-    this.beds = { wind: bed('lowpass', 500, 0.6), rain: bed('highpass', 2500, 0.4), river: bed('bandpass', 900, 0.5), city: bed('bandpass', 380, 0.8) };
+    this.beds = { wind: bed('lowpass', 500, 0.6), rain: bed('highpass', 2500, 0.4), river: bed('bandpass', 900, 0.5), city: bed('bandpass', 380, 0.8), surf: bed('lowpass', 420, 0.7), falls: bed('bandpass', 1400, 0.4) };
     return true;
   }
 
@@ -40,7 +40,14 @@ export class Ambience {
     set(this.beds.rain, W.rain * 0.07);
     set(this.beds.river, Math.min(1, water / 6) * 0.05);
     set(this.beds.city, city ? 0.022 * (1 - sky.night * 0.6) : 0);
-    const st = dominantStyle(pos.x, pos.z), green = ['meadow', 'forest', 'swamp', 'steppe', 'darkforest'].includes(st);
+    // the sea: surf that swells and breaks; waterfalls: a steady roar
+    let sea = 0;
+    if (pos.z > 900) for (let i = 0; i < 8; i++) { const ang = i / 8 * Math.PI * 2, x = pos.x + Math.cos(ang) * 45, z = pos.z + Math.sin(ang) * 45; if (z > 1000 && hf.waterAt(x, z) === 0 && hf.ground(x, z) < -0.5) sea++; }
+    const swell = 0.55 + 0.45 * Math.sin(this.t * 0.9) * Math.sin(this.t * 0.37 + 1);
+    set(this.beds.surf, Math.min(1, sea / 4) * 0.07 * swell * (1 + W.wind * 0.6), 300 + swell * 500);
+    const fd = this.fallsNear ? this.fallsNear(pos) : Infinity;
+    set(this.beds.falls, fd < 90 ? 0.08 * (1 - fd / 90) : 0);
+    const st = dominantStyle(pos.x, pos.z), green = ['meadow', 'forest', 'swamp', 'steppe', 'darkforest', 'farmland', 'jungle', 'coast', 'island'].includes(st);
     // birdsong (day) / crickets and owls (night)
     this.chirpT -= dt;
     if (this.chirpT <= 0 && W.rain < 0.4) {

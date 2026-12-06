@@ -163,13 +163,13 @@ export function buildWilds(ctx) {
   // ---- gathering nodes, fishing spots
   const gr = mulberry32(4041);
   let herbs = 0, ores = 0;
-  for (let i = 0; i < 6000 && (herbs < 90 || ores < 60); i++) {
+  for (let i = 0; i < 9000 && (herbs < 120 || ores < 85); i++) {
     const zn = ZONES[Math.floor(gr() * ZONES.length)];
     const a = gr() * Math.PI * 2, d = Math.sqrt(gr()) * zn.r, x = zn.x + Math.cos(a) * d, z = zn.z + Math.sin(a) * d;
     if (ctx.blocked(x, z, 2) || hf.waterAt(x, z) > hf.ground(x, z) - 0.3 || hf.normal(x, z).y < 0.85) continue;
     const st = dominantStyle(x, z);
-    if (herbs < 90 && ['meadow', 'forest', 'swamp', 'darkforest', 'steppe'].includes(st)) { add('herb', x, z, ctx.placeLoose(Q2.herbNode(), x, z, gr() * 6)); herbs++; }
-    else if (ores < 60 && ['mountain', 'canyon', 'snow', 'volcanic', 'ruins', 'desert'].includes(st)) { add('ore', x, z, ctx.placeLoose(Q2.oreNode(), x, z, gr() * 6)); circ(x, z, 0.9, 'rock'); ores++; }
+    if (herbs < 120 && ['meadow', 'forest', 'swamp', 'darkforest', 'steppe', 'farmland', 'jungle', 'coast'].includes(st)) { add('herb', x, z, ctx.placeLoose(Q2.herbNode(), x, z, gr() * 6)); herbs++; }
+    else if (ores < 85 && ['mountain', 'canyon', 'ravine', 'snow', 'volcanic', 'ruins', 'desert'].includes(st)) { add('ore', x, z, ctx.placeLoose(Q2.oreNode(), x, z, gr() * 6)); circ(x, z, 0.9, 'rock'); ores++; }
   }
   for (const rv of RIVER_DATA) {
     if (rv.width < 10) continue;
@@ -184,13 +184,13 @@ export function buildWilds(ctx) {
 
   // ---- rocks by terrain style (one instanced field)
   const rocks = [];
-  for (let i = 0; i < 9000; i++) {
+  for (let i = 0; i < 12000; i++) {
     const x = ctx.bounds.x0 + rnd() * (ctx.bounds.x1 - ctx.bounds.x0), z = ctx.bounds.z0 + rnd() * (ctx.bounds.z1 - ctx.bounds.z0);
     if (ctx.blocked(x, z, 2)) continue;
     const st = dominantStyle(x, z), y = hf.ground(x, z);
-    const p = { mountain: 0.5, snow: 0.3, canyon: 0.45, volcanic: 0.4, desert: 0.08, ruins: 0.2, steppe: 0.05, darkforest: 0.08 }[st] || 0.03;
+    const p = { mountain: 0.5, snow: 0.3, canyon: 0.45, ravine: 0.4, volcanic: 0.4, desert: 0.08, ruins: 0.2, steppe: 0.05, darkforest: 0.08, coast: 0.08, island: 0.1 }[st] || 0.03;
     if (rnd() > p || hf.waterAt(x, z) > y - 0.2) continue;
-    const big = st === 'mountain' || st === 'canyon' || st === 'snow' ? 3 : 1.2;
+    const big = st === 'mountain' || st === 'canyon' || st === 'ravine' || st === 'snow' ? 3 : 1.2;
     const s = 0.5 + rnd() * big;
     rocks.push([x, y, z, s]);
     if (s > 1) circ(x, z, s * 0.75, 'rock');

@@ -37,11 +37,27 @@ export function waterMaterial({ color = '#2f6f86', opacity = 0.86, flow = 0, rou
 export function buildWater(hf, scene) {
   const group = new THREE.Group(); group.name = 'water';
   const river = waterMaterial({ flow: 0.35, color: '#2c6a7e' });
+  group.userData.waterfalls = [];
   const brook = waterMaterial({ flow: 0.6, color: '#3a7f8a', opacity: 0.8 });
-  // ---------------- rivers
+  // ---------------- rivers (a ribbon per run between waterfalls)
+  const FALL = 3; // a drop of more than 3 m between two profile points is a waterfall
+  const falls = [];
   for (const r of RIVER_DATA) {
-    const P = r.pts, verts = [], uvs = [], idx = [];
-    let acc = 0;
+    const P = r.pts;
+    let verts = [], uvs = [], idx = [], acc = 0, n = 0;
+    const flush = () => {
+      if (n >= 2) {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+        g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        g.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(verts.length).fill(0).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+        g.setIndex(idx);
+        const m = new THREE.Mesh(g, r.width > 10 ? river : brook);
+        m.receiveShadow = true; m.renderOrder = 1;
+        group.add(m);
+      }
+      verts = []; uvs = []; idx = []; n = 0;
+    };
     for (let i = 0; i < P.length; i++) {
       const [x, z] = P[i], a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)];
       let tx = b[0] - a[0], tz = b[1] - a[1]; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
@@ -49,18 +65,59 @@ export function buildWater(hf, scene) {
       const hw = r.width / 2 + 3, y = r.levels[i];
       verts.push(x - tz * hw, y, z + tx * hw, x + tz * hw, y, z - tx * hw);
       uvs.push(0, acc / 12, r.width / 12, acc / 12);
-      if (i < P.length - 1) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+      if (n > 0) { const k = (n - 1) * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
+      n++;
+      if (i < P.length - 1 && r.levels[i] - r.levels[i + 1] > FALL) {
+        // extend this run to the lip, start the next run at the foot
+        const u = r.stepU?.[i] ?? 0.5, lx = x + (P[i + 1][0] - x) * u, lz = z + (P[i + 1][1] - z) * u;
+        verts.push(lx - tz * hw, y, lz + tx * hw, lx + tz * hw, y, lz - tx * hw); uvs.push(0, (acc + 4) / 12, r.width / 12, (acc + 4) / 12);
+        { const k = (n - 1) * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); } n++;
+        flush();
+        const y2 = r.levels[i + 1];
+        verts.push(lx - tz * hw, y2, lz + tx * hw, lx + tz * hw, y2, lz - tx * hw); uvs.push(0, acc / 12, r.width / 12, acc / 12); n = 1;
+        const fx = lx, fz = lz, dl = Math.hypot(P[i + 1][0] - x, P[i + 1][1] - z) || 1;
+        const dx = (P[i + 1][0] - x) / dl, dz = (P[i + 1][1] - z) / dl;
+        falls.push({ river: r, i, x0: fx - dx, z0: fz - dz, x1: fx + dx * 2.5, z1: fz + dz * 2.5, fx, fz, top: r.levels[i], bottom: r.levels[i + 1] });
+      }
     }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-    g.setIndex(idx); g.computeVertexNormals();
-    // normals may point down depending on direction; force up
-    const n = g.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
-    const m = new THREE.Mesh(g, r.width > 10 ? river : brook);
-    m.receiveShadow = true; m.renderOrder = 1;
-    group.add(m);
+    flush();
   }
+  // merge consecutive drops into one multi-tier fall
+  const waterfalls = [];
+  for (const f of falls) {
+    const prev = waterfalls[waterfalls.length - 1];
+    if (prev && prev.river === f.river && prev.i + prev.n === f.i) { prev.n++; prev.tiers.push(f); prev.bottom = f.bottom; continue; }
+    waterfalls.push({ river: f.river, i: f.i, n: 1, tiers: [f], bottom: f.bottom });
+  }
+  const fallTex = fallTexture();
+  for (const w of waterfalls) {
+    for (const f of w.tiers) {
+      const h = Math.max(2, f.top - f.bottom + 0.4), width = f.river.width + 1.5;
+      const mat = new THREE.MeshStandardMaterial({ map: fallTex.clone(), color: '#e4f6ff', transparent: true, opacity: 0.88, roughness: 0.25, side: THREE.DoubleSide, depthWrite: false, emissive: '#3a6070', emissiveIntensity: 0.35 });
+      mat.map.needsUpdate = true; mat.map.repeat.set(Math.max(1, width / 6), Math.max(1, h / 14));
+      const sheet = new THREE.Mesh(new THREE.PlaneGeometry(width, h, 4, Math.max(4, Math.round(h / 3))), mat);
+      const pa = sheet.geometry.attributes.position;
+      for (let i = 0; i < pa.count; i++) { const t = (pa.getY(i) + h / 2) / h; pa.setZ(i, Math.sin((1 - t) * Math.PI * 0.5) * Math.min(3, h * 0.12) + Math.sin(pa.getX(i) * 1.3) * 0.15); }
+      sheet.geometry.computeVertexNormals();
+      const mx = f.fx, mz = f.fz;
+      sheet.position.set(mx, f.bottom + h / 2 - 0.2, mz);
+      sheet.lookAt(f.x1, f.bottom + h / 2 - 0.2, f.z1);
+      sheet.renderOrder = 2;
+      const speed = 0.9 + h * 0.03;
+      sheet.userData.update = (t) => { mat.map.offset.y = t * speed; };
+      group.add(sheet);
+      // whitewater, splash and mist at the foot of every tier
+      const foot = new THREE.Mesh(new THREE.CircleGeometry(width * 0.6, 24), new THREE.MeshStandardMaterial({ map: fallTex, color: '#ffffff', transparent: true, opacity: 0.45, depthWrite: false, roughness: 0.5 }));
+      foot.rotation.x = -Math.PI / 2; foot.position.set(f.x1, f.bottom + 0.08, f.z1); foot.renderOrder = 2;
+      foot.userData.update = (t) => { foot.rotation.z = t * 0.4; };
+      group.add(foot);
+      group.add(createParticleField({ count: 40 + Math.round(h * 3), box: [width + 3, Math.min(8, 2 + h * 0.25), 6], center: [f.x1, f.bottom + 1.2, f.z1], color: '#ffffff', size: 0.35, speed: 1.4, wobble: 1.6, seed: Math.round(f.x0), opacity: 0.35, additive: false }));
+      group.add(createParticleField({ count: 30, box: [width + 14, 6 + h * 0.3, 14], center: [f.x1, f.bottom + 3 + h * 0.15, f.z1], color: '#e8f4ff', size: 2.4, speed: 0.25, wobble: 1.2, seed: Math.round(f.z0), opacity: 0.07, additive: false, twinkle: 0 }));
+    }
+  }
+  group.userData.waterfalls = waterfalls.map((w) => ({ x: w.tiers[0].x1, z: w.tiers[0].z1, y: w.bottom, top: w.tiers[0].top, river: w.river.id, tiers: w.tiers.length, height: w.tiers[0].top - w.bottom }));
+  const pine = group.userData.waterfalls.find((w) => w.river === 'falls');
+  if (pine) group.userData.waterfall = { x: pine.x, z: pine.z, y: pine.y };
   // ---------------- lakes
   const lake = waterMaterial({ color: '#2e6a82' });
   for (const l of LAKES) {
@@ -76,29 +133,6 @@ export function buildWater(hf, scene) {
     m.rotation.x = -Math.PI / 2; m.position.set(sw.x, SWAMP_LEVEL, sw.z); m.renderOrder = 1;
     group.add(m);
     group.add(createParticleField({ count: 160, box: [sw.r * 1.8, 6, sw.r * 1.8], center: [sw.x, 3, sw.z], color: '#b8ff9a', size: 0.12, speed: 0.15, wobble: 1.5, seed: 77, opacity: 0.7 }));
-  }
-  // ---------------- Pine Falls: a sheet of falling water from the plateau lip into the pool
-  const falls = RIVER_DATA.find((r) => r.id === 'falls');
-  if (falls) {
-    // find the steepest drop along the profile
-    let bi = 0, bd = 0;
-    for (let i = 0; i < falls.levels.length - 1; i++) { const d = falls.levels[i] - falls.levels[i + 1]; if (d > bd) { bd = d; bi = i; } }
-    const [x0, z0] = falls.pts[bi], [x1, z1] = falls.pts[bi + 1];
-    const top = falls.levels[bi] + 0.2, bottom = falls.levels[bi + 1];
-    const tex = fallTexture();
-    const mat = new THREE.MeshStandardMaterial({ map: tex, color: '#dff4ff', transparent: true, opacity: 0.85, roughness: 0.2, side: THREE.DoubleSide, depthWrite: false, emissive: '#3a6070', emissiveIntensity: 0.3 });
-    const h = Math.max(4, top - bottom);
-    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(falls.width + 1, h, 1, 8), mat);
-    // slight outward bulge
-    const pa = sheet.geometry.attributes.position;
-    for (let i = 0; i < pa.count; i++) { const t = (pa.getY(i) + h / 2) / h; pa.setZ(i, Math.sin((1 - t) * Math.PI * 0.5) * 1.5); }
-    sheet.position.set((x0 + x1) / 2, bottom + h / 2, (z0 + z1) / 2);
-    sheet.lookAt(x1, bottom + h / 2, z1);
-    sheet.renderOrder = 2;
-    sheet.userData.update = (t) => { tex.offset.y = t * 1.4; };
-    group.add(sheet);
-    group.add(createParticleField({ count: 120, box: [falls.width + 6, 4, 8], center: [x1, bottom + 1.5, z1], color: '#ffffff', size: 0.5, speed: 0.6, wobble: 1.2, seed: 31, opacity: 0.25, additive: false }));
-    group.userData.waterfall = { x: x1, z: z1, y: bottom };
   }
   // ---------------- lava pools in the Ember Basin
   const em = ZONES.find((z) => z.style === 'volcanic');

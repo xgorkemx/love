@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { mulberry32 } from '../utils.js';
 import { WORLD_BOUNDS, ZONES, CITIES, RIVERS, LAKES, PLATEAUS } from '../logic/zones.js';
+import { SEA_LEVEL, coastZ, cliffiness, ISLANDS, PLATEAU, CANYONS, BASINS, PILLARS, CLIFF_PATHS, FARMLAND, profile, prepLine, nearestOnLine } from '../logic/geography.js';
 
 export const WORLD = {
   ...WORLD_BOUNDS,
@@ -43,11 +44,12 @@ export function fbm(x, y, oct = 4) {
 export const smooth = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
 
 // ---------------------------------------------------------------- styles
-export const STYLES = ['steppe', 'meadow', 'desert', 'canyon', 'forest', 'darkforest', 'mountain', 'snow', 'swamp', 'volcanic', 'ruins', 'citadel'];
+export const STYLES = ['steppe', 'meadow', 'desert', 'canyon', 'forest', 'darkforest', 'mountain', 'snow', 'swamp', 'volcanic', 'ruins', 'citadel', 'farmland', 'coast', 'island', 'jungle', 'ravine'];
 const STYLE_COLORS = {
   steppe: ['#8f8c4a', '#9c8260'], meadow: ['#55772f', '#7a8c3e'], desert: ['#b48f5c', '#d3b27a'], canyon: ['#9a5a3c', '#c08055'],
   forest: ['#3d5a28', '#566f34'], darkforest: ['#3a3a2c', '#4f4a3a'], mountain: ['#6f6a5a', '#7d7c64'], snow: ['#dfe4ea', '#c9d0d8'],
   swamp: ['#454d2c', '#5a5a36'], volcanic: ['#2b2624', '#4a3328'], ruins: ['#ad9e7e', '#c2b190'], citadel: ['#c8b078', '#dcc690'],
+  farmland: ['#6a8a36', '#8c9a48'], ravine: ['#a4603e', '#c48a5c'], coast: ['#7d8a4a', '#a39a68'], island: ['#c9b48a', '#6f8a3e'], jungle: ['#2f5a26', '#46702e'],
 };
 // Poly Haven terrain layers (see src/world/pbr.js TERRAIN_LAYERS):
 // 0 grass, 1 steppe, 2 sand, 3 rock, 4 snow, 5 mud, 6 forest floor, 7 red soil.
@@ -55,6 +57,7 @@ const STYLE_LAYERS = {
   steppe: [[1, 0.8], [5, 0.2]], meadow: [[0, 0.85], [1, 0.15]], desert: [[2, 1]], canyon: [[7, 0.8], [2, 0.2]],
   forest: [[6, 0.6], [0, 0.4]], darkforest: [[6, 0.6], [5, 0.4]], mountain: [[1, 0.45], [3, 0.35], [5, 0.2]], snow: [[4, 1]],
   swamp: [[5, 0.6], [6, 0.4]], volcanic: [[5, 0.5], [3, 0.5]], ruins: [[2, 0.6], [1, 0.4]], citadel: [[2, 0.8], [7, 0.2]],
+  farmland: [[0, 0.7], [1, 0.3]], ravine: [[7, 0.7], [2, 0.3]], coast: [[1, 0.5], [0, 0.3], [2, 0.2]], island: [[2, 0.5], [0, 0.5]], jungle: [[6, 0.5], [0, 0.5]],
   cityEast: [[2, 0.5], [5, 0.5]], cityWest: [[5, 0.4], [2, 0.3], [3, 0.3]],
 };
 const lerpLayers = (L, list, t) => { for (let i = 0; i < 8; i++) L[i] *= 1 - t; for (const [l, w] of list) L[l] += w * t; };
@@ -96,6 +99,9 @@ function styleDelta(style, x, z, base) {
     case 'volcanic': return fbm(x / 60, z / 60, 4) * 12 + 3 + Math.pow(Math.abs(noise2(x / 30, z / 30)), 2) * 6;
     case 'ruins': return fbm(x / 80, z / 80, 3) * 5 + 1;
     case 'citadel': return 6 + fbm(x / 120, z / 120, 3) * 2;
+    case 'farmland': return fbm(x / 120, z / 120, 3) * 4 + 1.5;
+    case 'coast': return fbm(x / 70, z / 70, 4) * 8 + 2;
+    case 'jungle': return fbm(x / 50, z / 50, 4) * 10 + 4;
     default: return 0;
   }
 }
@@ -107,6 +113,7 @@ function cityMask(c, x, z) {
 const CITY_H = { dunhuang: 2, aurelion: 5 };
 
 let lastWeights = null, lastWater = -Infinity;
+const lastSouth = { sea: Infinity, plateau: 0, canyon: 0 };
 /** Terrain height before water carving. */
 function landHeight(x, z) {
   let h = fbm(x / 140, z / 140, 4) * 7 + 1.5;
@@ -118,7 +125,7 @@ function landHeight(x, z) {
   const norm = tw > 1 ? 1 / tw : 1;
   for (const k in w) h += styleDelta(k, x, z, base) * w[k] * norm - (fbm(x / 90 + 5, z / 90, 3) * 6) * w[k] * norm;
   // border mountains: the edge of the continent
-  const e = Math.min(x - WORLD.x0, WORLD.x1 - x, z - WORLD.z0, WORLD.z1 - z);
+  const e = Math.min(x - WORLD.x0, WORLD.x1 - x, z - WORLD.z0); // the south edge is open sea
   const bw = smooth(110, 25, e + fbm(x / 70, z / 70, 2) * 30);
   h += bw * (55 + fbm(x / 50, z / 50, 5) * 50 + Math.abs(noise2(x / 30, z / 30)) * 20);
   // plateaus (Pine Falls)
@@ -131,8 +138,117 @@ function landHeight(x, z) {
     const m = cityMask(c, x, z);
     if (m > 0) h = h * (1 - m) + CITY_H[id] * m;
   }
+  if (z > 420) h = southHeight(x, z, h);
   return h;
 }
+
+// ---------------------------------------------------------------- the south: Great Ravine, coast, sea, islands
+const CANYON_LINES = CANYONS.map((c) => ({ ...c, line: prepLine(c.pts) }));
+const PATH_LINES = CLIFF_PATHS.map((p) => ({ ...p, line: prepLine(p.pts), h0: null, h1: null }));
+let noPaths = false;
+/** End heights of the cliff paths: the terrain without the paths at the first and last point. */
+function pathEnds(p) {
+  if (p.h0 === null) {
+    noPaths = true;
+    const [a, b] = [p.pts[0], p.pts[p.pts.length - 1]];
+    p.h0 = landHeight(a[0], a[1]); p.h1 = landHeight(b[0], b[1]);
+    noPaths = false;
+  }
+}
+/** Terraced 0..1 ramp: flat ledges and steep scarps (layered canyon walls). */
+function terrace(u, n = 4) {
+  const s = Math.min(1, Math.max(0, u)) * n, k = Math.floor(s), f = s - k;
+  return Math.min(1, (k + smooth(0.45, 0.85, f)) / n);
+}
+let lastSea = Infinity, lastPlateau = 0, lastCanyon = 0;
+/** Plateau mask (0..1, terraced ragged edge). */
+function plateauMask(x, z) {
+  const dx = (x - PLATEAU.x) / PLATEAU.rx, dz = (z - PLATEAU.z) / PLATEAU.rz;
+  const a = Math.atan2(dz, dx), r = Math.hypot(dx, dz) * (1 + fbm(Math.cos(a) * 2 + 7, Math.sin(a) * 2, 3) * 0.35) + fbm(x / 30, z / 30, 2) * 0.04;
+  return terrace(smooth(1.0, 0.9, r), 3);
+}
+function southHeight(x, z, h) {
+  lastPlateau = 0; lastCanyon = 0;
+  // farmland: gentle, ploughable relief
+  const fd = Math.hypot(x - FARMLAND.x, z - FARMLAND.z), fm = smooth(FARMLAND.r + 40, FARMLAND.r * 0.6, fd);
+  if (fm > 0) h = h * (1 - fm * 0.75) + (3 + fbm(x / 110, z / 110, 3) * 3) * fm * 0.75;
+  // plateau of the Great Ravine
+  if (x > PLATEAU.x - PLATEAU.rx * 1.5 && x < PLATEAU.x + PLATEAU.rx * 1.5 && z > PLATEAU.z - PLATEAU.rz * 1.5 && z < PLATEAU.z + PLATEAU.rz * 1.5) {
+    const pm = plateauMask(x, z);
+    lastPlateau = pm;
+    if (pm > 0) {
+      // eroded table-land: dry ridged valleys and mesas between the canyons
+      const rv = Math.pow(Math.max(0, 1 - Math.abs(noise2(x / 150 + 11, z / 150)) * 3.2), 2);
+      const top = PLATEAU.h + fbm(x / 140, z / 140, 3) * 7 + fbm(x / 18, z / 18, 2) * 0.8 - 16 * terrace(rv, 3);
+      h = Math.max(h, h * (1 - pm) + top * pm);
+    }
+    // canyons: flat floors and terraced walls
+    const wn = fbm(x / 26 + 3, z / 26, 3);
+    for (const c of CANYON_LINES) {
+      const [bx0, bx1, bz0, bz1] = c.line.bbox, m = c.w * 1.4 + c.wall + 6;
+      if (x < bx0 - m || x > bx1 + m || z < bz0 - m || z > bz1 + m) continue;
+      const q = nearestOnLine(c.line, x, z);
+      const w = c.w * (1 + fbm(q.t * 9 + c.w, 1.3, 2) * 0.5);
+      if (q.d > w + c.wall * 1.2) continue;
+      const f = profile(c.floor, q.t) + fbm(x / 12, z / 12, 2) * 0.35;
+      const u = (q.d - w) / c.wall + wn * 0.22;
+      const v = u <= 0 ? f : f + Math.max(0, h - f) * terrace(u, 4);
+      if (v < h) { h = v; lastCanyon = Math.max(lastCanyon, 1 - Math.min(1, Math.max(0, u))); }
+    }
+    for (const b of BASINS) {
+      const d = Math.hypot(x - b.x, z - b.z) + wn * 6;
+      if (d > b.r + 34) continue;
+      const v = b.h + Math.max(0, h - b.h) * terrace(smooth(b.r, b.r + 32, d), 3);
+      if (v < h) { h = v; lastCanyon = Math.max(lastCanyon, 1 - smooth(b.r, b.r + 32, d)); }
+    }
+    for (const p of PILLARS) {
+      const d = Math.hypot(x - p.x, z - p.z) + fbm(x / 6, z / 6, 2) * 1.6;
+      if (d > p.r + 4) continue;
+      h = Math.max(h, h + p.h * terrace(smooth(p.r + 2.5, p.r - 0.5, d), 3));
+      lastCanyon = 1;
+    }
+    if (!noPaths) for (const p of PATH_LINES) {
+      const [bx0, bx1, bz0, bz1] = p.line.bbox, m = p.w + 8;
+      if (x < bx0 - m || x > bx1 + m || z < bz0 - m || z > bz1 + m) continue;
+      const q = nearestOnLine(p.line, x, z);
+      if (q.d > p.w + 6) continue;
+      pathEnds(p);
+      const ph = p.h0 + (p.h1 - p.h0) * q.t - 0.05;
+      h = q.d < p.w ? ph : ph + (h - ph) * smooth(p.w, p.w + 6, q.d);
+    }
+  }
+  // coast and sea
+  const s = coastZ(x) + fbm(x / 60, 4.2, 3) * 26 + fbm(x / 14, 9.1, 2) * 4 - z;
+  lastSea = s;
+  if (s < 140) {
+    const c = cliffiness(x);
+    if (s >= 0) {
+      const beach = -0.3 + s * 0.06;
+      const hb = beach + (h - beach) * smooth(8, 110, s);
+      const top = Math.max(h, 11 + fbm(x / 40, z / 40, 3) * 10);
+      const hc = (top + (h - top) * smooth(40, 140, s)) * smooth(0, 7, s) + -5 * (1 - smooth(0, 7, s));
+      h = hb * (1 - c) + hc * c;
+    } else {
+      const d = -s;
+      const bed = -0.3 - d * 0.09 - Math.max(0, d - 60) * 0.06 + fbm(x / 50, z / 50, 3) * 2.5;
+      h = Math.max(-34, bed * (1 - c) + (-5 - d * 0.16) * c);
+    }
+  }
+  // islands
+  for (const i of ISLANDS) {
+    const dx = x - i.x, dz = z - i.z, d0 = Math.hypot(dx, dz);
+    if (d0 > i.r * 1.6 + 40) continue;
+    const a = Math.atan2(dz, dx), r = i.r * (1 + fbm(Math.cos(a) * 1.5 + i.x, Math.sin(a) * 1.5, 3) * 0.45);
+    const t = 1 - d0 / r;
+    let v;
+    if (t < 0) v = -0.3 + t * r * 0.12; // shelf around the island
+    else if (i.kind === 'rock') v = -0.3 + (i.h + 0.3) * terrace(smooth(0, 0.35, t), 3) + fbm(x / 8, z / 8, 2) * 1.5;
+    else v = -0.3 + Math.min(1, t * 6) * 1.2 + (i.h - 1) * smooth(0.12, 0.85, t) + fbm(x / 24, z / 24, 3) * (i.kind === 'rocky' ? 5 : 2.5) * smooth(0.1, 0.4, t);
+    if (v > h) { h = v; lastSea = Math.min(lastSea, -1); }
+  }
+  return h;
+}
+export const SOUTH = { plateauMask };
 
 // ---------------------------------------------------------------- rivers (smoothed, meandering polylines with a descending water profile)
 const riverData = RIVERS.map((r) => {
@@ -148,10 +264,22 @@ const riverData = RIVERS.map((r) => {
   // water level: running minimum of the bank height downstream
   let lvl = Infinity;
   const levels = pts.map(([x, z]) => { lvl = Math.min(lvl, landHeight(x, z) - 0.9); return lvl; });
+  // waterfalls: where the level drops more than 3 m between two points, the water
+  // steps down at the steepest point of the ground instead of sloping
+  const stepU = levels.map((l, i) => {
+    if (i >= levels.length - 1 || l - levels[i + 1] <= 3) return null;
+    let best = 0.5, bg = 0, prev = landHeight(pts[i][0], pts[i][1]);
+    for (let k = 1; k <= 20; k++) {
+      const u = k / 20, h = landHeight(pts[i][0] + (pts[i + 1][0] - pts[i][0]) * u, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * u);
+      if (prev - h > bg) { bg = prev - h; best = u - 0.025; }
+      prev = h;
+    }
+    return Math.min(0.9, Math.max(0.1, best));
+  });
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (const [x, z] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
   const m = r.width / 2 + 16;
-  return { ...r, pts, levels, bbox: [x0 - m, x1 + m, z0 - m, z1 + m] };
+  return { ...r, pts, levels, stepU, bbox: [x0 - m, x1 + m, z0 - m, z1 + m] };
 });
 export const RIVER_DATA = riverData;
 
@@ -166,7 +294,7 @@ function riverQuery(r, x, z) {
     const L2 = dx * dx + dz * dz;
     const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2));
     const ex = x - (ax + dx * t), ez = z - (az + dz * t), d2 = ex * ex + ez * ez;
-    if (d2 < best) { best = d2; lv = r.levels[i] + (r.levels[i + 1] - r.levels[i]) * t; }
+    if (d2 < best) { best = d2; const su = r.stepU[i]; lv = r.levels[i] + (r.levels[i + 1] - r.levels[i]) * (su === null ? t : smooth(su - 0.03, su + 0.03, t)); }
   }
   return { d: Math.sqrt(best), level: lv };
 }
@@ -183,6 +311,8 @@ let OASIS_LEVEL = -Infinity;
 /** Raw analytic height (used to bake the grid). */
 export function heightFn(x, z) {
   let h = landHeight(x, z);
+  const lastSeaAt = z > 420 ? lastSea : Infinity, plat = z > 420 ? lastPlateau : 0, cany = z > 420 ? lastCanyon : 0;
+  lastSouth.sea = lastSeaAt; lastSouth.plateau = plat; lastSouth.canyon = cany;
   let water = -Infinity;
   // Dunhuang oasis basin (kept from Phase 1)
   const od = Math.hypot(x - WORLD.oasis.x, z - WORLD.oasis.z);
@@ -207,6 +337,7 @@ export function heightFn(x, z) {
     else if (q.d < hw + 14) h = Math.min(h, q.level + 0.5 + Math.max(0, h - q.level - 0.5) * smooth(hw, hw + 14, q.d));
   }
   if (SWAMP && Math.hypot(x - SWAMP.x, z - SWAMP.z) < SWAMP.r * 1.2) water = Math.max(water, SWAMP_LEVEL);
+  if (z > 420 && lastSeaAt < 60) water = Math.max(water, SEA_LEVEL);
   lastWater = water;
   return h;
 }
@@ -238,6 +369,20 @@ export class Heightfield {
       for (const [id, ci] of Object.entries(CITIES)) {
         const m = cityMask(ci, x, z);
         if (m > 0) { c.lerp(tmp.set(id === 'aurelion' ? '#a49a86' : '#9c8260'), m * 0.85); lerpLayers(L, id === 'aurelion' ? STYLE_LAYERS.cityWest : STYLE_LAYERS.cityEast, m * 0.85); }
+      }
+      // the south: layered canyon rock, beaches and sea bed
+      const S = lastSouth, y = this.h[k];
+      if (S.plateau > 0.02 || S.canyon > 0.02) {
+        const m = Math.max(S.plateau, S.canyon);
+        const band = Math.sin(y * 0.62 + fbm(x / 90, z / 90, 2) * 2.5) * 0.5 + 0.5, band2 = Math.sin(y * 1.7 + 1.3) * 0.5 + 0.5;
+        tmp.copy(C_STRATA[0]).lerp(C_STRATA[1], band).lerp(band2 > 0.75 ? C_STRATA[2] : C_STRATA[3], band2 > 0.75 ? 0.6 : band2 * 0.25);
+        c.lerp(tmp, m * 0.9);
+        lerpLayers(L, [[7, 0.55], [3, 0.3], [2, 0.15]], m * 0.85);
+      }
+      if (S.sea < 40 && y < 3.2) {
+        const b = smooth(3.2, 1.2, y) * smooth(40, 10, S.sea);
+        c.lerp(y < -0.2 ? C_WETSAND : C_BEACH, b);
+        lerpLayer(L, 2, b);
       }
       for (let l = 0; l < 8; l++) this.lw[k * 8 + l] = Math.round(Math.min(1, L[l]) * 255);
       this.col[k * 3] = c.r * 255; this.col[k * 3 + 1] = c.g * 255; this.col[k * 3 + 2] = c.b * 255;
@@ -387,36 +532,56 @@ export class Heightfield {
     return g;
   }
 
-  /** Chunked terrain with two LODs; call terrain.update(cameraPos) each frame. */
+  /**
+   * Chunked terrain with two LODs, streamed around the focus point: every chunk
+   * has a coarse mesh (built up front, shown out to the view distance); the
+   * full-detail mesh is built when the player comes near and released again when
+   * they leave, so the world can grow without holding it all at full detail.
+   */
   buildMesh(detailMap) {
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, map: detailMap, metalness: 0 });
     const group = new THREE.Group(); group.name = 'terrain';
     const C = WORLD.chunkCells, chunks = [];
     const ncx = Math.ceil(this.nx / C), ncz = Math.ceil(this.nz / C);
     for (let cj = 0; cj < ncz; cj++) for (let ci = 0; ci < ncx; ci++) {
-      const near = new THREE.Mesh(this.chunkGeometry(ci, cj, 1), mat);
       const far = new THREE.Mesh(this.chunkGeometry(ci, cj, 4), mat);
-      near.receiveShadow = true; far.receiveShadow = true; near.castShadow = false;
-      far.visible = false; near.visible = false;
-      group.add(near, far);
+      far.receiveShadow = true; far.visible = false;
+      group.add(far);
       const cx = this.x0 + (ci + 0.5) * C * this.cell, cz = this.z0 + (cj + 0.5) * C * this.cell;
-      chunks.push({ near, far, cx, cz });
+      chunks.push({ ci, cj, near: null, far, cx, cz });
     }
     const half = C * this.cell * 0.5;
+    const NEAR = 170, RELEASE = 260;
     group.userData.chunks = chunks;
     group.userData.material = mat;
-    /** Distance-based LOD and culling around the focus point. */
-    group.userData.updateLod = (p, viewDist = 520) => {
+    group.userData.stats = () => ({ chunks: chunks.length, near: chunks.filter((c) => c.near).length, nearVisible: chunks.filter((c) => c.near?.visible).length, farVisible: chunks.filter((c) => c.far.visible).length });
+    /** Distance-based LOD, streaming and culling around the focus point. At most `budget` new full-detail chunks per call. */
+    group.userData.updateLod = (p, viewDist = 520, budget = 2) => {
+      const want = [];
       for (const ch of chunks) {
         const dx = Math.max(0, Math.abs(p.x - ch.cx) - half), dz = Math.max(0, Math.abs(p.z - ch.cz) - half);
         const d = Math.hypot(dx, dz);
-        ch.near.visible = d < 170;
-        ch.far.visible = !ch.near.visible && d < viewDist;
+        ch.d = d;
+        if (d < NEAR && !ch.near) want.push(ch);
+        if (d > RELEASE && ch.near) { group.remove(ch.near); ch.near.geometry.dispose(); ch.near = null; }
+      }
+      want.sort((a, b) => a.d - b.d);
+      for (const ch of want.slice(0, budget)) {
+        ch.near = new THREE.Mesh(this.chunkGeometry(ch.ci, ch.cj, 1), mat);
+        ch.near.receiveShadow = true;
+        group.add(ch.near);
+      }
+      for (const ch of chunks) {
+        const nearOk = !!ch.near && ch.d < NEAR;
+        if (ch.near) ch.near.visible = nearOk;
+        ch.far.visible = !nearOk && ch.d < viewDist;
       }
     };
     return group;
   }
 }
+const C_STRATA = ['#a4573a', '#c98c5c', '#e0c79e', '#6e4130'].map((c) => new THREE.Color(c));
+const C_BEACH = new THREE.Color('#d9c79a'), C_WETSAND = new THREE.Color('#9c8b66');
 const C_MUD = new THREE.Color('#5d4c36'), C_LUSH = new THREE.Color('#4f7a3a'), C_ROCK = new THREE.Color('#7b7068'), C_SNOW = new THREE.Color('#eceef2');
 
 /** Greyscale tiling grain texture multiplied over the vertex colours (uv = world metres / 4). */

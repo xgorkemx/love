@@ -93,10 +93,18 @@ const SPECIES = {
     part(Ico(0.3, 0), '#55793a', { pos: [0.6, 0.7, 0.1], scl: [1.4, 0.4, 1] })]),
   reeds: () => merge([0, 1, 2, 3, 4, 5, 6].map((i) => part(Cone(0.05, 1.6 + (i % 3) * 0.4, 3), i % 2 ? '#6d7a3a' : '#8a8a48', { pos: [Math.cos(i * 2.1) * 0.35, 0.8, Math.sin(i * 2.1) * 0.35], rot: [Math.cos(i) * 0.15, 0, Math.sin(i) * 0.15] }))),
   cactus: () => merge([part(Cyl(0.25, 0.28, 2.6, 7), '#5f7a3a', { pos: [0, 1.3, 0] }), part(Cyl(0.15, 0.15, 1, 6), '#5f7a3a', { pos: [0.45, 1.5, 0], rot: [0, 0, Math.PI / 2] }), part(Cyl(0.14, 0.14, 0.9, 6), '#5f7a3a', { pos: [0.75, 1.9, 0] })]),
+  palm: () => merge([
+    ...[0, 1, 2, 3, 4, 5].map((i) => part(Cyl(0.16 - i * 0.012, 0.19 - i * 0.012, 1.25), '#7a6248', { pos: [Math.sin(i * 0.28) * i * 0.18, 0.6 + i * 1.15, 0], rot: [0, 0, -0.06 - i * 0.03] })),
+    ...[0, 1, 2, 3, 4, 5, 6].map((i) => { const a = i / 7 * Math.PI * 2; return part(Cone(0.42, 3.4, 4), i % 2 ? '#3f6e2a' : '#4f7f30', { pos: [1.05 + Math.cos(a) * 1.4, 6.9, Math.sin(a) * 1.4], rot: [Math.sin(a) * 1.9, 0, -Math.cos(a) * 1.9], scl: [1, 1, 0.25] }); }),
+    part(Ico(0.32, 0), '#6a4a2a', { pos: [1.05, 6.8, 0] })]),
+  fern: () => merge([0, 1, 2, 3, 4, 5, 6, 7].map((i) => { const a = i / 8 * Math.PI * 2; return part(Cone(0.18, 1.3, 3), i % 2 ? '#3a6a2a' : '#4c7a34', { pos: [Math.cos(a) * 0.45, 0.32, Math.sin(a) * 0.45], rot: [Math.sin(a) * 1.25, 0, -Math.cos(a) * 1.25], scl: [1, 1, 0.3] }); })),
+  wheat: () => merge([0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => part(Cyl(0.012, 0.012, 1.0, 3), '#d8b860', { pos: [(i % 3 - 1) * 0.16, 0.5, (Math.floor(i / 3) - 1) * 0.16], rot: [Math.sin(i) * 0.12, 0, Math.cos(i * 1.7) * 0.12] })).concat([0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => part(Cyl(0.03, 0.02, 0.22, 4), '#e8c870', { pos: [(i % 3 - 1) * 0.16, 1.05, (Math.floor(i / 3) - 1) * 0.16] })))),
+  cabbage: () => merge([part(Ico(0.22, 0), '#6a9a3a', { pos: [0, 0.18, 0], scl: [1, 0.75, 1] }), part(Ico(0.17, 0), '#8ab84a', { pos: [0, 0.27, 0] })]),
+  corn: () => merge([part(Cyl(0.03, 0.04, 1.9, 4), '#7a9a3a', { pos: [0, 0.95, 0] }), ...[0, 1, 2, 3].map((i) => part(Cone(0.08, 0.9, 3), '#6a8a30', { pos: [Math.cos(i * 1.6) * 0.25, 0.7 + i * 0.3, Math.sin(i * 1.6) * 0.25], rot: [Math.sin(i * 1.6) * 1.1, 0, -Math.cos(i * 1.6) * 1.1], scl: [1, 1, 0.3] })), part(Cyl(0.05, 0.04, 0.3, 5), '#e8c84a', { pos: [0.08, 1.3, 0] })]),
   crystal: () => merge([0, 1, 2].map((i) => part(Cone(0.25, 1.4 - i * 0.3, 5), '#bfe4ff', { pos: [i * 0.3 - 0.3, 0.6, (i % 2) * 0.2], rot: [0, 0, (i - 1) * 0.3] }))),
 };
-const TREE = new Set(['pine', 'snowPine', 'oak', 'birch', 'willow', 'ancient', 'deadTree', 'ashTree', 'cactus']);
-const TRUNK_R = { pine: 0.35, snowPine: 0.35, oak: 0.45, birch: 0.2, willow: 0.45, ancient: 1.5, deadTree: 0.3, ashTree: 0.35, cactus: 0.3 };
+const TREE = new Set(['pine', 'snowPine', 'oak', 'birch', 'willow', 'ancient', 'deadTree', 'ashTree', 'cactus', 'palm']);
+const TRUNK_R = { pine: 0.35, snowPine: 0.35, oak: 0.45, birch: 0.2, willow: 0.45, ancient: 1.5, deadTree: 0.3, ashTree: 0.35, cactus: 0.3, palm: 0.25 };
 
 // per style: [species, density per 100 m², scale range]
 const MIX = {
@@ -112,7 +120,13 @@ const MIX = {
   volcanic: [['deadTree', 0.06]],
   ruins: [['dryBush', 0.2], ['deadTree', 0.03], ['flowers', 0.05]],
   citadel: [['dryBush', 0.06]],
+  farmland: [['oak', 0.025], ['bush', 0.1], ['flowers', 0.4], ['birch', 0.015]],
+  coast: [['dryBush', 0.12], ['flowers', 0.12], ['palm', 0.025], ['bush', 0.08], ['oak', 0.02]],
+  island: [['palm', 0.12], ['bush', 0.18], ['dryBush', 0.1], ['fern', 0.12], ['flowers', 0.08]],
+  jungle: [['palm', 0.16], ['ancient', 0.025], ['oak', 0.22], ['bush', 0.45], ['fern', 0.6], ['mushrooms', 0.06], ['log', 0.03]],
+  ravine: [['dryBush', 0.22], ['deadTree', 0.025], ['cactus', 0.012], ['flowers', 0.015]],
 };
+const GRASS = { meadow: ['#7d9440', 0.95], forest: ['#5d7a34', 0.6], swamp: ['#6a7038', 0.6], steppe: ['#9a9250', 0.35], mountain: ['#7f8a50', 0.6], farmland: ['#86a046', 0.7], coast: ['#8f9650', 0.45], island: ['#7f9a44', 0.5], jungle: ['#4f7a30', 0.8] };
 
 let MAT = null;
 const uTime = { value: 0 };
@@ -159,7 +173,7 @@ export function buildVegetation(hf, collision, blocked, grassField) {
         continue;
       }
       const nrm = hf.normal(x, z);
-      if (nrm.y < 0.8 || y > 75) continue;
+      if (nrm.y < 0.8 || y > 75 || y < 0.9) continue;
       const style = dominantStyle(x, z);
       const mix = MIX[style] || MIX.steppe;
       // clumping: forests are denser in noise-defined groves
@@ -170,7 +184,7 @@ export function buildVegetation(hf, collision, blocked, grassField) {
         acc += dens * grove;
         if (r < acc) { (lists[k] ||= []).push([x, y, z, (k === 'ancient' ? 1.1 : 0.75) + rnd() * 0.5]); break; }
       }
-      if ((style === 'meadow' || style === 'forest' || style === 'swamp' || style === 'steppe' || style === 'mountain') && rnd() < (style === 'meadow' ? 0.95 : style === 'steppe' ? 0.35 : 0.6)) grass.push([x, y, z, style]);
+      if (GRASS[style] && y > 1.4 && rnd() < GRASS[style][1]) grass.push([x, y, z, style]);
     }
     const g = new THREE.Group();
     const near = new THREE.Group();
@@ -192,7 +206,7 @@ export function buildVegetation(hf, collision, blocked, grassField) {
       const byStyle = {};
       for (const [x, y, z, st] of grass) (byStyle[st] ||= []).push([x, y, z]);
       for (const [st, pts] of Object.entries(byStyle)) {
-        const gf = grassField(pts, { meadow: '#7d9440', forest: '#5d7a34', swamp: '#6a7038', steppe: '#9a9250', mountain: '#7f8a50' }[st]);
+        const gf = grassField(pts, GRASS[st][0]);
         near.add(gf);
       }
     }

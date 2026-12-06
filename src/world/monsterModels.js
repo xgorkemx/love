@@ -47,6 +47,17 @@ export const PALETTES = {
   cultist: { a: '#5a2a2a', b: '#1a1010', c: '#8a5a50', e: '#000', arch: 'archer', hair: 0 },
   miner: { a: '#a87a4a', b: '#4a3020', c: '#d8a878', e: '#000', arch: 'western', hair: 1 },
   bone: { a: '#d8d0b8', b: '#6a6050', c: '#f4f0e0', e: '#000', arch: 'western', hair: 5, skin: '#c8c0a8' },
+  // the south: Great Ravine, coast and islands
+  redstone: { a: '#a4583a', b: '#4a2214', c: '#d8a070', e: '#ffcf6a' },
+  hyena: { a: '#a8906a', b: '#4a3a2a', c: '#d8c8a0', e: '#ffb347' },
+  redrock: { a: '#9a5038', b: '#4a2418', c: '#c8805a', e: '#ffb347', g: '#ff7a2a' },
+  ravine: { a: '#6a3a2a', b: '#2a1410', c: '#b07050', e: '#ff3a2a' },
+  crab: { a: '#c8502a', b: '#5a1e10', c: '#f0a070', e: '#000000', g: '#a83a1a' },
+  panther: { a: '#2a2a30', b: '#101014', c: '#5a5a66', e: '#7aff6a' },
+  moss: { a: '#5a6a3a', b: '#2a3420', c: '#8aa060', e: '#c8ff6a', g: '#7ab03a' },
+  marauder: { a: '#8a3a2a', b: '#3a1610', c: '#c89060', e: '#000', arch: 'eastern', hair: 2 },
+  drowned: { a: '#3a5a5a', b: '#16262a', c: '#8aa8a0', e: '#000', arch: 'western', hair: 5, skin: '#8aa098' },
+  corsair: { a: '#2a3a6a', b: '#141a30', c: '#d8c8a0', e: '#000', arch: 'archer', hair: 1 },
 };
 const palMat = (pal, part, extra = {}) => {
   const P = PALETTES[pal] || PALETTES.boar;
