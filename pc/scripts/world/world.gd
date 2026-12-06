@@ -424,3 +424,17 @@ func debug_equip_test() -> void:
 	print("EQ def ", before, " -> ", player.stats.def)
 	print("EQ unequip ring2: '", Items.unequip(c, "ring2"), "' count ring_2=", Items.count(c, "ring_2"))
 	hud._inv.refresh()
+
+
+func debug_status_test() -> void:
+	player.hp = int(player.stats.maxHP * 0.2)
+	player.mp = int(player.mp * 0.55)
+	player.c.exp = int(player.stats.expNext * 0.62)
+	player.changed.emit()
+
+
+func debug_level_up() -> void:
+	var ups := Game.grant_exp(player.c, player.stats.expNext)
+	player._recalc()
+	print("STATUS level ups ", ups, " -> ", player.stats.level)
+	player.changed.emit()

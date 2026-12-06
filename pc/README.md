@@ -53,7 +53,17 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
     archetype's skills (strike, area, buff), with MP costs and cooldowns.
   - Q / E drink potions.
 - **HUD.**
-  - HP/MP and EXP bars, target frame, skill bar with cooldowns.
+  - Character status frame in the top-left corner:
+    - a round, live 3D portrait of your character in a forged metal ring;
+    - the name, and the level ("Lv. 43");
+    - HP and MP bars with current / maximum numbers, and a thin EXP bar.
+
+    The bars ease to new values. A pale trail shows what was just lost, HP
+    pulses when it drops below 25%, and the ring flashes on level-up. All of
+    it is drawn with shaders in `shaders/ui`, with no external textures.
+    `scripts/ui/character_status.gd` provides `set_character_name`,
+    `set_level`, `set_hp`, `set_mp`, `set_exp` and `set_appearance`.
+  - Target frame, skill bar with cooldowns and the EXP bar.
   - Combat log and floating damage numbers.
   - Round minimap in the top-right corner. It shows the area name, the X / Y
     coordinates, a compass ring, monster and NPC dots and the player arrow,

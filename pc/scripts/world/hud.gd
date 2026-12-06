@@ -6,13 +6,9 @@ extends CanvasLayer
 
 var player: Player
 var world: Node3D
-var _hp: ProgressBar
-var _mp: ProgressBar
-var _hp_t: Label
-var _mp_t: Label
+var status: CharacterStatus
 var _exp: ProgressBar
 var _exp_t: Label
-var _name: Label
 var _tframe: PanelContainer
 var _t_name: Label
 var _t_hp: ProgressBar
@@ -55,6 +51,7 @@ func setup(p: Player, w: Node3D) -> void:
 	p.floating.connect(_spawn_float)
 	p.target_changed.connect(_on_target)
 	_refresh()
+	status.snap()
 	_on_target(null)
 	log_msg("Welcome to %s, %s." % [Game.server.get("name", "the realm"), p.c.name], UI.GOLD)
 	log_msg("Single-player preview: the world runs on this PC; there is no game server yet.", UI.MUTED)
@@ -90,20 +87,11 @@ func _over(bar: ProgressBar) -> Label:
 
 
 func _build_char_frame() -> void:
-	var v := UI.vbox(4)
-	_name = UI.label("", 17, UI.GOLD, true)
-	v.add_child(_name)
-	_hp = _bar(Color("b43a2c"), 260, 18)
-	_hp_t = _over(_hp)
-	v.add_child(_hp)
-	_mp = _bar(Color("2f5f9e"), 260, 14)
-	_mp_t = _over(_mp)
-	v.add_child(_mp)
-	_buffs = UI.label("", 12, UI.BLUE)
-	v.add_child(_buffs)
-	var p := UI.panel(v, 0.75)
-	p.position = Vector2(16, 14)
-	root.add_child(p)
+	status = CharacterStatus.new()
+	status.position = Vector2(10, 8)
+	root.add_child(status)
+	status.set_appearance(player.c)
+	_buffs = status.buffs_label
 
 
 func _build_target_frame() -> void:
@@ -280,13 +268,11 @@ func _on_target(t: Node3D) -> void:
 
 func _refresh() -> void:
 	var s := player.stats
-	_name.text = "%s  ·  Lv %d %s" % [player.c.name, s.level, Game.ARCHETYPES[player.c.archetype].name]
-	_hp.max_value = s.maxHP
-	_hp.value = player.hp
-	_hp_t.text = "%d / %d" % [player.hp, s.maxHP]
-	_mp.max_value = s.maxMP
-	_mp.value = player.mp
-	_mp_t.text = "%d / %d" % [player.mp, s.maxMP]
+	status.set_character_name(player.c.name)
+	status.set_level(s.level)
+	status.set_hp(player.hp, s.maxHP)
+	status.set_mp(player.mp, s.maxMP)
+	status.set_exp(int(player.c.exp), s.expNext)
 	_exp.max_value = maxi(1, s.expNext)
 	_exp.value = int(player.c.exp)
 	_exp_t.text = "EXP %d / %d  (%.1f%%)" % [int(player.c.exp), s.expNext, 100.0 * int(player.c.exp) / maxf(1.0, s.expNext)]
