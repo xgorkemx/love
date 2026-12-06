@@ -10,9 +10,18 @@ const TILE := {
 	"lacquer": 1.5, "darkwood": 2.0, "planks": 2.0, "granite": 2.0, "sandstone": 3.0, "castle": 3.0,
 }
 const TINT := {"rammed": Color(1.0, 0.9, 0.78), "lacquer": Color(1.0, 0.55, 0.5), "rooftiles": Color(0.62, 0.72, 0.6), "roofgrey": Color(0.78, 0.78, 0.8)}
+## Glazed roof colours: the roof-tile texture with a colour (models name these
+## materials directly; `place(..., roof)` recolours any building's roof).
+## (These multiply the neutral grey roof texture, hence values above 1.)
+const ROOF := {
+	"gold": Color(2.2, 1.6, 0.5), "jade": Color(0.5, 1.4, 1.05), "red": Color(1.75, 0.5, 0.38),
+	"blue": Color(0.6, 0.82, 1.45),
+}
+const ROOF_MAT := {"roofgold": "gold", "roofjade": "jade", "roofred": "red"}
 
 static var _scenes := {}
 static var _manifest := {}
+static var _roof_surfaces := {}     # Mesh -> surface indices holding roof tiles
 
 
 static func manifest() -> Dictionary:
@@ -30,12 +39,36 @@ static func _fix_materials(n: Node) -> void:
 			if m == null:
 				continue
 			var id := String(m.resource_name)
-			if TILE.has(id):
+			if id in ["rooftiles", "roofgrey"] or ROOF_MAT.has(id):
+				if not _roof_surfaces.has(mesh):
+					_roof_surfaces[mesh] = []
+				_roof_surfaces[mesh].append(s)
+			if ROOF_MAT.has(id):
+				mesh.surface_set_material(s, roof_material(ROOF_MAT[id]))
+			elif TILE.has(id):
 				var t: float = TILE[id]
-				mesh.surface_set_material(s, Mats.pbr(id, Vector3(1.0 / t, 1.0 / t, 1), false, TINT.get(id, Color.WHITE)))
+				var pm := Mats.pbr(id, Vector3(1.0 / t, 1.0 / t, 1), false, TINT.get(id, Color.WHITE))
+				if id in ["rooftiles", "roofgrey", "darkwood"]:
+					pm.cull_mode = BaseMaterial3D.CULL_DISABLED     # thin roof shells: both sides
+				mesh.surface_set_material(s, pm)
 			elif id == "paper":
 				var g := Mats.glow(Color(1.0, 0.55, 0.22), 2.5)
 				mesh.surface_set_material(s, g)
+
+
+static func roof_material(colour: String) -> Material:
+	var t: float = TILE.roofgrey
+	var m := Mats.pbr("roofgrey", Vector3(1.0 / t, 1.0 / t, 1), false, ROOF.get(colour, Color.WHITE))
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
+
+
+## Recolour every roof of an instance (shared meshes stay untouched).
+static func set_roof(n: Node, colour: String) -> void:
+	var m := roof_material(colour)
+	for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+		for s in _roof_surfaces.get(mi.mesh, []):
+			mi.set_surface_override_material(s, m)
 
 
 static func scene(path: String) -> PackedScene:
@@ -53,11 +86,13 @@ static func arch(name: String) -> Node3D:
 
 
 ## Place an architecture model with its box colliders under `parent`.
-static func place(parent: Node3D, name: String, pos: Vector3, yaw := 0.0, collide := true) -> Node3D:
+static func place(parent: Node3D, name: String, pos: Vector3, yaw := 0.0, collide := true, roof := "") -> Node3D:
 	var n := arch(name)
 	n.position = pos
 	n.rotation.y = yaw
 	parent.add_child(n)
+	if roof != "":
+		set_roof(n, roof)
 	if collide and manifest().has(name):
 		var body := StaticBody3D.new()
 		n.add_child(body)

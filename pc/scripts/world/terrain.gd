@@ -29,6 +29,11 @@ const ROADS := [
 	[Vector2(-CITY_HALF, 0), Vector2(-260, 20), Vector2(-420, -10), Vector2(-640, 0)],
 ]
 const ROAD_W := 7.0
+## Canal through the southern part of the city (east-west), between stone
+## embankments; the region's water plane fills it.
+const CANAL_Z := 78.0
+const CANAL_HALF := 8.0        # bank line; the quays cover the outer 2.6 m
+const CANAL_X := CITY_HALF - 10.0
 
 var heights := PackedFloat32Array()
 var control_a: Image
@@ -92,6 +97,8 @@ func _raw_height(x: float, z: float) -> Dictionary:
 	var cd := maxf(absf(x), absf(z))
 	var city := 1.0 - smoothstep(CITY_HALF + 2.0, CITY_HALF + 70.0, cd)
 	h = lerpf(h, CITY_Y, city)
+	var canal := canal_mask(x, z)
+	h = lerpf(h, RIVER_Y - 1.8, canal)
 	# river valley
 	var rd := line_dist(p, RIVER)
 	var bank := 1.0 - smoothstep(RIVER_W * 0.5, RIVER_W * 0.5 + 40.0, rd)
@@ -109,7 +116,7 @@ func _raw_height(x: float, z: float) -> Dictionary:
 		smooth = lerpf(smooth, CITY_Y, city)
 		smooth = lerpf(smooth, maxf(smooth, RIVER_Y + 1.5), bank)
 		h = lerpf(h, maxf(smooth, RIVER_Y + 1.2), rw * 0.85)
-	return {"h": h, "north": north, "edge": edge, "desert": desert, "meadow": meadow, "city": city, "road": rw, "bank": bank, "rd": rd}
+	return {"h": h, "north": north, "edge": edge, "desert": desert, "meadow": meadow, "city": city, "road": rw, "bank": bank, "rd": rd, "canal": canal}
 
 
 func _bake() -> void:
@@ -145,7 +152,8 @@ func _bake() -> void:
 			w[2] += smoothstep(RIVER_W * 0.6, RIVER_W * 0.3, r.rd) * 2.0
 			w[3] = smoothstep(0.55, 1.0, slope) * 6.0 + smoothstep(70.0, 120.0, h) * 3.0
 			w[4] = r.road * 4.0 * (1.0 - r.city)
-			w[5] = smoothstep(0.5, 0.95, r.city) * 8.0
+			w[5] = smoothstep(0.5, 0.95, r.city) * 8.0 * (1.0 - r.canal)
+			w[4] += r.canal * 10.0
 			var tot := 0.0
 			for k in 8:
 				tot += w[k]
@@ -153,6 +161,10 @@ func _bake() -> void:
 				w[k] /= tot
 			control_a.set_pixel(i, j, Color(w[0], w[1], w[2], w[3]))
 			control_b.set_pixel(i, j, Color(w[4], w[5], w[6], w[7]))
+
+
+static func canal_mask(x: float, z: float) -> float:
+	return (1.0 - smoothstep(CANAL_HALF - 1.8, CANAL_HALF - 0.2, absf(z - CANAL_Z))) * (1.0 - smoothstep(CANAL_X - 2.0, CANAL_X, absf(x)))
 
 
 func height_at(x: float, z: float) -> float:

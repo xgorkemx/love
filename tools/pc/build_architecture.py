@@ -465,8 +465,355 @@ def stage_dais(b):
         b.cyl(s * 7.5, 3.0, 7.0, 0.6, 0.6, 0.3, 'gold', 14)
 
 
+
+# ------------------------------------------------------------------ dense-city additions
+def _wall_run(b, x0, y0, x1, y1, h, t=0.9, m='rammed', cap='roofgrey', coll=True):
+    """A straight compound wall from (x0,y0) to (x1,y1) with a small tiled cap."""
+    L = math.hypot(x1 - x0, y1 - y0)
+    with b.at((x0 + x1) / 2, (y0 + y1) / 2, 0, math.atan2(y1 - y0, x1 - x0)):
+        b.box(0, 0, -0.5, L, t, h + 0.5, m)
+        roof(b, L - 0.2, t, h + 0.05, 0.45, cap, over=0.35, lift=0.15, ornaments=False, thick=0.12)
+        if coll:
+            b.collider(0, 0, -0.5, L, t + 0.2, h + 1.0)
+
+
+def palace(b):
+    """Governor's palace compound: walled court, gate hall, a great hall on a
+    three-tier marble terrace with a golden double roof, two red-roofed side halls."""
+    W, D = 64.0, 56.0
+    b.box(0, 0, -0.5, W - 1, D - 1, 0.55, 'paving')
+    for s in (-1, 1):
+        _wall_run(b, s * W / 2, -D / 2, s * W / 2, D / 2, 4.6)
+        _wall_run(b, s * 6.0, -D / 2, s * W / 2, -D / 2, 4.6)
+    _wall_run(b, -W / 2, D / 2, W / 2, D / 2, 4.6)
+    with b.at(0, -D / 2, 0):                                   # gate hall over the opening
+        colonnade(b, 12.0, 5.0, 0.0, 5.0, 4, 2, 0.32)
+        bracket_ring(b, 12.0, 5.0, 5.55, 4, 2)
+        roof(b, 12.0, 5.0, 6.0, 2.4, 'roofgold', over=1.8, lift=1.0)
+        b.box(0, -3.2, 4.4, 3.6, 0.2, 1.3, 'black')
+        b.box(0, -3.25, 4.5, 3.2, 0.2, 1.1, 'gold')
+        for s in (-1, 1):
+            b.collider(s * 6.0, 0, 0, 0.8, 5.4, 5.0)
+            b.box(s * 4.2, -5.0, 0, 1.2, 1.8, 1.0, 'granite')        # guardian lions on plinths
+            b.box(s * 4.2, -5.0, 1.0, 0.8, 1.2, 1.3, 'black')
+            b.box(s * 4.2, -5.5, 2.0, 0.7, 0.6, 0.7, 'black')
+            b.collider(s * 4.2, -5.0, 0, 1.2, 1.8, 2.6)
+    # terrace and great hall
+    with b.at(0, 9.0, 0):
+        for k, (tw, td) in enumerate(((36.0, 24.0), (32.0, 20.5), (28.0, 17.0))):
+            b.box(0, 0, -0.5 + k * 1.1, tw, td, 1.6, 'granite')
+            for i in range(int(tw / 1.2)):                      # balustrade posts
+                x = -tw / 2 + 0.6 + i * 1.2
+                b.box(x, -td / 2 + 0.15, 1.1 + k * 1.1, 0.16, 0.16, 0.8, 'granite')
+            b.box(0, -td / 2 + 0.15, 1.75 + k * 1.1, tw - 0.4, 0.14, 0.12, 'granite')
+        for i in range(12):                                     # central stair
+            b.box(0, -12.0 - 3.6 + i * 0.36, -0.5, 7.0, 0.4, 0.3 + i * 0.3, 'granite')
+        b.box(0, -14.2, -0.5, 2.6, 4.8, 3.2, 'gold', top=True)    # carved dragon ramp
+        b.collider(0, -14.0, -0.5, 7.0, 4.4, 2.0)
+        b.collider(0, 0, -0.5, 36.0, 24.0, 3.8)
+        P = 3.3
+        HW, HD = 24.0, 13.0
+        colonnade(b, HW, HD, P, 6.4, 8, 4, 0.42)
+        b.box(0, 1.0, P, HW - 1.2, HD - 2.4, 6.4, 'plaster', top=False)
+        lattice_wall(b, -HW / 2 + 0.7, HW / 2 - 0.7, -HD / 2 + 1.2, P, 6.0, door=True)
+        bracket_ring(b, HW, HD, P + 6.95, 8, 4)
+        roof(b, HW, HD, P + 7.6, 2.0, 'roofgold', over=2.8, lift=1.3)
+        b.box(0, 0, P + 9.6, HW * 0.72, HD * 0.58, 2.6, 'lacquer', top=False)
+        bracket_ring(b, HW * 0.72, HD * 0.58, P + 11.9, 6, 3)
+        roof(b, HW * 0.72, HD * 0.58, P + 12.4, 4.2, 'roofgold', ridge_m='gold', over=2.6, lift=1.5)
+        b.box(0, -HD * 0.29 - 0.3, P + 10.2, 4.0, 0.2, 1.6, 'black')
+        b.box(0, -HD * 0.29 - 0.35, P + 10.3, 3.6, 0.2, 1.4, 'gold')
+        b.collider(0, 1.0, P, HW - 1.2, HD - 2.4, 12.0)
+    # side halls
+    for s in (-1, 1):
+        with b.at(s * 22.0, -4.0, 0, -s * math.pi / 2):
+            platform(b, 18.0, 10.0, 0.9)
+            colonnade(b, 15.0, 7.0, 0.9, 4.4, 5, 2, 0.3)
+            b.box(0, 0.6, 0.9, 14.0, 5.6, 4.4, 'plaster', top=False)
+            lattice_wall(b, -6.8, 6.8, -2.25, 0.9, 4.0, door=True)
+            bracket_ring(b, 15.0, 7.0, 5.85, 5, 2)
+            roof(b, 15.0, 7.0, 6.4, 2.8, 'roofred', over=1.8, lift=1.0)
+            b.collider(0, 0.6, 0.9, 14.0, 5.6, 7.0)
+    # bronze incense burners and flag poles in the court
+    for s in (-1, 1):
+        b.cyl(s * 8.0, -10.0, 0, 1.0, 1.25, 1.3, 'black', 12)
+        b.cyl(s * 8.0, -10.0, 1.3, 1.35, 1.0, 0.35, 'gold', 12)
+        b.collider(s * 8.0, -10.0, 0, 2.4, 2.4, 1.7)
+        b.cyl(s * 14.0, -22.0, 0, 0.16, 0.1, 12.0, 'lacquer', 8)
+        b.face([(s * 14.0, -22.0, 11.6), (s * 14.0, -22.0, 6.0), (s * 14.0 + s * 2.0, -22.0, 6.3), (s * 14.0 + s * 2.0, -22.0, 11.6)], 'cloth')
+        b.face([(s * 14.0 + s * 2.0, -22.0, 11.6), (s * 14.0 + s * 2.0, -22.0, 6.3), (s * 14.0, -22.0, 6.0), (s * 14.0, -22.0, 11.6)], 'cloth')
+
+
+def inn(b):
+    """Four-storey caravan inn (han) with balconies on every floor, red eaves,
+    a tall sign board, lantern rows and pennants."""
+    W, D = 16.0, 12.0
+    b.box(0, 0, -0.6, W + 0.8, D + 0.8, 0.9, 'granite')
+    z = 0.3
+    for st in range(4):
+        h = 3.8 if st == 0 else 3.1
+        ww, dd = W - st * 0.9, D - st * 0.9
+        b.box(0, 0, z, ww, dd, h, 'plaster' if st % 2 == 0 else 'planks', top=False)
+        for s in (-1, 1):
+            for i in range(5):
+                b.box(-ww / 2 + i * ww / 4, s * (dd / 2 + 0.05), z, 0.3, 0.3, h, 'lacquer')
+        lattice_wall(b, -ww / 2 + 0.4, ww / 2 - 0.4, -dd / 2 - 0.06, z, h - 0.4, door=st == 0)
+        lattice_wall(b, -ww / 2 + 0.4, ww / 2 - 0.4, dd / 2 + 0.06, z + (0.6 if st == 0 else 0), h - 1.0)
+        if st > 0:                                  # balcony
+            b.box(0, -dd / 2 - 0.65, z - 0.15, ww + 0.4, 1.3, 0.18, 'darkwood')
+            for i in range(13):
+                b.box(-ww / 2 + i * ww / 12, -dd / 2 - 1.25, z, 0.1, 0.1, 1.0, 'lacquer')
+            b.box(0, -dd / 2 - 1.25, z + 1.0, ww + 0.2, 0.14, 0.12, 'lacquer')
+        last = st == 3
+        roof(b, ww, dd, z + h + 0.05, 3.0 if last else 0.75, 'rooftiles' if last else 'roofred',
+             over=1.6 if last else 1.2, lift=0.9 if last else 0.45, ornaments=last, thick=0.22)
+        for lx in range(5):                         # lanterns under each eave
+            b.cyl(-ww / 2 + 1.2 + lx * (ww - 2.4) / 4, -dd / 2 - (1.6 if st else 0.9), z + h - 0.9, 0.26, 0.26, 0.55, 'paper', 10)
+        z += h + (0.0 if last else 0.75)
+    b.box(-W / 2 - 0.6, -D / 2 - 0.2, 1.0, 1.2, 0.2, 7.5, 'black')     # tall sign board
+    b.box(-W / 2 - 0.6, -D / 2 - 0.3, 1.2, 0.95, 0.15, 7.1, 'gold')
+    for s in (-1, 1):                                                 # pennant poles
+        b.cyl(s * (W / 2 + 1.4), -D / 2 - 1.2, 0, 0.1, 0.07, 9.0, 'darkwood', 6)
+        b.face([(s * (W / 2 + 1.4), -D / 2 - 1.2, 8.8), (s * (W / 2 + 1.4), -D / 2 - 1.2, 5.6), (s * (W / 2 + 2.8), -D / 2 - 1.2, 8.4)], 'cloth')
+        b.face([(s * (W / 2 + 2.8), -D / 2 - 1.2, 8.4), (s * (W / 2 + 1.4), -D / 2 - 1.2, 5.6), (s * (W / 2 + 1.4), -D / 2 - 1.2, 8.8)], 'cloth')
+    b.collider(0, 0, -0.6, W + 0.8, D + 0.8, z + 2.0)
+
+
+def caravanserai(b):
+    """Walled caravanserai: rammed-earth enclosure with corner towers, a tall
+    gateway, arcaded stalls and rooms round a courtyard with a well and troughs."""
+    S, H, T = 46.0, 7.0, 1.4
+    b.box(0, 0, -0.5, S - 2, S - 2, 0.55, 'paving')
+    half = S / 2
+    for (x0, y0, x1, y1) in ((-half, half, half, half), (-half, -half, -half, half), (half, -half, half, half),
+                             (-half, -half, -4.5, -half), (4.5, -half, half, -half)):
+        L = math.hypot(x1 - x0, y1 - y0)
+        with b.at((x0 + x1) / 2, (y0 + y1) / 2, 0, math.atan2(y1 - y0, x1 - x0)):
+            b.box(0, 0, -0.5, L, T, H + 0.5, 'rammed')
+            for i in range(int(L / 1.8)):
+                b.box(-L / 2 + 0.9 + i * 1.8, -T / 2 + 0.2, H, 1.0, 0.4, 0.9, 'rammed')
+            for k in range(3):
+                b.box(0, -T / 2 - 0.02, 1.6 + k * 1.8, L, 0.06, 0.1, 'darkwood')
+            b.collider(0, 0, -0.5, L, T + 0.2, H + 1.4)
+    for sx in (-1, 1):                                         # corner towers
+        for sy in (-1, 1):
+            with b.at(sx * half, sy * half, 0):
+                b.box(0, 0, -0.5, 5.0, 5.0, H + 3.0, 'rammed')
+                for s4 in range(4):
+                    with b.at(0, 0, H + 2.5, s4 * math.pi / 2):
+                        for i in range(3):
+                            b.box(-1.6 + i * 1.6, -2.3, 0, 0.9, 0.4, 0.9, 'rammed')
+                b.collider(0, 0, -0.5, 5.0, 5.0, H + 4.0)
+    with b.at(0, -half, 0):                                    # gateway
+        for s in (-1, 1):
+            b.box(s * 4.5, 0, -0.5, 4.0, 4.0, H + 4.0, 'rammed')
+            b.collider(s * 4.5, 0, -0.5, 4.0, 4.0, H + 4.0)
+        b.box(0, 0, 6.0, 5.2, 4.0, 4.5, 'rammed')
+        for s in (-1, 1):                                    # open gate leaves
+            with b.at(s * 2.6, -2.0, 0, -s * 1.9):
+                b.box(-s * 1.3, 0, 0, 2.6, 0.2, 5.6, 'darkwood')
+        b.box(0, -2.05, 5.6, 5.2, 0.3, 0.4, 'darkwood')
+        b.box(0, -2.1, 7.0, 3.6, 0.2, 1.4, 'black')
+        b.box(0, -2.15, 7.1, 3.2, 0.2, 1.2, 'gold')
+        with b.at(0, 0, H + 3.5):
+            colonnade(b, 9.0, 4.0, 0.0, 3.0, 3, 1, 0.25)
+            roof(b, 9.0, 4.0, 3.5, 2.0, 'roofred', over=1.5, lift=0.9)
+    for side in range(4):                                     # arcades and rooms
+        with b.at(0, 0, 0, side * math.pi / 2):
+            yb = half - T / 2
+            depth = 6.0
+            for i in range(9):
+                x = -half + 5.5 + i * (S - 11.0) / 8
+                if side == 0 and abs(x) < 6:
+                    continue
+                b.cyl(x, yb - depth, 0, 0.22, 0.2, 3.6, 'lacquer', 8)
+                b.box(x, yb - 0.02, 0, 1.4, 0.1, 2.4, 'black')            # room doors
+            b.face([(-half + 4, yb - depth - 0.8, 3.4), (half - 4, yb - depth - 0.8, 3.4),
+                    (half - 4, yb, 4.9), (-half + 4, yb, 4.9)], 'roofgrey')
+            b.face([(-half + 4, yb, 4.75), (half - 4, yb, 4.75),
+                    (half - 4, yb - depth - 0.8, 3.25), (-half + 4, yb - depth - 0.8, 3.25)], 'darkwood')
+            b.box(0, yb - depth, 3.4, S - 9, 0.3, 0.3, 'lacquer')
+    # courtyard: well, troughs, hay, crates, hitching rails
+    b.cyl(0, 2, 0, 1.4, 1.4, 1.0, 'granite', 16)
+    b.cyl(0, 2, 0.95, 1.1, 1.1, 0.08, 'black', 16)
+    b.collider(0, 2, 0, 2.8, 2.8, 1.1)
+    for s in (-1, 1):
+        b.box(s * 7.0, 2, 0, 1.0, 6.0, 0.8, 'planks')
+        b.box(s * 7.0, 2, 0.75, 0.7, 5.6, 0.06, 'black')
+        b.collider(s * 7.0, 2, 0, 1.0, 6.0, 0.9)
+        for k in range(4):
+            b.box(s * 12.0, -8 + k * 1.4, 0, 1.6, 1.1, 1.0, 'clothb')
+        b.box(s * 12.0, -6.6, 1.0, 1.6, 1.1, 1.0, 'clothb')
+        b.collider(s * 12.0, -6, 0, 1.8, 5.8, 2.0)
+        b.box(s * 13.0, 10.0, 0, 0.2, 8.0, 0.2, 'darkwood')
+        b.box(s * 13.0, 10.0, 1.0, 0.16, 8.0, 0.14, 'darkwood')
+        for k in range(3):
+            b.box(s * 13.0, 6.5 + k * 3.5, 0, 0.2, 0.2, 1.15, 'darkwood')
+    for i in range(6):
+        b.box(-15 + i * 0.95, 16, 0, 0.85, 0.85, 0.85, 'planks')
+    b.collider(-12.6, 16, 0, 6.0, 1.0, 0.9)
+
+
+def temple(b, rm='roofgold'):
+    W, D, P = 18.0, 12.0, 2.2
+    platform(b, W + 8, D + 8, P)
+    colonnade(b, W, D, P, 5.0, 6, 4, 0.34)
+    b.box(0, 1.2, P, W - 1, D - 2.4, 5.0, 'plaster', top=False)
+    lattice_wall(b, -W / 2 + 0.6, W / 2 - 0.6, -D / 2 + 1.2, P, 4.8, door=True)
+    bracket_ring(b, W, D, P + 5.55, 6, 4)
+    roof(b, W, D, P + 6.2, 1.6, rm, over=2.4, lift=1.2)
+    b.box(0, 0, P + 7.6, W * 0.68, D * 0.6, 2.4, 'lacquer', top=False)
+    roof(b, W * 0.68, D * 0.6, P + 10.0, 3.6, rm, over=2.2, lift=1.3)
+    b.cyl(0, -D / 2 - 8, 0, 1.0, 1.2, 1.4, 'black', 12)
+    b.cyl(0, -D / 2 - 8, 1.4, 1.3, 1.0, 0.3, 'gold', 12)
+    b.collider(0, -D / 2 - 8, 0, 2.4, 2.4, 1.7)
+    for s in (-1, 1):
+        b.box(s * 6, -D / 2 - 9, 0, 0.9, 0.5, 2.8, 'granite')
+        b.collider(s * 6, -D / 2 - 9, 0, 0.9, 0.5, 2.8)
+    b.collider(0, 1.2, P, W - 1, D - 2.4, 9.0)
+
+
+def temple_jade(b):
+    temple(b, 'roofjade')
+
+
+def pavilion(b):
+    b.cyl(0, 0, -0.5, 4.2, 4.4, 1.2, 'granite', 6)
+    for i in range(6):
+        a = i * math.pi / 3
+        b.cyl(math.cos(a) * 3.3, math.sin(a) * 3.3, 0.7, 0.22, 0.2, 3.6, 'lacquer', 8)
+        b.collider(math.cos(a) * 3.3, math.sin(a) * 3.3, 0.7, 0.45, 0.45, 3.6)
+    for i in range(6):
+        a0, a1 = i * math.pi / 3, (i + 1) * math.pi / 3
+        if i == 4:
+            continue
+        p0 = (math.cos(a0) * 3.3, math.sin(a0) * 3.3)
+        p1 = (math.cos(a1) * 3.3, math.sin(a1) * 3.3)
+        b.face([(p0[0], p0[1], 1.25), (p1[0], p1[1], 1.25), (p1[0], p1[1], 1.35), (p0[0], p0[1], 1.35)], 'lacquer')
+    roof(b, 6.0, 6.0, 4.3, 2.8, 'roofjade', over=1.4, lift=1.1)
+    b.cyl(0, 0, 7.0, 0.3, 0.05, 1.6, 'gold', 8)
+    b.collider(0, 0, -0.5, 8.0, 8.0, 1.2)
+
+
+def drum_tower(b):
+    W, D, H = 22.0, 16.0, 9.0
+    b.box(0, 0, -1, W, D, H + 1, 'wallstone')
+    b.box(0, -D / 2 - 0.05, 0, 5, 0.1, 6, 'black')
+    for s in (-1, 1):
+        b.box(s * W / 2, 0, H, 0.6, D, 1.0, 'wallstone')
+    b.collider(0, 0, -1, W, D, H + 1)
+    with b.at(0, 0, H):
+        colonnade(b, 14, 9, 0, 4.6, 5, 3, 0.3)
+        b.box(0, 0, 0, 13, 8, 4.4, 'plaster', top=False)
+        lattice_wall(b, -6.5, 6.5, -4.06, 0, 4.2, door=True)
+        bracket_ring(b, 14, 9, 5.15, 5, 3)
+        roof(b, 14, 9, 5.7, 1.2, 'roofred', over=2.0, lift=1.0, ornaments=False)
+        b.box(0, 0, 6.6, 11, 6.5, 3.2, 'lacquer', top=False)
+        roof(b, 11, 6.5, 9.8, 3.2, 'roofred', over=2.0, lift=1.2)
+        b.cyl(0, -1, 1.5, 1.6, 1.6, 1.6, 'red', 16)
+        b.collider(0, 0, 0, 13, 8, 10)
+
+
+def shop_row(b):
+    """Three joined shop houses of different heights, sign boards, balconies."""
+    x = -15.0
+    for k, (w, storeys) in enumerate(((9.0, 2), (11.0, 3), (10.0, 2))):
+        cx = x + w / 2
+        with b.at(cx, 0, 0):
+            b.box(0, 0, -0.5, w, 8.6, 0.8, 'granite')
+            z = 0.3
+            for st in range(storeys):
+                h = 3.4 if st == 0 else 3.0
+                ww = w - st * 0.6
+                b.box(0, st * 0.3, z, ww, 8 - st * 0.6, h, 'plaster' if (k + st) % 2 == 0 else 'planks', top=False)
+                lattice_wall(b, -ww / 2 + 0.3, ww / 2 - 0.3, -4.0 + st * 0.3 - 0.06, z, h - 0.4, door=st == 0)
+                if st > 0:
+                    for i in range(9):
+                        b.box(-ww / 2 + 0.4 + i * (ww - 0.8) / 8, -4.4 + st * 0.3, z, 0.1, 0.1, 0.9, 'lacquer')
+                    b.box(0, -4.4 + st * 0.3, z + 0.9, ww - 0.6, 0.12, 0.1, 'lacquer')
+                    b.box(0, -4.0 + st * 0.3, z - 0.1, ww, 1.0, 0.15, 'darkwood')
+                last = st == storeys - 1
+                roof(b, ww, 8 - st * 0.6, z + h + 0.05, 2.2 if last else 0.7,
+                     ('roofgrey', 'roofred', 'rooftiles')[k], over=1.0, lift=0.5 if last else 0.3, ornaments=last)
+                z += h + (0.0 if last else 0.6)
+            b.box(-w / 2 + 1.0, -4.9, 0.6, 0.7, 0.12, 2.6, 'black')
+            b.box(-w / 2 + 1.0, -4.95, 0.75, 0.5, 0.1, 2.3, 'gold' if k % 2 else 'red')
+            for lx in (-w / 4, w / 4):
+                b.cyl(lx, -4.9, 2.4, 0.28, 0.28, 0.6, 'paper', 10)
+            b.face([(-w / 2 + 0.3, -4.0, 3.2), (w / 2 - 0.3, -4.0, 3.2), (w / 2 - 0.3, -6.0, 2.6), (-w / 2 + 0.3, -6.0, 2.6)],
+                   'cloth' if k != 1 else 'clothb')
+            b.collider(0, 0, -0.5, w, 8.6, z + 2.5)
+        x += w
+
+
+def canal_wall(b):
+    """10 m of canal quay: a 2.6 m stone walk over the bank, a vertical stone face
+    into the water and a parapet. The line is the bank; the canal is on +y
+    (Godot -z), the face at y = 2.6."""
+    L, Q = 10.0, 2.6
+    b.box(0, Q / 2, -0.5, L, Q, 0.5, 'paving')
+    b.box(0, Q - 0.2, -4.4, L, 0.4, 3.9, 'granite', top=False)
+    for k in range(3):                                   # courses
+        b.box(0, Q + 0.01, -3.6 + k * 1.1, L, 0.04, 0.08, 'black')
+    for x in (-3.0, 2.0):                                # mooring rings
+        b.cyl(x, Q + 0.05, -1.6, 0.18, 0.18, 0.05, 'black', 8)
+    b.box(0, Q - 0.25, 0, L, 0.5, 0.7, 'granite')
+    b.box(0, Q - 0.25, 0.7, L, 0.62, 0.12, 'granite')
+    for x in (-L / 2 + 0.3, L / 2 - 0.3):
+        b.box(x, Q - 0.25, 0, 0.62, 0.62, 1.1, 'granite')
+    b.collider(0, Q / 2, -1.0, L, Q, 1.0)
+    b.collider(0, Q - 0.25, 0, L, 0.6, 1.8)
+
+
+def canal_bridge(b):
+    """Flat-decked stone bridge with an arch underneath: 20 m along y, 7 m wide."""
+    L, Wd = 20.0, 7.0
+    b.box(0, 0, -0.45, Wd, L, 0.45, 'paving')
+    n = 14
+    for s in (-1, 1):                                          # arch faces
+        x = s * Wd / 2
+        for i in range(n):
+            y0, y1 = -7 + 14 * i / n, -7 + 14 * (i + 1) / n
+            z0 = -4.2 + 3.4 * math.cos(math.pi * y0 / 14)
+            z1 = -4.2 + 3.4 * math.cos(math.pi * y1 / 14)
+            b.face([(x, y0, z0), (x, y1, z1), (x, y1, -0.45), (x, y0, -0.45)] if s > 0 else
+                   [(x, y1, z1), (x, y0, z0), (x, y0, -0.45), (x, y1, -0.45)], 'granite')
+            b.face([(-Wd / 2, y0, z0), (Wd / 2, y0, z0), (Wd / 2, y1, z1), (-Wd / 2, y1, z1)], 'wallstone')
+        for yy in (-L / 2, -7.0), (7.0, L / 2):
+            b.box(x, (yy[0] + yy[1]) / 2, -4.2, 0.05, yy[1] - yy[0], 3.75, 'wallstone', top=False)
+        for i in range(11):                                    # rails
+            b.box(s * (Wd / 2 - 0.2), -L / 2 + 0.3 + i * (L - 0.6) / 10, 0, 0.3, 0.3, 1.15, 'granite')
+        b.box(s * (Wd / 2 - 0.2), 0, 0.85, 0.22, L - 0.4, 0.2, 'granite')
+        b.box(s * (Wd / 2 - 0.2), 0, 0.2, 0.12, L - 0.4, 0.55, 'granite')
+        b.collider(s * (Wd / 2 - 0.2), 0, 0, 0.35, L - 1.0, 1.3)
+    b.collider(0, 0, -1.0, Wd, L, 1.0)
+
+
+def banner(b):
+    b.box(0, 0, -0.3, 0.8, 0.8, 0.6, 'granite')
+    b.cyl(0, 0, 0.3, 0.12, 0.08, 9.0, 'darkwood', 8)
+    b.face([(0, 0, 8.8), (0, 0, 4.0), (1.6, 0, 4.2), (1.6, 0, 8.8)], 'cloth')
+    b.face([(1.6, 0, 8.8), (1.6, 0, 4.2), (0, 0, 4.0), (0, 0, 8.8)], 'cloth')
+    b.cyl(0, 0, 9.3, 0.2, 0.0, 0.6, 'gold', 8)
+    b.collider(0, 0, -0.3, 0.6, 0.6, 9.0)
+
+
+def crates(b):
+    for (x, y) in ((-1.4, -0.6), (-0.5, 0.5), (0.4, -0.4), (1.2, 0.6), (-1.0, 0.9)):
+        b.box(x, y, 0, 0.8, 0.8, 0.8, 'planks')
+    b.box(-0.5, 0.5, 0.8, 0.8, 0.8, 0.8, 'planks')
+    b.cyl(2.2, 0, 0, 0.4, 0.45, 0.9, 'jade', 10)
+    b.cyl(2.2, 1.0, 0, 0.35, 0.4, 0.8, 'darkwood', 10)
+    b.collider(0.3, 0.2, 0, 4.4, 2.4, 1.2)
+
+
+def courtyard_wall(b):
+    _wall_run(b, -6, 0, 6, 0, 3.0)
+
 BUILD = {f.__name__: f for f in (hall, pagoda, gate_tower, city_wall, wall_tower, house, house_tall, paifang,
-                                  lantern_post, market_stall, well, stage_dais)}
+                                  lantern_post, market_stall, well, stage_dais, palace, inn, caravanserai,
+                                  temple, temple_jade, pavilion, drum_tower, shop_row, canal_wall, canal_bridge,
+                                  banner, crates, courtyard_wall)}
 
 
 def to_object(b, name):
