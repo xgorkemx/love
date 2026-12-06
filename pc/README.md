@@ -185,6 +185,27 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
   - Item icons are original vector drawings.
   - Head, shoulders, hands, legs, earring and necklace items do not exist in
     the game data yet, so those slots stay empty for now.
+- **Item Mall** (F10, or the Mall button in the menu bar):
+  - It first asks "Enter Item Mall": Yes opens it, No closes the question.
+  - Categories:
+    - **Avatar** has three tabs: Hat, Dress and Attachment.
+    - **Pet** is empty until the pet models are added.
+  - Each Avatar tab has 10 items for male and 10 for female characters. Male
+    items are listed on the left and female items on the right.
+  - There are ten themes: ninja, wedding (groom's tuxedo / bridal gown),
+    desert, carnival, vampire, wizard, pirate, royal, winter festival and
+    pharaoh. That makes 60 different pieces.
+  - All the pieces are original Blender models (`tools/pc/mall_models.py`).
+    Garments are cut from the body and move with it.
+  - Prices are in Silk. In test mode every purchase is free.
+  - You can only buy items for your own body. You can still select the other
+    body's items and see them on a stand-in figure in the 3D preview.
+  - You can wear one item per tab:
+    - A dress replaces the outfit and hides armour (stats are unchanged).
+    - A hat replaces the helmet. Tiara-like hats keep the hair visible.
+    - An attachment (wings, capes, katana, parrot, …) is added on top.
+  - Bought items are saved with the character, along with the Buying list and
+    the Obtained list.
 - **Saving.** Progress (level, EXP, gold, items, HP/MP) is saved on this PC in
   the user data folder:
   - Windows: `%APPDATA%\Godot\app_userdata\Jade Caravan Online\accounts\`
@@ -232,6 +253,7 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
 | Mouse wheel | Zoom |
 | I or B | Inventory |
 | M | World map |
+| F10 | Item Mall |
 | Esc | Clear target, or open the menu |
 
 Demo account: `demo`. Ask the project owner for the password; it is not

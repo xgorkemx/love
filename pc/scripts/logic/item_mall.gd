@@ -1,130 +1,199 @@
 class_name ItemMall
 ## Item Mall catalogue and purchases (original content).
 ##
-## Categories: Avatar and Pet. Avatar has three tabs: Hat, Dress and
-## Attachment. Everything is bought with Silk (Economy.spend_silk: free in
-## TEST_MODE, otherwise from c.silk), kept in c.avatars, and can be worn or
-## taken off; one item per tab is worn (c.avatar_hat, c.avatar, c.avatar_att).
-## A dress decides how the character looks (one of the six looks in its own
-## colours) and covers the armour visually; a hat covers the hair and helmet;
-## an attachment (cape, quiver, pendant, wings) is added on top. Stats are
-## never changed.
-## Pets are not in the game yet: the category is shown empty until their
-## models are added.
+## Categories: Avatar and Pet. Avatar has three tabs, Hat, Dress and
+## Attachment, each with 10 items for male and 10 for female characters in ten
+## themes (ninja, wedding, desert, carnival, vampire, wizard, pirate, royal,
+## winter festival, pharaoh). The models are made in Blender
+## (tools/pc/mall_models.py): item `id` is the mesh X_<id> on that body.
+## Everything is bought with Silk (Economy.spend_silk: free in TEST_MODE,
+## otherwise from c.silk), kept in c.avatars and worn one per tab
+## (c.avatar_hat, c.avatar, c.avatar_att). A dress replaces the outfit and
+## covers the armour visually, a hat covers the helmet (and the hair unless it
+## is a tiara-like piece), an attachment is added on top. Stats never change.
+## Items are for one body only: the mall lists male items on the left and
+## female items on the right, and only your own can be bought.
 
 const CATEGORIES := ["avatar", "pet"]
 const CATEGORY_LABEL := {"avatar": "Avatar", "pet": "Pet"}
 const CATEGORY_ICON := {"avatar": "👘", "pet": "🐾"}
-## Avatar tabs, in menu order, and the character key that holds the worn one.
 const SUBS := ["hat", "dress", "attachment"]
 const SUB_LABEL := {"hat": "Hat", "dress": "Dress", "attachment": "Attachment"}
 const SLOT_KEY := {"hat": "avatar_hat", "dress": "avatar", "attachment": "avatar_att"}
+const GENDERS := ["male", "female"]
+const ALL := ["Torso", "UpperArms", "LowerArms", "Hips", "Thighs", "Calves", "Feet"]
 
-## Hats and attachments (both bodies): the model part (Blender-made, see
-## tools/pc/build_characters.py mall_parts) and its colours per material.
-const EXTRAS := {
-	"hat": [
-		{"id": "hat_scholar", "name": "Scholar's Cap", "part": "X_Hat_Scholar", "price": 250, "tag": "N",
-			"colors": {"M_Silk": Color(0.1, 0.1, 0.11), "M_Trim": Color(0.95, 0.78, 0.36)}},
-		{"id": "hat_veil", "name": "Veiled Traveller Hat", "part": "X_Hat_Veil", "price": 300, "tag": "N",
-			"colors": {"M_Cloth": Color(0.86, 0.74, 0.5), "M_Trim": Color(0.62, 0.14, 0.12), "M_Veil": Color(0.95, 0.93, 0.88, 0.42)}},
-		{"id": "hat_turban", "name": "Desert Turban", "part": "X_Hat_Turban", "price": 250, "tag": "N",
-			"colors": {"M_Silk": Color(0.2, 0.36, 0.62), "M_Metal": Color(1, 1, 1), "M_Trim": Color(0.95, 0.92, 0.85)}},
-		{"id": "hat_fur", "name": "Steppe Fur Hat", "part": "X_Hat_Fur", "price": 200, "tag": "H",
-			"colors": {"M_Leather": Color(0.62, 0.14, 0.12), "M_Fur": Color(0.55, 0.42, 0.3), "M_Trim": Color(0.95, 0.78, 0.36)}},
-		{"id": "hat_jade_cap", "name": "Jade Scholar's Cap", "part": "X_Hat_Scholar", "price": 200, "tag": "H",
-			"colors": {"M_Silk": Color(0.16, 0.42, 0.33), "M_Trim": Color(0.92, 0.93, 0.96)}},
-		{"id": "hat_pearl", "name": "Pearl Turban", "part": "X_Hat_Turban", "price": 200, "tag": "H",
-			"colors": {"M_Silk": Color(0.94, 0.92, 0.86), "M_Metal": Color(1, 1, 1), "M_Trim": Color(0.82, 0.2, 0.2)}},
-	],
-	"attachment": [
-		{"id": "att_wings", "name": "Crane Wings", "part": "X_Att_Wings", "price": 600, "tag": "N",
-			"colors": {"M_Silk": Color(0.96, 0.96, 0.95), "M_Trim": Color(0.16, 0.16, 0.18), "M_Metal": Color(1, 1, 1)}},
-		{"id": "att_phoenix", "name": "Phoenix Wings", "part": "X_Att_Wings", "price": 650, "tag": "N",
-			"colors": {"M_Silk": Color(0.9, 0.24, 0.1), "M_Trim": Color(1.0, 0.78, 0.25), "M_Metal": Color(1, 1, 1)}},
-		{"id": "att_cape", "name": "Crimson Cape", "part": "X_Att_Cape", "price": 350, "tag": "N",
-			"colors": {"M_Silk": Color(0.62, 0.1, 0.1), "M_Trim": Color(0.95, 0.78, 0.36)}},
-		{"id": "att_dune_cape", "name": "Dune Cape", "part": "X_Att_Cape", "price": 250, "tag": "H",
-			"colors": {"M_Silk": Color(0.78, 0.66, 0.46), "M_Trim": Color(0.4, 0.28, 0.16)}},
-		{"id": "att_quiver", "name": "Hunter's Quiver", "part": "X_Att_Quiver", "price": 200, "tag": "H",
-			"colors": {"M_Leather": Color(0.46, 0.3, 0.18), "M_Trim": Color(0.85, 0.7, 0.35), "M_Cloth": Color(0.95, 0.95, 0.92)}},
-		{"id": "att_pendant", "name": "Jade Pendant", "part": "X_Att_Pendant", "price": 150, "tag": "H",
-			"colors": {"M_Jade": Color(0.3, 0.75, 0.5), "M_Trim": Color(0.95, 0.78, 0.36), "M_Silk": Color(0.78, 0.12, 0.12)}},
-	],
+## [sub][gender] -> items: id, name, price (Silk), tag N (new) / H (hot),
+## colours per material (html), and for hats `hair` (the hair stays) /
+## `face` (also hides the beard), for dresses `covers` (body parts hidden).
+const ITEMS := {
+	"hat": {
+		"male": [
+			{"id": "m_hat_ninja", "name": "Shadow Ninja Hood", "price": 300, "tag": "N", "face": true,
+				"colors": {"M_Cloth": "1b1c22", "M_Cloth2": "8c1a1a", "M_Metal": "c9ccd2"}},
+			{"id": "m_hat_wedding", "name": "Groom's Top Hat", "price": 350, "tag": "N",
+				"colors": {"M_Cloth": "151517", "M_Silk": "e9e4d8"}},
+			{"id": "m_hat_desert", "name": "Desert Sheikh Headdress", "price": 300, "tag": "H",
+				"colors": {"M_Cloth": "f2efe8", "M_Leather2": "151515"}},
+			{"id": "m_hat_carnival", "name": "Carnival Jester Cap", "price": 280, "tag": "N",
+				"colors": {"M_Diamond": "7a2fb5", "M_Silk": "e8b62c", "M_Silk2": "2a9a4e", "M_Metal": "f0c64a"}},
+			{"id": "m_hat_vampire", "name": "Nocturne Crown & Mask", "price": 400, "tag": "N", "hair": true,
+				"colors": {"M_Leather2": "121214", "M_Metal": "7d7f8a", "M_Gem": "b0101a"}},
+			{"id": "m_hat_wizard", "name": "Archmage Hat", "price": 350, "tag": "H", "hair": true,
+				"colors": {"M_Stars": "28307a", "M_Silk": "d8a73a", "M_Glow": "ffe07a"}},
+			{"id": "m_hat_pirate", "name": "Captain's Tricorn", "price": 300, "tag": "H",
+				"colors": {"M_Leather2": "1a1614", "M_Trim": "e0b44a", "M_Silk": "c42a2a", "M_Cloth2": "efe9dc"}},
+			{"id": "m_hat_royal", "name": "King's Crown", "price": 450, "tag": "N",
+				"colors": {"M_Metal": "f2c040", "M_Silk": "8e1020", "M_Fur": "f4f2ee", "M_Cloth2": "f2efe6", "M_Gem": "1f4fd8"}},
+			{"id": "m_hat_winter", "name": "Winter Festival Hat", "price": 200, "tag": "H",
+				"colors": {"M_Cloth": "c41e24", "M_Fur": "f6f6f4"}},
+			{"id": "m_hat_pharaoh", "name": "Pharaoh's Nemes", "price": 400, "tag": "H",
+				"colors": {"M_Wraps": "e7b53a", "M_Metal": "f0c048", "M_Gem": "1f56c4"}},
+		],
+		"female": [
+			{"id": "f_hat_ninja", "name": "Kunoichi Mask", "price": 280, "tag": "N", "hair": true,
+				"colors": {"M_Cloth": "1b1b22", "M_Cloth2": "5b2a86", "M_Metal": "c9ccd2"}},
+			{"id": "f_hat_wedding", "name": "Bridal Veil & Tiara", "price": 400, "tag": "N", "hair": true,
+				"colors": {"M_Metal": "e8eaf0", "M_Gem": "a8d8ff", "M_Veil": "ffffff78"}},
+			{"id": "f_hat_desert", "name": "Desert Rose Circlet", "price": 300, "tag": "H", "hair": true,
+				"colors": {"M_Metal": "f0c048", "M_Gem": "d01c3c", "M_Veil": "e85a8a70"}},
+			{"id": "f_hat_carnival", "name": "Carnival Plume Crown", "price": 350, "tag": "N", "hair": true,
+				"colors": {"M_Metal": "f0c048", "M_Gem": "16b6a8", "M_Silk": "e0208c", "M_Silk2": "ff8a1a", "M_Trim": "ffe04a"}},
+			{"id": "f_hat_vampire", "name": "Gothic Mini Hat", "price": 300, "tag": "N", "hair": true,
+				"colors": {"M_Cloth": "141416", "M_Silk": "9a0f1e", "M_Gem": "c0142a", "M_Veil": "10101090", "M_Leather2": "161618"}},
+			{"id": "f_hat_wizard", "name": "Witch's Hat", "price": 350, "tag": "H", "hair": true,
+				"colors": {"M_Stars": "4a2272", "M_Silk": "2f8a5a", "M_Metal": "dcdfe6", "M_Gem": "ff5ab4"}},
+			{"id": "f_hat_pirate", "name": "Corsair Bandana", "price": 220, "tag": "H", "hair": true,
+				"colors": {"M_Silk": "b4171d", "M_Metal": "f0c048"}},
+			{"id": "f_hat_royal", "name": "Queen's Tiara", "price": 450, "tag": "N", "hair": true,
+				"colors": {"M_Metal": "f2c040", "M_Gem": "c4102a", "M_Cloth2": "f4f0e6"}},
+			{"id": "f_hat_winter", "name": "Snow Queen Crown", "price": 380, "tag": "H", "hair": true,
+				"colors": {"M_Metal": "cfe4f4", "M_Ice": "9ad8ffb0", "M_Glow": "8ee8ff"}},
+			{"id": "f_hat_pharaoh", "name": "Queen of the Nile Crown", "price": 420, "tag": "H",
+				"colors": {"M_Metal": "f0c048", "M_Wraps": "2a54c4", "M_Gem": "c8201a"}},
+		],
+	},
+	"dress": {
+		"male": [
+			{"id": "m_dress_ninja", "name": "Shadow Ninja Suit", "price": 600, "tag": "N", "covers": ALL,
+				"colors": {"M_Cloth": "1d2030", "M_Wraps": "5a5d66", "M_Silk2": "a01c1c", "M_Cloth2": "2a2a30"}},
+			{"id": "m_dress_wedding", "name": "Groom's Tuxedo", "price": 800, "tag": "N", "covers": ALL,
+				"colors": {"M_Cloth": "141416", "M_Silk": "0c0c0e", "M_Cloth2": "f4f4f2", "M_Leather2": "101012", "M_Metal": "e8c25a"}},
+			{"id": "m_dress_desert", "name": "Sultan's Robe", "price": 700, "tag": "H", "covers": ALL,
+				"colors": {"M_Cloth2": "f2eee4", "M_Trim": "e0b040", "M_Silk": "136b4a", "M_Silk2": "a8161e"}},
+			{"id": "m_dress_carnival", "name": "Harlequin Suit", "price": 650, "tag": "N", "covers": ALL,
+				"colors": {"M_Diamond": "c8202a", "M_Silk2": "e8b62c", "M_Trim": "f0d070", "M_Cloth2": "f6f4ef", "M_Silk": "1a1a1e", "M_Metal": "f0c64a"}},
+			{"id": "m_dress_vampire", "name": "Count's Tailcoat", "price": 750, "tag": "N", "covers": ALL,
+				"colors": {"M_Silk": "121216", "M_Silk2": "8a0c18", "M_Cloth2": "f2f0ea", "M_Cloth": "18181c", "M_Leather2": "101012", "M_Trim": "c9a64a"}},
+			{"id": "m_dress_wizard", "name": "Archmage Robe", "price": 700, "tag": "H", "covers": ALL,
+				"colors": {"M_Stars": "26307c", "M_Trim": "e0b040", "M_Wraps": "d8a73a", "M_Leather": "5a3a22"}},
+			{"id": "m_dress_pirate", "name": "Captain's Coat", "price": 650, "tag": "H", "covers": ["UpperArms", "LowerArms", "Hips", "Thighs", "Calves", "Feet"],
+				"colors": {"M_Silk": "6e1518", "M_Trim": "e0b040", "M_Cloth2": "f2ede0", "M_Cloth": "3a2a20", "M_Leather2": "17120e", "M_Silk2": "c4a032"}},
+			{"id": "m_dress_royal", "name": "Royal Regalia", "price": 900, "tag": "N", "covers": ALL,
+				"colors": {"M_Silk": "1d3c9a", "M_Trim": "f0c040", "M_Cloth": "f2f0ea", "M_Leather": "4a2e1a", "M_Metal": "f2c040", "M_Gem": "c4102a"}},
+			{"id": "m_dress_winter", "name": "Winter Festival Suit", "price": 500, "tag": "H", "covers": ALL,
+				"colors": {"M_Cloth": "c41e24", "M_Fur": "f6f6f4", "M_Leather2": "121214", "M_Metal": "f0c048"}},
+			{"id": "m_dress_pharaoh", "name": "Pharaoh's Kilt", "price": 600, "tag": "H", "covers": ["Hips"],
+				"colors": {"M_Cloth2": "f4f0e4", "M_Trim": "e8b83a", "M_Wraps": "2a5ac4", "M_Metal": "f2c040", "M_Leather": "8a5a2a"}},
+		],
+		"female": [
+			{"id": "f_dress_ninja", "name": "Kunoichi Garb", "price": 600, "tag": "N", "covers": ["Torso", "Hips", "Calves", "Feet"],
+				"colors": {"M_Cloth": "18181e", "M_Cloth2": "4a2272", "M_Silk2": "b01a24", "M_Wraps": "55555e", "M_Leather": "2a2420"}},
+			{"id": "f_dress_wedding", "name": "Bridal Gown", "price": 900, "tag": "N", "covers": ["Hips", "Thighs", "Calves", "Hands", "Feet"],
+				"colors": {"M_Silk2": "fbf9f4", "M_Trim": "eae6dc", "M_Veil": "ffffff70", "M_Cloth2": "fbf9f4"}},
+			{"id": "f_dress_desert", "name": "Desert Dancer Silks", "price": 650, "tag": "H", "covers": ["Hips", "Thighs", "Calves", "Feet"],
+				"colors": {"M_Silk2": "138a86", "M_Trim": "f0c048", "M_Veil": "2ab8b080", "M_Silk": "53c8c0", "M_Metal": "f0c048"}},
+			{"id": "f_dress_carnival", "name": "Carnival Samba Dress", "price": 650, "tag": "N", "covers": ["Torso", "Hips", "Hands", "Calves", "Feet"],
+				"colors": {"M_Silk": "f0a020", "M_Trim": "ffe04a", "M_Silk2": "e0208c", "M_Leather": "f4f2ee"}},
+			{"id": "f_dress_vampire", "name": "Gothic Countess Gown", "price": 800, "tag": "N", "covers": ["Hips", "Thighs", "Calves", "Feet"],
+				"colors": {"M_Leather2": "141416", "M_Silk2": "8a0c18", "M_Veil": "101012a0", "M_Silk": "121214", "M_Trim": "a8141e"}},
+			{"id": "f_dress_wizard", "name": "Sorceress Gown", "price": 700, "tag": "H", "covers": ["UpperArms", "LowerArms", "Hips", "Thighs", "Calves", "Feet"],
+				"colors": {"M_Stars": "4a2272", "M_Trim": "dcdfe6", "M_Silk": "a88ad8", "M_Metal": "dcdfe6", "M_Glow": "ff6ad0"}},
+			{"id": "f_dress_pirate", "name": "Corsair Outfit", "price": 600, "tag": "H", "covers": ["UpperArms", "LowerArms", "Hips", "Thighs", "Calves", "Feet"],
+				"colors": {"M_Cloth2": "f4efe2", "M_Leather": "5a3a22", "M_Trim": "e0b040", "M_Silk": "a8181e", "M_Cloth": "2a2420", "M_Leather2": "161210", "M_Silk2": "1a1a1e"}},
+			{"id": "f_dress_royal", "name": "Queen's Gown", "price": 950, "tag": "N", "covers": ["UpperArms", "LowerArms", "Hips", "Thighs", "Calves", "Feet"],
+				"colors": {"M_Silk": "8e1020", "M_Trim": "f0c040", "M_Silk2": "f0c040", "M_Gem": "1f4fd8", "M_Cloth2": "f4f0e6"}},
+			{"id": "f_dress_winter", "name": "Snow Maiden Coat", "price": 550, "tag": "H", "covers": ALL,
+				"colors": {"M_Silk": "8cc4ec", "M_Trim": "dfe8f2", "M_Fur": "f8f8f8"}},
+			{"id": "f_dress_pharaoh", "name": "Nile Queen Gown", "price": 750, "tag": "H", "covers": ["Hips", "Thighs", "Calves"],
+				"colors": {"M_Cloth2": "f6f2e8", "M_Trim": "e8b83a", "M_Wraps": "2a54c4", "M_Metal": "f2c040"}},
+		],
+	},
+	"attachment": {
+		"male": [
+			{"id": "m_att_ninja", "name": "Shadow Katana", "price": 450, "tag": "N",
+				"colors": {"M_Leather2": "121214", "M_Metal": "c9ccd2", "M_Wraps": "a01c1c", "M_Leather": "2a2420"}},
+			{"id": "m_att_wedding", "name": "Heart Balloon & Rose", "price": 300, "tag": "N",
+				"colors": {"M_Gem": "c4102a", "M_Jade": "2a8a3a", "M_Cloth2": "f4f4f2", "M_Silk": "e0203a"}},
+			{"id": "m_att_desert", "name": "Golden Scimitar", "price": 450, "tag": "H",
+				"colors": {"M_Leather": "4a2e1a", "M_Metal": "f2c040", "M_Silk": "8a1418"}},
+			{"id": "m_att_carnival", "name": "Carnival Drum", "price": 350, "tag": "N",
+				"colors": {"M_Silk": "c8202a", "M_Cloth2": "f4f0e6", "M_Metal": "f0c64a", "M_Trim": "f0d070", "M_Leather": "6a4428"}},
+			{"id": "m_att_vampire", "name": "Count's Cape", "price": 550, "tag": "N",
+				"colors": {"M_Silk": "121216", "M_Silk2": "8a0c18"}},
+			{"id": "m_att_wizard", "name": "Archmage Staff", "price": 500, "tag": "H",
+				"colors": {"M_Leather": "5a3a22", "M_Glow": "5ab4ff", "M_Metal": "e0b040"}},
+			{"id": "m_att_pirate", "name": "Captain's Parrot", "price": 400, "tag": "H",
+				"colors": {"M_Silk": "d0202a", "M_Silk2": "1f56c4", "M_Gem": "f0c020", "M_Trim": "f0c020", "M_Leather2": "121214"}},
+			{"id": "m_att_royal", "name": "Ermine Mantle", "price": 650, "tag": "N",
+				"colors": {"M_Silk": "8e1020", "M_Fur": "f6f4f0", "M_Leather2": "121214"}},
+			{"id": "m_att_winter", "name": "Gift Sack", "price": 300, "tag": "H",
+				"colors": {"M_Cloth": "7a5a36", "M_Trim": "f0c040", "M_Silk": "c41e24", "M_Jade": "1f8a4a"}},
+			{"id": "m_att_pharaoh", "name": "Crook & Flail", "price": 500, "tag": "H",
+				"colors": {"M_Wraps": "e7b53a", "M_Metal": "f2c040", "M_Gem": "1f56c4"}},
+		],
+		"female": [
+			{"id": "f_att_ninja", "name": "Crimson Scarf", "price": 300, "tag": "N",
+				"colors": {"M_Silk": "b4171d"}},
+			{"id": "f_att_wedding", "name": "Bridal Train", "price": 450, "tag": "N",
+				"colors": {"M_Veil": "ffffff88", "M_Silk": "f6f2ea"}},
+			{"id": "f_att_desert", "name": "Coin Hip Scarf", "price": 350, "tag": "H",
+				"colors": {"M_Silk": "c81c7a", "M_Trim": "f0c048", "M_Metal": "f0c048"}},
+			{"id": "f_att_carnival", "name": "Samba Feather Fan", "price": 600, "tag": "N",
+				"colors": {"M_Silk": "e0208c", "M_Silk2": "ff8a1a", "M_Trim": "ffe04a", "M_Gem": "16b6a8"}},
+			{"id": "f_att_vampire", "name": "Bat Wings", "price": 600, "tag": "N",
+				"colors": {"M_Leather2": "24142c", "M_Leather": "141016", "M_Metal": "c9ccd2"}},
+			{"id": "f_att_wizard", "name": "Arcane Orbs", "price": 550, "tag": "H",
+				"colors": {"M_Glow": "b46aff", "M_Metal": "dcdfe6", "M_Silk": "4a2272", "M_Cloth2": "efe3c4"}},
+			{"id": "f_att_pirate", "name": "Corsair Kit", "price": 300, "tag": "H",
+				"colors": {"M_Leather": "5a3a22", "M_Metal": "f0c048", "M_Leather2": "2a1c12", "M_Cloth2": "efe3c4"}},
+			{"id": "f_att_royal", "name": "Queen's Lace Collar", "price": 550, "tag": "N",
+				"colors": {"M_Silk": "8e1020", "M_Veil": "ffffffb0", "M_Cloth2": "f4f0e6", "M_Gem": "1f4fd8"}},
+			{"id": "f_att_winter", "name": "Ice Crystal Wings", "price": 650, "tag": "H",
+				"colors": {"M_Ice": "9ad8ffa0", "M_Glow": "c8f0ff"}},
+			{"id": "f_att_pharaoh", "name": "Wings of Isis", "price": 650, "tag": "H",
+				"colors": {"M_Metal": "f2c040", "M_Silk": "1f56c4", "M_Silk2": "c8201a", "M_Gem": "c8201a"}},
+		],
+	},
 }
 
-## Costumes per body: look index (Avatar.LOOKS), price in Silk, tag N (new) /
-## H (hot), and [main, trim] colours that replace the look's own.
-const AVATARS := {
-	"male": [
-		{"id": "av_m_dune", "name": "Dune Wanderer", "look": 0, "price": 450, "tag": "N", "colors": {
-			"L_Shirt": [Color(0.86, 0.74, 0.52), Color(0.6, 0.45, 0.28)], "L_Trousers": [Color(0.44, 0.43, 0.3), Color(0.32, 0.31, 0.22)],
-			"L_Boots": [Color(0.36, 0.25, 0.16), Color(0.25, 0.17, 0.1)], "L_Strap": [Color(0.3, 0.2, 0.12)],
-			"L_Belt": [Color(0.3, 0.2, 0.12)], "L_Pauldron_L": [Color(0.36, 0.25, 0.16)]}},
-		{"id": "av_m_night", "name": "Night Blade", "look": 1, "price": 500, "tag": "N", "colors": {
-			"L_Tunic": [Color(0.17, 0.17, 0.19), Color(0.82, 0.16, 0.13)], "L_TunicSkirt": [Color(0.17, 0.17, 0.19), Color(0.82, 0.16, 0.13)],
-			"L_Collar": [Color(0.17, 0.17, 0.19), Color(0.82, 0.16, 0.13)], "L_WideTrousers": [Color(0.22, 0.22, 0.24), Color(0.82, 0.16, 0.13)],
-			"L_Sash": [Color(0.78, 0.15, 0.12), Color(0.95, 0.8, 0.42)], "L_ShinWraps": [Color(0.32, 0.32, 0.34)],
-			"L_ArmWraps": [Color(0.78, 0.15, 0.12)], "L_Shoes": [Color(0.12, 0.12, 0.12), Color(0.82, 0.16, 0.13)]}},
-		{"id": "av_m_saffron", "name": "Saffron Monk", "look": 2, "price": 450, "tag": "N", "colors": {
-			"L_WideTrousers": [Color(0.96, 0.6, 0.2), Color(0.72, 0.36, 0.1)], "L_Sash": [Color(0.56, 0.12, 0.12), Color(0.95, 0.8, 0.42)],
-			"L_Headband": [Color(0.56, 0.12, 0.12)], "L_Headband_Tail": [Color(0.56, 0.12, 0.12)]}},
-		{"id": "av_m_wanderer", "name": "Wanderer", "look": 0, "price": 300, "tag": "H", "colors": {}},
-		{"id": "av_m_disciple", "name": "Blade Disciple", "look": 1, "price": 300, "tag": "H", "colors": {}},
-		{"id": "av_m_monk", "name": "Fist Monk", "look": 2, "price": 300, "tag": "H", "colors": {}},
-	],
-	"female": [
-		{"id": "av_f_jade", "name": "Jade Dancer", "look": 0, "price": 500, "tag": "N", "colors": {
-			"L_Dress": [Color(0.22, 0.62, 0.47), Color(0.92, 0.93, 0.96)], "L_DressSkirt": [Color(0.22, 0.62, 0.47), Color(0.92, 0.93, 0.96)],
-			"L_Collar": [Color(0.22, 0.62, 0.47), Color(0.92, 0.93, 0.96)], "L_Sleeves": [Color(0.13, 0.21, 0.19), Color(0.92, 0.93, 0.96)],
-			"L_Boots": [Color(0.15, 0.2, 0.19), Color(0.4, 0.45, 0.44)]}},
-		{"id": "av_f_midnight", "name": "Midnight Rover", "look": 1, "price": 450, "tag": "N", "colors": {
-			"L_CropTop": [Color(0.22, 0.22, 0.26), Color(0.36, 0.62, 0.64)], "L_ShortSkirt": [Color(0.22, 0.22, 0.26), Color(0.36, 0.62, 0.64)],
-			"L_Belt": [Color(0.15, 0.15, 0.17)], "L_Boots": [Color(0.2, 0.2, 0.24), Color(0.36, 0.62, 0.64)],
-			"L_ArmWraps": [Color(0.32, 0.56, 0.58)]}},
-		{"id": "av_f_rose", "name": "Rose Court Lady", "look": 2, "price": 500, "tag": "N", "colors": {
-			"L_Robe": [Color(0.96, 0.64, 0.74), Color(0.98, 0.86, 0.5)], "L_RobeSkirt": [Color(0.96, 0.64, 0.74), Color(0.98, 0.86, 0.5)],
-			"L_Sash": [Color(0.76, 0.2, 0.36), Color(0.98, 0.86, 0.5)], "L_Shoes": [Color(0.9, 0.55, 0.65), Color(0.98, 0.86, 0.5)]}},
-		{"id": "av_f_dancer", "name": "Crimson Dancer", "look": 0, "price": 300, "tag": "H", "colors": {}},
-		{"id": "av_f_rover", "name": "Sand Rover", "look": 1, "price": 300, "tag": "H", "colors": {}},
-		{"id": "av_f_court", "name": "Court Lady", "look": 2, "price": 300, "tag": "H", "colors": {}},
-	],
-}
 
-
-static func avatars_for(gender: String) -> Array:
-	return AVATARS.get(gender, AVATARS.male)
-
-
-## Every Avatar item of one tab ("hat" / "dress" / "attachment") for this body,
-## each with its "sub" tab set.
+## Items of one tab for one body, each with "sub", "gender" and its model "part".
 static func items_for(gender: String, sub: String) -> Array:
-	var src: Array = avatars_for(gender) if sub == "dress" else EXTRAS.get(sub, [])
 	var out := []
-	for a: Dictionary in src:
+	for a: Dictionary in ITEMS.get(sub, {}).get(gender, []):
 		var e := a.duplicate()
 		e.sub = sub
+		e.gender = gender
+		e.part = "X_" + String(a.id)
 		out.append(e)
 	return out
 
 
-## The dress (costume) `id` for this body, or {}.
-static func avatar(gender: String, id: String) -> Dictionary:
-	for a: Dictionary in avatars_for(gender):
-		if a.id == id:
-			return a
-	return {}
-
-
-## Any Avatar item (hat, dress or attachment) by id, with its "sub" tab, or {}.
+## Any Avatar item by id (on body `gender`, or on any body with ""), or {}.
 static func item(gender: String, id: String) -> Dictionary:
 	if id == "":
 		return {}
-	for sub: String in SUBS:
-		for a: Dictionary in items_for(gender, sub):
-			if a.id == id:
-				return a
+	for g: String in (GENDERS if gender == "" else [gender]):
+		for sub: String in SUBS:
+			for a: Dictionary in items_for(g, sub):
+				if a.id == id:
+					return a
 	return {}
+
+
+static func owns(c: Dictionary, id: String) -> bool:
+	return id in c.get("avatars", [])
 
 
 ## The worn item id of a tab ("" = none).
@@ -132,34 +201,32 @@ static func worn_id(c: Dictionary, sub: String) -> String:
 	return String(c.get(SLOT_KEY[sub], ""))
 
 
-## The worn hat or attachment (with its model part), or {}.
+## The worn item of a tab (it must belong to this body), or {}.
 static func worn_extra(c: Dictionary, sub: String) -> Dictionary:
 	var a := item(c.get("gender", "male"), worn_id(c, sub))
 	return a if a.get("sub", "") == sub else {}
 
 
-static func owns(c: Dictionary, id: String) -> bool:
-	return id in c.get("avatars", [])
-
-
-## Catalogue entries of a category, or of one Avatar tab with `sub`
-## (optionally filtered by a name search).
-static func entries(c: Dictionary, cat: String, query := "", sub := "") -> Array:
+## Catalogue entries of one body: one tab, or all tabs with sub "" (optionally
+## filtered by a name search).
+static func entries(gender: String, sub := "", query := "") -> Array:
 	var out := []
-	if cat == "avatar":
-		for s: String in SUBS:
-			if sub != "" and s != sub:
-				continue
-			for a: Dictionary in items_for(c.get("gender", "male"), s):
-				if query == "" or a.name.to_lower().contains(query.to_lower()):
-					out.append(a)
+	for s: String in SUBS:
+		if sub != "" and s != sub:
+			continue
+		for a: Dictionary in items_for(gender, s):
+			if query == "" or a.name.to_lower().contains(query.to_lower()):
+				out.append(a)
 	return out
 
 
-## Buy costume `id`; it is worn at once. Returns {ok, msg}.
+## Buy item `id`; it is worn at once. Returns {ok, msg}.
 static func buy(c: Dictionary, id: String) -> Dictionary:
 	var a := item(c.get("gender", "male"), id)
 	if a.is_empty():
+		var other := item("", id)
+		if not other.is_empty():
+			return {"ok": false, "msg": "%s is for %s characters only." % [other.name, other.gender]}
 		return {"ok": false, "msg": "This item is not sold here."}
 	if owns(c, id):
 		return {"ok": false, "msg": "You already own %s." % a.name}

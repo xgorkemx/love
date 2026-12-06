@@ -178,50 +178,46 @@ static func looks_for(gender: String) -> Array:
 
 
 ## The look (LOOKS entry) of an appearance; old saves keep their 0-2 index.
-## A worn Item Mall costume (app.avatar) replaces it with its own colours.
 static func look_of(app: Dictionary) -> Dictionary:
 	var ls := looks_for(app.get("gender", "male"))
-	var costume := costume_of(app)
-	if not costume.is_empty():
-		var base: Dictionary = ls[clampi(int(costume.look), 0, ls.size() - 1)]
-		var parts: Dictionary = base.parts.duplicate()
-		for p: String in costume.colors:
-			if parts.has(p):
-				parts[p] = costume.colors[p]
-		return {"name": costume.name, "hair": base.hair, "hairColor": base.hairColor, "parts": parts}
 	return ls[clampi(int(app.get("outfit", 0)), 0, ls.size() - 1)]
 
 
-## The worn Item Mall costume of an appearance, or {}.
+## The worn Item Mall dress of an appearance, or {}.
 static func costume_of(app: Dictionary) -> Dictionary:
-	var id := String(app.get("avatar", ""))
-	return {} if id == "" else ItemMall.avatar(app.get("gender", "male"), id)
+	return ItemMall.worn_extra(app, "dress")
 
 
 func apply_appearance() -> void:
 	var gender: String = appearance.get("gender", "male")
 	var lk := look_of(appearance)
-	var looks: Dictionary = lk.parts
+	var dress := costume_of(appearance)
+	# a worn Item Mall dress replaces the outfit and covers the armour
+	var looks: Dictionary = lk.parts if dress.is_empty() else {}
 	var hairs: Array = HAIRS[gender]
 	var hair_name: String = hairs[clampi(int(appearance.get("hair", 0)), 0, hairs.size() - 1)]
 	var hair_col: Color = HAIR_COLORS[clampi(int(appearance.get("hairColor", 0)), 0, HAIR_COLORS.size() - 1)]
 	var skin: Color = SKIN_TONES[clampi(int(appearance.get("skin", 0)), 0, SKIN_TONES.size() - 1)]
 	# shop armour worn: slot -> [category, set]
 	# (a worn costume covers the armour visually)
-	var worn := {} if not costume_of(appearance).is_empty() else ArmorVisual.worn(appearance.get("equip", {}))
-	# Item Mall hat / attachment: a hat covers the helmet and the hair
+	var worn := {} if not dress.is_empty() else ArmorVisual.worn(appearance.get("equip", {}))
+	# Item Mall hat / attachment: a hat covers the helmet (and the hair, unless
+	# it is a tiara-like piece)
 	var mall_hat := ItemMall.worn_extra(appearance, "hat")
-	var mall_att := ItemMall.worn_extra(appearance, "attachment")
 	var extras := {}
+	var covered := {}
+	for it: Dictionary in [dress, mall_hat, ItemMall.worn_extra(appearance, "attachment")]:
+		if not it.is_empty():
+			extras[it.part] = it.colors
+			for r: String in it.get("covers", []):
+				covered[r] = true
 	if not mall_hat.is_empty():
-		extras[mall_hat.part] = mall_hat.colors
 		worn.erase("head")
-	if not mall_att.is_empty():
-		extras[mall_att.part] = mall_att.colors
 	var helmet := worn.has("head") or not mall_hat.is_empty()
+	var hide_hair: bool = worn.has("head") or (not mall_hat.is_empty() and not mall_hat.get("hair", false))
+	var hide_beard: bool = mall_hat.get("face", false)
 	var hat: bool = appearance.get("hat", false) and not helmet
 	var shown := {}
-	var covered := {}
 	for p: String in looks:
 		var zone: String = ZONE.get(p, "")
 		if not worn.has(zone) and not (zone == "head" and helmet):
@@ -240,7 +236,7 @@ func apply_appearance() -> void:
 		elif n.begins_with("Body_"):
 			show = not covered.has(n.substr(5))
 		elif n.begins_with("Hair_"):
-			show = n == hair_name and not (hat and n == "Hair_Long") and not (helmet and n != "Hair_Beard")
+			show = n == hair_name and not (hat and n == "Hair_Long") and not (hide_hair and n != "Hair_Beard") and not (hide_beard and n == "Hair_Beard")
 		elif n == "East_StrawHat":
 			show = hat
 		elif n.begins_with("L_"):
@@ -265,7 +261,7 @@ func apply_appearance() -> void:
 			elif n == "L_Topknot":
 				m = _tinted(base, hair_col * 1.6 if s == 0 else Color(0.3, 0.6, 0.5))
 			elif n.begins_with("X_"):
-				m = _tinted(base, extras[n].get(mname, Color.WHITE))
+				m = _tinted(base, Color.html(extras[n].get(mname, "ffffff")))
 			elif n.begins_with("L_"):
 				var cols: Array = shown[n]
 				m = _tinted(base, cols[mini(s, cols.size() - 1)] if cols.size() > 0 else Color.WHITE)
@@ -288,8 +284,14 @@ static func _tinted(base: StandardMaterial3D, col: Color) -> StandardMaterial3D:
 	var name := String(base.resource_name)
 	if not name.contains("Superhero") and not name.contains("Eyes"):
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	if name.begins_with("M_Veil"):
+	if name.begins_with("M_Veil") or name.begins_with("M_Ice"):
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	elif col.a < 1.0:
+		m.albedo_color.a = 1.0
+	if name.begins_with("M_Glow"):
+		m.emission_enabled = true
+		m.emission = col
+		m.emission_energy_multiplier = 1.6
 	if name.begins_with("M_Tattoo"):
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 		m.alpha_scissor_threshold = 0.4

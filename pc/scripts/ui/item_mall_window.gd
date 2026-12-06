@@ -335,7 +335,10 @@ func _build_preview() -> Control:
 ## Show the character in the preview, wearing item `id` ("" = as they are now).
 func _preview_app(id: String) -> void:
 	var app: Dictionary = player.c.duplicate()
-	var it := ItemMall.item(app.get("gender", "male"), id)
+	var it := ItemMall.item("", id)
+	if not it.is_empty() and it.gender != app.get("gender", "male"):
+		# an item for the other body: shown on a stand-in of that body
+		app = {"gender": it.gender, "outfit": 0, "hair": 0, "hairColor": 0, "skin": int(player.c.get("skin", 0))}
 	if not it.is_empty():
 		app[ItemMall.SLOT_KEY[it.sub]] = id
 	if _pv_avatar:
@@ -361,7 +364,8 @@ func _show(view: String) -> void:
 	_sub_box.visible = view in ItemMall.SUBS
 	for k: String in _sub_btns:
 		var col: Color = UI.GOLD if k == view else UI.PAPER
-		for st in ["font_color", "font_hover_color", "font_pressed_color"]:
+		_sub_btns[k].text = ("▸ " if k == view else "") + ItemMall.SUB_LABEL[k]
+		for st in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
 			_sub_btns[k].add_theme_color_override(st, col)
 	_refresh_cards()
 
@@ -373,10 +377,14 @@ func _refresh_cards() -> void:
 	var q := _search.text.strip_edges()
 	match _view:
 		"main", "hat", "dress", "attachment":
-			var all := ItemMall.entries(player.c, "avatar", q, "" if _view == "main" else _view)
-			_add_grid("New Item", all.filter(func(a): return a.tag == "N"))
-			_add_grid("Best Item", all.filter(func(a): return a.tag == "H"))
-			if all.is_empty():
+			var sub := "" if _view == "main" else _view
+			var men := ItemMall.entries("male", sub, q)
+			var women := ItemMall.entries("female", sub, q)
+			if _view == "main":
+				_add_split("New Item", men.filter(func(a): return a.tag == "N"), women.filter(func(a): return a.tag == "N"))
+			else:
+				_add_split(ItemMall.SUB_LABEL[_view], men, women)
+			if men.is_empty() and women.is_empty():
 				_list.add_child(UI.label("No item matches \"%s\"." % q, 15, UI.MUTED))
 			if _view == "main":
 				_list.add_child(_section("Pet"))
@@ -386,7 +394,7 @@ func _refresh_cards() -> void:
 			_list.add_child(UI.wrap("No pets yet. Pets are coming soon: their models will be added to the Item Mall.", 15, UI.MUTED))
 		"obtained":
 			_list.add_child(_section("Obtained list"))
-			var own := ItemMall.entries(player.c, "avatar").filter(func(a): return ItemMall.owns(player.c, a.id))
+			var own := ItemMall.entries(player.c.get("gender", "male")).filter(func(a): return ItemMall.owns(player.c, a.id))
 			if own.is_empty():
 				_list.add_child(UI.label("You have not bought any Avatar item yet.", 15, UI.MUTED))
 			else:
@@ -421,6 +429,24 @@ func _add_grid(title: String, items: Array) -> void:
 	_list.add_child(g)
 
 
+## Male items in the left column, female items in the right one.
+func _add_split(title: String, men: Array, women: Array) -> void:
+	if title != "":
+		_list.add_child(_section(title))
+	var h := UI.hbox(8)
+	for pair in [["Male", men], ["Female", women]]:
+		var col := UI.vbox(8)
+		col.custom_minimum_size.x = CARD_W
+		var head := UI.label(("♂  " if pair[0] == "Male" else "♀  ") + pair[0], 17,
+			Color(0.55, 0.75, 1.0) if pair[0] == "Male" else Color(1.0, 0.6, 0.78), true)
+		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		col.add_child(head)
+		for a: Dictionary in pair[1]:
+			col.add_child(_card(a))
+		h.add_child(col)
+	_list.add_child(h)
+
+
 func _card(a: Dictionary) -> Control:
 	var sel: bool = a.id == _sel
 	var p := PanelContainer.new()
@@ -447,7 +473,7 @@ func _card(a: Dictionary) -> Control:
 	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	tr.custom_minimum_size = Vector2(ICON - 8, ICON - 8)
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var ik := "avatar:%s:%s" % [player.c.get("gender", "male"), id]
+	var ik := "avatar:%s:%s" % [a.gender, id]
 	tr.texture = ArmorIcons.icon(ik)
 	if not _icons.has(ik):
 		_icons[ik] = []
@@ -468,8 +494,9 @@ func _card(a: Dictionary) -> Control:
 	var pr := UI.label("%s ◉ Silk" % Economy.fmt(int(a.price)), 16, UI.GOLD)
 	pr.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	v.add_child(pr)
-	var state := "Worn" if ItemMall.worn_id(player.c, a.sub) == id else ("Owned" if ItemMall.owns(player.c, id) else "1 Unit")
-	var st := UI.label(state, 13, UI.GREEN if state != "1 Unit" else UI.MUTED)
+	var mine: bool = a.gender == player.c.get("gender", "male")
+	var state := "Worn" if ItemMall.worn_id(player.c, a.sub) == id else ("Owned" if ItemMall.owns(player.c, id) else ("1 Unit" if mine else "%s only" % a.gender.capitalize()))
+	var st := UI.label(state, 13, UI.GREEN if state in ["Worn", "Owned"] else UI.MUTED)
 	st.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	v.add_child(st)
 	h.add_child(v)
@@ -501,8 +528,11 @@ func _update_side() -> void:
 		any = any or not w.is_empty()
 		lines.append("%s: %s" % [ItemMall.SUB_LABEL[sub], w.name if not w.is_empty() else "none"])
 	_worn.text = "\n".join(lines)
-	var it := ItemMall.item(g, _sel)
-	if it.is_empty():
+	var it := ItemMall.item("", _sel)
+	if not it.is_empty() and it.gender != g:
+		_buy.text = "%s only" % it.gender.capitalize()
+		_buy.disabled = true
+	elif it.is_empty():
 		_buy.text = "Take off all" if any else "Buy"
 		_buy.disabled = not any
 	elif ItemMall.worn_id(c, it.sub) == _sel:
@@ -520,7 +550,9 @@ func _on_buy() -> void:
 	var r: Dictionary
 	var c := player.c
 	var it := ItemMall.item(c.get("gender", "male"), _sel)
-	if it.is_empty():
+	if _sel != "" and it.is_empty():
+		r = player.buy_from_mall(_sel)        # the other body's item: refused with a reason
+	elif it.is_empty():
 		r = player.wear_costume("", "")
 	elif ItemMall.worn_id(c, it.sub) == _sel:
 		r = player.wear_costume("", it.sub)
