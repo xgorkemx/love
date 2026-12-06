@@ -105,6 +105,10 @@ func _pump() -> void:
 			var b: AABB = mi.global_transform * mi.get_aabb()
 			box = b if first else box.merge(b)
 			first = false
+	if slot == "shoulders" or slot == "hands":
+		# both sides of a pair are far apart in the rest pose: frame one side
+		var x0 := maxf(box.position.x, box.get_center().x + 0.05)
+		box = AABB(Vector3(x0, box.position.y, box.position.z), Vector3(box.end.x - x0, box.size.y, box.size.z))
 	var dir := Vector3(0.45, 0.3, 1.0).normalized()
 	if slot == "shoulders" or slot == "hands":
 		dir = Vector3(0.15, 0.25, 1.0).normalized()
