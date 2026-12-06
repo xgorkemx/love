@@ -234,19 +234,32 @@ func buy_item(shop: String, k: String, wear := false) -> Dictionary:
 	return r
 
 
-## Buy an Item Mall entry (ItemMall). A look purchase changes the model at once.
+## Buy an Item Mall costume (ItemMall); it is worn at once.
 func buy_from_mall(id: String) -> Dictionary:
 	var r := ItemMall.buy(c, id)
-	message.emit(r.msg, UI.GOLD if r.ok else UI.RED)
-	if r.ok:
-		if r.get("look", false):
-			for k in ["outfit", "hair", "hairColor"]:
-				avatar.appearance[k] = c[k]
-			avatar.apply_appearance()
-			look_changed.emit()
-		changed.emit()
-		save()
+	_after_mall(r)
 	return r
+
+
+## Wear an owned costume, or take it off with "".
+func wear_costume(id: String) -> Dictionary:
+	var r := ItemMall.wear(c, id)
+	_after_mall(r)
+	return r
+
+
+func _after_mall(r: Dictionary) -> void:
+	message.emit(r.msg, UI.GOLD if r.ok else UI.RED)
+	if not r.ok:
+		return
+	if c.has("avatar"):
+		avatar.appearance.avatar = c.avatar
+	else:
+		avatar.appearance.erase("avatar")
+	avatar.apply_appearance()
+	look_changed.emit()
+	changed.emit()
+	save()
 
 
 ## Sell bag slot `i` to the merchant (only while a shop is open).

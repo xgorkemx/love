@@ -91,25 +91,39 @@ func _pump() -> void:
 	var key: String = _queue.pop_front()
 	var it := Items.item(key)
 	var slot := String(it.get("slot", ""))
+	var costume := key.begins_with("avatar:")      # "avatar:<gender>:<costume id>": the whole figure
+	if costume:
+		var g := key.get_slice(":", 1)
+		var lk: Dictionary = Avatar.look_of({"gender": g, "avatar": key.get_slice(":", 2)})
+		_avatar.setup({"gender": g, "avatar": key.get_slice(":", 2), "hair": lk.hair, "hairColor": lk.hairColor, "skin": 0})
+	elif _avatar.appearance.get("avatar", "") != "" or _avatar.appearance.get("gender", "") != "male":
+		_avatar.setup({"archetype": "western", "gender": "male", "outfit": 0})
 	_avatar.anim.stop()
 	_avatar.skeleton.reset_bone_poses()
-	_avatar.set_equipment({slot: key})
+	if costume:                                  # a standing pose, not the T-pose
+		_avatar.anim.play(&"Idle")
+		_avatar.anim.seek(0.4, true)
+		_avatar.anim.pause()
+	else:
+		_avatar.set_equipment({slot: key})
 	await get_tree().process_frame
 	# hide the body, frame the piece
 	var box := AABB()
 	var first := true
 	for mi: MeshInstance3D in _avatar.skeleton.find_children("*", "MeshInstance3D", true, false):
-		var armour := mi.visible and String(mi.name).begins_with("A_")
+		var armour := mi.visible and (costume or String(mi.name).begins_with("A_"))
 		mi.visible = armour
 		if armour:
 			var b: AABB = mi.global_transform * mi.get_aabb()
 			box = b if first else box.merge(b)
 			first = false
+	if costume:
+		box = AABB(Vector3(-0.32, 0.0, -0.2), Vector3(0.64, 1.86, 0.4))
 	if slot == "shoulders" or slot == "hands":
 		# both sides of a pair are far apart in the rest pose: frame one side
 		var x0 := maxf(box.position.x, box.get_center().x + 0.05)
 		box = AABB(Vector3(x0, box.position.y, box.position.z), Vector3(box.end.x - x0, box.size.y, box.size.z))
-	var dir := Vector3(0.45, 0.3, 1.0).normalized()
+	var dir := Vector3(0.45, 0.3, 1.0).normalized() if not costume else Vector3(0.3, 0.12, 1.0).normalized()
 	if slot == "shoulders" or slot == "hands":
 		dir = Vector3(0.15, 0.25, 1.0).normalized()
 	var radius := maxf(box.size.length() * 0.5, 0.05)

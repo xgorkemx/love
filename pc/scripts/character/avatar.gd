@@ -178,9 +178,24 @@ static func looks_for(gender: String) -> Array:
 
 
 ## The look (LOOKS entry) of an appearance; old saves keep their 0-2 index.
+## A worn Item Mall costume (app.avatar) replaces it with its own colours.
 static func look_of(app: Dictionary) -> Dictionary:
 	var ls := looks_for(app.get("gender", "male"))
+	var costume := costume_of(app)
+	if not costume.is_empty():
+		var base: Dictionary = ls[clampi(int(costume.look), 0, ls.size() - 1)]
+		var parts: Dictionary = base.parts.duplicate()
+		for p: String in costume.colors:
+			if parts.has(p):
+				parts[p] = costume.colors[p]
+		return {"name": costume.name, "hair": base.hair, "hairColor": base.hairColor, "parts": parts}
 	return ls[clampi(int(app.get("outfit", 0)), 0, ls.size() - 1)]
+
+
+## The worn Item Mall costume of an appearance, or {}.
+static func costume_of(app: Dictionary) -> Dictionary:
+	var id := String(app.get("avatar", ""))
+	return {} if id == "" else ItemMall.avatar(app.get("gender", "male"), id)
 
 
 func apply_appearance() -> void:
@@ -192,7 +207,8 @@ func apply_appearance() -> void:
 	var hair_col: Color = HAIR_COLORS[clampi(int(appearance.get("hairColor", 0)), 0, HAIR_COLORS.size() - 1)]
 	var skin: Color = SKIN_TONES[clampi(int(appearance.get("skin", 0)), 0, SKIN_TONES.size() - 1)]
 	# shop armour worn: slot -> [category, set]
-	var worn := ArmorVisual.worn(appearance.get("equip", {}))
+	# (a worn costume covers the armour visually)
+	var worn := {} if not costume_of(appearance).is_empty() else ArmorVisual.worn(appearance.get("equip", {}))
 	var helmet := worn.has("head")
 	var hat: bool = appearance.get("hat", false) and not helmet
 	var shown := {}

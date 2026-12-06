@@ -112,6 +112,27 @@ static func buy_back(c: Dictionary, i: int) -> Dictionary:
 	return {"ok": true, "msg": "Bought back %s for %s gold.%s" % [Items.item(e.key).name, fmt(price), " Some did not fit." if left > 0 else ""]}
 
 
+## Silk: the Item Mall currency. In TEST_MODE the balance shown is TEST_SILK
+## and Item Mall purchases cost nothing; otherwise they are paid from c.silk.
+## (There is no way to buy Silk in this build.)
+const TEST_SILK := 999_999
+
+
+static func silk(c: Dictionary) -> int:
+	return TEST_SILK if TEST_MODE else int(c.get("silk", 0))
+
+
+static func spend_silk(c: Dictionary, price: int) -> String:
+	if price < 0:
+		return "Invalid price."
+	if TEST_MODE:
+		return ""
+	if int(c.get("silk", 0)) < price:
+		return "Not enough Silk (need %s, have %s)." % [fmt(price), fmt(int(c.get("silk", 0)))]
+	c.silk = int(c.get("silk", 0)) - price
+	return ""
+
+
 static func fmt(n: int) -> String:
 	var s := str(absi(n))
 	var out := ""

@@ -2,16 +2,37 @@ class_name ItemMallWindow
 extends Control
 ## The Item Mall (F10 or the Mall button). Opening it first asks for
 ## confirmation, because the world keeps running while it is open: Yes opens
-## the mall, No closes the question. Purchases go through ItemMall / Economy.
+## the mall, No closes the question.
+##
+## Layout: categories on the left (Main page, Avatar, Pet), a name search and
+## the item cards in the middle ("New Item" / "Best Item"), and on the right a
+## 3D preview of your character wearing the selected costume, Buy / Original,
+## the buying and obtained lists and the Silk balance. Purchases go through
+## ItemMall / Economy.
+
+const CARD_W := 290
+const ICON := 76
 
 var player: Player
 var _ask: PanelContainer
 var _mall: PanelContainer
-var _tab := "supplies"
-var _tab_btns := {}
+var _view := "main"               # main | avatar | pet | buying | obtained
+var _sel := ""                    # selected costume id
+var _cat_btns := {}
+var _search: LineEdit
 var _list: VBoxContainer
-var _gold: Label
+var _scroll: ScrollContainer
+var _icons := {}                  # icon key -> [TextureRect]
+var _buy: Button
+var _orig: Button
+var _who: Label
+var _silk: Label
+var _worn: Label
 var _msg: Label
+# preview
+var _pv_pivot: Node3D
+var _pv_avatar: Avatar
+var _spin := 0.0
 
 
 func setup(p: Player) -> void:
@@ -20,6 +41,7 @@ func setup(p: Player) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build_ask()
 	_build_mall()
+	ArmorIcons.instance().icon_ready.connect(_on_icon)
 	hide_all()
 
 
@@ -45,7 +67,9 @@ func open_mall() -> void:
 	_ask.visible = false
 	_mall.visible = true
 	_msg.text = ""
-	_refresh()
+	_sel = ""
+	_show("main")
+	_preview_app("")
 	_center(_mall)
 
 
@@ -53,6 +77,20 @@ func _center(p: Control) -> void:
 	p.reset_size()
 	var vp := get_viewport_rect().size
 	p.position = ((vp - p.size) / 2.0).floor()
+
+
+# ------------------------------------------------------------------ styles
+static func _box(bg: Color, border: Color, w := 1, r := 3) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = bg
+	s.border_color = border
+	s.set_border_width_all(w)
+	s.set_corner_radius_all(r)
+	s.content_margin_left = 8
+	s.content_margin_right = 8
+	s.content_margin_top = 6
+	s.content_margin_bottom = 6
+	return s
 
 
 static func _banner(title: String, sub: String) -> PanelContainer:
@@ -72,6 +110,21 @@ static func _banner(title: String, sub: String) -> PanelContainer:
 	return p
 
 
+func _section(title: String) -> Control:
+	var p := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.36, 0.17, 0.14)
+	sb.border_color = Color(0.55, 0.3, 0.22)
+	sb.border_width_bottom = 1
+	sb.content_margin_left = 12
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 4
+	p.add_theme_stylebox_override("panel", sb)
+	p.add_child(UI.label(title, 17, UI.PAPER, true))
+	return p
+
+
+# ------------------------------------------------------------------ confirm
 func _build_ask() -> void:
 	var v := UI.vbox(14)
 	var title := UI.label("Enter Item Mall", 20, UI.PAPER, true)
@@ -99,70 +152,338 @@ func _build_ask() -> void:
 	add_child(_ask)
 
 
+# ------------------------------------------------------------------ mall
 func _build_mall() -> void:
-	var v := UI.vbox(10)
+	var outer := UI.vbox(8)
 	var top := UI.hbox(10)
-	var c := CenterContainer.new()
-	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	c.add_child(_banner("ITEM MALL", "Jade Caravan item shop"))
-	top.add_child(c)
-	var x := UI.button("×", hide_all)
-	x.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	top.add_child(x)
-	v.add_child(top)
-	var tabs := UI.hbox(6)
-	for t: String in ItemMall.TABS:
-		var b := UI.button(ItemMall.TAB_LABEL[t], func():
-			_tab = t
-			_msg.text = ""
-			_refresh(), 130)
-		b.toggle_mode = true
-		_tab_btns[t] = b
-		tabs.add_child(b)
-	v.add_child(tabs)
-	_list = UI.vbox(6)
-	_list.custom_minimum_size = Vector2(520, 0)
-	v.add_child(_list)
-	v.add_child(UI.divider())
-	_msg = UI.wrap("", 14, UI.GOLD)
-	v.add_child(_msg)
-	_gold = UI.label("", 16, UI.GOLD)
-	v.add_child(_gold)
-	_mall = UI.panel(v, 0.95)
+	var title := UI.label("ITEM MALL", 22, UI.GOLD, true)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(title)
+	top.add_child(UI.button("×", hide_all))
+	outer.add_child(top)
+	var row := UI.hbox(10)
+	outer.add_child(row)
+	# left: categories
+	var left := UI.vbox(8)
+	left.custom_minimum_size.x = 190
+	_cat_btns["main"] = _cat_button("MAIN PAGE", "", "main")
+	left.add_child(_cat_btns["main"])
+	for cat: String in ItemMall.CATEGORIES:
+		_cat_btns[cat] = _cat_button(ItemMall.CATEGORY_LABEL[cat], ItemMall.CATEGORY_ICON[cat], cat)
+		left.add_child(_cat_btns[cat])
+	row.add_child(left)
+	# middle: search + cards
+	var mid := UI.vbox(8)
+	var sh := UI.hbox(8)
+	_search = LineEdit.new()
+	_search.placeholder_text = "Write item name"
+	_search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_search.text_submitted.connect(func(_t): _show(_view if _view in ["main", "avatar", "pet"] else "main"))
+	sh.add_child(_search)
+	sh.add_child(UI.button("Search", func(): _show(_view if _view in ["main", "avatar", "pet"] else "main"), 100))
+	mid.add_child(sh)
+	_scroll = ScrollContainer.new()
+	_scroll.custom_minimum_size = Vector2(CARD_W * 2 + 30, 560)
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_list = UI.vbox(8)
+	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(_list)
+	mid.add_child(_scroll)
+	row.add_child(mid)
+	# right: preview + actions + info
+	var right := UI.vbox(8)
+	right.custom_minimum_size.x = 300
+	right.add_child(_build_preview())
+	var ab := UI.hbox(8)
+	_buy = UI.button("Buy", _on_buy, 140)
+	_orig = UI.button("Original", func():
+		_sel = ""
+		_preview_app("")
+		_refresh_cards(), 140)
+	ab.add_child(_buy)
+	ab.add_child(_orig)
+	right.add_child(ab)
+	var lb := UI.hbox(8)
+	lb.add_child(UI.button("Buying list", func(): _show("buying"), 140))
+	lb.add_child(UI.button("Obtained list", func(): _show("obtained"), 140))
+	right.add_child(lb)
+	var info := UI.vbox(4)
+	_who = UI.label("", 15, UI.PAPER)
+	_silk = UI.label("", 15, UI.GOLD)
+	_worn = UI.label("", 13, UI.MUTED)
+	info.add_child(_who)
+	info.add_child(_silk)
+	info.add_child(_worn)
+	var ip := PanelContainer.new()
+	ip.add_theme_stylebox_override("panel", _box(Color(0.1, 0.08, 0.06), Color(0.45, 0.36, 0.2)))
+	ip.add_child(info)
+	right.add_child(ip)
+	_msg = UI.wrap("", 13, UI.GOLD)
+	_msg.custom_minimum_size.x = 290
+	right.add_child(_msg)
+	row.add_child(right)
+	_mall = UI.panel(outer, 0.96)
 	_mall.name = "ItemMall"
 	add_child(_mall)
 
 
-func _refresh() -> void:
-	for t: String in _tab_btns:
-		_tab_btns[t].button_pressed = t == _tab
+func _cat_button(text: String, icon: String, view: String) -> Button:
+	var b := Button.new()
+	b.text = ("%s   %s" % [icon, text]) if icon != "" else text
+	b.toggle_mode = true
+	b.custom_minimum_size = Vector2(190, 52 if icon != "" else 44)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT if icon != "" else HORIZONTAL_ALIGNMENT_CENTER
+	b.add_theme_font_size_override("font_size", 19)
+	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(func():
+		_search.text = ""
+		_show(view))
+	return b
+
+
+func _build_preview() -> Control:
+	var svc := SubViewportContainer.new()
+	svc.stretch = true
+	svc.custom_minimum_size = Vector2(300, 380)
+	svc.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseMotion and (e.button_mask & MOUSE_BUTTON_MASK_LEFT):
+			_spin += e.relative.x * 0.012)
+	var vp := SubViewport.new()
+	vp.own_world_3d = true
+	vp.transparent_bg = false
+	vp.msaa_3d = Viewport.MSAA_4X
+	svc.add_child(vp)
+	var w := Node3D.new()
+	vp.add_child(w)
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.07, 0.06, 0.08)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.7, 0.66, 0.75)
+	env.ambient_light_energy = 0.7
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.glow_enabled = true
+	var we := WorldEnvironment.new()
+	we.environment = env
+	w.add_child(we)
+	var key := DirectionalLight3D.new()
+	key.rotation_degrees = Vector3(-30, 30, 0)
+	key.light_energy = 1.4
+	w.add_child(key)
+	var rim := DirectionalLight3D.new()
+	rim.rotation_degrees = Vector3(-10, 170, 0)
+	rim.light_energy = 1.3
+	rim.light_color = Color(0.75, 0.7, 1.0)
+	w.add_child(rim)
+	var floor := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.7
+	cyl.bottom_radius = 0.75
+	cyl.height = 0.04
+	floor.mesh = cyl
+	var fm := StandardMaterial3D.new()
+	fm.albedo_color = Color(0.22, 0.16, 0.1)
+	fm.metallic = 0.6
+	fm.roughness = 0.4
+	floor.material_override = fm
+	floor.position.y = -0.02
+	w.add_child(floor)
+	_pv_pivot = Node3D.new()
+	w.add_child(_pv_pivot)
+	var cam := Camera3D.new()
+	cam.fov = 30
+	cam.look_at_from_position(Vector3(0, 1.0, 4.2), Vector3(0, 0.92, 0), Vector3.UP)
+	w.add_child(cam)
+	cam.current = true
+	var frame := PanelContainer.new()
+	var sb := _box(Color(0, 0, 0, 0), Color(0.6, 0.48, 0.25), 2)
+	sb.set_content_margin_all(2)
+	frame.add_theme_stylebox_override("panel", sb)
+	frame.add_child(svc)
+	return frame
+
+
+## Show the character in the preview, wearing costume `id` ("" = as they are now).
+func _preview_app(id: String) -> void:
+	var app: Dictionary = player.c.duplicate()
+	if id != "":
+		app.avatar = id
+	if _pv_avatar:
+		_pv_avatar.queue_free()
+	_pv_avatar = Avatar.new()
+	_pv_pivot.add_child(_pv_avatar)
+	_pv_avatar.setup(app)
+	_pv_avatar.play_base(&"Idle")
+	_update_side()
+
+
+func _process(dt: float) -> void:
+	if _mall and _mall.visible and _pv_pivot:
+		_spin += dt * 0.35
+		_pv_pivot.rotation.y = lerp_angle(_pv_pivot.rotation.y, _spin, minf(1.0, dt * 10.0))
+
+
+# ------------------------------------------------------------------ views
+func _show(view: String) -> void:
+	_view = view
+	for k: String in _cat_btns:
+		_cat_btns[k].button_pressed = k == view
+	_refresh_cards()
+
+
+func _refresh_cards() -> void:
 	for ch in _list.get_children():
 		ch.queue_free()
-	for e: Dictionary in ItemMall.entries(player.c, _tab):
-		var row := UI.hbox(10)
-		var ic := UI.label(e.icon, 26)
-		ic.custom_minimum_size.x = 40
-		row.add_child(ic)
-		var tv := UI.vbox(0)
-		tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tv.add_child(UI.label(e.name, 16, UI.PAPER))
-		tv.add_child(UI.label(e.desc, 12, UI.MUTED))
-		row.add_child(tv)
-		var pr := UI.label("%s gold" % Economy.fmt(e.price), 15, UI.GOLD)
-		pr.custom_minimum_size.x = 110
-		pr.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		row.add_child(pr)
-		var id: String = e.id
-		var b := UI.button("Worn" if e.owned else "Buy", func(): _buy(id), 80)
-		b.disabled = e.owned
-		row.add_child(b)
-		_list.add_child(row)
-	_gold.text = "%s gold%s" % [Economy.fmt(Economy.balance(player.c)), "  (test mode)" if Economy.TEST_MODE else ""]
-	_mall.reset_size()
+	_icons.clear()
+	var q := _search.text.strip_edges()
+	match _view:
+		"main", "avatar":
+			var all := ItemMall.entries(player.c, "avatar", q)
+			_add_grid("New Item", all.filter(func(a): return a.tag == "N"))
+			_add_grid("Best Item", all.filter(func(a): return a.tag == "H"))
+			if all.is_empty():
+				_list.add_child(UI.label("No item matches \"%s\"." % q, 15, UI.MUTED))
+			if _view == "main":
+				_list.add_child(_section("Pet"))
+				_list.add_child(UI.wrap("Pets are coming soon: their models will be added to the Item Mall.", 14, UI.MUTED))
+		"pet":
+			_list.add_child(_section("Pet"))
+			_list.add_child(UI.wrap("No pets yet. Pets are coming soon: their models will be added to the Item Mall.", 15, UI.MUTED))
+		"obtained":
+			_list.add_child(_section("Obtained list"))
+			var own := ItemMall.entries(player.c, "avatar").filter(func(a): return ItemMall.owns(player.c, a.id))
+			if own.is_empty():
+				_list.add_child(UI.label("You have not bought any costume yet.", 15, UI.MUTED))
+			else:
+				_add_grid("", own)
+		"buying":
+			_list.add_child(_section("Buying list"))
+			var log: Array = player.c.get("mall_log", [])
+			if log.is_empty():
+				_list.add_child(UI.label("No purchases yet.", 15, UI.MUTED))
+			for e: Dictionary in log:
+				var h := UI.hbox(10)
+				var n := UI.label(e.name, 15, UI.PAPER)
+				n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				h.add_child(n)
+				h.add_child(UI.label("%s Silk" % Economy.fmt(int(e.price)), 14, UI.GOLD))
+				h.add_child(UI.label(Time.get_datetime_string_from_unix_time(int(e.time)).replace("T", " ").left(16), 13, UI.MUTED))
+				_list.add_child(h)
+	_update_side()
 
 
-func _buy(id: String) -> void:
-	var r := player.buy_from_mall(id)
+func _add_grid(title: String, items: Array) -> void:
+	if items.is_empty():
+		return
+	if title != "":
+		_list.add_child(_section(title))
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 8)
+	g.add_theme_constant_override("v_separation", 8)
+	for a: Dictionary in items:
+		g.add_child(_card(a))
+	_list.add_child(g)
+
+
+func _card(a: Dictionary) -> Control:
+	var sel: bool = a.id == _sel
+	var p := PanelContainer.new()
+	p.custom_minimum_size = Vector2(CARD_W, ICON + 22)
+	p.add_theme_stylebox_override("panel", _box(Color(0.12, 0.1, 0.09) if not sel else Color(0.26, 0.2, 0.1),
+		Color(0.42, 0.34, 0.22) if not sel else UI.GOLD, 1 if not sel else 2))
+	p.mouse_filter = Control.MOUSE_FILTER_STOP
+	p.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var id: String = a.id
+	p.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			_select(id)
+			if e.double_click:
+				_on_buy())
+	var h := UI.hbox(10)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# picture: the costume rendered in 3D, with an N / H badge
+	var pic := PanelContainer.new()
+	pic.add_theme_stylebox_override("panel", _box(Color(0.06, 0.05, 0.05), Color(0.7, 0.55, 0.25), 2, 2))
+	pic.custom_minimum_size = Vector2(ICON, ICON)
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tr := TextureRect.new()
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.custom_minimum_size = Vector2(ICON - 8, ICON - 8)
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ik := "avatar:%s:%s" % [player.c.get("gender", "male"), id]
+	tr.texture = ArmorIcons.icon(ik)
+	if not _icons.has(ik):
+		_icons[ik] = []
+	_icons[ik].append(tr)
+	pic.add_child(tr)
+	var badge := UI.label(a.tag, 12, Color.WHITE)
+	badge.add_theme_stylebox_override("normal", _box(Color(0.15, 0.3, 0.75) if a.tag == "N" else Color(0.85, 0.35, 0.12), Color(1, 1, 1, 0.6), 1, 2))
+	badge.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	badge.size_flags_vertical = Control.SIZE_SHRINK_END
+	pic.add_child(badge)
+	h.add_child(pic)
+	var v := UI.vbox(2)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var n := UI.label(a.name, 16, UI.PAPER)
+	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	v.add_child(n)
+	var pr := UI.label("%s ◉ Silk" % Economy.fmt(int(a.price)), 16, UI.GOLD)
+	pr.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	v.add_child(pr)
+	var state := "Worn" if String(player.c.get("avatar", "")) == id else ("Owned" if ItemMall.owns(player.c, id) else "1 Unit")
+	var st := UI.label(state, 13, UI.GREEN if state != "1 Unit" else UI.MUTED)
+	st.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	v.add_child(st)
+	h.add_child(v)
+	p.add_child(h)
+	return p
+
+
+func _on_icon(key: String) -> void:
+	for tr: TextureRect in _icons.get(key, []):
+		if is_instance_valid(tr):
+			tr.texture = ArmorIcons.icon(key)
+
+
+func _select(id: String) -> void:
+	_sel = id
+	_preview_app(id)
+	_refresh_cards()
+
+
+func _update_side() -> void:
+	var c := player.c
+	_who.text = "%s   Lv %d" % [c.get("name", ""), int(c.get("level", 1))]
+	_silk.text = "Silk   %s%s" % [Economy.fmt(Economy.silk(c)), "  (test mode)" if Economy.TEST_MODE else ""]
+	var worn := Avatar.costume_of(c)
+	_worn.text = "Costume: %s" % (worn.name if not worn.is_empty() else "none")
+	if _sel == "":
+		_buy.text = "Take off" if not worn.is_empty() else "Buy"
+		_buy.disabled = worn.is_empty()
+	elif String(c.get("avatar", "")) == _sel:
+		_buy.text = "Take off"
+		_buy.disabled = false
+	elif ItemMall.owns(c, _sel):
+		_buy.text = "Wear"
+		_buy.disabled = false
+	else:
+		_buy.text = "Buy"
+		_buy.disabled = false
+
+
+func _on_buy() -> void:
+	var r: Dictionary
+	var c := player.c
+	if _sel == "" or String(c.get("avatar", "")) == _sel:
+		r = player.wear_costume("")
+	elif ItemMall.owns(c, _sel):
+		r = player.wear_costume(_sel)
+	else:
+		r = player.buy_from_mall(_sel)
 	_msg.text = r.msg
 	_msg.add_theme_color_override("font_color", UI.GOLD if r.ok else UI.RED)
-	_refresh()
+	_preview_app(_sel)
+	_refresh_cards()
