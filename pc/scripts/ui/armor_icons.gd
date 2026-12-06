@@ -1,0 +1,125 @@
+class_name ArmorIcons
+extends SubViewport
+## Renders the real 3D look of each shop armour piece into a small icon (the
+## piece alone, body hidden), once, and caches it. ItemIcon asks for these;
+## until an icon is ready it shows the vector pictogram.
+
+signal icon_ready(key: String)
+
+const PX := 128
+static var _inst: ArmorIcons
+static var _cache := {}
+
+var _queue: Array[String] = []
+var _busy := false
+var _avatar: Avatar
+var _cam: Camera3D
+var _stage: Node3D
+
+
+## The cached icon, or null (rendering is then queued).
+static func icon(key: String) -> Texture2D:
+	if _cache.has(key):
+		return _cache[key]
+	_instance().request(key)
+	return null
+
+
+static func instance() -> ArmorIcons:
+	return _instance()
+
+
+static func _instance() -> ArmorIcons:
+	if _inst and is_instance_valid(_inst):
+		return _inst
+	_inst = ArmorIcons.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child.call_deferred(_inst)
+	return _inst
+
+
+func _init() -> void:
+	size = Vector2i(PX, PX)
+	transparent_bg = true
+	own_world_3d = true
+	msaa_3d = Viewport.MSAA_4X
+	render_target_update_mode = SubViewport.UPDATE_DISABLED
+
+
+func _ready() -> void:
+	_stage = Node3D.new()
+	add_child(_stage)
+	var env := Environment.new()
+	env.background_mode = Environment.BG_CLEAR_COLOR
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.75, 0.75, 0.78)
+	env.ambient_light_energy = 0.9
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	var we := WorldEnvironment.new()
+	we.environment = env
+	_stage.add_child(we)
+	var key := DirectionalLight3D.new()
+	key.rotation_degrees = Vector3(-35, 35, 0)
+	key.light_energy = 1.7
+	_stage.add_child(key)
+	var rim := DirectionalLight3D.new()
+	rim.rotation_degrees = Vector3(-20, 200, 0)
+	rim.light_energy = 1.1
+	rim.light_color = Color(0.7, 0.8, 1.0)
+	_stage.add_child(rim)
+	_cam = Camera3D.new()
+	_cam.fov = 22.0
+	_stage.add_child(_cam)
+	_cam.current = true
+	_avatar = Avatar.new()
+	_stage.add_child(_avatar)
+	_avatar.setup({"archetype": "western", "gender": "male", "outfit": 1})
+	_avatar.anim.stop()
+	_pump()
+
+
+func request(key: String) -> void:
+	if not _cache.has(key) and not _queue.has(key):
+		_queue.append(key)
+	if is_inside_tree():
+		_pump()
+
+
+func _pump() -> void:
+	if _busy or _queue.is_empty() or not _avatar:
+		return
+	_busy = true
+	var key: String = _queue.pop_front()
+	var it := Items.item(key)
+	var slot := String(it.get("slot", ""))
+	_avatar.anim.stop()
+	_avatar.skeleton.reset_bone_poses()
+	ArmorVisual.clear(_avatar)
+	var fit := ArmorVisual.Fit.new(_avatar)
+	ArmorVisual.build(_avatar, fit, slot, String(it.category), int(it.band))
+	await get_tree().process_frame
+	# hide the body, frame the piece
+	var box := AABB()
+	var first := true
+	for mi: MeshInstance3D in _avatar.skeleton.find_children("*", "MeshInstance3D", true, false):
+		var armour := mi.get_parent() is BoneAttachment3D and String(mi.get_parent().name).begins_with(ArmorVisual.NODE_PREFIX)
+		mi.visible = armour
+		if armour:
+			var b: AABB = mi.global_transform * mi.get_aabb()
+			box = b if first else box.merge(b)
+			first = false
+	var dir := Vector3(0.45, 0.3, 1.0).normalized()
+	if slot == "shoulders" or slot == "hands":
+		dir = Vector3(0.15, 0.25, 1.0).normalized()
+	var radius := maxf(box.size.length() * 0.5, 0.05)
+	var dist := radius / sin(deg_to_rad(_cam.fov * 0.5)) * 1.02
+	var centre := box.get_center()
+	_cam.look_at_from_position(centre + dir * dist, centre, Vector3.UP)
+	render_target_update_mode = SubViewport.UPDATE_ONCE
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var img := get_texture().get_image()
+	if img:
+		_cache[key] = ImageTexture.create_from_image(img)
+		icon_ready.emit(key)
+	_busy = false
+	_pump()

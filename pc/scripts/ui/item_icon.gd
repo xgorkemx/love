@@ -9,6 +9,8 @@ var tint := Color(0.8, 0.8, 0.8)
 var rarity := Color(0, 0, 0, 0)
 var count := 0
 var ghost := false
+var key := ""
+var _tex: Texture2D           # rendered 3D look (shop armour), when ready
 
 
 static func shape_for(k: String) -> String:
@@ -45,10 +47,18 @@ static func tint_for(k: String) -> Color:
 
 func set_item(k: String, n := 1) -> void:
 	ghost = false
+	key = k
+	_tex = null
 	if k == "":
 		shape = ""
 		count = 0
 	else:
+		if Items.item(k).has("category"):
+			_tex = ArmorIcons.icon(k)
+			if not _tex:
+				var ai := ArmorIcons.instance()
+				if not ai.icon_ready.is_connected(_on_icon):
+					ai.icon_ready.connect(_on_icon)
 		shape = shape_for(k)
 		tint = tint_for(k)
 		rarity = Items.rarity_color(Items.item(k))
@@ -56,7 +66,15 @@ func set_item(k: String, n := 1) -> void:
 	queue_redraw()
 
 
+func _on_icon(k: String) -> void:
+	if k == key and is_inside_tree():
+		_tex = ArmorIcons.icon(k)
+		queue_redraw()
+
+
 func set_ghost(slot_shape: String) -> void:
+	key = ""
+	_tex = null
 	ghost = true
 	shape = slot_shape
 	count = 0
@@ -72,6 +90,10 @@ func _draw() -> void:
 	if not ghost:
 		# rarity glow behind the pictogram
 		draw_circle(c, 17 * u, Color(rarity, 0.16))
+	if _tex and not ghost:
+		var side := minf(s.x, s.y)
+		draw_texture_rect(_tex, Rect2(c - Vector2(side, side) / 2.0, Vector2(side, side)), false)
+		return
 	var col := Color(0.5, 0.46, 0.38, 0.35) if ghost else tint
 	var dark := Color(0.08, 0.06, 0.05, 0.0 if ghost else 0.9)
 	var gold := Color(0.85, 0.68, 0.3, 0.35 if ghost else 1.0)

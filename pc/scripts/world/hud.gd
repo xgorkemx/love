@@ -266,9 +266,11 @@ func open_shop(n: Node3D) -> void:
 	player.pending_npc = null
 	shop.open(n)
 	shop.reset_size()
+	# merchant window on the left, the bag next to it (sell by right-click)
+	if not _inv.visible:
+		toggle_inventory()
 	var vp := root.get_viewport_rect().size
-	shop.position = ((vp - shop.size) / 2.0).floor()
-	shop.position.y = maxf(8.0, shop.position.y - 40.0)
+	shop.position = Vector2(maxf(10.0, _inv.position.x - shop.size.x - 12.0), maxf(60.0, (vp.y - shop.size.y) / 2.0 - 60.0)).floor()
 
 
 func toggle_menu() -> void:
@@ -314,8 +316,16 @@ func _on_target(t: Node3D) -> void:
 	_tframe.visible = t != null
 
 
+var _equip_seen := ""
+
+
 func _refresh() -> void:
 	var s := player.stats
+	var eq_key := str(player.c.get("equip", {}))
+	if eq_key != _equip_seen:
+		if _equip_seen != "":
+			status.set_appearance(player.c)      # portrait shows the new armour
+		_equip_seen = eq_key
 	status.set_character_name(player.c.name)
 	status.set_level(s.level)
 	status.set_hp(player.hp, s.maxHP)
@@ -356,6 +366,7 @@ func _process(dt: float) -> void:
 		f.label.position = cam.unproject_position(wp) - f.label.size / 2.0
 		f.label.modulate.a = 1.0 - maxf(0.0, f.t - 0.6) / 0.5
 	_clock.text = world.clock_text()
+	_inv.selling = shop.visible
 	# merchant interaction: prompt in range, open when we walked up after a click
 	var near := shop_npc_in_range()
 	_prompt.text = "[G] Talk to %s — Armor Shop" % near.get_meta("npc_name") if near and not shop.visible else ""

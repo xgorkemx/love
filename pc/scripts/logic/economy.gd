@@ -64,6 +64,52 @@ static func buy(c: Dictionary, shop_key: String, item_key: String) -> Dictionary
 	return {"ok": true, "idx": idx, "msg": "Purchased %s for %s gold%s." % [Items.item(item_key).name, fmt(price), " (test mode: free)" if TEST_MODE else ""]}
 
 
+const BUYBACK_SIZE := 5
+
+
+## Gold a merchant pays for one item (its "value"; equipment and materials).
+static func sell_price(k: String) -> int:
+	return maxi(1, int(Items.item(k).get("value", 1)))
+
+
+## Sell the whole stack in bag slot `idx` to a merchant. The gold always goes
+## to the real wallet. The stack is kept in the buy-back list (last 5).
+static func sell(c: Dictionary, idx: int) -> Dictionary:
+	if idx < 0 or idx >= c.inv.size() or c.inv[idx] == null:
+		return {"ok": false, "msg": "Nothing to sell."}
+	var e: Dictionary = c.inv[idx]
+	var it := Items.item(e.key)
+	if it.is_empty():
+		return {"ok": false, "msg": "This cannot be sold."}
+	var n := int(e.n)
+	var total := sell_price(e.key) * n
+	c.inv[idx] = null
+	earn(c, total)
+	if not c.has("buyback") or typeof(c.buyback) != TYPE_ARRAY:
+		c.buyback = []
+	c.buyback.push_front({"key": e.key, "n": n, "price": total})
+	while c.buyback.size() > BUYBACK_SIZE:
+		c.buyback.pop_back()
+	return {"ok": true, "msg": "Sold %s%s for %s gold." % [it.name, " ×%d" % n if n > 1 else "", fmt(total)]}
+
+
+## Buy back entry `i` of the buy-back list for the price it was sold at.
+static func buy_back(c: Dictionary, i: int) -> Dictionary:
+	var bb: Array = c.get("buyback", [])
+	if i < 0 or i >= bb.size():
+		return {"ok": false, "msg": "Nothing to buy back."}
+	var e: Dictionary = bb[i]
+	if Items.free_slots(c) <= 0:
+		return {"ok": false, "msg": "Your bag is full."}
+	var price := int(e.price)
+	var why := spend(c, price)
+	if why != "":
+		return {"ok": false, "msg": why}
+	var left := Items.add(c, e.key, int(e.n))
+	bb.remove_at(i)
+	return {"ok": true, "msg": "Bought back %s for %s gold%s.%s" % [Items.item(e.key).name, fmt(price), " (test mode: free)" if TEST_MODE else "", " Some did not fit." if left > 0 else ""]}
+
+
 static func fmt(n: int) -> String:
 	var s := str(absi(n))
 	var out := ""

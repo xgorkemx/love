@@ -22,7 +22,8 @@ const NPC_LOOKS := {
 	"governor": {"archetype": "eastern", "outfit": 0, "weapon": "", "offhand": "", "names": ["Governor Shen Yao"]},
 	"merchant": {"archetype": "eastern", "outfit": 2, "weapon": "", "offhand": "", "names": ["Merchant Bai Lin"]},
 	"blacksmith": {"archetype": "western", "outfit": 2, "weapon": "longsword", "offhand": "", "names": ["Smith Hadrik"]},
-	"armorer": {"archetype": "western", "outfit": 1, "weapon": "", "offhand": "shield_kite", "names": ["Armorer Gao Jin"], "shop": "armorer"},
+	"armorer": {"archetype": "western", "outfit": 1, "weapon": "", "offhand": "", "names": ["Armorer Gao Jin"], "shop": "armorer",
+		"model": "res://assets/npcs/armorer.glb", "height": 1.85},
 	"townsfolk": {"archetype": "eastern", "outfit": 0, "weapon": "", "offhand": "", "names": ["Tea Seller", "Caravan Porter", "Pilgrim"]},
 }
 
@@ -284,12 +285,15 @@ func _spawn_npcs() -> void:
 		n.position = pos
 		n.rotation.y = spot[1]
 		add_child(n)
-		var av := Avatar.new()
-		n.add_child(av)
-		av.setup({"archetype": look.archetype, "gender": "female" if (role == "townsfolk" and k % 2 == 1) or role == "merchant" else "male",
-			"hair": k % 4, "hairColor": (k * 3) % 5, "skin": k % 4, "outfit": look.outfit, "hat": role == "townsfolk" and k % 2 == 0})
-		av.set_weapons(Props.weapon(look.weapon), Props.weapon(look.offhand))
-		av.play_base(&"Sword_Idle" if role == "guard" else (&"Idle_FoldArms" if role == "blacksmith" else &"Idle"))
+		if look.has("model"):
+			_npc_model(n, look)
+		else:
+			var av := Avatar.new()
+			n.add_child(av)
+			av.setup({"archetype": look.archetype, "gender": "female" if (role == "townsfolk" and k % 2 == 1) or role == "merchant" else "male",
+				"hair": k % 4, "hairColor": (k * 3) % 5, "skin": k % 4, "outfit": look.outfit, "hat": role == "townsfolk" and k % 2 == 0})
+			av.set_weapons(Props.weapon(look.weapon), Props.weapon(look.offhand))
+			av.play_base(&"Sword_Idle" if role == "guard" else (&"Idle_FoldArms" if role == "blacksmith" else &"Idle"))
 		var names: Array = look.names
 		var lbl := Label3D.new()
 		lbl.text = names[k % names.size()]
@@ -317,6 +321,37 @@ func _spawn_npcs() -> void:
 			lbl.text += "\n[Armor Shop]"
 			lbl.modulate = Color(1.0, 0.85, 0.45)
 		npcs.append(n)
+
+
+## NPC with its own model and animations (e.g. the armourer): scaled to
+## `height`, idling, and now and then working with the hammer.
+func _npc_model(n: Node3D, look: Dictionary) -> void:
+	var m: Node3D = load(look.model).instantiate()
+	n.add_child(m)
+	var box := AABB()
+	var first := true
+	for mi: MeshInstance3D in m.find_children("*", "MeshInstance3D", true, false):
+		var b := mi.get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	var h := maxf(box.size.y, 0.1)
+	m.scale = Vector3.ONE * (float(look.get("height", 1.8)) / h)
+	var ap: AnimationPlayer = m.find_child("AnimationPlayer", true, false)
+	if not ap:
+		return
+	if ap.has_animation(&"Idle"):
+		ap.get_animation(&"Idle").loop_mode = Animation.LOOP_LINEAR
+		ap.play(&"Idle")
+	var work := [&"Punch", &"PickUp"].filter(func(a): return ap.has_animation(a))
+	if work.is_empty():
+		return
+	var t := Timer.new()
+	t.wait_time = 6.5
+	t.autostart = true
+	n.add_child(t)
+	t.timeout.connect(func():
+		ap.play(work.pick_random(), 0.2)
+		ap.queue(&"Idle"))
 
 
 func _spawn_monsters() -> void:
