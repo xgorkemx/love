@@ -122,6 +122,8 @@ func load_characters() -> void:
 	elif account == "demo":
 		characters = _demo_roster()
 		save_characters()
+	for c in characters:
+		Items.ensure(c)
 
 
 func save_characters() -> void:
@@ -160,6 +162,7 @@ func create_character(app: Dictionary, char_name: String) -> Dictionary:
 	c.location = "Caravanserai of Merv" if ARCHETYPES[c.archetype].race == "Western" else "Dunhuang Gate"
 	c.lastPlayed = Time.get_unix_time_from_system()
 	c.inv = []
+	Items.ensure(c)
 	characters.append(c)
 	save_characters()
 	return c

@@ -25,9 +25,7 @@ var _minimap: Control
 var _clock: Label
 var _area: Label
 var _menu: PanelContainer
-var _inv: PanelContainer
-var _inv_grid: GridContainer
-var _gold: Label
+var _inv: InventoryWindow
 var _buffs: Label
 var root: Control
 
@@ -257,64 +255,33 @@ func _build_menu() -> void:
 
 
 func _build_inventory() -> void:
-	var v := UI.vbox(8)
-	v.add_child(UI.label("Bag", 20, UI.GOLD, true))
-	_inv_grid = GridContainer.new()
-	_inv_grid.columns = 6
-	_inv_grid.add_theme_constant_override("h_separation", 4)
-	_inv_grid.add_theme_constant_override("v_separation", 4)
-	v.add_child(_inv_grid)
-	_gold = UI.label("", 15, UI.GOLD)
-	v.add_child(_gold)
-	_inv = UI.panel(v, 0.9)
-	_inv.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
-	_inv.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_inv.grow_vertical = Control.GROW_DIRECTION_BOTH
-	_inv.position.x -= 20
-	_inv.visible = false
+	_inv = InventoryWindow.new()
 	root.add_child(_inv)
+	_inv.setup(player)
+	_inv.visible = false
 
 
-func _refresh_inventory() -> void:
-	for ch in _inv_grid.get_children():
-		ch.queue_free()
-	var inv: Array = player.c.get("inv", [])
-	for i in int(Game.data.items.INV_SIZE):
-		var cell := PanelContainer.new()
-		cell.custom_minimum_size = Vector2(54, 54)
-		cell.add_theme_stylebox_override("panel", UI.button_box(Color(0.08, 0.06, 0.05, 0.9), UI.GOLD_DIM))
-		if i < inv.size():
-			var it: Dictionary = Game.data.items.ITEMS.get(inv[i].key, {})
-			var l := UI.label("%s\n×%d" % [_short(it.get("name", inv[i].key)), int(inv[i].n)], 10, _rarity(it))
-			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			cell.tooltip_text = "%s\n%s" % [it.get("name", ""), it.get("desc", "")]
-			cell.add_child(l)
-		_inv_grid.add_child(cell)
-	_gold.text = "Gold: %d" % int(player.c.get("gold", 0))
-
-
-static func _short(n: String) -> String:
-	return n if n.length() <= 9 else n.split(" ")[-1].left(9)
-
-
-static func _rarity(it: Dictionary) -> Color:
-	match it.get("rarity", ""):
-		"rare": return UI.BLUE
-		"epic": return Color("b07ad8")
-		"uncommon": return UI.GREEN
-	return UI.TEXT
+func toggle_inventory() -> void:
+	_inv.visible = not _inv.visible
+	if _inv.visible:
+		_inv.refresh()
+		_inv.reset_size()
+		var vp := root.get_viewport_rect().size
+		_inv.position = ((vp - _inv.size) / 2.0).floor()
+		_inv.position.y = maxf(8.0, _inv.position.y - 30.0)
 
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo:
-		if e.keycode == KEY_ESCAPE and not player.target:
+		if e.keycode == KEY_ESCAPE and _inv.visible:
+			_inv.visible = false
+			get_viewport().set_input_as_handled()
+		elif e.keycode == KEY_ESCAPE and not player.target:
 			_menu.visible = not _menu.visible
 			get_viewport().set_input_as_handled()
 		elif e.keycode == KEY_I or e.keycode == KEY_B:
-			_inv.visible = not _inv.visible
-			if _inv.visible:
-				_refresh_inventory()
+			toggle_inventory()
+			get_viewport().set_input_as_handled()
 
 
 func _on_target(t: Node3D) -> void:
@@ -342,7 +309,7 @@ func _refresh() -> void:
 			var n := player.count_item(b.get_meta("item"))
 			b.text = "%s\n%s\n×%d" % [b.get_meta("key"), "HP" if b.get_meta("item") == "hpPotion" else "MP", n]
 	if _inv.visible:
-		_refresh_inventory()
+		_inv.refresh()
 
 
 func _process(dt: float) -> void:

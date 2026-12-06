@@ -1,0 +1,230 @@
+class_name Items
+## Inventory and equipment rules, ported from src/logic/items.js.
+## The PC bag has 3 pages of 32 slots; c.inv is an Array of {key, n} or null.
+
+const PAGE_COLS := 4
+const PAGE_ROWS := 8
+const PAGE_SIZE := PAGE_COLS * PAGE_ROWS
+const PAGES := 3
+const BAG_SIZE := PAGE_SIZE * PAGES
+
+## Equipment slots shown around the character. "accepts" is the item slot type.
+const EQUIP_SLOTS := {
+	"weapon": {"label": "Weapon", "accepts": "weapon"},
+	"shield": {"label": "Shield", "accepts": "shield"},
+	"head": {"label": "Head", "accepts": "head"},
+	"shoulders": {"label": "Shoulders", "accepts": "shoulders"},
+	"chest": {"label": "Chest", "accepts": "chest"},
+	"hands": {"label": "Hands", "accepts": "hands"},
+	"legs": {"label": "Legs", "accepts": "legs"},
+	"feet": {"label": "Feet", "accepts": "feet"},
+	"earring": {"label": "Earring", "accepts": "earring"},
+	"necklace": {"label": "Necklace", "accepts": "necklace"},
+	"ring": {"label": "Ring", "accepts": "ring"},
+	"ring2": {"label": "Ring", "accepts": "ring"},
+}
+
+const TIERS := [[1, 1], [2, 8], [3, 20], [4, 35], [5, 48], [6, 56]]   # [tier, level]
+
+
+static func item(k: String) -> Dictionary:
+	return Game.data.items.ITEMS.get(k, {})
+
+
+static func ensure(c: Dictionary) -> void:
+	var inv: Array = c.get("inv", [])
+	# old compact list [{key, n}, ...] -> slot array
+	var out: Array = []
+	out.resize(BAG_SIZE)
+	var i := 0
+	for e in inv:
+		if e != null and i < BAG_SIZE:
+			out[i] = e
+		i += 1
+	c.inv = out
+	if not c.has("equip") or typeof(c.equip) != TYPE_DICTIONARY:
+		c.equip = default_equipment(c.archetype, int(c.get("level", 1)))
+
+
+static func default_equipment(arch: String, level: int) -> Dictionary:
+	var t := 1
+	for tl in TIERS:
+		if tl[1] <= level:
+			t = tl[0]
+	var eq := {"weapon": "%s_weapon_%d" % [arch, t], "chest": "%s_chest_%d" % [arch, t], "feet": "boots_%d" % t}
+	if arch != "archer":
+		eq.shield = "shield_%d" % t
+	if level >= 15:
+		eq.ring = "ring_%d" % mini(t, 3)
+	for k in eq.keys():
+		if item(eq[k]).is_empty():
+			eq.erase(k)
+	return eq
+
+
+static func equip_bonus(c: Dictionary) -> Dictionary:
+	var b := {"atk": 0, "def": 0, "hp": 0, "mp": 0, "crit": 0.0, "speed": 0.0}
+	for s in c.get("equip", {}):
+		var it := item(String(c.equip[s]))
+		for k in it.get("stats", {}):
+			b[k] = b.get(k, 0) + it.stats[k]
+	return b
+
+
+static func can_use_class(it: Dictionary, arch: String) -> bool:
+	return not it.has("cls") or arch in it.cls
+
+
+static func max_stack(k: String) -> int:
+	return 1 if item(k).get("kind", "") == "equip" else int(Game.data.items.STACK)
+
+
+static func count(c: Dictionary, k: String) -> int:
+	var n := 0
+	for e in c.inv:
+		if e != null and e.key == k:
+			n += int(e.n)
+	return n
+
+
+## Adds items; returns how many did not fit.
+static func add(c: Dictionary, k: String, n := 1) -> int:
+	if item(k).is_empty():
+		return n
+	var mx := max_stack(k)
+	for e in c.inv:
+		if n > 0 and e != null and e.key == k and int(e.n) < mx:
+			var a := mini(n, mx - int(e.n))
+			e.n = int(e.n) + a
+			n -= a
+	for i in c.inv.size():
+		if n <= 0:
+			break
+		if c.inv[i] == null:
+			var a := mini(n, mx)
+			c.inv[i] = {"key": k, "n": a}
+			n -= a
+	return n
+
+
+static func remove_one(c: Dictionary, idx: int) -> void:
+	var e = c.inv[idx]
+	if e == null:
+		return
+	e.n = int(e.n) - 1
+	if e.n <= 0:
+		c.inv[idx] = null
+
+
+static func free_slots(c: Dictionary) -> int:
+	return c.inv.count(null)
+
+
+## Which equipment slot an item would go to (fills the empty ring slot first).
+static func target_slot(c: Dictionary, k: String) -> String:
+	var s: String = item(k).get("slot", "")
+	if s == "ring" and c.equip.has("ring") and not c.equip.has("ring2"):
+		return "ring2"
+	return s
+
+
+static func can_equip(c: Dictionary, k: String, slot: String) -> String:
+	var it := item(k)
+	if it.get("kind", "") != "equip":
+		return "That cannot be equipped."
+	if not EQUIP_SLOTS.has(slot) or EQUIP_SLOTS[slot].accepts != it.get("slot", ""):
+		return "That does not go there."
+	if not can_use_class(it, c.archetype):
+		return "Your class cannot use this."
+	if int(c.get("level", 1)) < int(it.get("level", 1)):
+		return "Requires level %d." % int(it.level)
+	return ""
+
+
+## Equip from a bag slot; the replaced piece goes back into that bag slot.
+static func equip_from(c: Dictionary, idx: int, slot := "") -> String:
+	var e = c.inv[idx]
+	if e == null:
+		return ""
+	if slot == "":
+		slot = target_slot(c, e.key)
+	var why := can_equip(c, e.key, slot)
+	if why != "":
+		return why
+	var prev = c.equip.get(slot)
+	c.equip[slot] = e.key
+	c.inv[idx] = {"key": prev, "n": 1} if prev else null
+	return ""
+
+
+## Unequip into a given bag slot (or the first free one).
+static func unequip(c: Dictionary, slot: String, idx := -1) -> String:
+	if not c.equip.has(slot):
+		return ""
+	var k: String = c.equip[slot]
+	if idx >= 0 and c.inv[idx] != null:
+		# swap with an item of the same slot type if possible
+		var other: String = c.inv[idx].key
+		if can_equip(c, other, slot) == "":
+			c.equip[slot] = other
+			c.inv[idx] = {"key": k, "n": 1}
+			return ""
+		idx = -1
+	if idx < 0:
+		idx = c.inv.find(null)
+	if idx < 0:
+		return "Your bag is full."
+	c.equip.erase(slot)
+	c.inv[idx] = {"key": k, "n": 1}
+	return ""
+
+
+## Move / merge / swap two bag slots.
+static func move(c: Dictionary, from: int, to: int) -> void:
+	if from == to:
+		return
+	var a = c.inv[from]
+	var b = c.inv[to]
+	if a != null and b != null and a.key == b.key and int(b.n) < max_stack(b.key):
+		var add_n := mini(int(a.n), max_stack(b.key) - int(b.n))
+		b.n = int(b.n) + add_n
+		a.n = int(a.n) - add_n
+		if a.n <= 0:
+			c.inv[from] = null
+		return
+	c.inv[from] = b
+	c.inv[to] = a
+
+
+static func stat_lines(it: Dictionary) -> PackedStringArray:
+	var out := PackedStringArray()
+	var s: Dictionary = it.get("stats", {})
+	if s.get("atk", 0): out.append("Attack +%d" % s.atk)
+	if s.get("def", 0): out.append("Defence +%d" % s.def)
+	if s.get("hp", 0): out.append("Max HP +%d" % s.hp)
+	if s.get("mp", 0): out.append("Max MP +%d" % s.mp)
+	if s.get("crit", 0): out.append("Critical +%d%%" % roundi(s.crit * 100))
+	if s.get("speed", 0): out.append("Move speed +%d%%" % roundi(s.speed * 100))
+	return out
+
+
+static func rarity_color(it: Dictionary) -> Color:
+	return Color(Game.data.items.RARITY.get(it.get("rarity", "common"), "#d8cfbf"))
+
+
+static func tooltip(c: Dictionary, k: String, n := 1) -> String:
+	var it := item(k)
+	if it.is_empty():
+		return ""
+	var lines := PackedStringArray([it.name + ("  ×%d" % n if n > 1 else "")])
+	if it.kind == "equip":
+		lines.append("%s · %s · Lv %d" % [String(it.get("rarity", "common")).capitalize(), String(it.slot).capitalize(), int(it.get("level", 1))])
+		lines.append_array(stat_lines(it))
+		if not can_use_class(it, c.archetype):
+			lines.append("Your class cannot use this.")
+		elif int(c.get("level", 1)) < int(it.get("level", 1)):
+			lines.append("Requires level %d." % int(it.level))
+	if it.get("desc", "") != "":
+		lines.append(it.desc)
+	lines.append("Sell value: %d gold" % int(it.get("value", 1)))
+	return "\n".join(lines)

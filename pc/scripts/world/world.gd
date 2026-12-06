@@ -441,3 +441,31 @@ func debug_skill(i := 0) -> void:
 func debug_night() -> void:
 	time_of_day = 21.5
 	_apply_time()
+
+
+func debug_inventory() -> void:
+	hud.toggle_inventory()
+
+
+func debug_loot() -> void:
+	for k in ["hpPotion", "mpPotion", "boarHide", "tusk", "ring_2", "boots_2", "shield_2", "eastern_weapon_2", "western_chest_2", "archer_weapon_1"]:
+		Items.add(player.c, k, 3 if Items.max_stack(k) > 1 else 1)
+	player.changed.emit()
+
+
+func debug_equip_test() -> void:
+	var c := player.c
+	var before: int = player.stats.def
+	var ring_i := -1
+	var boots_i := -1
+	for i in c.inv.size():
+		if c.inv[i] != null and c.inv[i].key == "ring_2": ring_i = i
+		if c.inv[i] != null and c.inv[i].key == "boots_2": boots_i = i
+	print("EQ ring->ring2: '", Items.equip_from(c, ring_i), "' equip=", c.equip)
+	print("EQ ring wrong slot: '", Items.can_equip(c, "ring_1", "feet"), "'")
+	print("EQ wrong class: '", Items.can_equip(c, "archer_weapon_1", "weapon"), "'")
+	print("EQ boots: '", Items.equip_from(c, boots_i), "' old boots back in bag: ", c.inv[boots_i])
+	player.equipment_changed()
+	print("EQ def ", before, " -> ", player.stats.def)
+	print("EQ unequip ring2: '", Items.unequip(c, "ring2"), "' count ring_2=", Items.count(c, "ring_2"))
+	hud._inv.refresh()

@@ -48,6 +48,7 @@ var _rmb := false
 func setup(t: Terrain, pos: Vector3, yaw: float) -> void:
 	terrain = t
 	c = Game.current
+	Items.ensure(c)
 	add_to_group("player")
 	collision_layer = 2
 	collision_mask = 1
@@ -536,47 +537,53 @@ func on_monster_died(m: Monster) -> void:
 
 # ------------------------------------------------------------------ inventory
 func add_item(k: String, n: int) -> bool:
-	var inv: Array = c.get("inv", [])
-	var stack: int = Game.data.items.STACK
-	var stackable: bool = Game.data.items.ITEMS[k].kind in ["consumable", "material"]
-	if stackable:
-		for e in inv:
-			if e.key == k and int(e.n) + n <= stack:
-				e.n = int(e.n) + n
-				return true
-	if inv.size() >= int(Game.data.items.INV_SIZE):
-		return false
-	inv.append({"key": k, "n": n})
-	c.inv = inv
-	return true
+	return Items.add(c, k, n) == 0
 
 
 func count_item(k: String) -> int:
-	var n := 0
-	for e in c.get("inv", []):
-		if e.key == k:
-			n += int(e.n)
-	return n
+	return Items.count(c, k)
 
 
 func use_potion(k: String) -> void:
-	if _pot_cd > 0.0:
+	for i in c.inv.size():
+		if c.inv[i] != null and c.inv[i].key == k:
+			use_bag_slot(i)
+			return
+	message.emit("No %s left" % Items.item(k).name, UI.MUTED)
+
+
+## Use / equip the item in a bag slot (double- or right-click in the bag).
+func use_bag_slot(i: int) -> void:
+	var e = c.inv[i]
+	if e == null or _dead:
 		return
-	var inv: Array = c.get("inv", [])
-	for e in inv:
-		if e.key == k:
-			var heal: Dictionary = Game.data.items.ITEMS[k].heal
+	var it := Items.item(e.key)
+	match it.get("kind", ""):
+		"consumable":
+			if _pot_cd > 0.0:
+				return
+			var heal: Dictionary = it.get("heal", {})
 			hp = mini(stats.maxHP, hp + int(stats.maxHP * heal.get("hp", 0.0)))
 			mp = mini(stats.maxMP, mp + int(stats.maxMP * heal.get("mp", 0.0)))
-			e.n = int(e.n) - 1
-			if e.n <= 0:
-				inv.erase(e)
-			_pot_cd = 1.5
+			Items.remove_one(c, i)
+			_pot_cd = float(it.get("cooldown", 1.5))
 			avatar.play_once(&"Consume", 0.1, 1.5)
-			message.emit("Used %s" % Game.data.items.ITEMS[k].name, UI.GREEN)
-			changed.emit()
+			message.emit("Used %s" % it.name, UI.GREEN)
+		"equip":
+			var why := Items.equip_from(c, i)
+			message.emit(why if why != "" else "Equipped %s." % it.name, UI.RED if why != "" else UI.GREEN)
+			equipment_changed()
 			return
-	message.emit("No %s left" % Game.data.items.ITEMS[k].name, UI.MUTED)
+		_:
+			return
+	changed.emit()
+
+
+func equipment_changed() -> void:
+	_recalc()
+	hp = mini(hp, stats.maxHP)
+	mp = mini(mp, stats.maxMP)
+	changed.emit()
 
 
 func save() -> void:

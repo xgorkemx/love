@@ -10,7 +10,7 @@ static func derive_stats(c: Dictionary, buffs := {}) -> Dictionary:
 	var INT: int = a.stats.INT + grow
 	var DEX: int = a.stats.DEX + floori(grow * 0.5)
 	var VIT: int = a.stats.VIT + floori(grow * 0.5)
-	var eq := {"hp": 0, "mp": 0, "atk": 0, "def": 0, "crit": 0.0, "speed": 0.0}
+	var eq := Items.equip_bonus(c)
 	var max_hp: int = 80 + VIT * 12 + L * 22 + eq.hp
 	var max_mp: int = 40 + INT * 10 + L * 12 + eq.mp
 	var atk_base: float = (DEX * 1.4 + STR * 0.9) if c.archetype == "archer" else STR * 2.2

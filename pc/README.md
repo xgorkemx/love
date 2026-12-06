@@ -56,7 +56,21 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
   - HP/MP and EXP bars, target frame, skill bar with cooldowns.
   - Combat log and floating damage numbers.
   - Minimap with the area name and clock.
-  - Bag (I), and a menu (Esc) with Character Select / Quit.
+  - A menu (Esc) with Character Select / Quit.
+- **Inventory (I or B).**
+  - Three bag pages of 4 × 8 slots (96 in total) and the gold total.
+  - The character is shown in 3D: turn it with the arrow buttons or by
+    dragging it.
+  - 12 equipment slots around the character: weapon, shield, head,
+    shoulders, chest, hands, legs, feet, earring, necklace and two rings.
+  - Drag and drop moves, stacks or swaps items, and equips or unequips them.
+    Double-click or right-click uses a potion, equips an item or unequips it.
+  - Class and level requirements are checked. Equipment bonuses (attack,
+    defence, HP, MP, critical, speed) count in combat.
+  - Tooltips show each item's stats.
+  - Item icons are original vector drawings.
+  - Head, shoulders, hands, legs, earring and necklace items do not exist in
+    the game data yet, so those slots stay empty for now.
 - **Saving.** Progress (level, EXP, gold, items, HP/MP) is saved on this PC in
   the user data folder:
   - Windows: `%APPDATA%\Godot\app_userdata\Jade Caravan Online\accounts\`
@@ -98,7 +112,7 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
 | Q / E | HP / MP potion |
 | Right mouse drag | Rotate the camera |
 | Mouse wheel | Zoom |
-| I or B | Bag |
+| I or B | Inventory |
 | Esc | Clear target, or open the menu |
 
 Demo account: `demo`. Ask the project owner for the password; it is not
