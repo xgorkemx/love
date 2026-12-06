@@ -89,7 +89,7 @@ export class PlayerController {
       if (d < 0.35) this.setMoveTarget(null), wish.set(0, 0, 0);
       else wish.divideScalar(d);
     }
-    const speed = (this.running ? RUN : WALK) * (this.grounded ? 1 : 0.85);
+    const speed = (this.running ? RUN : WALK) * (this.grounded ? 1 : 0.85) * (this.speedMul || 1);
     const tvx = wish.x * speed, tvz = wish.z * speed;
     const a = 1 - Math.exp(-ACCEL * dt);
     this.vel.x += (tvx - this.vel.x) * a;

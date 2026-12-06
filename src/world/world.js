@@ -10,6 +10,9 @@ import { HUD } from './hud.js';
 import { buildBaseMap } from './minimap.js';
 import { MonsterManager } from './monsters.js';
 import { CombatSystem } from './combat.js';
+import { NpcManager, TALK_RANGE } from './npcs.js';
+import { Panels } from './panels.js';
+import { onKill as questKill, QUESTS } from '../logic/quests.js';
 
 export const SPAWN = { x: 0, z: 54, yaw: Math.PI }; // just inside the south gate, facing north
 const OCCLUDER_HEIGHT = { building: 7.5, temple: 13, wall: 9.5, stall: 3.2, ruin: 9 };
@@ -23,6 +26,9 @@ export class GameWorld {
     this.cam = new FollowCamera(engine.camera, engine.renderer.domElement);
     this.hud = new HUD({ audio, toast, onSystem });
     this.hud.onCommand = (args) => this.command(args);
+    this.panels = new Panels({ hud: this.hud, audio });
+    this.hud.panels = this.panels;
+    this.panels.bind(this);
     this._ray = new THREE.Raycaster();
     this._ndc = new THREE.Vector2();
     this._fps = { frames: 0, t: 0 };
@@ -47,6 +53,7 @@ export class GameWorld {
     progress(0.78, 'Releasing the beasts of the wilds');
     await nextFrame();
     this.monsters = new MonsterManager(this.env);
+    this.npcs = new NpcManager(this.env, this.hud.fxLayer);
     await this.engine.precompile(this.env);
     progress(0.85, 'Waking the townsfolk');
   }
@@ -83,18 +90,31 @@ export class GameWorld {
     this.combat = new CombatSystem({
       env: this.env, player: this.player, monsters: this.monsters, hud: this.hud, audio: this.audio, char,
       onDeath: (killer, lost) => this.hud.showDeath(`Slain by ${killer.def.name} (Lv ${killer.level}).${lost ? ` You lost ${lost} EXP.` : ''}`),
-      onChange: () => { this._dirty = true; },
+      onChange: () => { this._dirty = true; this.panels.refresh(); },
     });
+    this.combat.onKill = (m) => {
+      for (const id of new Set(questKill(char, m.key))) {
+        const o = char.quests[id];
+        const q = QUESTS[id], i = q.objectives.findIndex((x) => x.monster === m.key);
+        this.hud.system(`${q.title}: ${q.objectives[i].label} ${Math.min(o.progress[i], q.objectives[i].count)}/${q.objectives[i].count}`, 'notice');
+      }
+      this.panels.refresh();
+    };
+    this.combat.onLoot = () => this.panels.refresh();
+    this.npcs.attach();
+    this.panels.closeAll();
+    this.panels.renderTracker();
+    this.talkTarget = null;
     this.hud.setCharacter(char, this.combat.stats);
     this.combat._pushStats();
     this.hud.setGold(char.gold);
-    this.hud.onSlot = (n) => { if (n === 1) this.combat.useSkill(); else if (n === 9) this.combat.useItem('hpPotion'); else if (n === 0) this.combat.useItem('mpPotion'); };
+    this.hud.onSlot = (n) => { if (n >= 1 && n <= 4) this.combat.useSkill(n); else if (n === 9) this.combat.useItem('hpPotion'); else if (n === 0) this.combat.useItem('mpPotion'); };
     this.hud.onUseItem = (k) => this.combat.useItem(k);
     this.hud.onResurrect = () => this.resurrect();
     this.hud.close(true);
     this.hud.system('Welcome to Jade Caravan Online — Dunhuang server (local prototype).');
     this.hud.system('Beasts roam beyond the walls: boars in the Jade Meadows (east), jackals and scorpions in the Singing Dunes (west).');
-    this.hud.system('Click a monster to attack · 1 skill · 9/0 potions · G loot · H all controls. Chat is local until Phase 5.', 'notice');
+    this.hud.system('Talk to the townsfolk marked with ! for quests. Click a monster to attack · 1–4 skills · 9/0 potions · G loot · I inventory · K skills · J quests · H help.', 'notice');
 
     this.cam.sensitivity = this.settings.get('mouseSensitivity') ?? 1;
     this.cam.keys = this.player.keys;
@@ -128,12 +148,15 @@ export class GameWorld {
     this.player.keys.clear();
     this.hud.close(true);
     this.hud.clearOverlay();
+    this.panels.closeAll();
+    this.npcs.detach();
     this.combat?.dispose(); this.combat = null;
     if (this.model) { this.model.dispose(); this.model = null; }
     window.removeEventListener('beforeunload', this._onUnload);
   }
 
   _onUnload = () => this.save();
+  markDirty() { this._dirty = true; }
 
   save() {
     if (!this.char || !this.player) return;
@@ -163,6 +186,15 @@ export class GameWorld {
     p.update(dt, this.cam.forwardYaw);
     this.monsters.update(dt, p);
     this.combat.update(dt);
+    this.npcs.update(dt, p, this.engine.camera, this.char);
+    if (this.talkTarget) {
+      if (p.inputMoving) this.talkTarget = null;
+      else if (this.talkTarget.pos.distanceTo(p.pos) < TALK_RANGE) { p.setMoveTarget(null); const k = this.talkTarget.key; this.talkTarget = null; this.panels.talkTo(k); }
+    }
+    if (this.panels.npc && (this.panels.isOpen('npc') || this.panels.isOpen('shop'))) {
+      const n = this.npcs.list.find((x) => x.key === this.panels.npc);
+      if (n && n.pos.distanceTo(p.pos) > TALK_RANGE + 3) { this.panels.close('npc'); this.panels.close('shop'); }
+    }
     this.hud.updateOverlay(dt, this.engine.camera, this.monsters, p);
     if (this.hud.minimap) this.hud.minimap.markers = this._markers();
     this.cam.target.set(p.pos.x, p.pos.y + 1.55, p.pos.z);
@@ -190,6 +222,7 @@ export class GameWorld {
       out.push({ x: m.pos.x, z: m.pos.z, color: m.def.elite ? '#ff9a2a' : m.def.aggressive || m.inCombat ? '#ff4a3a' : '#ffd24a' });
     }
     for (const b of this.combat.bags) out.push({ x: b.pos.x, z: b.pos.z, color: '#ffffff' });
+    for (const n of this.npcs.list) out.push({ x: n.pos.x, z: n.pos.z, color: n.marker === '!' || n.marker === '?' ? '#ffe14a' : '#7ff0b0' });
     return out;
   }
 
@@ -246,18 +279,18 @@ export class GameWorld {
       if (k === 'KeyR') { this.player.running = !this.player.running; this.hud.system(this.player.running ? 'Running.' : 'Walking.'); }
       else if (k === 'Enter') { e.preventDefault(); this.hud.focusChat(); }
       else if (k === 'Tab') { e.preventDefault(); this.combat.cycleTarget(); }
-      else if (k === 'KeyF') this.combat.attackTarget();
-      else if (k === 'Digit1') this.combat.useSkill();
+      else if (k === 'KeyF') { const n = this.npcs.nearest(this.player.pos); if (n && !this.combat.target) this.panels.talkTo(n.key); else this.combat.attackTarget(); }
+      else if (k === 'Digit1' || k === 'Digit2' || k === 'Digit3' || k === 'Digit4') this.combat.useSkill(Number(k.slice(5)));
       else if (k === 'Digit9') this.combat.useItem('hpPotion');
       else if (k === 'Digit0') this.combat.useItem('mpPotion');
       else if (k === 'KeyG') this.combat.pickupNearby();
       else if (k === 'KeyC') this.hud.toggle('character');
       else if (k === 'KeyM') this.hud.toggle('map');
       else if (k === 'KeyH' || k === 'F1') { e.preventDefault(); this.hud.toggle('help'); }
-      else if (k === 'KeyI') this.hud.toggle('bag');
+      else if (k === 'KeyI') this.hud.toggle('inv');
       else if (k === 'KeyK') this.hud.toggle('skills');
       else if (k === 'KeyJ') this.hud.toggle('quests');
-      else if (k === 'Escape') { if (!this.hud.close() && !this.combat.clearTarget()) this.hud.toggle('system'); }
+      else if (k === 'Escape') { if (!this.panels.closeTop() && !this.hud.close() && !this.combat.clearTarget()) this.hud.toggle('system'); }
     });
     document.addEventListener('keyup', (e) => {
       if (!this.player) return;
@@ -273,7 +306,7 @@ export class GameWorld {
       if (!this.active || performance.now() - hoverT < 80) return;
       hoverT = performance.now();
       const ray = this._rayFrom(e.clientX, e.clientY);
-      canvas.style.cursor = this.monsters.pick(ray) ? 'crosshair' : this.combat?.pickBag(ray) ? 'pointer' : '';
+      canvas.style.cursor = this.monsters.pick(ray) ? 'crosshair' : this.combat?.pickBag(ray) || this.npcs.pick(ray) ? 'pointer' : '';
     });
     canvas.addEventListener('pointerup', (e) => {
       if (!this.active || !down || e.button !== 0) return;
@@ -283,10 +316,17 @@ export class GameWorld {
       if (this.player.dead) return;
       const ray = this._rayFrom(e.clientX, e.clientY);
       const mon = this.monsters.pick(ray);
-      if (mon) { this.combat.select(mon, { attack: true }); return; }
+      if (mon) { this.talkTarget = null; this.combat.select(mon, { attack: true }); return; }
+      const npc = this.npcs.pick(ray);
+      if (npc) {
+        this.combat.attacking = false;
+        if (npc.pos.distanceTo(this.player.pos) < TALK_RANGE) this.panels.talkTo(npc.key);
+        else { this.talkTarget = npc; this.player.setMoveTarget(npc.pos); }
+        return;
+      }
       const bag = this.combat.pickBag(ray);
       if (bag) { this.combat.goLoot(bag); return; }
-      this.combat.attacking = false;
+      this.combat.attacking = false; this.talkTarget = null;
       const p = this.pickGround(e.clientX, e.clientY);
       if (p && p.distanceTo(this.player.pos) < 150) this.player.setMoveTarget(p);
     });

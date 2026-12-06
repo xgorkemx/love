@@ -2,7 +2,10 @@
 // potions, regeneration, damage taken, death, EXP/levelling and loot bags.
 // All numbers come from logic/combat.js so the rules can move server-side.
 import * as THREE from 'three';
-import { ITEMS, SKILLS, ATTACK_RANGE, rollDamage, expForKill, rollLoot, grantExp, deathPenalty, MONSTERS } from '../logic/combat.js';
+import { ATTACK_RANGE, rollDamage, expForKill, rollLoot, grantExp, deathPenalty, MONSTERS } from '../logic/combat.js';
+import { ITEMS, ensureInventory, countItem, removeItem, addItem } from '../logic/items.js';
+import { SKILL_TREES, ensureSkills, skillAt, describe } from '../logic/skills.js';
+import { ensureQuests } from '../logic/quests.js';
 import { deriveStats } from './stats.js';
 
 const SWING_INTERVAL = { eastern: 1.15, western: 1.3, archer: 1.35 };
@@ -14,7 +17,7 @@ export class CombatSystem {
     this.env = env; this.player = player; this.monsters = monsters; this.hud = hud; this.audio = audio;
     this.onDeath = onDeath; this.onChange = onChange;
     this.rng = Math.random;
-    this.target = null; this.attacking = false; this.queuedSkill = false;
+    this.target = null; this.attacking = false;
     this.swingT = 0; this.skillCd = 0; this.potionCd = 0; this.combatT = 99;
     this.pendingHits = [];   // { t, monster, mult, crit... }
     this.arrows = [];
@@ -30,9 +33,11 @@ export class CombatSystem {
 
   setCharacter(char) {
     this.char = char;
-    char.gold = char.gold || 0;
-    char.bag = char.bag || { hpPotion: 5, mpPotion: 5 };   // starter supplies
-    this.skill = SKILLS[char.archetype];
+    ensureInventory(char); ensureSkills(char); ensureQuests(char);
+    this.tree = SKILL_TREES[char.archetype];
+    this.cds = {};           // skill key -> remaining cooldown
+    this.buffs = [];         // { key, name, icon, t, buff }
+    this.queued = null;      // skill waiting to be cast once in range
     this.range = ATTACK_RANGE[char.archetype];
     this.recalc(true);
   }
@@ -40,7 +45,10 @@ export class CombatSystem {
   /** Recompute derived stats; keep current HP/MP unless full heal. */
   recalc(full = false) {
     const prev = this.stats;
-    this.stats = deriveStats(this.char);
+    const buffs = {};
+    for (const b of this.buffs || []) for (const [k, v] of Object.entries(b.buff)) buffs[k] = (buffs[k] || 0) + v;
+    this.stats = deriveStats(this.char, buffs);
+    this.player.speedMul = 1 + (this.stats.speedBonus || 0);
     if (full || !prev) { this.hp = this.char.hp ?? this.stats.maxHP; this.mp = this.char.mp ?? this.stats.maxMP; }
     this.hp = Math.min(this.hp, this.stats.maxHP); this.mp = Math.min(this.mp, this.stats.maxMP);
     if (this.hp <= 0 && !this.player.dead) this.hp = Math.round(this.stats.maxHP * 0.5);
@@ -112,7 +120,7 @@ export class CombatSystem {
   // ---------------------------------------------------------------- targeting
   select(m, { attack = false } = {}) {
     if (m && m.state === 'dead') m = null;
-    if (m !== this.target) { this.target = m; this.queuedSkill = false; if (m) this.audio.play('target'); }
+    if (m !== this.target) { this.target = m; this.queued = null; if (m) this.audio.play('target'); }
     this.attacking = !!(m && attack);
     this.lootTarget = null;
     this.hud.setTarget(m);
@@ -130,23 +138,51 @@ export class CombatSystem {
   }
 
   // ---------------------------------------------------------------- skill / items
-  useSkill() {
+  /** Skill on hotbar slot n (1-based). */
+  useSkill(n = 1) {
     if (this.player.dead) return;
-    const s = this.skill;
-    if (this.skillCd > 0) { this.audio.play('error'); this.hud.system(`${s.name} is not ready.`, 'error'); return; }
+    const base = this.tree[n - 1]; if (!base) return;
+    const rank = this.char.skills[base.key] || 0;
+    if (!rank) { this.audio.play('error'); this.hud.system(`${base.name} is not learned yet — open Skills (K).`, 'error'); return; }
+    const s = skillAt(base, rank);
+    if ((this.cds[s.key] || 0) > 0) { this.audio.play('error'); this.hud.system(`${s.name} is not ready.`, 'error'); return; }
     if (this.mp < s.mp) { this.audio.play('error'); this.hud.system('Not enough MP.', 'error'); return; }
+    if (s.type === 'buff') { this._castBuff(s); return; }
+    if (s.type === 'aoe' && s.center === 'self') { this._castAoe(s, this.player.pos); return; }
     if (!this.target) { this.cycleTarget(); if (!this.target) return; }
-    this.attacking = true; this.queuedSkill = true;
+    this.attacking = true; this.queued = s;
+  }
+
+  _spend(s) { this.mp -= s.mp; this.cds[s.key] = s.cooldown; this.combatT = Math.min(this.combatT, 3); this.audio.play('skill'); }
+
+  _castBuff(s) {
+    this._spend(s);
+    this.buffs = this.buffs.filter((b) => b.key !== s.key);
+    this.buffs.push({ key: s.key, name: s.name, icon: s.icon, t: s.duration, buff: s.buff });
+    this.player.model.playAction('skill');
+    this._pillar(this.player.pos, this.char.archetype === 'archer' ? '#b6ff9a' : '#9fd1ff', 1.2, 0.9);
+    this.hud.system(`${s.name} active for ${s.duration} s.`, 'notice');
+    this.recalc(false);
+  }
+
+  _castAoe(s, center) {
+    this._spend(s);
+    const dur = this.player.model.playAction('skill');
+    this._shockwave(center, '#ffd27a');
+    const c = center.clone();
+    this.pendingHits.push({ t: dur * 0.5, aoe: { center: c, radius: s.radius }, mult: s.mult, skill: s });
+    if (this.char.archetype !== 'archer') this.audio.play('swing');
+    else this.audio.play('bow');
   }
 
   useItem(key) {
     if (this.player.dead) return;
-    const it = ITEMS[key], bag = this.char.bag;
-    if (!bag[key]) { this.audio.play('error'); this.hud.system(`No ${it.name} left.`, 'error'); return; }
+    const it = ITEMS[key];
+    if (!countItem(this.char, key)) { this.audio.play('error'); this.hud.system(`No ${it.name} left.`, 'error'); return; }
     if (this.potionCd > 0) { this.audio.play('error'); return; }
     if (it.heal.hp && this.hp >= this.stats.maxHP) { this.hud.system('HP is already full.'); return; }
     if (it.heal.mp && this.mp >= this.stats.maxMP) { this.hud.system('MP is already full.'); return; }
-    bag[key]--; if (!bag[key]) delete bag[key];
+    removeItem(this.char, key, 1);
     this.potionCd = it.cooldown;
     if (it.heal.hp) { const a = Math.round(this.stats.maxHP * it.heal.hp); this.hp = Math.min(this.stats.maxHP, this.hp + a); this.hud.floatText(this._head(), `+${a}`, 'heal'); }
     if (it.heal.mp) { const a = Math.round(this.stats.maxMP * it.heal.mp); this.mp = Math.min(this.stats.maxMP, this.mp + a); this.hud.floatText(this._head(), `+${a}`, 'mana'); }
@@ -156,11 +192,15 @@ export class CombatSystem {
   }
 
   hotbarState() {
-    const bag = this.char.bag;
+    const skills = this.tree.map((base) => {
+      const rank = this.char.skills[base.key] || 0, v = skillAt(base, rank);
+      const cd = this.cds[base.key] || 0;
+      return { ...v, rank, cd, ready: rank > 0 && cd <= 0 && this.mp >= v.mp, text: describe(base, rank) };
+    });
     return {
-      skill: { ...this.skill, cd: this.skillCd, ready: this.skillCd <= 0 && this.mp >= this.skill.mp },
-      hp: { item: ITEMS.hpPotion, count: bag.hpPotion || 0, cd: this.potionCd, max: ITEMS.hpPotion.cooldown },
-      mp: { item: ITEMS.mpPotion, count: bag.mpPotion || 0, cd: this.potionCd, max: ITEMS.mpPotion.cooldown },
+      skills,
+      hp: { item: ITEMS.hpPotion, count: countItem(this.char, 'hpPotion'), cd: this.potionCd, max: ITEMS.hpPotion.cooldown },
+      mp: { item: ITEMS.mpPotion, count: countItem(this.char, 'mpPotion'), cd: this.potionCd, max: ITEMS.mpPotion.cooldown },
     };
   }
 
@@ -203,14 +243,20 @@ export class CombatSystem {
   }
 
   _collect(b) {
-    const { gold, items } = b.loot, bag = this.char.bag;
-    this.char.gold += gold;
-    const parts = [];
+    const { gold, items } = b.loot;
+    this.char.gold += gold; b.loot.gold = 0;
+    const parts = [], left = {};
     if (gold) parts.push(`${gold} gold`);
-    for (const [k, n] of Object.entries(items)) { bag[k] = (bag[k] || 0) + n; parts.push(`${n}× ${ITEMS[k].name}`); }
-    this.hud.system(`Looted ${parts.join(', ') || 'nothing'}.`, 'loot');
+    for (const [k, n] of Object.entries(items)) {
+      const rest = addItem(this.char, k, n);
+      if (n - rest) parts.push(`${n - rest}× ${ITEMS[k].name}`);
+      if (rest) left[k] = rest;
+    }
+    if (parts.length) this.hud.system(`Looted ${parts.join(', ')}.`, 'loot');
     this.audio.play(gold ? 'coins' : 'pickup');
-    this._removeBag(b);
+    if (Object.keys(left).length) { b.loot.items = left; this.hud.system('Your bag is full — some loot was left on the ground.', 'error'); }
+    else this._removeBag(b);
+    this.onLoot?.();
     this.hud.setGold(this.char.gold);
     this.onChange?.();
   }
@@ -226,18 +272,28 @@ export class CombatSystem {
   _head(offset = 0) { return this._v.copy(this.player.pos).setY(this.player.pos.y + 2.0 + offset).clone(); }
 
   _playerAttack() {
-    const m = this.target, skill = this.queuedSkill;
-    const mult = skill ? this.skill.mult : 1;
-    if (skill) { this.mp -= this.skill.mp; this.skillCd = this.skill.cooldown; this.queuedSkill = false; this.audio.play('skill'); this._shockwave(this.player.pos, this.char.archetype === 'western' ? '#9fd1ff' : '#ffd27a'); }
+    const m = this.target, s = this.queued;
+    this.queued = null;
+    const mult = s ? s.mult : 1;
+    if (s) { this._spend(s); this._shockwave(this.player.pos, this.char.archetype === 'western' ? '#9fd1ff' : '#ffd27a'); }
     const archer = this.char.archetype === 'archer';
-    const dur = this.player.model.playAction(skill ? 'skill' : 'attack', skill ? 1 : 1.1);
+    const dur = this.player.model.playAction(s ? 'skill' : 'attack', s ? 1 : 1.1);
     this.combatT = 0;
-    if (archer) this.pendingHits.push({ t: dur * 0.68, monster: m, mult, skill, arrow: true });
-    else { this.pendingHits.push({ t: dur * 0.5, monster: m, mult, skill }); this.audio.play('swing'); }
+    const aoe = s?.type === 'aoe' ? { center: m.pos.clone(), radius: s.radius } : null;
+    if (archer) this.pendingHits.push({ t: dur * 0.68, monster: m, mult, skill: s, arrow: true, aoe });
+    else { this.pendingHits.push({ t: dur * 0.5, monster: m, mult, skill: s, aoe }); this.audio.play('swing'); }
     this._pushStats();
   }
 
+  _resolveAoe(h) {
+    const hits = this.monsters.list.filter((m) => m.state !== 'dead' && Math.hypot(m.pos.x - h.aoe.center.x, m.pos.z - h.aoe.center.z) < h.aoe.radius + m.model.radius);
+    this._shockwave(h.aoe.center, '#ffb070');
+    if (!hits.length) { this.hud.floatText(h.aoe.center.clone().setY(h.aoe.center.y + 1.5), 'No targets', 'miss'); return; }
+    for (const m of hits) this._resolveHit({ ...h, aoe: null, monster: m });
+  }
+
   _resolveHit(h) {
+    if (h.aoe) { this._resolveAoe(h); return; }
     const m = h.monster;
     if (!m || m.state === 'dead') return;
     const r = rollDamage({ atk: this.stats.atk, hit: this.stats.hit, level: this.stats.level, critChance: this.stats.critChance }, { def: m.defense, parry: m.parry, level: m.level }, this.rng, h.mult);
@@ -246,13 +302,18 @@ export class CombatSystem {
     this.hud.floatText(at, r.crit ? `${r.amount}!` : `${r.amount}`, r.crit ? 'crit' : 'dmg');
     this.audio.play(r.crit ? 'crit' : 'hit');
     this._sparks(at, r.crit ? '#fff0b0' : '#ffb070', r.crit ? 24 : 12);
-    this.monsters.damage(m, r.amount, { stun: h.skill ? this.skill.stun || 0 : 0 });
-    if (h.skill && this.skill.stun && m.state !== 'dead') this.hud.floatText(at.clone().setY(at.y + 0.5), 'Stunned', 'miss');
+    this.monsters.damage(m, r.amount, { stun: h.skill?.stun || 0 });
+    if (h.skill?.stun && m.state !== 'dead') this.hud.floatText(at.clone().setY(at.y + 0.5), 'Stunned', 'miss');
     this.hud.setTarget(this.target);
   }
 
   _fireArrow(h) {
     const m = h.monster; if (!m || m.state === 'dead') return;
+    if (h.aoe) { // arrow rain: volley lands on the area
+      for (let i = 0; i < 6; i++) this._sparks(h.aoe.center.clone().add(new THREE.Vector3((Math.random() - 0.5) * h.aoe.radius * 1.5, 0.3, (Math.random() - 0.5) * h.aoe.radius * 1.5)), '#ffe3a0', 6, 1.5, 0.3);
+      this.audio.play('bow');
+      this._resolveAoe(h); return;
+    }
     const a = new THREE.Mesh(this.arrowGeo, this.arrowMat);
     a.position.copy(this.player.pos).setY(this.player.pos.y + 1.45);
     if (h.skill) a.scale.setScalar(1.8);
@@ -286,6 +347,7 @@ export class CombatSystem {
     this.hud.floatText(this._v.copy(m.pos).setY(m.pos.y + m.model.height + 0.6).clone(), `+${exp} EXP`, 'exp');
     if (this.target === m) { this.target = null; this.attacking = false; this.hud.setTarget(null); }
     this._dropBag(m, rollLoot(m.key, this.rng));
+    this.onKill?.(m);
     this.audio.play('kill');
     if (gained) this._levelUp(lvBefore);
     this.recalc(false);
@@ -327,17 +389,22 @@ export class CombatSystem {
   update(dt) {
     const p = this.player;
     this.swingT = Math.max(0, this.swingT - dt);
-    this.skillCd = Math.max(0, this.skillCd - dt);
+    for (const k in this.cds) this.cds[k] = Math.max(0, this.cds[k] - dt);
+    if (this.buffs.length) {
+      let expired = false;
+      for (const b of this.buffs) { b.t -= dt; if (b.t <= 0) { expired = true; this.hud.system(`${b.name} has worn off.`); } }
+      if (expired) { this.buffs = this.buffs.filter((b) => b.t > 0); this.recalc(false); }
+    }
     this.potionCd = Math.max(0, this.potionCd - dt);
     this.combatT += dt;
 
-    if (p.inputMoving) { this.attacking = false; this.queuedSkill = false; this.lootTarget = null; }
+    if (p.inputMoving) { this.attacking = false; this.queued = null; this.lootTarget = null; }
     if (this.target && this.target.state === 'dead') { this.target = null; this.attacking = false; this.hud.setTarget(null); }
 
     // auto-attack: approach, face, swing
     if (this.attacking && this.target && !p.dead) {
       const m = this.target, d = Math.hypot(m.pos.x - p.pos.x, m.pos.z - p.pos.z);
-      const range = (this.queuedSkill ? this.skill.range : this.range) + m.model.radius;
+      const range = (this.queued ? this.queued.range : this.range) + m.model.radius;
       if (d > range) {
         if (!p.moveTarget || p.moveTarget.distanceTo(m.pos) > 1) p.setMoveTarget(m.pos, { silent: true });
         else p.moveTarget.copy(m.pos);

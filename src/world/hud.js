@@ -1,11 +1,11 @@
 // In-game HUD: player frame, minimap, chat, hotbar, menu, windows.
 import { $, $$, h, escapeHtml } from '../utils.js';
 import { ARCHETYPES } from '../characters.js';
-import { ITEMS } from '../logic/combat.js';
+import { ITEMS, SLOTS, SLOT_NAMES, RARITY } from '../logic/items.js';
 import * as THREE from 'three';
 import { Minimap, WorldMap } from './minimap.js';
 
-const LATER = { skills: 'The full skill tree arrives in Phase 3. Your class skill is on key 1.', quests: 'Quests arrive in Phase 3.' };
+const LATER = {};
 
 export class HUD {
   constructor({ audio, toast, onSystem }) {
@@ -103,6 +103,7 @@ export class HUD {
 
   // ---------------------------------------------------------------- windows
   toggle(name) {
+    if (this.panels?.handles(name)) { this.panels.toggle(name); return; }
     if (LATER[name]) { this.audio.play('error'); this.toast(LATER[name]); return; }
     if (this.open === name) { this.close(); return; }
     this.close(true);
@@ -113,7 +114,6 @@ export class HUD {
     this.audio.play(name === 'map' ? 'map' : 'panel');
     $$('#hud-menu .menu-btn').forEach((b) => b.classList.toggle('active', b.dataset.panel === name));
     if (name === 'character') this.renderCharacter();
-    if (name === 'bag') this.renderBag();
   }
 
   close(silent = false) {
@@ -134,10 +134,10 @@ export class HUD {
       h('dl', { class: 'stat-grid' },
         ...row('HP', `${s.hp} / ${s.maxHP}`), ...row('MP', `${s.mp} / ${s.maxMP}`),
         ...row('Strength', s.STR), ...row('Intellect', s.INT), ...row('Dexterity', s.DEX), ...row('Vitality', s.VIT),
-        ...row('Phy. Attack', s.phyAtk), ...row('Mag. Attack', s.magAtk), ...row('Phy. Defence', s.phyDef), ...row('Mag. Defence', s.magDef),
+        ...row('Attack', s.atk), ...row('Defence', s.def),
         ...row('Hit Rate', s.hit), ...row('Parry', s.parry), ...row('Critical', `${Math.round(s.critChance * 100)}%`),
         ...row('Experience', `${s.exp} / ${s.expNext}`), ...row('Gold', (c.gold || 0).toLocaleString('en-US'))),
-      h('ul', { class: 'equip-list' }, ...a.equipment.map(([slot, name]) => h('li', {}, h('span', {}, slot), h('span', {}, name)))),
+      h('ul', { class: 'equip-list' }, ...SLOTS.map((slot) => h('li', {}, h('span', {}, SLOT_NAMES[slot]), h('span', { style: { color: c.equip?.[slot] ? RARITY[ITEMS[c.equip[slot]].rarity] : 'var(--text-dim)' } }, c.equip?.[slot] ? ITEMS[c.equip[slot]].name : '—')))),
     );
   }
 
@@ -158,35 +158,24 @@ export class HUD {
     $('#tg-hp-text').textContent = `${Math.ceil(m.hp)} / ${m.maxHp}`;
   }
 
-  setGold(g) { $('#hud-gold-text').textContent = g.toLocaleString('en-US'); if (this.open === 'bag') this.renderBag(); }
+  setGold(g) { $('#hud-gold-text').textContent = g.toLocaleString('en-US'); }
 
   setHotbar(st) {
-    const key = JSON.stringify([st.skill.ready, Math.ceil(st.skill.cd * 10), st.hp.count, st.mp.count, Math.ceil(st.hp.cd * 10)]);
+    const key = JSON.stringify([st.skills.map((k) => [k.rank, k.ready, Math.ceil(k.cd * 10)]), st.hp.count, st.mp.count, Math.ceil(st.hp.cd * 10)]);
     if (key === this._hotKey) return;
     this._hotKey = key;
-    const fill = (el, icon, title, { count, cd, max, dim }) => {
+    const fill = (el, icon, title, { count, cd, max, dim, empty }) => {
+      if (empty) { el.className = 'hot-slot empty'; el.title = title; el.replaceChildren(el.querySelector('kbd')); return; }
       el.className = `hot-slot filled${dim ? ' nomp' : ''}`; el.title = title;
       const p = cd > 0 ? (cd / max) * 100 : 0;
       el.replaceChildren(el.querySelector('kbd'), h('span', { class: 'ico' }, icon),
         ...(count !== undefined ? [h('span', { class: 'count' }, String(count))] : []),
         ...(cd > 0 ? [h('div', { class: 'cd', style: { '--p': `${p}%` } }), h('div', { class: 'cdt' }, cd >= 1 ? String(Math.ceil(cd)) : cd.toFixed(1))] : []));
     };
-    fill(this.slots[0], st.skill.icon, `${st.skill.name} — ${st.skill.mp} MP, ${st.skill.cooldown}s cooldown. ${st.skill.desc}`, { cd: st.skill.cd, max: st.skill.cooldown, dim: !st.skill.ready && st.skill.cd <= 0 });
+    st.skills.forEach((k, i) => fill(this.slots[i], k.icon, k.rank ? `${k.name} (rank ${k.rank}) — ${k.text}` : `${k.name} — not learned (K)`,
+      { cd: k.cd, max: k.cooldown, dim: !k.ready && k.cd <= 0, empty: !k.rank }));
     fill(this.slots[8], st.hp.item.icon, `${st.hp.item.name} — ${st.hp.item.desc}`, { count: st.hp.count, cd: st.hp.cd, max: st.hp.max, dim: !st.hp.count });
     fill(this.slots[9], st.mp.item.icon, `${st.mp.item.name} — ${st.mp.item.desc}`, { count: st.mp.count, cd: st.mp.cd, max: st.mp.max, dim: !st.mp.count });
-  }
-
-  renderBag() {
-    const c = this.char; if (!c) return;
-    const entries = Object.entries(c.bag || {}).filter(([k, n]) => n > 0 && ITEMS[k]);
-    const cells = entries.map(([k, n]) => {
-      const it = ITEMS[k];
-      const cell = h('div', { class: `bag-cell${it.kind === 'consumable' ? ' usable' : ''}`, title: `${it.name} — ${it.desc} (sells for ${it.value} gold)` }, it.icon, h('span', { class: 'count' }, String(n)));
-      if (it.kind === 'consumable') cell.addEventListener('click', () => { this.onUseItem?.(k); this.renderBag(); });
-      return cell;
-    });
-    while (cells.length < 24) cells.push(h('div', { class: 'bag-cell' }));
-    $('#win-bag-body').replaceChildren(h('div', { class: 'bag-grid' }, ...cells), h('div', { class: 'bag-gold' }, `Gold: ${(c.gold || 0).toLocaleString('en-US')}`));
   }
 
   flashDamage() {

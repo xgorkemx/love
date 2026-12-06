@@ -341,7 +341,7 @@
       <!-- menu -->
       <div class="hud-menu" id="hud-menu">
         <button class="menu-btn" data-panel="character" title="Character (C)">👤<kbd>C</kbd></button>
-        <button class="menu-btn" data-panel="bag" title="Bag (I)">🎒<kbd>I</kbd></button>
+        <button class="menu-btn" data-panel="inv" title="Inventory (I)">🎒<kbd>I</kbd></button>
         <button class="menu-btn" data-panel="skills" title="Skills (K)">✦<kbd>K</kbd></button>
         <button class="menu-btn" data-panel="quests" title="Quests (J)">📜<kbd>J</kbd></button>
         <button class="menu-btn" data-panel="map" title="World Map (M)">🗺<kbd>M</kbd></button>
@@ -358,12 +358,38 @@
         <div class="panel-title">Character</div>
         <div id="win-character-body"></div>
       </div>
-      <div class="hud-window panel" id="win-bag" hidden>
+      <div class="hud-window panel pw" id="win-inv" hidden data-pos="right">
         <button class="win-close" aria-label="Close">×</button>
-        <div class="panel-title">Bag</div>
-        <div id="win-bag-body"></div>
-        <p class="win-note">Equipment, selling and storage arrive with the full inventory in Phase 3.</p>
+        <div class="panel-title">Inventory</div>
+        <div class="inv-layout"><div class="equip-doll" id="equip-doll"></div><div><div class="bag-grid" id="inv-grid"></div><div class="bag-gold" id="inv-gold"></div></div></div>
+        <p class="win-note" id="inv-hint">Click: equip / use · Click equipped item: unequip</p>
       </div>
+      <div class="hud-window panel pw" id="win-skills" hidden>
+        <button class="win-close" aria-label="Close">×</button>
+        <div class="panel-title">Skills</div>
+        <div class="skill-points" id="skill-points"></div>
+        <div id="skill-list"></div>
+      </div>
+      <div class="hud-window panel pw wide-2" id="win-quests" hidden>
+        <button class="win-close" aria-label="Close">×</button>
+        <div class="panel-title">Quest Journal</div>
+        <div class="quest-layout"><ul class="quest-list" id="quest-list"></ul><div class="quest-detail" id="quest-detail"></div></div>
+      </div>
+      <div class="hud-window panel pw" id="win-npc" hidden data-pos="left">
+        <button class="win-close" aria-label="Close">×</button>
+        <div class="panel-title" id="npc-name">—</div>
+        <div class="npc-title" id="npc-title"></div>
+        <div class="npc-text" id="npc-text"></div>
+        <div class="npc-options" id="npc-options"></div>
+      </div>
+      <div class="hud-window panel pw" id="win-shop" hidden data-pos="left">
+        <button class="win-close" aria-label="Close">×</button>
+        <div class="panel-title" id="shop-name">Shop</div>
+        <div class="shop-list" id="shop-list"></div>
+        <p class="win-note">Click items in your inventory to sell them.</p>
+      </div>
+      <div class="quest-tracker" id="quest-tracker"></div>
+      <div class="item-tip" id="item-tip" hidden></div>
       <div class="death-overlay" id="death-overlay" hidden>
         <div class="death-inner">
           <div class="death-title">You Have Fallen</div>
@@ -383,10 +409,11 @@
           <tr><td><kbd>Space</kbd></td><td>Jump</td></tr>
           <tr><td>Left click monster · <kbd>F</kbd></td><td>Target and attack</td></tr>
           <tr><td><kbd>Tab</kbd></td><td>Cycle nearby targets</td></tr>
-          <tr><td><kbd>1</kbd></td><td>Class skill (costs MP)</td></tr>
+          <tr><td><kbd>1</kbd>–<kbd>4</kbd></td><td>Skills (learn and rank up with <kbd>K</kbd>)</td></tr>
           <tr><td><kbd>9</kbd> / <kbd>0</kbd></td><td>HP / MP potion</td></tr>
           <tr><td><kbd>G</kbd> · click bag</td><td>Pick up loot</td></tr>
-          <tr><td><kbd>I</kbd></td><td>Bag</td></tr>
+          <tr><td><kbd>I</kbd> · <kbd>K</kbd> · <kbd>J</kbd></td><td>Inventory · Skills · Quests</td></tr>
+          <tr><td>Click NPC · <kbd>F</kbd> near NPC</td><td>Talk, quests and shops</td></tr>
           <tr><td><kbd>Enter</kbd></td><td>Chat</td></tr>
           <tr><td><kbd>C</kbd> <kbd>M</kbd> <kbd>H</kbd></td><td>Character · World map · This help</td></tr>
           <tr><td><kbd>Esc</kbd></td><td>Clear target / close windows / system menu</td></tr>
