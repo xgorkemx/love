@@ -59,10 +59,18 @@
    "L_Trousers",
    "L_Tunic",
    "L_TunicSkirt",
-   "L_WideTrousers"
+   "L_WideTrousers",
+   "X_Att_Cape",
+   "X_Att_Pendant",
+   "X_Att_Quiver",
+   "X_Att_Wings",
+   "X_Hat_Fur",
+   "X_Hat_Scholar",
+   "X_Hat_Turban",
+   "X_Hat_Veil"
   ],
-  "bytes": 3598712,
-  "verts": 51646
+  "bytes": 4106620,
+  "verts": 58255
  },
  "female": {
   "file": "body_female.bin",
@@ -123,9 +131,17 @@
    "L_ShortSkirt",
    "L_Sleeves",
    "L_Trousers",
-   "L_WideTrousers"
+   "L_WideTrousers",
+   "X_Att_Cape",
+   "X_Att_Pendant",
+   "X_Att_Quiver",
+   "X_Att_Wings",
+   "X_Hat_Fur",
+   "X_Hat_Scholar",
+   "X_Hat_Turban",
+   "X_Hat_Veil"
   ],
-  "bytes": 4152444,
-  "verts": 60483
+  "bytes": 4660616,
+  "verts": 67092
  }
 }

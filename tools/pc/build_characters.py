@@ -310,8 +310,8 @@ def plate_pauldron(arm, name, side, sh, mat):
     return o
 
 
-def cloak(arm, body, name, mat, top_z, bot_z, half_w):
-    """A short travelling cape hanging from the shoulders."""
+def cloak(arm, body, name, mat, top_z, bot_z, half_w, y0=0.13):
+    """A travelling cape hanging from the shoulders."""
     bm = bmesh.new()
     cols, rows = 16, 12
     grid = []
@@ -322,7 +322,7 @@ def cloak(arm, body, name, mat, top_z, bot_z, half_w):
         row = []
         for i in range(cols + 1):
             s = i / cols * 2 - 1
-            y = 0.13 + 0.06 * t + 0.03 * (1 - s * s) + 0.012 * math.sin(s * 9) * t
+            y = y0 + 0.06 * t + 0.03 * (1 - s * s) + 0.012 * math.sin(s * 9) * t
             row.append(bm.verts.new((s * w, y, z)))
         grid.append(row)
     uv = bm.loops.layers.uv.new()
@@ -722,6 +722,134 @@ def look_parts(k, M):
     return out
 
 
+# ------------------------------------------------------------------ Item Mall hats and attachments
+def _pts(k):
+    if not hasattr(k, 'pts'):
+        k.pts = [k.mw @ v.co for v in k.body.data.vertices]
+    return k.pts
+
+
+def slice_r(k, z, band=0.012, xmax=0.2):
+    """Half widths (x, y) and the y centre of the body slice at height z."""
+    ps = [p for p in _pts(k) if abs(p.z - z) < band and abs(p.x) < xmax]
+    cy = (max(p.y for p in ps) + min(p.y for p in ps)) / 2
+    return max(abs(p.x) for p in ps), max(abs(p.y - cy) for p in ps), cy
+
+
+def dome(k, name, z0, cy, rx, ry, h, mat, bone='Head'):
+    """Upper half of an ellipsoid, open at the bottom."""
+    o = prim(k, name, 'uv_sphere', (0, cy, z0), mat, bone, scale=(rx, ry, h), segments=32, ring_count=16)
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < z0 - 1e-4], context='VERTS')
+    bm.to_mesh(o.data)
+    bm.free()
+    return o
+
+
+def tube(k, name, z0, z1, cy, rx, ry, mat, bone='Head', flare=1.0, fill='NOTHING'):
+    """Elliptic tube from z0 to z1 (top radius scaled by flare)."""
+    return prim(k, name, 'cone', (0, cy, (z0 + z1) / 2), mat, bone, scale=(rx, ry, 1),
+                radius1=1.0, radius2=flare, depth=abs(z1 - z0), vertices=36, end_fill_type=fill)
+
+
+def ring(k, name, z, cy, rx, ry, minor, mat, bone='Head', rot=(0, 0, 0)):
+    return prim(k, name, 'torus', (0, cy, z), mat, bone, rot=rot, scale=(rx, ry, rx),
+                major_radius=1.0, minor_radius=minor / rx, major_segments=40, minor_segments=10)
+
+
+def mall_parts(k, M):
+    """Item Mall hats (X_Hat_*) and attachments (X_Att_*), the same on both bodies.
+    The game shows the worn one and colours it per item (ItemMall.EXTRAS)."""
+    silk, trim, cloth, leather, metal = M['silk'], M['trim'], M['cloth'], M['leather'], M['metal']
+    out, pad = [], 0.012
+    zb = k.EY + 0.02                         # hat line, just above the brows
+    rx, ry, cy = slice_r(k, zb)
+    rx, ry = rx + pad, ry + pad
+    T = k.T
+    # Scholar's cap: rounded black cap, gold band, two stiff wings at the back
+    sc = [dome(k, 'cap', zb, cy, rx, ry, T - zb + 0.03, silk),
+          tube(k, 'band', zb - 0.006, zb + 0.026, cy, rx + 0.005, ry + 0.005, trim),
+          prim(k, 'hump', 'uv_sphere', (0, cy + ry * 0.45, T - 0.0), silk, 'Head', scale=(rx * 0.55, ry * 0.5, 0.075), segments=20, ring_count=10)]
+    for s in (1, -1):
+        sc.append(prim(k, 'wing', 'cube', (s * (rx + 0.1), cy + ry * 0.75, zb + 0.06), silk, 'Head', rot=(0, s * -0.12, 0), scale=(0.12, 0.004, 0.02)))
+        sc.append(prim(k, 'tip', 'cylinder', (s * (rx + 0.22), cy + ry * 0.75, zb + 0.075), trim, 'Head', rot=(math.pi / 2, 0, 0), scale=(0.024, 0.024, 0.005), vertices=16))
+    out.append(join(sc, 'X_Hat_Scholar'))
+    # Veiled traveller hat: flat wide brim, low crown, a sheer veil all round
+    zc = T - 0.045
+    cx_, cy_, ccy = slice_r(k, zc)
+    vh = [tube(k, 'crown', zc, zc + 0.085, ccy, cx_ + 0.016, cy_ + 0.016, cloth, flare=0.92, fill='NGON'),
+          prim(k, 'brim', 'cylinder', (0, ccy, zc + 0.006), cloth, 'Head', scale=(0.27, 0.27, 0.006), vertices=48),
+          tube(k, 'hband', zc + 0.012, zc + 0.034, ccy, cx_ + 0.019, cy_ + 0.019, trim, flare=0.95),
+          tube(k, 'veil', zc - 0.34, zc, ccy, 0.275, 0.275, M['veil'], flare=0.94)]
+    out.append(join(vh, 'X_Hat_Veil'))
+    # Steppe fur hat: tall flared felt crown with a thick fur roll
+    fh = T - zb + 0.08
+    fr = [tube(k, 'felt', zb, zb + fh, cy, rx + 0.006, ry + 0.006, leather, flare=1.12),
+          dome(k, 'ftop', zb + fh, cy, (rx + 0.006) * 1.12, (ry + 0.006) * 1.12, 0.035, leather),
+          ring(k, 'fur', zb + 0.018, cy, rx + 0.022, ry + 0.022, 0.04, M['fur']),
+          prim(k, 'knob', 'uv_sphere', (0, cy, zb + fh + 0.04), trim, 'Head', scale=(0.018, 0.018, 0.018), segments=12, ring_count=6)]
+    out.append(join(fr, 'X_Hat_Fur'))
+    # Desert turban: wound silk bands, a crown, a jewel and a plume at the front
+    tb = []
+    for i, dz in enumerate((0.012, 0.05, 0.088)):
+        sx, sy, scy = slice_r(k, min(zb + dz, T - 0.03))
+        tb.append(ring(k, 'wrap', zb + dz, scy, sx + pad + 0.02, sy + pad + 0.02, 0.032, silk, rot=((0.1 if i % 2 else -0.08), 0, 0)))
+    tb.append(dome(k, 'tcrown', zb + 0.08, cy, rx + 0.01, ry + 0.01, T - zb - 0.03, silk))
+    tb.append(prim(k, 'jewel', 'uv_sphere', (0, cy - ry - 0.045, zb + 0.06), metal, 'Head', scale=(0.02, 0.014, 0.024), segments=12, ring_count=8))
+    tb.append(prim(k, 'plume', 'uv_sphere', (0, cy - ry - 0.03, zb + 0.15), trim, 'Head', rot=(-0.25, 0, 0), scale=(0.016, 0.008, 0.08), segments=10, ring_count=8))
+    out.append(join(tb, 'X_Hat_Turban'))
+    # --- attachments
+    back = max(p.y for p in _pts(k) if abs(p.z - k.S3) < 0.04 and abs(p.x) < 0.12)
+    top_back = max(p.y for p in _pts(k) if abs(p.z - (k.UAz + 0.02)) < 0.03 and abs(p.x) < 0.14)
+    cape = cloak(k.arm, k.body, 'X_Att_Cape', silk, k.UAz + 0.03, k.CA - 0.1, 0.19 * k.w, y0=top_back + 0.012)
+    cape.data.materials.append(trim)
+    for p in cape.data.polygons:
+        if (cape.matrix_world @ p.center).z < k.CA - 0.05:
+            p.material_index = 1
+    out.append(cape)
+    # quiver across the back, with arrows
+    a = 0.45
+    d = Vector((math.sin(a), 0, math.cos(a)))
+    c = Vector((0.03, back + 0.065, k.S3 - 0.03))
+    q = [prim(k, 'quiver', 'cylinder', c, leather, 'spine_03', rot=(0, a, 0), scale=(0.048, 0.048, 0.24), vertices=20)]
+    for t in (-0.17, 0.17):
+        q.append(prim(k, 'qband', 'cylinder', c + d * t, trim, 'spine_03', rot=(0, a, 0), scale=(0.052, 0.052, 0.012), vertices=20))
+    top = c + d * 0.24
+    for i, (ox, oy) in enumerate(((-0.018, -0.012), (0.016, -0.01), (0.0, 0.015), (-0.02, 0.012), (0.02, 0.014))):
+        off = Vector((ox * math.cos(a), oy, -ox * math.sin(a)))
+        L = 0.1 + 0.02 * (i % 2)
+        q.append(prim(k, 'shaft', 'cylinder', top + off + d * (L / 2), leather, 'spine_03', rot=(0, a, 0), scale=(0.004, 0.004, L / 2), vertices=6))
+        q.append(prim(k, 'fletch', 'cube', top + off + d * (L - 0.02), cloth, 'spine_03', rot=(0, a, 0.6 * i), scale=(0.012, 0.0025, 0.03)))
+    out.append(join(q, 'X_Att_Quiver'))
+    # jade pendant on a cord, hanging from the belt at the right front
+    hx = max(abs(p.x) for p in _pts(k) if abs(p.z - k.P) < 0.02) * 0.62
+    fy = min(p.y for p in _pts(k) if abs(p.z - (k.P - 0.08)) < 0.02 and abs(abs(p.x) - hx) < 0.025) - 0.018
+    x = -hx
+    pd = [prim(k, 'cord', 'cylinder', (x, fy, k.P + 0.0), trim, 'pelvis', scale=(0.003, 0.003, 0.05), vertices=6),
+          ring(k, 'disc', k.P - 0.075, fy, 0.03, 0.03, 0.013, M['jade'], bone='pelvis', rot=(math.pi / 2, 0, 0)),
+          prim(k, 'knot', 'uv_sphere', (x, fy, k.P - 0.125), trim, 'pelvis', scale=(0.011, 0.011, 0.011), segments=10, ring_count=6),
+          prim(k, 'tassel', 'cone', (x, fy, k.P - 0.19), silk, 'pelvis', scale=(1, 1, 1), radius1=0.02, radius2=0.005, depth=0.12, vertices=12)]
+    pd[1].location.x = 0
+    for v in pd[1].data.vertices:
+        v.co.x += x
+    out.append(join(pd, 'X_Att_Pendant'))
+    # crane wings: two fans of long feathers on the back, short inner ones in the trim colour
+    base_z = k.S3 + 0.04
+    wg = [prim(k, 'clasp', 'uv_sphere', (0, back + 0.03, base_z), metal, 'spine_03', scale=(0.03, 0.018, 0.03), segments=12, ring_count=8)]
+    for s in (1, -1):
+        base = Vector((s * 0.035, back + 0.03, base_z))
+        for ang, L in ((20, 0.44), (40, 0.42), (60, 0.38), (80, 0.32), (100, 0.25), (118, 0.18)):
+            for inner in (False, True):
+                b = math.radians(ang + (8 if inner else 0)) * s
+                ln = L * (0.55 if inner else 1.0)
+                dr = Vector((0.94 * math.sin(b), 0.34, 0.94 * math.cos(b)))
+                wg.append(prim(k, 'feather', 'uv_sphere', base + dr * (ln / 2) + Vector((0, 0.012 if inner else 0, 0)), trim if inner else silk, 'spine_03',
+                               rot=(-0.35, b, 0), scale=(0.034 if not inner else 0.028, 0.006, ln / 2), segments=12, ring_count=8))
+    out.append(join(wg, 'X_Att_Wings'))
+    return out
+
+
 # ------------------------------------------------------------------ shop armour pieces
 def armour_parts(k, A):
     """A_<category>_<slot>: armour = plate, protector = leather, garment = cloth.
@@ -819,6 +947,9 @@ def build(gender):
         'trim': material('M_Trim', (1, 1, 1), 0.4, 0.3, tex=g('T_Grain_Trim.png', 'trim')),
         'stripes': material('M_Wraps', (1, 1, 1), 0.9, tex=g('T_Grain_Wraps.png', 'stripes')),
         'metal': material('M_Metal', (0.8, 0.65, 0.3), 0.3, 0.9),
+        'jade': material('M_Jade', (1, 1, 1), 0.2),
+        'fur': material('M_Fur', (1, 1, 1), 0.95, tex=os.path.join(tex, 'T_Grain_Cloth.png')),
+        'veil': material('M_Veil', (1, 1, 1), 0.6),
         'tattoo': material('M_Tattoo', (1, 1, 1), 0.6, tex=tattoo_png(os.path.join(tex, 'T_Tattoo.png'))),
     }
     tm = M['tattoo']
@@ -841,6 +972,10 @@ def build(gender):
     nt.links.new(timg.outputs['Color'], bsdf.inputs['Base Color'])
     parts += look_parts(k, M)
     parts += armour_parts(k, A)
+    vm = M['veil']
+    vm.blend_method = 'BLEND'
+    vm.node_tree.nodes['Principled BSDF'].inputs['Alpha'].default_value = 0.45
+    parts += mall_parts(k, M)
     straw = material('M_Straw', (0.78, 0.66, 0.42), 0.85, tex=fabric_png(os.path.join(tex, 'T_Straw.png'), (0.8, 0.68, 0.43), (0.66, 0.54, 0.32), (0.55, 0.42, 0.25), 'stripes'))
     parts.append(straw_hat(arm, 'East_StrawHat', k.Hd, straw))
     parts += split_body(k, skin)

@@ -209,12 +209,22 @@ func apply_appearance() -> void:
 	# shop armour worn: slot -> [category, set]
 	# (a worn costume covers the armour visually)
 	var worn := {} if not costume_of(appearance).is_empty() else ArmorVisual.worn(appearance.get("equip", {}))
-	var helmet := worn.has("head")
+	# Item Mall hat / attachment: a hat covers the helmet and the hair
+	var mall_hat := ItemMall.worn_extra(appearance, "hat")
+	var mall_att := ItemMall.worn_extra(appearance, "attachment")
+	var extras := {}
+	if not mall_hat.is_empty():
+		extras[mall_hat.part] = mall_hat.colors
+		worn.erase("head")
+	if not mall_att.is_empty():
+		extras[mall_att.part] = mall_att.colors
+	var helmet := worn.has("head") or not mall_hat.is_empty()
 	var hat: bool = appearance.get("hat", false) and not helmet
 	var shown := {}
 	var covered := {}
 	for p: String in looks:
-		if not worn.has(ZONE.get(p, "")):
+		var zone: String = ZONE.get(p, "")
+		if not worn.has(zone) and not (zone == "head" and helmet):
 			shown[p] = looks[p]
 			for r: String in COVERS.get(p, []):
 				covered[r] = true
@@ -238,6 +248,8 @@ func apply_appearance() -> void:
 		elif n.begins_with("A_"):
 			armour = ArmorVisual.slot_of(n, worn)
 			show = armour != ""
+		elif n.begins_with("X_"):
+			show = extras.has(n)
 		mi.visible = show
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		if not show:
@@ -252,6 +264,8 @@ func apply_appearance() -> void:
 				m = ArmorVisual.material(worn[armour][0], worn[armour][1], mname.trim_prefix("AM_"))
 			elif n == "L_Topknot":
 				m = _tinted(base, hair_col * 1.6 if s == 0 else Color(0.3, 0.6, 0.5))
+			elif n.begins_with("X_"):
+				m = _tinted(base, extras[n].get(mname, Color.WHITE))
 			elif n.begins_with("L_"):
 				var cols: Array = shown[n]
 				m = _tinted(base, cols[mini(s, cols.size() - 1)] if cols.size() > 0 else Color.WHITE)
@@ -274,6 +288,8 @@ static func _tinted(base: StandardMaterial3D, col: Color) -> StandardMaterial3D:
 	var name := String(base.resource_name)
 	if not name.contains("Superhero") and not name.contains("Eyes"):
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if name.begins_with("M_Veil"):
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	if name.begins_with("M_Tattoo"):
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 		m.alpha_scissor_threshold = 0.4

@@ -91,12 +91,20 @@ func _pump() -> void:
 	var key: String = _queue.pop_front()
 	var it := Items.item(key)
 	var slot := String(it.get("slot", ""))
-	var costume := key.begins_with("avatar:")      # "avatar:<gender>:<costume id>": the whole figure
+	# "avatar:<gender>:<item id>": a dress is the whole figure, a hat or an
+	# attachment is shown on its own
+	var costume := key.begins_with("avatar:")
+	var extra := ""
 	if costume:
 		var g := key.get_slice(":", 1)
-		var lk: Dictionary = Avatar.look_of({"gender": g, "avatar": key.get_slice(":", 2)})
-		_avatar.setup({"gender": g, "avatar": key.get_slice(":", 2), "hair": lk.hair, "hairColor": lk.hairColor, "skin": 0})
-	elif _avatar.appearance.get("avatar", "") != "" or _avatar.appearance.get("gender", "") != "male":
+		var it_ := ItemMall.item(g, key.get_slice(":", 2))
+		extra = String(it_.get("sub", "dress")) if it_.get("sub", "dress") != "dress" else ""
+		var lk: Dictionary = Avatar.look_of({"gender": g, "avatar": key.get_slice(":", 2) if extra == "" else ""})
+		var app := {"gender": g, "hair": lk.hair, "hairColor": lk.hairColor, "skin": 0}
+		app[ItemMall.SLOT_KEY.get(it_.get("sub", "dress"), "avatar")] = key.get_slice(":", 2)
+		_avatar.setup(app)
+	elif _avatar.appearance.get("avatar", "") != "" or _avatar.appearance.get("gender", "") != "male" \
+			or _avatar.appearance.has("avatar_hat") or _avatar.appearance.has("avatar_att"):
 		_avatar.setup({"archetype": "western", "gender": "male", "outfit": 0})
 	_avatar.anim.stop()
 	_avatar.skeleton.reset_bone_poses()
@@ -111,13 +119,13 @@ func _pump() -> void:
 	var box := AABB()
 	var first := true
 	for mi: MeshInstance3D in _avatar.skeleton.find_children("*", "MeshInstance3D", true, false):
-		var armour := mi.visible and (costume or String(mi.name).begins_with("A_"))
+		var armour := mi.visible and ((costume and extra == "") or String(mi.name).begins_with("X_" if extra != "" else "A_"))
 		mi.visible = armour
 		if armour:
 			var b: AABB = mi.global_transform * mi.get_aabb()
 			box = b if first else box.merge(b)
 			first = false
-	if costume:
+	if costume and extra == "":
 		box = AABB(Vector3(-0.32, 0.0, -0.2), Vector3(0.64, 1.86, 0.4))
 	if slot == "shoulders" or slot == "hands":
 		# both sides of a pair are far apart in the rest pose: frame one side
@@ -126,6 +134,10 @@ func _pump() -> void:
 	var dir := Vector3(0.45, 0.3, 1.0).normalized() if not costume else Vector3(0.3, 0.12, 1.0).normalized()
 	if slot == "shoulders" or slot == "hands":
 		dir = Vector3(0.15, 0.25, 1.0).normalized()
+	elif extra == "hat":
+		dir = Vector3(0.55, 0.3, 1.0).normalized()
+	elif extra == "attachment":
+		dir = Vector3(0.45, 0.2, -1.0).normalized()      # seen from behind
 	var radius := maxf(box.size.length() * 0.5, 0.05)
 	var dist := radius / sin(deg_to_rad(_cam.fov * 0.5)) * 1.02
 	var centre := box.get_center()

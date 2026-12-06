@@ -241,9 +241,9 @@ func buy_from_mall(id: String) -> Dictionary:
 	return r
 
 
-## Wear an owned costume, or take it off with "".
-func wear_costume(id: String) -> Dictionary:
-	var r := ItemMall.wear(c, id)
+## Wear an owned Avatar item, or take off tab `sub`'s with "" (sub "": all).
+func wear_costume(id: String, sub := "dress") -> Dictionary:
+	var r := ItemMall.wear(c, id, sub)
 	_after_mall(r)
 	return r
 
@@ -252,10 +252,11 @@ func _after_mall(r: Dictionary) -> void:
 	message.emit(r.msg, UI.GOLD if r.ok else UI.RED)
 	if not r.ok:
 		return
-	if c.has("avatar"):
-		avatar.appearance.avatar = c.avatar
-	else:
-		avatar.appearance.erase("avatar")
+	for k: String in ItemMall.SLOT_KEY.values():
+		if c.has(k):
+			avatar.appearance[k] = c[k]
+		else:
+			avatar.appearance.erase(k)
 	avatar.apply_appearance()
 	look_changed.emit()
 	changed.emit()

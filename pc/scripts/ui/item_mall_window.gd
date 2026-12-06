@@ -4,11 +4,11 @@ extends Control
 ## confirmation, because the world keeps running while it is open: Yes opens
 ## the mall, No closes the question.
 ##
-## Layout: categories on the left (Main page, Avatar, Pet), a name search and
-## the item cards in the middle ("New Item" / "Best Item"), and on the right a
-## 3D preview of your character wearing the selected costume, Buy / Original,
-## the buying and obtained lists and the Silk balance. Purchases go through
-## ItemMall / Economy.
+## Layout: categories on the left (Main page, Avatar, Pet; Avatar opens its
+## Hat / Dress / Attachment tabs below it), a name search and the item cards in
+## the middle ("New Item" / "Best Item"), and on the right a 3D preview of your
+## character wearing the selected item, Buy / Original, the buying and obtained
+## lists and the Silk balance. Purchases go through ItemMall / Economy.
 
 const CARD_W := 290
 const ICON := 76
@@ -16,9 +16,11 @@ const ICON := 76
 var player: Player
 var _ask: PanelContainer
 var _mall: PanelContainer
-var _view := "main"               # main | avatar | pet | buying | obtained
-var _sel := ""                    # selected costume id
+var _view := "main"               # main | hat | dress | attachment | pet | buying | obtained
+var _sel := ""                    # selected item id
 var _cat_btns := {}
+var _sub_box: VBoxContainer       # the Avatar tabs, shown while one is open
+var _sub_btns := {}
 var _search: LineEdit
 var _list: VBoxContainer
 var _scroll: ScrollContainer
@@ -169,8 +171,31 @@ func _build_mall() -> void:
 	_cat_btns["main"] = _cat_button("MAIN PAGE", "", "main")
 	left.add_child(_cat_btns["main"])
 	for cat: String in ItemMall.CATEGORIES:
-		_cat_btns[cat] = _cat_button(ItemMall.CATEGORY_LABEL[cat], ItemMall.CATEGORY_ICON[cat], cat)
+		_cat_btns[cat] = _cat_button(ItemMall.CATEGORY_LABEL[cat], ItemMall.CATEGORY_ICON[cat], ItemMall.SUBS[0] if cat == "avatar" else cat)
+		_cat_btns[cat].name = "Cat_" + cat
 		left.add_child(_cat_btns[cat])
+		if cat == "avatar":
+			_sub_box = UI.vbox(2)
+			for sub: String in ItemMall.SUBS:
+				var b := Button.new()
+				b.name = "Sub_" + sub
+				b.text = ItemMall.SUB_LABEL[sub]
+				b.flat = true
+				b.focus_mode = Control.FOCUS_NONE
+				b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+				b.custom_minimum_size = Vector2(190, 34)
+				b.add_theme_font_size_override("font_size", 18)
+				b.add_theme_constant_override("h_separation", 0)
+				var st := StyleBoxEmpty.new()
+				st.content_margin_left = 58
+				for k in ["normal", "hover", "pressed", "focus"]:
+					b.add_theme_stylebox_override(k, st)
+				b.pressed.connect(func():
+					_search.text = ""
+					_show(sub))
+				_sub_btns[sub] = b
+				_sub_box.add_child(b)
+			left.add_child(_sub_box)
 	row.add_child(left)
 	# middle: search + cards
 	var mid := UI.vbox(8)
@@ -178,9 +203,9 @@ func _build_mall() -> void:
 	_search = LineEdit.new()
 	_search.placeholder_text = "Write item name"
 	_search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_search.text_submitted.connect(func(_t): _show(_view if _view in ["main", "avatar", "pet"] else "main"))
+	_search.text_submitted.connect(func(_t): _show(_view if _view in _browse_views() else "main"))
 	sh.add_child(_search)
-	sh.add_child(UI.button("Search", func(): _show(_view if _view in ["main", "avatar", "pet"] else "main"), 100))
+	sh.add_child(UI.button("Search", func(): _show(_view if _view in _browse_views() else "main"), 100))
 	mid.add_child(sh)
 	_scroll = ScrollContainer.new()
 	_scroll.custom_minimum_size = Vector2(CARD_W * 2 + 30, 560)
@@ -225,6 +250,10 @@ func _build_mall() -> void:
 	_mall = UI.panel(outer, 0.96)
 	_mall.name = "ItemMall"
 	add_child(_mall)
+
+
+static func _browse_views() -> Array:
+	return ["main", "pet"] + ItemMall.SUBS
 
 
 func _cat_button(text: String, icon: String, view: String) -> Button:
@@ -303,11 +332,12 @@ func _build_preview() -> Control:
 	return frame
 
 
-## Show the character in the preview, wearing costume `id` ("" = as they are now).
+## Show the character in the preview, wearing item `id` ("" = as they are now).
 func _preview_app(id: String) -> void:
 	var app: Dictionary = player.c.duplicate()
-	if id != "":
-		app.avatar = id
+	var it := ItemMall.item(app.get("gender", "male"), id)
+	if not it.is_empty():
+		app[ItemMall.SLOT_KEY[it.sub]] = id
 	if _pv_avatar:
 		_pv_avatar.queue_free()
 	_pv_avatar = Avatar.new()
@@ -327,7 +357,12 @@ func _process(dt: float) -> void:
 func _show(view: String) -> void:
 	_view = view
 	for k: String in _cat_btns:
-		_cat_btns[k].button_pressed = k == view
+		_cat_btns[k].button_pressed = k == view or (k == "avatar" and view in ItemMall.SUBS)
+	_sub_box.visible = view in ItemMall.SUBS
+	for k: String in _sub_btns:
+		var col: Color = UI.GOLD if k == view else UI.PAPER
+		for st in ["font_color", "font_hover_color", "font_pressed_color"]:
+			_sub_btns[k].add_theme_color_override(st, col)
 	_refresh_cards()
 
 
@@ -337,8 +372,8 @@ func _refresh_cards() -> void:
 	_icons.clear()
 	var q := _search.text.strip_edges()
 	match _view:
-		"main", "avatar":
-			var all := ItemMall.entries(player.c, "avatar", q)
+		"main", "hat", "dress", "attachment":
+			var all := ItemMall.entries(player.c, "avatar", q, "" if _view == "main" else _view)
 			_add_grid("New Item", all.filter(func(a): return a.tag == "N"))
 			_add_grid("Best Item", all.filter(func(a): return a.tag == "H"))
 			if all.is_empty():
@@ -353,7 +388,7 @@ func _refresh_cards() -> void:
 			_list.add_child(_section("Obtained list"))
 			var own := ItemMall.entries(player.c, "avatar").filter(func(a): return ItemMall.owns(player.c, a.id))
 			if own.is_empty():
-				_list.add_child(UI.label("You have not bought any costume yet.", 15, UI.MUTED))
+				_list.add_child(UI.label("You have not bought any Avatar item yet.", 15, UI.MUTED))
 			else:
 				_add_grid("", own)
 		"buying":
@@ -433,7 +468,7 @@ func _card(a: Dictionary) -> Control:
 	var pr := UI.label("%s ◉ Silk" % Economy.fmt(int(a.price)), 16, UI.GOLD)
 	pr.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	v.add_child(pr)
-	var state := "Worn" if String(player.c.get("avatar", "")) == id else ("Owned" if ItemMall.owns(player.c, id) else "1 Unit")
+	var state := "Worn" if ItemMall.worn_id(player.c, a.sub) == id else ("Owned" if ItemMall.owns(player.c, id) else "1 Unit")
 	var st := UI.label(state, 13, UI.GREEN if state != "1 Unit" else UI.MUTED)
 	st.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	v.add_child(st)
@@ -456,14 +491,21 @@ func _select(id: String) -> void:
 
 func _update_side() -> void:
 	var c := player.c
+	var g: String = c.get("gender", "male")
 	_who.text = "%s   Lv %d" % [c.get("name", ""), int(c.get("level", 1))]
 	_silk.text = "Silk   %s%s" % [Economy.fmt(Economy.silk(c)), "  (test mode)" if Economy.TEST_MODE else ""]
-	var worn := Avatar.costume_of(c)
-	_worn.text = "Costume: %s" % (worn.name if not worn.is_empty() else "none")
-	if _sel == "":
-		_buy.text = "Take off" if not worn.is_empty() else "Buy"
-		_buy.disabled = worn.is_empty()
-	elif String(c.get("avatar", "")) == _sel:
+	var lines := []
+	var any := false
+	for sub: String in ItemMall.SUBS:
+		var w := ItemMall.item(g, ItemMall.worn_id(c, sub))
+		any = any or not w.is_empty()
+		lines.append("%s: %s" % [ItemMall.SUB_LABEL[sub], w.name if not w.is_empty() else "none"])
+	_worn.text = "\n".join(lines)
+	var it := ItemMall.item(g, _sel)
+	if it.is_empty():
+		_buy.text = "Take off all" if any else "Buy"
+		_buy.disabled = not any
+	elif ItemMall.worn_id(c, it.sub) == _sel:
 		_buy.text = "Take off"
 		_buy.disabled = false
 	elif ItemMall.owns(c, _sel):
@@ -477,8 +519,11 @@ func _update_side() -> void:
 func _on_buy() -> void:
 	var r: Dictionary
 	var c := player.c
-	if _sel == "" or String(c.get("avatar", "")) == _sel:
-		r = player.wear_costume("")
+	var it := ItemMall.item(c.get("gender", "male"), _sel)
+	if it.is_empty():
+		r = player.wear_costume("", "")
+	elif ItemMall.worn_id(c, it.sub) == _sel:
+		r = player.wear_costume("", it.sub)
 	elif ItemMall.owns(c, _sel):
 		r = player.wear_costume(_sel)
 	else:
