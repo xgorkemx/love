@@ -49,6 +49,16 @@ const STYLE_COLORS = {
   forest: ['#3d5a28', '#566f34'], darkforest: ['#3a3a2c', '#4f4a3a'], mountain: ['#6f6a5a', '#7d7c64'], snow: ['#dfe4ea', '#c9d0d8'],
   swamp: ['#454d2c', '#5a5a36'], volcanic: ['#2b2624', '#4a3328'], ruins: ['#ad9e7e', '#c2b190'], citadel: ['#c8b078', '#dcc690'],
 };
+// Poly Haven terrain layers (see src/world/pbr.js TERRAIN_LAYERS):
+// 0 grass, 1 steppe, 2 sand, 3 rock, 4 snow, 5 mud, 6 forest floor, 7 red soil.
+const STYLE_LAYERS = {
+  steppe: [[1, 0.8], [5, 0.2]], meadow: [[0, 0.85], [1, 0.15]], desert: [[2, 1]], canyon: [[7, 0.8], [2, 0.2]],
+  forest: [[6, 0.6], [0, 0.4]], darkforest: [[6, 0.6], [5, 0.4]], mountain: [[1, 0.45], [3, 0.35], [5, 0.2]], snow: [[4, 1]],
+  swamp: [[5, 0.6], [6, 0.4]], volcanic: [[5, 0.5], [3, 0.5]], ruins: [[2, 0.6], [1, 0.4]], citadel: [[2, 0.8], [7, 0.2]],
+  cityEast: [[2, 0.5], [5, 0.5]], cityWest: [[5, 0.4], [2, 0.3], [3, 0.3]],
+};
+const lerpLayers = (L, list, t) => { for (let i = 0; i < 8; i++) L[i] *= 1 - t; for (const [l, w] of list) L[l] += w * t; };
+const lerpLayer = (L, l, t) => { for (let i = 0; i < 8; i++) L[i] *= 1 - t; L[l] += t; };
 const SC = Object.fromEntries(Object.entries(STYLE_COLORS).map(([k, [a, b]]) => [k, [new THREE.Color(a), new THREE.Color(b)]]));
 
 /** Zone style weights at a point (0..1 each, plus the west desert belt). */
@@ -210,6 +220,8 @@ export class Heightfield {
     this.W = this.nx + 1;
     this.h = new Float32Array((this.nx + 1) * (this.nz + 1));
     this.col = new Uint8Array((this.nx + 1) * (this.nz + 1) * 3);
+    this.lw = new Uint8Array((this.nx + 1) * (this.nz + 1) * 8);   // terrain layer weights (0..255)
+    const L = new Float32Array(8);
     this.water = new Float32Array((this.nx + 1) * (this.nz + 1));
     OASIS_LEVEL = heightFn(WORLD.oasis.x, WORLD.oasis.z) + 2.2;
     const c = new THREE.Color(), tmp = new THREE.Color();
@@ -221,7 +233,13 @@ export class Heightfield {
       c.copy(SC.steppe[0]).lerp(SC.steppe[1], 0.35 + v * 0.3);
       const w = lastWeights;
       for (const s in w) c.lerp(tmp.copy(SC[s][0]).lerp(SC[s][1], v), w[s]);
-      for (const [id, ci] of Object.entries(CITIES)) { const m = cityMask(ci, x, z); if (m > 0) c.lerp(tmp.set(id === 'aurelion' ? '#a49a86' : '#9c8260'), m * 0.85); }
+      L.fill(0); lerpLayers(L, STYLE_LAYERS.steppe, 1);
+      for (const s in w) lerpLayers(L, STYLE_LAYERS[s] || STYLE_LAYERS.steppe, w[s]);
+      for (const [id, ci] of Object.entries(CITIES)) {
+        const m = cityMask(ci, x, z);
+        if (m > 0) { c.lerp(tmp.set(id === 'aurelion' ? '#a49a86' : '#9c8260'), m * 0.85); lerpLayers(L, id === 'aurelion' ? STYLE_LAYERS.cityWest : STYLE_LAYERS.cityEast, m * 0.85); }
+      }
+      for (let l = 0; l < 8; l++) this.lw[k * 8 + l] = Math.round(Math.min(1, L[l]) * 255);
       this.col[k * 3] = c.r * 255; this.col[k * 3 + 1] = c.g * 255; this.col[k * 3 + 2] = c.b * 255;
     }
     this.decks = [];
@@ -280,7 +298,7 @@ export class Heightfield {
   inBounds(x, z, pad = 0) { return x > WORLD.x0 + pad && x < WORLD.x1 - pad && z > WORLD.z0 + pad && z < WORLD.z1 - pad; }
 
   /** Final vertex colour (slope rock, snow line, wet banks) for grid vertex (i, j). */
-  _vertexColor(i, j, c, n) {
+  _vertexColor(i, j, c, n, L = null) {
     const k = j * this.W + i, x = this.x0 + i * this.cell, z = this.z0 + j * this.cell, y = this.h[k];
     c.setRGB(this.col[k * 3] / 255, this.col[k * 3 + 1] / 255, this.col[k * 3 + 2] / 255);
     const H = this.h, W = this.W, e = this.cell;
@@ -288,12 +306,22 @@ export class Heightfield {
     n.set(hl - hr, 2 * e, hu - hd).normalize();
     const slope = 1 - n.y, v = (this.col[k * 3] & 7) / 7;
     const water = this.water[k];
+    if (L) for (let l = 0; l < 8; l++) L[l] = this.lw[k * 8 + l] / 255;
     if (water > -1e9) {
-      c.lerp(C_MUD, smooth(1.2, -0.3, y - water));
-      c.lerp(C_LUSH, smooth(3.5, 1.0, y - water) * (1 - smooth(1.0, 0.2, y - water)) * 0.6);
+      const mud = smooth(1.2, -0.3, y - water), lush = smooth(3.5, 1.0, y - water) * (1 - smooth(1.0, 0.2, y - water)) * 0.6;
+      c.lerp(C_MUD, mud); c.lerp(C_LUSH, lush);
+      if (L) { lerpLayer(L, 5, mud); lerpLayer(L, 0, lush); }
     }
-    c.lerp(C_ROCK, smooth(0.2, 0.48, slope));
-    c.lerp(C_SNOW, smooth(54, 68, y + v * 8) * smooth(0.55, 0.25, slope));
+    const rock = smooth(0.2, 0.48, slope), snow = smooth(54, 68, y + v * 8) * smooth(0.55, 0.25, slope);
+    c.lerp(C_ROCK, rock);
+    c.lerp(C_SNOW, snow);
+    if (L) {
+      lerpLayer(L, 3, rock); lerpLayer(L, 4, snow);
+      // drop faint layers so the shader samples only 2-3 textures per pixel
+      let sum = 0;
+      for (let l = 0; l < 8; l++) { if (L[l] < 0.06) L[l] = 0; sum += L[l]; }
+      for (let l = 0; l < 8; l++) L[l] = sum > 0 ? L[l] / sum : (l === 1 ? 1 : 0);
+    }
   }
 
   /** Geometry for chunk (ci, cj) at the given step (1 = full detail). */
@@ -305,6 +333,7 @@ export class Heightfield {
     const skirt = false;
     const vcount = cols * rows + (skirt ? 2 * (cols + rows) : 0);
     const pos = new Float32Array(vcount * 3), nor = new Float32Array(vcount * 3), col = new Float32Array(vcount * 3), uv = new Float32Array(vcount * 2);
+    const sw0 = new Uint8Array(vcount * 4), sw1 = new Uint8Array(vcount * 4), L = new Float32Array(8);
     const idx = [];
     const c = new THREE.Color(), n = new THREE.Vector3();
     let v = 0;
@@ -321,7 +350,8 @@ export class Heightfield {
     const put = (i, j, drop) => {
       const x = this.x0 + i * this.cell, z = this.z0 + j * this.cell;
       pos[v * 3] = x; pos[v * 3 + 1] = edgeH(i, j) - drop; pos[v * 3 + 2] = z;
-      this._vertexColor(i, j, c, n);
+      this._vertexColor(i, j, c, n, L);
+      for (let l = 0; l < 4; l++) { sw0[v * 4 + l] = Math.round(L[l] * 255); sw1[v * 4 + l] = Math.round(L[l + 4] * 255); }
       nor[v * 3] = n.x; nor[v * 3 + 1] = n.y; nor[v * 3 + 2] = n.z;
       col[v * 3] = c.r; col[v * 3 + 1] = c.g; col[v * 3 + 2] = c.b;
       uv[v * 2] = x / 4; uv[v * 2 + 1] = z / 4;
@@ -350,6 +380,8 @@ export class Heightfield {
     g.setAttribute('normal', new THREE.BufferAttribute(nor.subarray(0, v * 3), 3));
     g.setAttribute('color', new THREE.BufferAttribute(col.subarray(0, v * 3), 3));
     g.setAttribute('uv', new THREE.BufferAttribute(uv.subarray(0, v * 2), 2));
+    g.setAttribute('aSplat0', new THREE.BufferAttribute(sw0.subarray(0, v * 4), 4, true));
+    g.setAttribute('aSplat1', new THREE.BufferAttribute(sw1.subarray(0, v * 4), 4, true));
     g.setIndex(idx);
     g.computeBoundingSphere();
     return g;

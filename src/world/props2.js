@@ -5,6 +5,7 @@ import * as T from '../textures.js';
 import { mulberry32 } from '../utils.js';
 import { createFireLight } from '../lighting.js';
 import { createParticleField } from '../particles.js';
+import { rockGeometry } from './props.js';
 
 const sh = (m, cast = true, recv = true) => { m.castShadow = cast; m.receiveShadow = recv; return m; };
 const box = (w, h, d, mat, x = 0, y = 0, z = 0, g) => { const m = sh(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat)); m.position.set(x, y, z); g?.add(m); return m; };
@@ -42,7 +43,7 @@ export function materials2() {
     darkWin: mk({ color: '#1e1812', roughness: 0.6 }),
     rope: mk({ color: '#8a7650', roughness: 1 }),
     ember: mk({ color: '#ff7a2a', emissive: '#ff5a10', emissiveIntensity: 2.5 }),
-    rockDark: mk({ color: '#5a544e', roughness: 1, flatShading: true }),
+    rockDark: mk({ color: '#5a544e', roughness: 1 }),
     sand: mk({ color: '#c8a874', roughness: 1, flatShading: true }),
     portalStone: mk({ color: '#3a3448', roughness: 0.5, metalness: 0.2 }),
     rune: mk({ color: '#6ad8ff', emissive: '#3ab8ff', emissiveIntensity: 2.2 }),
@@ -218,7 +219,7 @@ export function tent({ w = 3, d = 4, h = 2.4, red = false } = {}) {
 /** Campfire with a flickering light and smoke. */
 export function campfire() {
   const Q = materials2(), g = new THREE.Group();
-  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; const s = sh(new THREE.Mesh(new THREE.DodecahedronGeometry(0.22, 0), Q.rockDark)); s.position.set(Math.cos(a) * 0.75, 0.12, Math.sin(a) * 0.75); g.add(s); }
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; const s = sh(new THREE.Mesh(rockGeometry(i + 1, 1, 0.25), Q.rockDark)); s.scale.setScalar(0.22); s.position.set(Math.cos(a) * 0.75, 0.12, Math.sin(a) * 0.75); g.add(s); }
   for (let i = 0; i < 4; i++) { const l = cyl(0.07, 0.08, 1.1, Q.logs, 0, 0.2, 0, g, 6); l.rotation.set(Math.PI / 2 - 0.3, i * Math.PI / 2, 0); }
   const fire = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.9, 7), Q.ember); fire.position.y = 0.5; g.add(fire);
   const light = createFireLight({ color: '#ff9a40', intensity: 9, distance: 12, position: [0, 1.2, 0], seed: 3 });
@@ -369,7 +370,7 @@ export function benchTable() {
 export function caveMouth({ w = 5, h = 4.5, timber = true } = {}) {
   const Q = materials2(), g = new THREE.Group();
   for (let i = 0; i < 9; i++) {
-    const a = Math.PI * i / 8, r = sh(new THREE.Mesh(new THREE.DodecahedronGeometry(1.6 + (i % 3) * 0.4, 0), Q.rockDark));
+    const a = Math.PI * i / 8, r = sh(new THREE.Mesh(rockGeometry(i % 5 + 2, 2), Q.rockDark)); r.scale.setScalar(1.6 + (i % 3) * 0.4);
     r.position.set(Math.cos(a) * w * 0.65, Math.sin(a) * h * 0.85, -0.5); g.add(r);
   }
   const dark = new THREE.Mesh(new THREE.CircleGeometry(w * 0.55, 20, 0, Math.PI), new THREE.MeshBasicMaterial({ color: '#050403' })); dark.position.set(0, 0.01, -0.3); g.add(dark);
@@ -410,7 +411,7 @@ export function herbNode() {
 
 export function oreNode() {
   const Q = materials2(), g = new THREE.Group();
-  const r = sh(new THREE.Mesh(new THREE.DodecahedronGeometry(0.9, 0), Q.rockDark)); r.position.y = 0.5; r.scale.set(1.2, 0.8, 1); g.add(r);
+  const r = sh(new THREE.Mesh(rockGeometry(3, 2), Q.rockDark)); r.position.y = 0.5; r.scale.set(1.08, 0.72, 0.9); g.add(r);
   for (let i = 0; i < 5; i++) { const c = sh(new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), Q.oreGlint)); c.position.set(Math.cos(i * 1.3) * 0.7, 0.6 + (i % 2) * 0.3, Math.sin(i * 1.3) * 0.6); g.add(c); }
   g.userData.noBatch = true;
   return g;

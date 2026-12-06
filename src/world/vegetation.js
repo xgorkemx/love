@@ -2,28 +2,63 @@
 // geometry drawn with one InstancedMesh per species per terrain chunk, swaying in
 // the wind in the vertex shader. Placement depends on the zone style.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mulberry32 } from '../utils.js';
 import { WORLD, dominantStyle, fbm } from './terrain.js';
+import { foliageSurface } from './pbr.js';
 
 // ---------------------------------------------------------------- species geometry
+// Cheap 3D value noise for organic, lumpy canopies, bark and rocks.
+const h3 = (x, y, z) => { const v = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return v - Math.floor(v); };
+export function vnoise(x, y, z) {
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+  const xf = x - xi, yf = y - yi, zf = z - zi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), w = zf * zf * (3 - 2 * zf);
+  const L = (a, b, t) => a + (b - a) * t;
+  return L(L(L(h3(xi, yi, zi), h3(xi + 1, yi, zi), u), L(h3(xi, yi + 1, zi), h3(xi + 1, yi + 1, zi), u), v),
+    L(L(h3(xi, yi, zi + 1), h3(xi + 1, yi, zi + 1), u), L(h3(xi, yi + 1, zi + 1), h3(xi + 1, yi + 1, zi + 1), u), v), w);
+}
+/** Push vertices of an indexed geometry in/out along their direction from the centre (relative amplitude). */
+export function lumpy(g, amp, freq = 1.6, seed = 0) {
+  if (!amp) return g;
+  g.computeBoundingSphere();
+  const c = g.boundingSphere.center, R = g.boundingSphere.radius, pa = g.attributes.position, d = new THREE.Vector3();
+  for (let i = 0; i < pa.count; i++) {
+    d.set(pa.getX(i) - c.x, pa.getY(i) - c.y, pa.getZ(i) - c.z);
+    const x = pa.getX(i) * freq / R + seed, y = pa.getY(i) * freq / R + seed * 1.3, z = pa.getZ(i) * freq / R - seed;
+    const n = (vnoise(x, y, z) - 0.5) * 2 + (vnoise(x * 2.7 + 5, y * 2.7, z * 2.7) - 0.5) * 0.7;
+    const len = d.length() || 1;
+    d.multiplyScalar(1 + n * amp * R / len);
+    pa.setXYZ(i, c.x + d.x, c.y + d.y, c.z + d.z);
+  }
+  pa.needsUpdate = true;
+  return g;
+}
+let partSeed = 0;
 function part(geo, color, { pos = [0, 0, 0], rot = [0, 0, 0], scl = [1, 1, 1] } = {}) {
-  const g = geo.index ? geo.toNonIndexed() : geo;
+  const c = new THREE.Color(color);
+  const tag = geo.userData;
+  const bark = !!tag.bark && c.r > c.g * 1.05;           // brown/white trunks get bark; green stems do not
+  for (const a of Object.keys(geo.attributes)) if (a !== 'position') geo.deleteAttribute(a);
+  let g = mergeVertices(geo.index ? geo : geo, 1e-4);     // shared vertices → smooth normals, crack-free displacement
+  lumpy(g, tag.lump || 0, tag.freq || 1.6, (partSeed++ % 17) * 3.7);
   const m = new THREE.Matrix4().compose(new THREE.Vector3(...pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), new THREE.Vector3(...scl));
   g.applyMatrix4(m);
-  const c = new THREE.Color(color), n = g.attributes.position.count, arr = new Float32Array(n * 3);
+  const n = g.attributes.position.count, arr = new Float32Array(n * 3), barkA = new Float32Array(n), pa = g.attributes.position;
   for (let i = 0; i < n; i++) {
-    const k = 0.9 + ((i * 7919) % 13) / 60; // faceted shade variation
+    const k = 0.84 + vnoise(pa.getX(i) * 1.7, pa.getY(i) * 1.7, pa.getZ(i) * 1.7) * 0.3; // soft colour variation
     arr[i * 3] = c.r * k; arr[i * 3 + 1] = c.g * k; arr[i * 3 + 2] = c.b * k;
+    barkA[i] = bark ? 1 : 0;
   }
   g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
-  for (const a of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(a)) g.deleteAttribute(a);
+  g.setAttribute('aBark', new THREE.BufferAttribute(barkA, 1));
   return g;
 }
 const merge = (parts) => { const g = mergeGeometries(parts, false); g.computeVertexNormals(); g.computeBoundingSphere(); return g; };
-const Cyl = (rt, rb, h, s = 6) => new THREE.CylinderGeometry(rt, rb, h, s);
-const Ico = (r, d = 0) => new THREE.IcosahedronGeometry(r, d);
-const Cone = (r, h, s = 7) => new THREE.ConeGeometry(r, h, s);
+const tagged = (geo, data) => { Object.assign(geo.userData, data); return geo; };
+// trunks: more sides, a little gnarl; canopies: subdivided and lumpy; small parts stay simple
+const Cyl = (rt, rb, h, s = 6) => tagged(new THREE.CylinderGeometry(rt, rb, h, s >= 6 ? s + 3 : s, s >= 6 ? 4 : 1), { bark: true, lump: s >= 6 ? 0.05 : 0, freq: 3 });
+const Ico = (r, d = 0) => tagged(new THREE.IcosahedronGeometry(r, d + 1), { lump: r > 0.3 ? 0.2 : 0 });
+const Cone = (r, h, s = 7) => tagged(new THREE.ConeGeometry(r, h, s >= 7 ? 12 : s, s >= 7 ? 3 : 1), { lump: s >= 7 ? 0.1 : 0, freq: 2.4 });
 
 const SPECIES = {
   pine: () => merge([part(Cyl(0.16, 0.3, 3), '#4a3426', { pos: [0, 1.5, 0] }),
@@ -83,7 +118,7 @@ let MAT = null;
 const uTime = { value: 0 };
 function material() {
   if (MAT) return MAT;
-  MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true });
+  MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
   MAT.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = uTime; sh.uniforms.uWind = WIND;
     sh.vertexShader = 'uniform float uTime; uniform float uWind;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -94,6 +129,9 @@ function material() {
   return MAT;
 }
 export const WIND = { value: 1 }; // weather drives this
+
+/** Poly Haven detail for every plant: bark texture on trunks, leafy normal/albedo detail on canopies. */
+export function vegetationPBR(bark, leaf) { if (bark && leaf) foliageSurface(material(), bark, leaf); }
 
 const geoCache = {};
 const geo = (k) => (geoCache[k] ||= SPECIES[k]());

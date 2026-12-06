@@ -33,13 +33,15 @@ const KEYS = [
   { e: -1.0, top: '#060a18', hor: '#141c34', bot: '#0a0c14', fog: '#161c2c', sun: '#9fb4ff', si: 0.35, hs: '#5a6a9a', hg: '#1a1a22', hi: 0.35, env: 0.12, stars: 1 },
   { e: -0.12, top: '#0e1430', hor: '#3a3450', bot: '#18141a', fog: '#2c2c40', sun: '#a0b0ff', si: 0.3, hs: '#6a6a9a', hg: '#2a2228', hi: 0.45, env: 0.18, stars: 0.6 },
   { e: 0.02, top: '#2e3a6a', hor: '#e8875a', bot: '#5a3a2a', fog: '#c08a6a', sun: '#ffb070', si: 1.6, hs: '#a8a0c0', hg: '#6a4a38', hi: 0.7, env: 0.3, stars: 0.1 },
-  { e: 0.25, top: '#3b6aa8', hor: '#e6c9a0', bot: '#b89470', fog: '#d6b48c', sun: '#ffe2b0', si: 2.6, hs: '#bcd4ff', hg: '#8a6a48', hi: 1.0, env: 0.45, stars: 0 },
-  { e: 1.0, top: '#3a6ab0', hor: '#dccaa8', bot: '#b89470', fog: '#d8bc98', sun: '#fff1d6', si: 3.0, hs: '#bcd4ff', hg: '#8a6a48', hi: 1.1, env: 0.5, stars: 0 },
+  { e: 0.25, top: '#3b6aa8', hor: '#e8d2b0', bot: '#b89470', fog: '#dcc8aa', sun: '#ffe2b0', si: 2.6, hs: '#bcd4ff', hg: '#8a6a48', hi: 1.0, env: 0.45, stars: 0 },
+  { e: 1.0, top: '#3c70b8', hor: '#dcd8cc', bot: '#b89470', fog: '#d4d2c8', sun: '#fff1d6', si: 3.0, hs: '#bcd4ff', hg: '#8a6a48', hi: 1.1, env: 0.5, stars: 0 },
 ];
 const C = (h) => new THREE.Color(h);
 const KC = KEYS.map((k) => ({ ...k, top: C(k.top), hor: C(k.hor), bot: C(k.bot), fog: C(k.fog), sun: C(k.sun), hs: C(k.hs), hg: C(k.hg) }));
 
-export function createSky({ scene, sun, hemi, dome, fogColor, terrainMat, ambient }) {
+export function createSky({ scene, sun, hemi, dome, fogColor, terrainMat, ambient, ibl = false }) {
+  // with the HDRI the sky itself lights the scene, so the flat hemisphere fill is reduced
+  const hemiK = ibl ? 0.45 : 1, envK = ibl ? 1.7 : 1;
   const U = dome.material.uniforms;
   const state = {
     lightDir: new THREE.Vector3(0, 1, 0), sunDir: new THREE.Vector3(), tod: 0.4, night: 0, elevation: 1,
@@ -123,8 +125,8 @@ export function createSky({ scene, sun, hemi, dome, fogColor, terrainMat, ambien
     }
     state.flash = Math.max(0, state.flash - dt * 3.5);
     hemi.color.copy(tmp.hs); hemi.groundColor.copy(tmp.hg);
-    hemi.intensity = s.hi * (1 - overcast * 0.3) + state.flash * 3;
-    scene.environmentIntensity = s.env * (1 - overcast * 0.3);
+    hemi.intensity = s.hi * hemiK * (1 - overcast * 0.3) + state.flash * 3;
+    scene.environmentIntensity = s.env * envK * (1 - overcast * 0.3);
     // wet ground while raining
     const wet = Math.min(1, W.rain * 1.4);
     terrainMat.roughness = baseRough - wet * 0.4;

@@ -47,6 +47,27 @@ Character position is saved in `localStorage` until the Phase 5 server replaces 
 - Economy and trading, PvP, guilds and fortress wars, world-boss sync, dungeons and raids, mounts, pets and housing: these all need the Phase 5 server.
 - Hand-made 3D models and animations. Blender is not available in this environment and Mixamo needs a login, so every model is procedural.
 
+## Graphics — Poly Haven PBR
+
+The open world uses CC0 materials and a sky HDRI from [Poly Haven](https://polyhaven.com), stored as compact WebP files
+in `public/assets/polyhaven/` (~14 MB). Each source asset is listed in `credits.json`. They are fetched and converted by:
+
+```bash
+python3 tools/fetch_polyhaven.py          # needs Python 3 + Pillow; add --force to fetch everything again
+```
+
+| Area | What it does |
+|---|---|
+| Terrain | 8-layer PBR splat shader (grass, steppe, sand, rock, snow, mud, forest floor, red soil) built from two texture arrays (albedo; normal + roughness + AO). Layer weights per vertex come from the zone styles, water banks, slope and snow line. Cliffs are triplanar, a rotated second sample breaks up tiling, the zone tint from the vertex colours is kept, and textures fade into the zone colour in the distance. |
+| Buildings & props | World-space triplanar PBR (albedo, normal, AO/roughness) on the shared materials: rammed-earth walls, adobe, plaster, sandstone blocks, castle stone, cobbles, paving, planks, roof tiles and slate. Each texture is scaled by its real-world size from Poly Haven. |
+| Vegetation & rocks | Smooth, noise-shaped canopies, trunks and boulders replace the faceted low-poly shapes. Trunks get the bark texture; canopies take leaf light-and-shade and normal detail. |
+| Lighting | The sky HDRI (sun clamped) lights the scene through PMREM image-based lighting, scaled by the day/night cycle and weather. The flat hemisphere fill is reduced, and daytime haze is more neutral. Sun shadows use soft PCF (Vogel disk) with a per-quality radius. |
+| Fallback | Medium/Low quality use 512 px terrain layers. If the files cannot be loaded (or with `?nopbr`), the world uses the previous procedural materials. |
+
+Poly Haven's 3D tree and rock models (100k to millions of triangles each) are too heavy for a browser MMO without
+a decimation step. That step needs a tool such as Blender or gltf-transform, which this environment does not provide.
+So the plants and rocks are still procedural meshes, now with Poly Haven surfaces.
+
 ## Run
 
 ```bash

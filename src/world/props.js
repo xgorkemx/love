@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import * as T from '../textures.js';
 import { mulberry32 } from '../utils.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { lumpy } from './vegetation.js';
 
 const shadow = (m, cast = true, receive = true) => { m.castShadow = cast; m.receiveShadow = receive; return m; };
 
@@ -18,7 +20,7 @@ export function propMaterials() {
     clothB: new THREE.MeshStandardMaterial({ map: T.fabric({ color: [40, 70, 120], trim: '#e0b860', seed: 108 }), roughness: 0.9, side: THREE.DoubleSide }),
     clothG: new THREE.MeshStandardMaterial({ map: T.fabric({ color: [60, 110, 70], trim: '#e0b860', seed: 109 }), roughness: 0.9, side: THREE.DoubleSide }),
     clothY: new THREE.MeshStandardMaterial({ map: T.fabric({ color: [200, 150, 60], trim: '#7a2a1a', seed: 110 }), roughness: 0.9, side: THREE.DoubleSide }),
-    rock: new THREE.MeshStandardMaterial({ color: '#8a7e70', roughness: 0.95, flatShading: true }),
+    rock: new THREE.MeshStandardMaterial({ color: '#8a7e70', roughness: 0.95 }),
     camel: new THREE.MeshStandardMaterial({ color: '#b58a58', roughness: 0.95 }),
     camelDark: new THREE.MeshStandardMaterial({ color: '#6a4a2c', roughness: 0.9 }),
     sack: new THREE.MeshStandardMaterial({ color: '#c8b48a', roughness: 1 }),
@@ -128,10 +130,26 @@ export function palm(P, { seed = 1, height = 7 } = {}) {
   return g;
 }
 
+/** Organic boulder: subdivided icosphere pushed around by 3D noise, smooth-shaded. */
+const rockCache = new Map();
+export function rockGeometry(seed = 1, detail = 3, amp = 0.3) {
+  const key = `${seed}|${detail}|${amp}`;
+  if (rockCache.has(key)) return rockCache.get(key);
+  const base = new THREE.IcosahedronGeometry(1, detail);
+  for (const a of Object.keys(base.attributes)) if (a !== 'position') base.deleteAttribute(a);
+  const g = mergeVertices(base, 1e-4);
+  lumpy(g, amp, 1.3, seed * 2.9);
+  const pa = g.attributes.position;           // flatten the underside so rocks sit on the ground
+  for (let i = 0; i < pa.count; i++) if (pa.getY(i) < -0.35) pa.setY(i, -0.35 + (pa.getY(i) + 0.35) * 0.25);
+  g.computeVertexNormals(); g.computeBoundingSphere();
+  rockCache.set(key, g);
+  return g;
+}
+
 /** Instanced rocks (one draw call). */
 export function rockField(P, points, { seed = 5 } = {}) {
   const r = mulberry32(seed);
-  const geo = new THREE.DodecahedronGeometry(1, 0);
+  const geo = rockGeometry(seed % 7 + 1, 2);
   const mesh = new THREE.InstancedMesh(geo, P.rock, points.length);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), p = new THREE.Vector3();
   points.forEach(([x, y, z, sc], i) => {

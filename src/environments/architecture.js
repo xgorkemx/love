@@ -302,6 +302,7 @@ export function trees(positions, { kind = 'pine', seed = 1 } = {}) {
   const rnd = mulberry32(seed);
   const n = positions.length;
   const trunkMat = new THREE.MeshStandardMaterial({ map: T.wood({ color: [72, 52, 38], seed: 33, repeat: [1, 3] }), roughness: 0.95 });
+  trunkMat.name = 'bark';
   const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.32, 1, 7), trunkMat, n);
   const leafMat = kind === 'pine'
     ? new THREE.MeshStandardMaterial({ color: '#2c4a36', roughness: 0.9, flatShading: true })

@@ -2,10 +2,10 @@
 import * as THREE from 'three';
 
 export const QUALITY = {
-  low:    { pixelRatio: 0.75, shadows: false, shadowSize: 512,  bloom: false, particles: 0.35, pointLights: 2, antialias: false, label: 'Low' },
-  medium: { pixelRatio: 1.0,  shadows: true,  shadowSize: 1024, bloom: true,  particles: 0.6,  pointLights: 4, antialias: true,  label: 'Medium' },
-  high:   { pixelRatio: 1.5,  shadows: true,  shadowSize: 2048, bloom: true,  particles: 1.0,  pointLights: 6, antialias: true,  label: 'High' },
-  ultra:  { pixelRatio: 2.0,  shadows: true,  shadowSize: 4096, bloom: true,  particles: 1.0,  pointLights: 8, antialias: true,  label: 'Ultra' },
+  low:    { pixelRatio: 0.75, shadows: false, shadowSize: 512,  shadowRadius: 1, bloom: false, particles: 0.35, pointLights: 2, antialias: false, label: 'Low' },
+  medium: { pixelRatio: 1.0,  shadows: true,  shadowSize: 1024, shadowRadius: 1.5, bloom: true,  particles: 0.6,  pointLights: 4, antialias: true,  label: 'Medium' },
+  high:   { pixelRatio: 1.5,  shadows: true,  shadowSize: 2048, shadowRadius: 2.5, bloom: true,  particles: 1.0,  pointLights: 6, antialias: true,  label: 'High' },
+  ultra:  { pixelRatio: 2.0,  shadows: true,  shadowSize: 4096, shadowRadius: 3, bloom: true,  particles: 1.0,  pointLights: 8, antialias: true,  label: 'Ultra' },
 };
 
 /** Key directional light with a configurable shadow frustum. */
@@ -40,6 +40,7 @@ export function applyLightQuality(scene, q) {
   scene.traverse((o) => {
     if ((o.isDirectionalLight || o.isSpotLight) && o.userData.isShadowCaster) {
       o.castShadow = q.shadows;
+      o.shadow.radius = q.shadowRadius ?? 2;   // PCF Vogel-disk softness
       if (o.shadow.mapSize.x !== q.shadowSize) {
         o.shadow.mapSize.set(q.shadowSize, q.shadowSize);
         o.shadow.map?.dispose(); o.shadow.map = null;

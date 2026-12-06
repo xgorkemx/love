@@ -1,0 +1,61 @@
+{
+  "source": "https://polyhaven.com",
+  "license": "CC0 1.0 (public domain)",
+  "terrainLayers": [
+    "grass",
+    "steppe",
+    "sand",
+    "rock",
+    "snow",
+    "mud",
+    "forest",
+    "redsoil"
+  ],
+  "materials": {
+    "grass": "https://polyhaven.com/a/leafy_grass",
+    "steppe": "https://polyhaven.com/a/sparse_grass",
+    "sand": "https://polyhaven.com/a/sand_01",
+    "rock": "https://polyhaven.com/a/rock_face",
+    "snow": "https://polyhaven.com/a/snow_02",
+    "mud": "https://polyhaven.com/a/brown_mud_02",
+    "forest": "https://polyhaven.com/a/forest_leaves_02",
+    "redsoil": "https://polyhaven.com/a/red_laterite_soil_stones",
+    "plaster": "https://polyhaven.com/a/plastered_wall_02",
+    "adobe": "https://polyhaven.com/a/patterned_clay_plaster",
+    "rammed": "https://polyhaven.com/a/rough_plaster_03",
+    "sandstone": "https://polyhaven.com/a/large_sandstone_blocks_01",
+    "castle": "https://polyhaven.com/a/castle_wall_slates",
+    "cobble": "https://polyhaven.com/a/cobblestone_floor_01",
+    "paving": "https://polyhaven.com/a/red_sandstone_pavement",
+    "planks": "https://polyhaven.com/a/weathered_brown_planks",
+    "darkplanks": "https://polyhaven.com/a/dark_wooden_planks",
+    "rooftiles": "https://polyhaven.com/a/grey_roof_tiles",
+    "slate": "https://polyhaven.com/a/roof_slates_02",
+    "bark": "https://polyhaven.com/a/pine_bark"
+  },
+  "tileMetres": {
+    "grass": 2.0,
+    "steppe": 2.0,
+    "sand": 1.5,
+    "rock": 2.38,
+    "snow": 2.0,
+    "mud": 1.3,
+    "forest": 3.001,
+    "redsoil": 2.0,
+    "plaster": 2.23,
+    "adobe": 2.0,
+    "rammed": 1.5,
+    "sandstone": 3.0,
+    "castle": 2.5,
+    "cobble": 1.0,
+    "paving": 2.15,
+    "planks": 1.8,
+    "darkplanks": 2.0,
+    "rooftiles": 3.0,
+    "slate": 3.0,
+    "bark": 2.0
+  },
+  "hdri": {
+    "sky": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky"
+  }
+}

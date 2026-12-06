@@ -13,13 +13,14 @@ import { createParticleField } from '../particles.js';
 import { mulberry32 } from '../utils.js';
 import { stoneTiles } from '../textures.js';
 import { batchStatic } from './batch.js';
-import { buildVegetation } from './vegetation.js';
+import { buildVegetation, vegetationPBR } from './vegetation.js';
 import { buildWater } from './water.js';
 import { buildDunhuangOuter, buildAurelion } from './cities.js';
 import { buildWilds } from './wilds.js';
 import { createSky } from './sky.js';
 import { createWildlife } from './wildlife.js';
 import { CITIES, ZONES, ROADS, SETTLEMENTS, zoneAt, cityAt } from '../logic/zones.js';
+import { splatTerrain, applySurfaces, hdriEnvironment } from './pbr.js';
 
 /** Region key at a point: a city id, a zone id, a settlement id, or 'wilds'. */
 export function regionAt(x, z) {
@@ -39,7 +40,7 @@ export const REGIONS = new Proxy({}, {
   },
 });
 
-export function createWorldEnvironment(engine, onProgress = () => {}) {
+export function createWorldEnvironment(engine, onProgress = () => {}, pbr = null) {
   const scene = new THREE.Scene();
   const fogColor = new THREE.Color('#d6b48c');
   scene.fog = new THREE.FogExp2(fogColor, 0.0028);
@@ -53,7 +54,7 @@ export function createWorldEnvironment(engine, onProgress = () => {}) {
   {
     const envScene = new THREE.Scene();
     envScene.add(A.skyDome({ top: '#6a90c8', horizon: '#f0d8b0', bottom: '#a08060', sunDir: sunDir.toArray() }));
-    scene.environment = engine.pmrem.fromScene(envScene, 0.04).texture;
+    scene.environment = pbr ? hdriEnvironment(engine, pbr.hdr) : engine.pmrem.fromScene(envScene, 0.04).texture;
     scene.environmentIntensity = 0.5;
   }
   const sun = createSun({ color: '#fff1d6', intensity: 3.0, position: sunDir.clone().multiplyScalar(80).toArray(), area: 42 });
@@ -66,6 +67,7 @@ export function createWorldEnvironment(engine, onProgress = () => {}) {
   // ------------------------------------------------ terrain
   const hf = new Heightfield();
   const ground = hf.buildMesh(detailTexture());
+  if (pbr) splatTerrain(ground.userData.material, pbr.terrain);
   scene.add(ground);
   const H = (x, z) => hf.ground(x, z);
   const col = new CollisionWorld();
@@ -256,11 +258,18 @@ export function createWorldEnvironment(engine, onProgress = () => {}) {
   onProgress('forests');
   const blockedVeg = (x, z) => inCity(x, z, 8) || nearRoad(x, z, roads, 3.5) || SETTLEMENTS.some((s) => Math.hypot(x - s.x, z - s.z) < 24) || mapFeatures.bridges.some((b) => Math.hypot(x - b.x, z - b.z) < b.len / 2 + 4);
   const veg = buildVegetation(hf, col, blockedVeg, P.grassField);
+  if (pbr) vegetationPBR(pbr.sets.bark, pbr.sets.grass);
   scene.add(veg.group);
   const wildlife = createWildlife(scene, hf, blockedVeg);
 
   // ------------------------------------------------ batch static geometry
   onProgress('batching');
+  if (pbr) {
+    const extra = [];
+    const seen = new Set();
+    statics.traverse((o) => { const m = o.material; if (m && !Array.isArray(m) && m.name === 'bark' && !seen.has(m)) { seen.add(m); extra.push([m, 'bark', { color: '#c8b8a8', tile: 1.2 }]); } });
+    applySurfaces(pbr.sets, { M, PM, Q: Q2.materials2(), pave: paveMats, extra });
+  }
   scene.add(batchStatic(statics));
 
   // ------------------------------------------------ atmosphere that follows the player
@@ -268,7 +277,7 @@ export function createWorldEnvironment(engine, onProgress = () => {}) {
   const motes = createParticleField({ count: 260, box: [60, 16, 60], center: [0, 0, 0], color: '#fff1d0', size: 0.06, speed: 0.12, wobble: 1.2, seed: 91, opacity: 0.5 });
   ambient.add(motes);
   scene.add(ambient);
-  const sky = createSky({ scene, sun, sunDir, hemi, dome, fogColor, terrainMat: ground.userData.material, ambient });
+  const sky = createSky({ scene, sun, sunDir, hemi, dome, fogColor, terrainMat: ground.userData.material, ambient, ibl: !!pbr });
 
   const focus = new THREE.Vector3();
   let lodT = 0;
