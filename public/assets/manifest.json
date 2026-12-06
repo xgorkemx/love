@@ -1,0 +1,6 @@
+{
+  "_comment": "Optional external assets. Every entry is optional: if a file is not listed here, the client falls back to procedurally generated audio, textures and models. Paths are relative to /assets.",
+  "audio": {},
+  "models": {},
+  "textures": {}
+}

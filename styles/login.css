@@ -1,0 +1,76 @@
+/* =========================================================
+   Main menu / login
+   ========================================================= */
+.login-header { position: absolute; top: 6vh; left: 0; right: 0; display: flex; justify-content: center; pointer-events: none; }
+.game-logo.small .logo-seal { width: 42px; height: 42px; font-size: 24px; margin-bottom: 10px; }
+.game-logo.small .logo-title { font-size: clamp(34px, 5.2vw, 70px); }
+#screen-login.active .login-header .game-logo { animation: title-in 1.6s var(--ease) both; }
+@keyframes title-in { from { opacity: 0; transform: translateY(-24px); letter-spacing: .3em; filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+
+.login-panel { width: 360px; left: 50%; bottom: 11vh; margin-left: -180px; }
+.login-row { display: flex; justify-content: space-between; align-items: center; margin: 2px 0 4px; }
+.login-hint { font-size: 14px; color: var(--text-dim); }
+.login-hint b { color: var(--gold-2); font-weight: 700; }
+
+.gateway-status {
+  position: absolute; top: 20px; right: 24px; display: flex; align-items: center; gap: 10px;
+  padding: 8px 14px; font-family: var(--font-display); font-size: 11px; letter-spacing: .12em; text-transform: uppercase;
+  background: rgba(10, 7, 4, .72); border: 1px solid var(--line-soft); color: var(--text-dim);
+}
+.gateway-status .gw-state { color: var(--jade); }
+.gateway-status .gw-ping { color: var(--gold-2); min-width: 48px; text-align: right; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--jade); box-shadow: 0 0 8px var(--jade); display: inline-block; animation: blink 2.4s ease-in-out infinite; }
+.dot.busy { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+.dot.full { background: var(--red); box-shadow: 0 0 8px var(--red); }
+.dot.offline { background: #6a6a6a; box-shadow: none; animation: none; }
+@keyframes blink { 50% { opacity: .45; } }
+
+.menu-corner { position: absolute; right: 24px; bottom: 44px; display: flex; flex-direction: column; gap: 10px; }
+.version-info { position: absolute; left: 24px; bottom: 16px; font-family: var(--font-display); font-size: 11px; letter-spacing: .1em; color: rgba(234, 220, 188, .55); }
+.version-info .sep { margin: 0 6px; color: var(--gold-4); }
+
+/* =========================================================
+   Server selection
+   ========================================================= */
+.server-panel { width: min(640px, 92vw); left: 50%; top: 50%; transform: translate(-50%, -50%); }
+#screen-servers.active .server-panel { animation: panel-in-center .8s var(--ease) both; }
+@keyframes panel-in-center { from { opacity: 0; transform: translate(-50%, -46%) scale(.98); filter: blur(3px); } to { opacity: 1; transform: translate(-50%, -50%); filter: none; } }
+
+.server-head, .server-row { display: grid; grid-template-columns: 1.5fr 1fr 1.4fr 0.9fr; align-items: center; gap: 12px; padding: 0 14px; }
+.server-head { font-family: var(--font-display); font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: var(--gold-3); padding-bottom: 8px; }
+.server-list { list-style: none; margin: 0; padding: 0; position: relative; }
+.server-row {
+  position: relative; height: 54px; margin-bottom: 6px; cursor: pointer;
+  background: linear-gradient(90deg, rgba(40, 28, 14, .7), rgba(16, 11, 6, .7));
+  border: 1px solid rgba(214, 170, 92, .18); transition: border-color .25s, background .25s, transform .25s var(--ease), opacity .3s;
+  animation: row-in .5s var(--ease) both;
+}
+@keyframes row-in { from { opacity: 0; transform: translateX(-16px); } }
+.server-row:hover { border-color: var(--gold-3); transform: translateX(4px); }
+.server-row.selected {
+  border-color: var(--gold-2);
+  background: linear-gradient(90deg, rgba(120, 80, 30, .55), rgba(40, 26, 10, .7));
+  box-shadow: 0 0 18px rgba(232, 180, 80, .25), inset 0 0 20px rgba(255, 200, 100, .08);
+}
+.server-row.selected::before { content: ''; position: absolute; left: -1px; top: -1px; bottom: -1px; width: 4px; background: var(--gold-2); box-shadow: 0 0 10px var(--gold-2); }
+.server-row.unavailable { opacity: .6; }
+.server-name { font-family: var(--font-display); font-size: 17px; font-weight: 600; letter-spacing: .08em; color: var(--gold-1); }
+.server-name small { display: block; font-family: var(--font-body); font-size: 13px; letter-spacing: 0; color: var(--text-dim); font-weight: 500; }
+.server-status { display: flex; align-items: center; gap: 8px; font-family: var(--font-display); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
+.status-online { color: var(--jade); } .status-busy { color: var(--amber); } .status-full { color: var(--red); } .status-offline { color: #888; }
+.pop { display: flex; align-items: center; gap: 8px; }
+.pop-bar { flex: 1; height: 8px; background: rgba(0,0,0,.7); border: 1px solid #4a3519; position: relative; overflow: hidden; }
+.pop-fill { position: absolute; inset: 0 auto 0 0; transition: width .8s var(--ease), background .5s; }
+.pop-label { font-size: 13px; color: var(--text-dim); width: 58px; }
+.ping { display: flex; align-items: flex-end; gap: 2px; height: 16px; }
+.ping i { width: 4px; background: #3a2a15; display: block; transition: background .4s; }
+.ping i:nth-child(1) { height: 25%; } .ping i:nth-child(2) { height: 50%; } .ping i:nth-child(3) { height: 75%; } .ping i:nth-child(4) { height: 100%; }
+.ping.good i.on { background: var(--jade); } .ping.mid i.on { background: var(--amber); } .ping.bad i.on { background: var(--red); }
+.ping-ms { font-family: var(--font-display); font-size: 11px; color: var(--text-dim); margin-left: 8px; min-width: 40px; }
+
+.server-detail { margin-top: 10px; padding: 12px 14px; border: 1px solid var(--line-soft); background: rgba(0,0,0,.35); min-height: 74px; }
+.server-detail .sd-inner { animation: detail-in .45s var(--ease) both; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+@keyframes detail-in { from { opacity: 0; transform: translateY(6px); } }
+.sd-item span { display: block; font-family: var(--font-display); font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--gold-3); }
+.sd-item b { font-size: 17px; color: var(--text); font-weight: 600; }
+.sd-desc { grid-column: 1 / -1; font-size: 16px; color: var(--text-dim); font-style: italic; }

@@ -1,0 +1,22 @@
+{
+  "name": "jade-caravan-online",
+  "version": "0.1.0",
+  "description": "Jade Caravan Online - MMORPG client prototype (launch to character selection)",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@fontsource/cinzel": "^5.3.0",
+    "@fontsource/cormorant-garamond": "^5.3.0",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.1"
+  },
+  "type": "module",
+  "private": true
+}
