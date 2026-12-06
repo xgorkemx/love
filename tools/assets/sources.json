@@ -1,0 +1,85 @@
+{
+  "_doc": "Every third-party 3D asset the game ships, with its source and licence. fetch_models.py downloads the packs into tools/.cache/raw; tools/blender/process_models.py converts the listed models into public/assets/environment/<category>/. Only free, commercial-use licences (CC0) are used; paid extras of these packs are NOT included.",
+  "packs": {
+    "kenney-castle-kit": {
+      "title": "Castle Kit (2.0)", "author": "Kenney", "url": "https://kenney.nl/assets/castle-kit",
+      "license": "CC0-1.0", "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/",
+      "fetch": { "type": "kenney", "slug": "castle-kit" }, "root": "Models/GLB format"
+    },
+    "kenney-fantasy-town-kit": {
+      "title": "Fantasy Town Kit (2.0)", "author": "Kenney", "url": "https://kenney.nl/assets/fantasy-town-kit",
+      "license": "CC0-1.0", "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/",
+      "fetch": { "type": "kenney", "slug": "fantasy-town-kit" }, "root": "Models/GLB format"
+    },
+    "kaykit-medieval-hexagon": {
+      "title": "KayKit Medieval Hexagon Pack 1.0 (free edition)", "author": "Kay Lousberg", "url": "https://kaylousberg.itch.io/kaykit-medieval-hexagon",
+      "license": "CC0-1.0", "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/",
+      "fetch": { "type": "itch", "user": "kaylousberg", "game": "kaykit-medieval-hexagon", "upload": "Free" },
+      "root": "KayKit_Medieval_Hexagon_Pack_1.0_FREE/Assets/gltf"
+    },
+    "polyhaven": {
+      "title": "Poly Haven models", "author": "Poly Haven contributors (see each model page)", "url": "https://polyhaven.com/models",
+      "license": "CC0-1.0", "licenseUrl": "https://polyhaven.com/license",
+      "fetch": { "type": "polyhaven", "resolution": "1k" }
+    }
+  },
+  "models": [
+    { "id": "kk_castle", "pack": "kaykit-medieval-hexagon", "src": "buildings/blue/building_castle_blue.gltf", "category": "castles", "scale": 9, "style": "atlas", "runtime": false },
+    { "id": "kk_tower_a", "pack": "kaykit-medieval-hexagon", "src": "buildings/blue/building_tower_A_blue.gltf", "category": "castles", "scale": 9, "style": "atlas", "runtime": false },
+    { "id": "kk_tower_b", "pack": "kaykit-medieval-hexagon", "src": "buildings/blue/building_tower_B_blue.gltf", "category": "castles", "scale": 9, "style": "atlas", "runtime": false },
+    { "id": "kk_wall", "pack": "kaykit-medieval-hexagon", "src": "buildings/neutral/wall_straight.gltf", "category": "castles", "scale": 9, "style": "atlas", "runtime": false },
+    { "id": "kk_wall_gate", "pack": "kaykit-medieval-hexagon", "src": "buildings/neutral/wall_straight_gate.gltf", "category": "castles", "scale": 9, "style": "atlas", "runtime": false },
+    { "id": "kn_tower_hex_roof", "pack": "kenney-castle-kit", "src": "tower-hexagon-roof.glb", "category": "castles", "scale": 6, "style": "atlas", "runtime": false },
+    { "id": "kn_tower_hex_base", "pack": "kenney-castle-kit", "src": "tower-hexagon-base.glb", "category": "castles", "scale": 6, "style": "atlas", "runtime": false },
+    { "id": "kn_tower_hex_mid", "pack": "kenney-castle-kit", "src": "tower-hexagon-mid.glb", "category": "castles", "scale": 6, "style": "atlas", "runtime": false },
+    { "id": "kn_tower_sq_roof", "pack": "kenney-castle-kit", "src": "tower-square-top-roof-high-windows.glb", "category": "castles", "scale": 6, "style": "atlas", "runtime": false },
+    { "id": "kn_gate", "pack": "kenney-castle-kit", "src": "gate.glb", "category": "castles", "scale": 6, "style": "atlas", "runtime": false },
+    { "id": "kn_bridge", "pack": "kenney-castle-kit", "src": "bridge-straight-pillar.glb", "category": "castles", "scale": 6, "style": "atlas", "runtime": false },
+    { "id": "kn_catapult", "pack": "kenney-castle-kit", "src": "siege-catapult.glb", "category": "props", "scale": 3, "style": "atlas" },
+    { "id": "kn_ballista", "pack": "kenney-castle-kit", "src": "siege-ballista.glb", "category": "props", "scale": 3, "style": "atlas" },
+    { "id": "kn_flag_banner", "pack": "kenney-castle-kit", "src": "flag-banner-long.glb", "category": "props", "scale": 4, "style": "atlas" },
+
+    { "id": "kk_church", "pack": "kaykit-medieval-hexagon", "src": "buildings/blue/building_church_blue.gltf", "category": "buildings", "scale": 11, "style": "atlas", "runtime": false },
+    { "id": "kk_home_a", "pack": "kaykit-medieval-hexagon", "src": "buildings/blue/building_home_A_blue.gltf", "category": "buildings", "scale": 9, "style": "atlas" },
+    { "id": "kk_home_b", "pack": "kaykit-medieval-hexagon", "src": "buildings/blue/building_home_B_blue.gltf", "category": "buildings", "scale": 9, "style": "atlas" },
+    { "id": "kk_home_a_red", "pack": "kaykit-medieval-hexagon", "src": "buildings/red/building_home_A_red.gltf", "category": "buildings", "scale": 9, "style": "atlas" },
+    { "id": "kk_tavern", "pack": "kaykit-medieval-hexagon", "src": "buildings/blue/building_tavern_blue.gltf", "category": "buildings", "scale": 9, "style": "atlas" },
+    { "id": "kk_market", "pack": "kaykit-medieval-hexagon", "src": "buildings/blue/building_market_blue.gltf", "category": "buildings", "scale": 9, "style": "atlas", "runtime": false },
+    { "id": "kk_blacksmith", "pack": "kaykit-medieval-hexagon", "src": "buildings/blue/building_blacksmith_blue.gltf", "category": "buildings", "scale": 9, "style": "atlas" },
+    { "id": "kk_barracks", "pack": "kaykit-medieval-hexagon", "src": "buildings/blue/building_barracks_blue.gltf", "category": "buildings", "scale": 9, "style": "atlas" },
+    { "id": "kk_windmill", "pack": "kaykit-medieval-hexagon", "src": "buildings/blue/building_windmill_blue.gltf", "category": "buildings", "scale": 9, "style": "atlas" },
+    { "id": "kk_watermill", "pack": "kaykit-medieval-hexagon", "src": "buildings/blue/building_watermill_blue.gltf", "category": "buildings", "scale": 9, "style": "atlas", "runtime": false },
+    { "id": "kk_well", "pack": "kaykit-medieval-hexagon", "src": "buildings/blue/building_well_blue.gltf", "category": "buildings", "scale": 6, "style": "atlas" },
+
+    { "id": "kn_stall", "pack": "kenney-fantasy-town-kit", "src": "stall-red.glb", "category": "props", "scale": 2.6, "style": "atlas" },
+    { "id": "kn_stall_green", "pack": "kenney-fantasy-town-kit", "src": "stall-green.glb", "category": "props", "scale": 2.6, "style": "atlas" },
+    { "id": "kn_cart", "pack": "kenney-fantasy-town-kit", "src": "cart-high.glb", "category": "props", "scale": 2.4, "style": "atlas" },
+    { "id": "kn_fountain", "pack": "kenney-fantasy-town-kit", "src": "fountain-round-detail.glb", "category": "props", "scale": 3.5, "style": "atlas" },
+    { "id": "kn_lantern", "pack": "kenney-fantasy-town-kit", "src": "lantern.glb", "category": "props", "scale": 2.6, "style": "atlas" },
+    { "id": "kn_banner_red", "pack": "kenney-fantasy-town-kit", "src": "banner-red.glb", "category": "props", "scale": 3, "style": "atlas" },
+    { "id": "kk_tent", "pack": "kaykit-medieval-hexagon", "src": "decoration/props/tent.gltf", "category": "props", "scale": 7, "style": "atlas" },
+    { "id": "kk_weaponrack", "pack": "kaykit-medieval-hexagon", "src": "decoration/props/weaponrack.gltf", "category": "props", "scale": 6, "style": "atlas" },
+    { "id": "kk_wheelbarrow", "pack": "kaykit-medieval-hexagon", "src": "decoration/props/wheelbarrow.gltf", "category": "props", "scale": 6, "style": "atlas" },
+    { "id": "kk_sack", "pack": "kaykit-medieval-hexagon", "src": "decoration/props/sack.gltf", "category": "props", "scale": 6, "style": "atlas" },
+
+    { "id": "ph_barrel", "pack": "polyhaven", "src": "wine_barrel_01", "category": "props", "style": "pbr", "maxTris": 1500 },
+    { "id": "ph_barrel_b", "pack": "polyhaven", "src": "barrel_03", "category": "props", "style": "pbr", "maxTris": 1500 },
+    { "id": "ph_crate", "pack": "polyhaven", "src": "wooden_crate_01", "category": "props", "style": "pbr", "maxTris": 1200 },
+    { "id": "ph_crate_b", "pack": "polyhaven", "src": "wooden_crate_02", "category": "props", "style": "pbr", "maxTris": 1200 },
+    { "id": "ph_bucket", "pack": "polyhaven", "src": "wooden_bucket_01", "category": "props", "style": "pbr", "maxTris": 1000 },
+    { "id": "ph_basket", "pack": "polyhaven", "src": "wicker_basket_01", "category": "props", "style": "pbr", "maxTris": 1500 },
+    { "id": "ph_vase", "pack": "polyhaven", "src": "ceramic_vase_01", "category": "props", "style": "pbr", "maxTris": 1200 },
+    { "id": "ph_vase_b", "pack": "polyhaven", "src": "ceramic_vase_03", "category": "props", "style": "pbr", "maxTris": 1200 },
+    { "id": "ph_pot", "pack": "polyhaven", "src": "planter_pot_clay", "category": "props", "style": "pbr", "maxTris": 1200 },
+    { "id": "ph_lantern", "pack": "polyhaven", "src": "wooden_lantern_01", "category": "props", "style": "pbr", "maxTris": 2000 },
+    { "id": "ph_bench", "pack": "polyhaven", "src": "painted_wooden_bench", "category": "props", "style": "pbr", "maxTris": 800 },
+    { "id": "ph_stool", "pack": "polyhaven", "src": "chinese_stool", "category": "props", "style": "pbr", "maxTris": 1100 },
+    { "id": "ph_gothic_statue", "pack": "polyhaven", "src": "gothic_statue", "category": "props", "style": "pbr", "maxTris": 7000, "height": 3.2 },
+    { "id": "ph_horse_statue", "pack": "polyhaven", "src": "horse_statue_01", "category": "props", "style": "pbr", "maxTris": 7000, "height": 3.4 },
+    { "id": "ph_bust", "pack": "polyhaven", "src": "marble_bust_01", "category": "props", "style": "pbr", "maxTris": 5000, "height": 1.1 },
+    { "id": "ph_lion_head", "pack": "polyhaven", "src": "lion_head", "category": "props", "style": "pbr", "maxTris": 5000, "height": 1.2 },
+    { "id": "ph_rock_a", "pack": "polyhaven", "src": "rock_07", "category": "props", "style": "pbr", "maxTris": 2500, "height": 1.6 },
+    { "id": "ph_rock_b", "pack": "polyhaven", "src": "rock_09", "category": "props", "style": "pbr", "maxTris": 2500, "height": 0.9 },
+    { "id": "ph_stump", "pack": "polyhaven", "src": "tree_stump_01", "category": "props", "style": "pbr", "maxTris": 2500 }
+  ]
+}

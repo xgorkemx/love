@@ -1,0 +1,2424 @@
+{
+ "models": {
+  "adobe_house": {
+   "id": "adobe_house",
+   "file": "buildings/adobe_house.glb",
+   "category": "buildings",
+   "style": "arch",
+   "size": [
+    11.4,
+    7.2,
+    10.2
+   ],
+   "tris": [
+    535,
+    80
+   ],
+   "materials": [
+    "adobe",
+    "cloth",
+    "darkwood",
+    "water",
+    "wood"
+   ],
+   "bytes": 53384,
+   "colliders": [
+    [
+     0.0,
+     0.0,
+     5.2,
+     4.2,
+     0.0
+    ]
+   ],
+   "source": "tools/blender/architecture.py",
+   "author": "Jade Caravan Online (procedural, Blender)",
+   "license": "project-original",
+   "runtime": true
+  },
+  "cathedral": {
+   "id": "cathedral",
+   "file": "buildings/cathedral.glb",
+   "category": "buildings",
+   "style": "arch",
+   "size": [
+    35.0,
+    55.6,
+    50.71
+   ],
+   "tris": [
+    2275,
+    235
+   ],
+   "materials": [
+    "block",
+    "darkwood",
+    "gold",
+    "metal",
+    "slate",
+    "water"
+   ],
+   "bytes": 190588,
+   "colliders": [
+    [
+     0.0,
+     -3.0,
+     12.5,
+     25.0,
+     0.0
+    ],
+    [
+     0.0,
+     -2.0,
+     17.0,
+     5.0,
+     0.0
+    ],
+    [
+     -9.0,
+     20.0,
+     4.0,
+     4.0,
+     0.0
+    ],
+    [
+     9.0,
+     20.0,
+     4.0,
+     4.0,
+     0.0
+    ]
+   ],
+   "source": "tools/blender/architecture.py",
+   "author": "Jade Caravan Online (procedural, Blender)",
+   "license": "project-original",
+   "runtime": true
+  },
+  "curtain_wall": {
+   "id": "curtain_wall",
+   "file": "castles/curtain_wall.glb",
+   "category": "castles",
+   "style": "arch",
+   "size": [
+    20.2,
+    10.7,
+    4.6
+   ],
+   "tris": [
+    204,
+    40
+   ],
+   "materials": [
+    "stone",
+    "water"
+   ],
+   "bytes": 21764,
+   "colliders": [
+    [
+     0.0,
+     0.0,
+     10.0,
+     2.2,
+     0.0
+    ]
+   ],
+   "source": "tools/blender/architecture.py",
+   "author": "Jade Caravan Online (procedural, Blender)",
+   "license": "project-original",
+   "runtime": true
+  },
+  "eastern_house": {
+   "id": "eastern_house",
+   "file": "buildings/eastern_house.glb",
+   "category": "buildings",
+   "style": "arch",
+   "size": [
+    14.8,
+    8.5,
+    11.3
+   ],
+   "tris": [
+    400,
+    188
+   ],
+   "materials": [
+    "block",
+    "darkwood",
+    "gold",
+    "paint",
+    "plaster",
+    "tile"
+   ],
+   "bytes": 53932,
+   "colliders": [
+    [
+     0.0,
+     0.0,
+     6.5,
+     4.75,
+     0.0
+    ]
+   ],
+   "source": "tools/blender/architecture.py",
+   "author": "Jade Caravan Online (procedural, Blender)",
+   "license": "project-original",
+   "runtime": true
+  },
+  "eastern_palace": {
+   "id": "eastern_palace",
+   "file": "buildings/eastern_palace.glb",
+   "category": "buildings",
+   "style": "arch",
+   "size": [
+    36.6,
+    20.55,
+    31.4
+   ],
+   "tris": [
+    1688,
+    736
+   ],
+   "materials": [
+    "block",
+    "darkwood",
+    "gold",
+    "paint",
+    "plaster",
+    "tile"
+   ],
+   "bytes": 195252,
+   "colliders": [
+    [
+     0.0,
+     0.0,
+     18.0,
+     12.0,
+     0.0
+    ],
+    [
+     0.0,
+     13.8,
+     5.5,
+     1.9,
+     0.0
+    ]
+   ],
+   "source": "tools/blender/architecture.py",
+   "author": "Jade Caravan Online (procedural, Blender)",
+   "license": "project-original",
+   "runtime": true
+  },
+  "garden_bridge": {
+   "id": "garden_bridge",
+   "file": "castles/garden_bridge.glb",
+   "category": "castles",
+   "style": "arch",
+   "size": [
+    28.1,
+    2.25,
+    4.6
+   ],
+   "tris": [
+    728,
+    288
+   ],
+   "materials": [
+    "block"
+   ],
+   "bytes": 82336,
+   "colliders": [],
+   "source": "tools/blender/architecture.py",
+   "author": "Jade Caravan Online (procedural, Blender)",
+   "license": "project-original",
+   "runtime": true
+  },
+  "gatehouse": {
+   "id": "gatehouse",
+   "file": "castles/gatehouse.glb",
+   "category": "castles",
+   "style": "arch",
+   "size": [
+    28.0,
+    27.2,
+    12.7
+   ],
+   "tris": [
+    958,
+    266
+   ],
+   "materials": [
+    "block",
+    "cloth",
+    "darkwood",
+    "gold",
+    "metal",
+    "slate",
+    "stone",
+    "water"
+   ],
+   "bytes": 100720,
+   "colliders": [
+    [
+     -9.6,
+     0.0,
+     4.1,
+     4.1,
+     0.0
+    ],
+    [
+     -4.6,
+     0.0,
+     1.2,
+     6.0,
+     0.0
+    ],
+    [
+     9.6,
+     0.0,
+     4.1,
+     4.1,
+     0.0
+    ],
+    [
+     4.6,
+     0.0,
+     1.2,
+     6.0,
+     0.0
+    ]
+   ],
+   "source": "tools/blender/architecture.py",
+   "author": "Jade Caravan Online (procedural, Blender)",
+   "license": "project-original",
+   "runtime": true
+  },
+  "grand_fountain": {
+   "id": "grand_fountain",
+   "file": "props/grand_fountain.glb",
+   "category": "props",
+   "style": "arch",
+   "size": [
+    13.3,
+    6.6,
+    13.3
+   ],
+   "tris": [
+    542,
+    270
+   ],
+   "materials": [
+    "block",
+    "gold",
+    "paving",
+    "water"
+   ],
+   "bytes": 66000,
+   "colliders": [
+    [
+     0.0,
+     0.0,
+     6.5,
+     6.5,
+     0.0
+    ]
+   ],
+   "source": "tools/blender/architecture.py",
+   "author": "Jade Caravan Online (procedural, Blender)",
+   "license": "project-original",
+   "runtime": true
+  },
+  "grand_keep": {
+   "id": "grand_keep",
+   "file": "castles/grand_keep.glb",
+   "category": "castles",
+   "style": "arch",
+   "size": [
+    41.0,
+    50.0,
+    44.5
+   ],
+   "tris": [
+    4476,
+    641
+   ],
+   "materials": [
+    "block",
+    "cloth",
+    "darkwood",
+    "gold",
+    "metal",
+    "slate",
+    "stone",
+    "water"
+   ],
+   "bytes": 377656,
+   "colliders": [
+    [
+     0.0,
+     0.0,
+     19.0,
+     19.0,
+     0.0
+    ],
+    [
+     -14.0,
+     -14.0,
+     5.0,
+     5.0,
+     0.0
+    ],
+    [
+     -14.0,
+     14.0,
+     5.0,
+     5.0,
+     0.0
+    ],
+    [
+     14.0,
+     -14.0,
+     5.0,
+     5.0,
+     0.0
+    ],
+    [
+     14.0,
+     14.0,
+     5.0,
+     5.0,
+     0.0
+    ]
+   ],
+   "source": "tools/blender/architecture.py",
+   "author": "Jade Caravan Online (procedural, Blender)",
+   "license": "project-original",
+   "runtime": true
+  },
+  "guild_hall": {
+   "id": "guild_hall",
+   "file": "buildings/guild_hall.glb",
+   "category": "buildings",
+   "style": "arch",
+   "size": [
+    19.6,
+    32.1,
+    13.5
+   ],
+   "tris": [
+    1379,
+    190
+   ],
+   "materials": [
+    "block",
+    "cloth",
+    "darkwood",
+    "gold",
+    "metal",
+    "plaster",
+    "slate",
+    "stone",
+    "water"
+   ],
+   "bytes": 129404,
+   "colliders": [
+    [
+     0.0,
+     0.0,
+     9.0,
+     5.5,
+     0.0
+    ],
+    [
+     0.0,
+     4.0,
+     2.5,
+     2.5,
+     0.0
+    ]
+   ],
+   "source": "tools/blender/architecture.py",
+   "author": "Jade Caravan Online (procedural, Blender)",
+   "license": "project-original",
+   "runtime": true
+  },
+  "kk_barracks": {
+   "id": "kk_barracks",
+   "file": "buildings/kk_barracks.glb",
+   "category": "buildings",
+   "style": "atlas",
+   "size": [
+    12.96,
+    14.76,
+    14.095
+   ],
+   "tris": [
+    4007,
+    1803
+   ],
+   "materials": [
+    "paint",
+    "roof",
+    "stone",
+    "water",
+    "wood"
+   ],
+   "bytes": 406416,
+   "source": "https://kaylousberg.itch.io/kaykit-medieval-hexagon",
+   "sourceFile": "buildings/blue/building_barracks_blue.gltf",
+   "author": "Kay Lousberg",
+   "pack": "KayKit Medieval Hexagon Pack 1.0 (free edition)",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "kk_blacksmith": {
+   "id": "kk_blacksmith",
+   "file": "buildings/kk_blacksmith.glb",
+   "category": "buildings",
+   "style": "atlas",
+   "size": [
+    11.588,
+    8.866,
+    11.206
+   ],
+   "tris": [
+    2410,
+    1084
+   ],
+   "materials": [
+    "paint",
+    "plaster",
+    "roof",
+    "stone",
+    "water",
+    "wood"
+   ],
+   "bytes": 225172,
+   "source": "https://kaylousberg.itch.io/kaykit-medieval-hexagon",
+   "sourceFile": "buildings/blue/building_blacksmith_blue.gltf",
+   "author": "Kay Lousberg",
+   "pack": "KayKit Medieval Hexagon Pack 1.0 (free edition)",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "kk_castle": {
+   "id": "kk_castle",
+   "file": "castles/kk_castle.glb",
+   "category": "castles",
+   "style": "atlas",
+   "size": [
+    17.779,
+    35.813,
+    20.306
+   ],
+   "tris": [
+    5659,
+    2546
+   ],
+   "materials": [
+    "paint",
+    "roof",
+    "stone",
+    "water",
+    "wood"
+   ],
+   "bytes": 545016,
+   "source": "https://kaylousberg.itch.io/kaykit-medieval-hexagon",
+   "sourceFile": "buildings/blue/building_castle_blue.gltf",
+   "author": "Kay Lousberg",
+   "pack": "KayKit Medieval Hexagon Pack 1.0 (free edition)",
+   "license": "CC0-1.0",
+   "runtime": false
+  },
+  "kk_church": {
+   "id": "kk_church",
+   "file": "buildings/kk_church.glb",
+   "category": "buildings",
+   "style": "atlas",
+   "size": [
+    11.319,
+    18.095,
+    12.705
+   ],
+   "tris": [
+    1601,
+    719
+   ],
+   "materials": [
+    "paint",
+    "plaster",
+    "roof",
+    "stone",
+    "wood"
+   ],
+   "bytes": 170988,
+   "source": "https://kaylousberg.itch.io/kaykit-medieval-hexagon",
+   "sourceFile": "buildings/blue/building_church_blue.gltf",
+   "author": "Kay Lousberg",
+   "pack": "KayKit Medieval Hexagon Pack 1.0 (free edition)",
+   "license": "CC0-1.0",
+   "runtime": false
+  },
+  "kk_home_a": {
+   "id": "kk_home_a",
+   "file": "buildings/kk_home_a.glb",
+   "category": "buildings",
+   "style": "atlas",
+   "size": [
+    7.128,
+    8.37,
+    7.683
+   ],
+   "tris": [
+    1011,
+    454
+   ],
+   "materials": [
+    "paint",
+    "plaster",
+    "roof",
+    "stone",
+    "wood"
+   ],
+   "bytes": 107380,
+   "source": "https://kaylousberg.itch.io/kaykit-medieval-hexagon",
+   "sourceFile": "buildings/blue/building_home_A_blue.gltf",
+   "author": "Kay Lousberg",
+   "pack": "KayKit Medieval Hexagon Pack 1.0 (free edition)",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "kk_home_a_red": {
+   "id": "kk_home_a_red",
+   "file": "buildings/kk_home_a_red.glb",
+   "category": "buildings",
+   "style": "atlas",
+   "size": [
+    7.128,
+    8.37,
+    7.683
+   ],
+   "tris": [
+    1011,
+    454
+   ],
+   "materials": [
+    "paint",
+    "plaster",
+    "roof",
+    "stone",
+    "wood"
+   ],
+   "bytes": 107396,
+   "source": "https://kaylousberg.itch.io/kaykit-medieval-hexagon",
+   "sourceFile": "buildings/red/building_home_A_red.gltf",
+   "author": "Kay Lousberg",
+   "pack": "KayKit Medieval Hexagon Pack 1.0 (free edition)",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "kk_home_b": {
+   "id": "kk_home_b",
+   "file": "buildings/kk_home_b.glb",
+   "category": "buildings",
+   "style": "atlas",
+   "size": [
+    7.874,
+    11.52,
+    9.888
+   ],
+   "tris": [
+    1393,
+    626
+   ],
+   "materials": [
+    "paint",
+    "plaster",
+    "roof",
+    "stone",
+    "wood"
+   ],
+   "bytes": 151248,
+   "source": "https://kaylousberg.itch.io/kaykit-medieval-hexagon",
+   "sourceFile": "buildings/blue/building_home_B_blue.gltf",
+   "author": "Kay Lousberg",
+   "pack": "KayKit Medieval Hexagon Pack 1.0 (free edition)",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "kk_market": {
+   "id": "kk_market",
+   "file": "buildings/kk_market.glb",
+   "category": "buildings",
+   "style": "atlas",
+   "size": [
+    16.194,
+    8.835,
+    11.84
+   ],
+   "tris": [
+    3125,
+    1406
+   ],
+   "materials": [
+    "foliage",
+    "paint",
+    "plaster",
+    "roof",
+    "stone",
+    "wood"
+   ],
+   "bytes": 291364,
+   "source": "https://kaylousberg.itch.io/kaykit-medieval-hexagon",
+   "sourceFile": "buildings/blue/building_market_blue.gltf",
+   "author": "Kay Lousberg",
+   "pack": "KayKit Medieval Hexagon Pack 1.0 (free edition)",
+   "license": "CC0-1.0",
+   "runtime": false
+  },
+  "kk_sack": {
+   "id": "kk_sack",
+   "file": "props/kk_sack.glb",
+   "category": "props",
+   "style": "atlas",
+   "size": [
+    0.639,
+    0.388,
+    0.957
+   ],
+   "tris": [
+    92,
+    92
+   ],
+   "materials": [
+    "plaster",
+    "wood"
+   ],
+   "bytes": 12188,
+   "source": "https://kaylousberg.itch.io/kaykit-medieval-hexagon",
+   "sourceFile": "decoration/props/sack.gltf",
+   "author": "Kay Lousberg",
+   "pack": "KayKit Medieval Hexagon Pack 1.0 (free edition)",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "kk_tavern": {
+   "id": "kk_tavern",
+   "file": "buildings/kk_tavern.glb",
+   "category": "buildings",
+   "style": "atlas",
+   "size": [
+    10.546,
+    12.57,
+    11.991
+   ],
+   "tris": [
+    2992,
+    1346
+   ],
+   "materials": [
+    "paint",
+    "plaster",
+    "roof",
+    "stone",
+    "wood"
+   ],
+   "bytes": 305288,
+   "source": "https://kaylousberg.itch.io/kaykit-medieval-hexagon",
+   "sourceFile": "buildings/blue/building_tavern_blue.gltf",
+   "author": "Kay Lousberg",
+   "pack": "KayKit Medieval Hexagon Pack 1.0 (free edition)",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "kk_tent": {
+   "id": "kk_tent",
+   "file": "props/kk_tent.glb",
+   "category": "props",
+   "style": "atlas",
+   "size": [
+    3.612,
+    3.612,
+    3.612
+   ],
+   "tris": [
+    86,
+    86
+   ],
+   "materials": [
+    "plaster",
+    "wood"
+   ],
+   "bytes": 16984,
+   "source": "https://kaylousberg.itch.io/kaykit-medieval-hexagon",
+   "sourceFile": "decoration/props/tent.gltf",
+   "author": "Kay Lousberg",
+   "pack": "KayKit Medieval Hexagon Pack 1.0 (free edition)",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "kk_tower_a": {
+   "id": "kk_tower_a",
+   "file": "castles/kk_tower_a.glb",
+   "category": "castles",
+   "style": "atlas",
+   "size": [
+    8.939,
+    19.726,
+    10.381
+   ],
+   "tris": [
+    2138,
+    962
+   ],
+   "materials": [
+    "paint",
+    "roof",
+    "stone",
+    "water",
+    "wood"
+   ],
+   "bytes": 210696,
+   "source": "https://kaylousberg.itch.io/kaykit-medieval-hexagon",
+   "sourceFile": "buildings/blue/building_tower_A_blue.gltf",
+   "author": "Kay Lousberg",
+   "pack": "KayKit Medieval Hexagon Pack 1.0 (free edition)",
+   "license": "CC0-1.0",
+   "runtime": false
+  },
+  "kk_tower_b": {
+   "id": "kk_tower_b",
+   "file": "castles/kk_tower_b.glb",
+   "category": "castles",
+   "style": "atlas",
+   "size": [
+    10.777,
+    22.368,
+    12.444
+   ],
+   "tris": [
+    2418,
+    1087
+   ],
+   "materials": [
+    "paint",
+    "roof",
+    "stone",
+    "water",
+    "wood"
+   ],
+   "bytes": 241476,
+   "source": "https://kaylousberg.itch.io/kaykit-medieval-hexagon",
+   "sourceFile": "buildings/blue/building_tower_B_blue.gltf",
+   "author": "Kay Lousberg",
+   "pack": "KayKit Medieval Hexagon Pack 1.0 (free edition)",
+   "license": "CC0-1.0",
+   "runtime": false
+  },
+  "kk_wall": {
+   "id": "kk_wall",
+   "file": "castles/kk_wall.glb",
+   "category": "castles",
+   "style": "atlas",
+   "size": [
+    18.0,
+    9.9,
+    7.2
+   ],
+   "tris": [
+    504,
+    504
+   ],
+   "materials": [
+    "stone",
+    "wood"
+   ],
+   "bytes": 69332,
+   "source": "https://kaylousberg.itch.io/kaykit-medieval-hexagon",
+   "sourceFile": "buildings/neutral/wall_straight.gltf",
+   "author": "Kay Lousberg",
+   "pack": "KayKit Medieval Hexagon Pack 1.0 (free edition)",
+   "license": "CC0-1.0",
+   "runtime": false
+  },
+  "kk_wall_gate": {
+   "id": "kk_wall_gate",
+   "file": "castles/kk_wall_gate.glb",
+   "category": "castles",
+   "style": "atlas",
+   "size": [
+    18.0,
+    12.726,
+    8.061
+   ],
+   "tris": [
+    820,
+    369
+   ],
+   "materials": [
+    "paint",
+    "roof",
+    "stone",
+    "wood"
+   ],
+   "bytes": 89248,
+   "source": "https://kaylousberg.itch.io/kaykit-medieval-hexagon",
+   "sourceFile": "buildings/neutral/wall_straight_gate.gltf",
+   "author": "Kay Lousberg",
+   "pack": "KayKit Medieval Hexagon Pack 1.0 (free edition)",
+   "license": "CC0-1.0",
+   "runtime": false
+  },
+  "kk_watermill": {
+   "id": "kk_watermill",
+   "file": "buildings/kk_watermill.glb",
+   "category": "buildings",
+   "style": "atlas",
+   "size": [
+    9.45,
+    14.112,
+    11.124
+   ],
+   "tris": [
+    1921,
+    864
+   ],
+   "materials": [
+    "paint",
+    "plaster",
+    "roof",
+    "stone",
+    "wood"
+   ],
+   "bytes": 203776,
+   "source": "https://kaylousberg.itch.io/kaykit-medieval-hexagon",
+   "sourceFile": "buildings/blue/building_watermill_blue.gltf",
+   "author": "Kay Lousberg",
+   "pack": "KayKit Medieval Hexagon Pack 1.0 (free edition)",
+   "license": "CC0-1.0",
+   "runtime": false
+  },
+  "kk_weaponrack": {
+   "id": "kk_weaponrack",
+   "file": "props/kk_weaponrack.glb",
+   "category": "props",
+   "style": "atlas",
+   "size": [
+    1.2,
+    1.44,
+    0.78
+   ],
+   "tris": [
+    42,
+    42
+   ],
+   "materials": [
+    "wood"
+   ],
+   "bytes": 8116,
+   "source": "https://kaylousberg.itch.io/kaykit-medieval-hexagon",
+   "sourceFile": "decoration/props/weaponrack.gltf",
+   "author": "Kay Lousberg",
+   "pack": "KayKit Medieval Hexagon Pack 1.0 (free edition)",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "kk_well": {
+   "id": "kk_well",
+   "file": "buildings/kk_well.glb",
+   "category": "buildings",
+   "style": "atlas",
+   "size": [
+    3.911,
+    4.956,
+    4.504
+   ],
+   "tris": [
+    726,
+    326
+   ],
+   "materials": [
+    "paint",
+    "roof",
+    "stone",
+    "water",
+    "wood"
+   ],
+   "bytes": 79876,
+   "source": "https://kaylousberg.itch.io/kaykit-medieval-hexagon",
+   "sourceFile": "buildings/blue/building_well_blue.gltf",
+   "author": "Kay Lousberg",
+   "pack": "KayKit Medieval Hexagon Pack 1.0 (free edition)",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "kk_wheelbarrow": {
+   "id": "kk_wheelbarrow",
+   "file": "props/kk_wheelbarrow.glb",
+   "category": "props",
+   "style": "atlas",
+   "size": [
+    1.428,
+    1.13,
+    3.034
+   ],
+   "tris": [
+    396,
+    396
+   ],
+   "materials": [
+    "stone",
+    "wood"
+   ],
+   "bytes": 43096,
+   "source": "https://kaylousberg.itch.io/kaykit-medieval-hexagon",
+   "sourceFile": "decoration/props/wheelbarrow.gltf",
+   "author": "Kay Lousberg",
+   "pack": "KayKit Medieval Hexagon Pack 1.0 (free edition)",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "kk_windmill": {
+   "id": "kk_windmill",
+   "file": "buildings/kk_windmill.glb",
+   "category": "buildings",
+   "style": "atlas",
+   "size": [
+    10.132,
+    13.121,
+    7.349
+   ],
+   "tris": [
+    2653,
+    1193
+   ],
+   "materials": [
+    "paint",
+    "plaster",
+    "roof",
+    "stone",
+    "water",
+    "wood"
+   ],
+   "bytes": 258664,
+   "source": "https://kaylousberg.itch.io/kaykit-medieval-hexagon",
+   "sourceFile": "buildings/blue/building_windmill_blue.gltf",
+   "author": "Kay Lousberg",
+   "pack": "KayKit Medieval Hexagon Pack 1.0 (free edition)",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "kn_ballista": {
+   "id": "kn_ballista",
+   "file": "props/kn_ballista.glb",
+   "category": "props",
+   "style": "atlas",
+   "size": [
+    4.891,
+    2.731,
+    3.595
+   ],
+   "tris": [
+    676,
+    304
+   ],
+   "materials": [
+    "cloth",
+    "plaster",
+    "roof",
+    "stone",
+    "water",
+    "wood"
+   ],
+   "bytes": 79896,
+   "source": "https://kenney.nl/assets/castle-kit",
+   "sourceFile": "siege-ballista.glb",
+   "author": "Kenney",
+   "pack": "Castle Kit (2.0)",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "kn_banner_red": {
+   "id": "kn_banner_red",
+   "file": "props/kn_banner_red.glb",
+   "category": "props",
+   "style": "atlas",
+   "size": [
+    0.15,
+    2.518,
+    1.5
+   ],
+   "tris": [
+    98,
+    98
+   ],
+   "materials": [
+    "cloth",
+    "wood"
+   ],
+   "bytes": 15736,
+   "source": "https://kenney.nl/assets/fantasy-town-kit",
+   "sourceFile": "banner-red.glb",
+   "author": "Kenney",
+   "pack": "Fantasy Town Kit (2.0)",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "kn_bridge": {
+   "id": "kn_bridge",
+   "file": "castles/kn_bridge.glb",
+   "category": "castles",
+   "style": "atlas",
+   "size": [
+    5.58,
+    7.056,
+    5.58
+   ],
+   "tris": [
+    156,
+    156
+   ],
+   "materials": [
+    "plaster",
+    "roof",
+    "wood"
+   ],
+   "bytes": 24280,
+   "source": "https://kenney.nl/assets/castle-kit",
+   "sourceFile": "bridge-straight-pillar.glb",
+   "author": "Kenney",
+   "pack": "Castle Kit (2.0)",
+   "license": "CC0-1.0",
+   "runtime": false
+  },
+  "kn_cart": {
+   "id": "kn_cart",
+   "file": "props/kn_cart.glb",
+   "category": "props",
+   "style": "atlas",
+   "size": [
+    2.143,
+    2.065,
+    3.336
+   ],
+   "tris": [
+    1028,
+    461
+   ],
+   "materials": [
+    "cloth",
+    "plaster",
+    "roof",
+    "stone",
+    "water",
+    "wood"
+   ],
+   "bytes": 108576,
+   "source": "https://kenney.nl/assets/fantasy-town-kit",
+   "sourceFile": "cart-high.glb",
+   "author": "Kenney",
+   "pack": "Fantasy Town Kit (2.0)",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "kn_catapult": {
+   "id": "kn_catapult",
+   "file": "props/kn_catapult.glb",
+   "category": "props",
+   "style": "atlas",
+   "size": [
+    5.204,
+    3.989,
+    3.63
+   ],
+   "tris": [
+    928,
+    417
+   ],
+   "materials": [
+    "cloth",
+    "roof",
+    "stone",
+    "water",
+    "wood"
+   ],
+   "bytes": 100704,
+   "source": "https://kenney.nl/assets/castle-kit",
+   "sourceFile": "siege-catapult.glb",
+   "author": "Kenney",
+   "pack": "Castle Kit (2.0)",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "kn_flag_banner": {
+   "id": "kn_flag_banner",
+   "file": "props/kn_flag_banner.glb",
+   "category": "props",
+   "style": "atlas",
+   "size": [
+    0.16,
+    8.68,
+    2.52
+   ],
+   "tris": [
+    68,
+    68
+   ],
+   "materials": [
+    "cloth",
+    "plaster",
+    "water"
+   ],
+   "bytes": 12212,
+   "source": "https://kenney.nl/assets/castle-kit",
+   "sourceFile": "flag-banner-long.glb",
+   "author": "Kenney",
+   "pack": "Castle Kit (2.0)",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "kn_fountain": {
+   "id": "kn_fountain",
+   "file": "props/kn_fountain.glb",
+   "category": "props",
+   "style": "atlas",
+   "size": [
+    7.0,
+    1.68,
+    7.0
+   ],
+   "tris": [
+    1628,
+    732
+   ],
+   "materials": [
+    "cloth",
+    "plaster",
+    "stone",
+    "water"
+   ],
+   "bytes": 162828,
+   "source": "https://kenney.nl/assets/fantasy-town-kit",
+   "sourceFile": "fountain-round-detail.glb",
+   "author": "Kenney",
+   "pack": "Fantasy Town Kit (2.0)",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "kn_gate": {
+   "id": "kn_gate",
+   "file": "castles/kn_gate.glb",
+   "category": "castles",
+   "style": "atlas",
+   "size": [
+    0.91,
+    5.462,
+    3.973
+   ],
+   "tris": [
+    146,
+    146
+   ],
+   "materials": [
+    "paint",
+    "plaster",
+    "roof",
+    "stone",
+    "water",
+    "wood"
+   ],
+   "bytes": 27808,
+   "source": "https://kenney.nl/assets/castle-kit",
+   "sourceFile": "gate.glb",
+   "author": "Kenney",
+   "pack": "Castle Kit (2.0)",
+   "license": "CC0-1.0",
+   "runtime": false
+  },
+  "kn_lantern": {
+   "id": "kn_lantern",
+   "file": "props/kn_lantern.glb",
+   "category": "props",
+   "style": "atlas",
+   "size": [
+    0.563,
+    4.046,
+    0.583
+   ],
+   "tris": [
+    158,
+    158
+   ],
+   "materials": [
+    "cloth",
+    "plaster",
+    "roof",
+    "stone",
+    "water"
+   ],
+   "bytes": 28648,
+   "source": "https://kenney.nl/assets/fantasy-town-kit",
+   "sourceFile": "lantern.glb",
+   "author": "Kenney",
+   "pack": "Fantasy Town Kit (2.0)",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "kn_stall": {
+   "id": "kn_stall",
+   "file": "props/kn_stall.glb",
+   "category": "props",
+   "style": "atlas",
+   "size": [
+    2.6,
+    3.216,
+    2.6
+   ],
+   "tris": [
+    270,
+    270
+   ],
+   "materials": [
+    "cloth",
+    "roof",
+    "water",
+    "wood"
+   ],
+   "bytes": 39256,
+   "source": "https://kenney.nl/assets/fantasy-town-kit",
+   "sourceFile": "stall-red.glb",
+   "author": "Kenney",
+   "pack": "Fantasy Town Kit (2.0)",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "kn_stall_green": {
+   "id": "kn_stall_green",
+   "file": "props/kn_stall_green.glb",
+   "category": "props",
+   "style": "atlas",
+   "size": [
+    2.6,
+    3.216,
+    2.6
+   ],
+   "tris": [
+    322,
+    322
+   ],
+   "materials": [
+    "foliage",
+    "water",
+    "wood"
+   ],
+   "bytes": 41908,
+   "source": "https://kenney.nl/assets/fantasy-town-kit",
+   "sourceFile": "stall-green.glb",
+   "author": "Kenney",
+   "pack": "Fantasy Town Kit (2.0)",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "kn_tower_hex_base": {
+   "id": "kn_tower_hex_base",
+   "file": "castles/kn_tower_hex_base.glb",
+   "category": "castles",
+   "style": "atlas",
+   "size": [
+    5.4,
+    7.86,
+    4.677
+   ],
+   "tris": [
+    68,
+    68
+   ],
+   "materials": [
+    "plaster",
+    "roof",
+    "wood"
+   ],
+   "bytes": 14584,
+   "source": "https://kenney.nl/assets/castle-kit",
+   "sourceFile": "tower-hexagon-base.glb",
+   "author": "Kenney",
+   "pack": "Castle Kit (2.0)",
+   "license": "CC0-1.0",
+   "runtime": false
+  },
+  "kn_tower_hex_mid": {
+   "id": "kn_tower_hex_mid",
+   "file": "castles/kn_tower_hex_mid.glb",
+   "category": "castles",
+   "style": "atlas",
+   "size": [
+    5.715,
+    2.76,
+    4.949
+   ],
+   "tris": [
+    404,
+    404
+   ],
+   "materials": [
+    "plaster",
+    "stone",
+    "wood"
+   ],
+   "bytes": 52928,
+   "source": "https://kenney.nl/assets/castle-kit",
+   "sourceFile": "tower-hexagon-mid.glb",
+   "author": "Kenney",
+   "pack": "Castle Kit (2.0)",
+   "license": "CC0-1.0",
+   "runtime": false
+  },
+  "kn_tower_hex_roof": {
+   "id": "kn_tower_hex_roof",
+   "file": "castles/kn_tower_hex_roof.glb",
+   "category": "castles",
+   "style": "atlas",
+   "size": [
+    5.858,
+    4.98,
+    5.073
+   ],
+   "tris": [
+    68,
+    68
+   ],
+   "materials": [
+    "paint",
+    "roof",
+    "wood"
+   ],
+   "bytes": 14576,
+   "source": "https://kenney.nl/assets/castle-kit",
+   "sourceFile": "tower-hexagon-roof.glb",
+   "author": "Kenney",
+   "pack": "Castle Kit (2.0)",
+   "license": "CC0-1.0",
+   "runtime": false
+  },
+  "kn_tower_sq_roof": {
+   "id": "kn_tower_sq_roof",
+   "file": "castles/kn_tower_sq_roof.glb",
+   "category": "castles",
+   "style": "atlas",
+   "size": [
+    6.0,
+    6.48,
+    6.0
+   ],
+   "tris": [
+    258,
+    258
+   ],
+   "materials": [
+    "paint",
+    "plaster",
+    "roof",
+    "stone",
+    "wood"
+   ],
+   "bytes": 39000,
+   "source": "https://kenney.nl/assets/castle-kit",
+   "sourceFile": "tower-square-top-roof-high-windows.glb",
+   "author": "Kenney",
+   "pack": "Castle Kit (2.0)",
+   "license": "CC0-1.0",
+   "runtime": false
+  },
+  "market_hall": {
+   "id": "market_hall",
+   "file": "buildings/market_hall.glb",
+   "category": "buildings",
+   "style": "arch",
+   "size": [
+    20.0,
+    9.4,
+    12.0
+   ],
+   "tris": [
+    400,
+    340
+   ],
+   "materials": [
+    "darkwood",
+    "paving",
+    "roof",
+    "stone",
+    "wood"
+   ],
+   "bytes": 63424,
+   "colliders": [
+    [
+     -9.0,
+     -5.0,
+     0.45,
+     0.45,
+     0.0
+    ],
+    [
+     -9.0,
+     5.0,
+     0.45,
+     0.45,
+     0.0
+    ],
+    [
+     -5.4,
+     -5.0,
+     0.45,
+     0.45,
+     0.0
+    ],
+    [
+     -5.4,
+     5.0,
+     0.45,
+     0.45,
+     0.0
+    ],
+    [
+     -1.8,
+     -5.0,
+     0.45,
+     0.45,
+     0.0
+    ],
+    [
+     -1.8,
+     5.0,
+     0.45,
+     0.45,
+     0.0
+    ],
+    [
+     1.8,
+     -5.0,
+     0.45,
+     0.45,
+     0.0
+    ],
+    [
+     1.8,
+     5.0,
+     0.45,
+     0.45,
+     0.0
+    ],
+    [
+     5.4,
+     -5.0,
+     0.45,
+     0.45,
+     0.0
+    ],
+    [
+     5.4,
+     5.0,
+     0.45,
+     0.45,
+     0.0
+    ],
+    [
+     9.0,
+     -5.0,
+     0.45,
+     0.45,
+     0.0
+    ],
+    [
+     9.0,
+     5.0,
+     0.45,
+     0.45,
+     0.0
+    ]
+   ],
+   "source": "tools/blender/architecture.py",
+   "author": "Jade Caravan Online (procedural, Blender)",
+   "license": "project-original",
+   "runtime": true
+  },
+  "merchant_hall": {
+   "id": "merchant_hall",
+   "file": "buildings/merchant_hall.glb",
+   "category": "buildings",
+   "style": "arch",
+   "size": [
+    17.8,
+    13.2,
+    11.8
+   ],
+   "tris": [
+    1112,
+    320
+   ],
+   "materials": [
+    "block",
+    "darkwood",
+    "gold",
+    "plaster",
+    "roof",
+    "water"
+   ],
+   "bytes": 118728,
+   "colliders": [
+    [
+     0.0,
+     -1.3,
+     8.0,
+     3.7,
+     0.0
+    ]
+   ],
+   "source": "tools/blender/architecture.py",
+   "author": "Jade Caravan Online (procedural, Blender)",
+   "license": "project-original",
+   "runtime": true
+  },
+  "obelisk": {
+   "id": "obelisk",
+   "file": "props/obelisk.glb",
+   "category": "props",
+   "style": "arch",
+   "size": [
+    3.2,
+    13.4,
+    3.2
+   ],
+   "tris": [
+    34,
+    34
+   ],
+   "materials": [
+    "block",
+    "gold"
+   ],
+   "bytes": 8580,
+   "colliders": [
+    [
+     0.0,
+     0.0,
+     1.6,
+     1.6,
+     0.0
+    ]
+   ],
+   "source": "tools/blender/architecture.py",
+   "author": "Jade Caravan Online (procedural, Blender)",
+   "license": "project-original",
+   "runtime": true
+  },
+  "pagoda": {
+   "id": "pagoda",
+   "file": "buildings/pagoda.glb",
+   "category": "buildings",
+   "style": "arch",
+   "size": [
+    14.04,
+    43.7,
+    14.04
+   ],
+   "tris": [
+    2994,
+    1682
+   ],
+   "materials": [
+    "block",
+    "darkwood",
+    "gold",
+    "paint",
+    "plaster",
+    "tile"
+   ],
+   "bytes": 346696,
+   "colliders": [
+    [
+     0.0,
+     0.0,
+     7.6,
+     7.6,
+     0.0
+    ]
+   ],
+   "source": "tools/blender/architecture.py",
+   "author": "Jade Caravan Online (procedural, Blender)",
+   "license": "project-original",
+   "runtime": true
+  },
+  "ph_barrel": {
+   "id": "ph_barrel",
+   "file": "props/ph_barrel.glb",
+   "category": "props",
+   "style": "pbr",
+   "size": [
+    0.742,
+    0.871,
+    0.756
+   ],
+   "tris": [
+    1500,
+    450
+   ],
+   "materials": [
+    "wine_barrel_01"
+   ],
+   "bytes": 200008,
+   "source": "https://polyhaven.com/a/wine_barrel_01",
+   "sourceFile": "wine_barrel_01",
+   "author": "Poly Haven contributors (see each model page)",
+   "pack": "Poly Haven models",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "ph_barrel_b": {
+   "id": "ph_barrel_b",
+   "file": "props/ph_barrel_b.glb",
+   "category": "props",
+   "style": "pbr",
+   "size": [
+    0.634,
+    0.93,
+    0.639
+   ],
+   "tris": [
+    1473,
+    440
+   ],
+   "materials": [
+    "barrel_03"
+   ],
+   "bytes": 140052,
+   "source": "https://polyhaven.com/a/barrel_03",
+   "sourceFile": "barrel_03",
+   "author": "Poly Haven contributors (see each model page)",
+   "pack": "Poly Haven models",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "ph_basket": {
+   "id": "ph_basket",
+   "file": "props/ph_basket.glb",
+   "category": "props",
+   "style": "pbr",
+   "size": [
+    0.383,
+    0.117,
+    0.295
+   ],
+   "tris": [
+    1499,
+    449
+   ],
+   "materials": [
+    "wicker_basket_01"
+   ],
+   "bytes": 232744,
+   "source": "https://polyhaven.com/a/wicker_basket_01",
+   "sourceFile": "wicker_basket_01",
+   "author": "Poly Haven contributors (see each model page)",
+   "pack": "Poly Haven models",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "ph_bench": {
+   "id": "ph_bench",
+   "file": "props/ph_bench.glb",
+   "category": "props",
+   "style": "pbr",
+   "size": [
+    1.165,
+    0.889,
+    0.497
+   ],
+   "tris": [
+    630,
+    189
+   ],
+   "materials": [
+    "painted_wooden_bench"
+   ],
+   "bytes": 94424,
+   "source": "https://polyhaven.com/a/painted_wooden_bench",
+   "sourceFile": "painted_wooden_bench",
+   "author": "Poly Haven contributors (see each model page)",
+   "pack": "Poly Haven models",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "ph_bucket": {
+   "id": "ph_bucket",
+   "file": "props/ph_bucket.glb",
+   "category": "props",
+   "style": "pbr",
+   "size": [
+    0.367,
+    0.55,
+    0.342
+   ],
+   "tris": [
+    1000,
+    300
+   ],
+   "materials": [
+    "wooden_bucket_01"
+   ],
+   "bytes": 152984,
+   "source": "https://polyhaven.com/a/wooden_bucket_01",
+   "sourceFile": "wooden_bucket_01",
+   "author": "Poly Haven contributors (see each model page)",
+   "pack": "Poly Haven models",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "ph_bust": {
+   "id": "ph_bust",
+   "file": "props/ph_bust.glb",
+   "category": "props",
+   "style": "pbr",
+   "size": [
+    0.581,
+    1.1,
+    0.64
+   ],
+   "tris": [
+    5000,
+    1500
+   ],
+   "materials": [
+    "marble_bust_01"
+   ],
+   "bytes": 265716,
+   "source": "https://polyhaven.com/a/marble_bust_01",
+   "sourceFile": "marble_bust_01",
+   "author": "Poly Haven contributors (see each model page)",
+   "pack": "Poly Haven models",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "ph_crate": {
+   "id": "ph_crate",
+   "file": "props/ph_crate.glb",
+   "category": "props",
+   "style": "pbr",
+   "size": [
+    0.825,
+    0.35,
+    0.409
+   ],
+   "tris": [
+    1199,
+    359
+   ],
+   "materials": [
+    "wooden_crate_01"
+   ],
+   "bytes": 154132,
+   "source": "https://polyhaven.com/a/wooden_crate_01",
+   "sourceFile": "wooden_crate_01",
+   "author": "Poly Haven contributors (see each model page)",
+   "pack": "Poly Haven models",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "ph_crate_b": {
+   "id": "ph_crate_b",
+   "file": "props/ph_crate_b.glb",
+   "category": "props",
+   "style": "pbr",
+   "size": [
+    0.529,
+    0.464,
+    1.166
+   ],
+   "tris": [
+    1200,
+    360
+   ],
+   "materials": [
+    "wooden_crate_02"
+   ],
+   "bytes": 155368,
+   "source": "https://polyhaven.com/a/wooden_crate_02",
+   "sourceFile": "wooden_crate_02",
+   "author": "Poly Haven contributors (see each model page)",
+   "pack": "Poly Haven models",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "ph_gothic_statue": {
+   "id": "ph_gothic_statue",
+   "file": "props/ph_gothic_statue.glb",
+   "category": "props",
+   "style": "pbr",
+   "size": [
+    2.717,
+    3.2,
+    2.876
+   ],
+   "tris": [
+    7000,
+    2100
+   ],
+   "materials": [
+    "gothic_statue"
+   ],
+   "bytes": 1136112,
+   "source": "https://polyhaven.com/a/gothic_statue",
+   "sourceFile": "gothic_statue",
+   "author": "Poly Haven contributors (see each model page)",
+   "pack": "Poly Haven models",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "ph_horse_statue": {
+   "id": "ph_horse_statue",
+   "file": "props/ph_horse_statue.glb",
+   "category": "props",
+   "style": "pbr",
+   "size": [
+    2.519,
+    3.4,
+    1.666
+   ],
+   "tris": [
+    6999,
+    2099
+   ],
+   "materials": [
+    "horse_statue_01",
+    "horse_statue_01_base"
+   ],
+   "bytes": 461744,
+   "source": "https://polyhaven.com/a/horse_statue_01",
+   "sourceFile": "horse_statue_01",
+   "author": "Poly Haven contributors (see each model page)",
+   "pack": "Poly Haven models",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "ph_lantern": {
+   "id": "ph_lantern",
+   "file": "props/ph_lantern.glb",
+   "category": "props",
+   "style": "pbr",
+   "size": [
+    0.221,
+    0.53,
+    0.235
+   ],
+   "tris": [
+    2000,
+    600
+   ],
+   "materials": [
+    "wooden_lantern_01",
+    "wooden_lantern_01_glass"
+   ],
+   "bytes": 250212,
+   "source": "https://polyhaven.com/a/wooden_lantern_01",
+   "sourceFile": "wooden_lantern_01",
+   "author": "Poly Haven contributors (see each model page)",
+   "pack": "Poly Haven models",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "ph_lion_head": {
+   "id": "ph_lion_head",
+   "file": "props/ph_lion_head.glb",
+   "category": "props",
+   "style": "pbr",
+   "size": [
+    0.882,
+    1.2,
+    0.568
+   ],
+   "tris": [
+    4999,
+    1499
+   ],
+   "materials": [
+    "lion_head"
+   ],
+   "bytes": 287644,
+   "source": "https://polyhaven.com/a/lion_head",
+   "sourceFile": "lion_head",
+   "author": "Poly Haven contributors (see each model page)",
+   "pack": "Poly Haven models",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "ph_pot": {
+   "id": "ph_pot",
+   "file": "props/ph_pot.glb",
+   "category": "props",
+   "style": "pbr",
+   "size": [
+    0.266,
+    0.222,
+    0.263
+   ],
+   "tris": [
+    1200,
+    360
+   ],
+   "materials": [
+    "planter_pot_clay"
+   ],
+   "bytes": 99780,
+   "source": "https://polyhaven.com/a/planter_pot_clay",
+   "sourceFile": "planter_pot_clay",
+   "author": "Poly Haven contributors (see each model page)",
+   "pack": "Poly Haven models",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "ph_rock_a": {
+   "id": "ph_rock_a",
+   "file": "props/ph_rock_a.glb",
+   "category": "props",
+   "style": "pbr",
+   "size": [
+    1.88,
+    1.6,
+    3.566
+   ],
+   "tris": [
+    2500,
+    749
+   ],
+   "materials": [
+    "rock_07"
+   ],
+   "bytes": 200796,
+   "source": "https://polyhaven.com/a/rock_07",
+   "sourceFile": "rock_07",
+   "author": "Poly Haven contributors (see each model page)",
+   "pack": "Poly Haven models",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "ph_rock_b": {
+   "id": "ph_rock_b",
+   "file": "props/ph_rock_b.glb",
+   "category": "props",
+   "style": "pbr",
+   "size": [
+    2.026,
+    0.9,
+    3.96
+   ],
+   "tris": [
+    2500,
+    750
+   ],
+   "materials": [
+    "rock_09"
+   ],
+   "bytes": 170904,
+   "source": "https://polyhaven.com/a/rock_09",
+   "sourceFile": "rock_09",
+   "author": "Poly Haven contributors (see each model page)",
+   "pack": "Poly Haven models",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "ph_stool": {
+   "id": "ph_stool",
+   "file": "props/ph_stool.glb",
+   "category": "props",
+   "style": "pbr",
+   "size": [
+    0.599,
+    0.631,
+    0.506
+   ],
+   "tris": [
+    1090,
+    327
+   ],
+   "materials": [
+    "chinese_stool"
+   ],
+   "bytes": 110752,
+   "source": "https://polyhaven.com/a/chinese_stool",
+   "sourceFile": "chinese_stool",
+   "author": "Poly Haven contributors (see each model page)",
+   "pack": "Poly Haven models",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "ph_stump": {
+   "id": "ph_stump",
+   "file": "props/ph_stump.glb",
+   "category": "props",
+   "style": "pbr",
+   "size": [
+    1.426,
+    0.573,
+    1.59
+   ],
+   "tris": [
+    2500,
+    749
+   ],
+   "materials": [
+    "tree_stump_01"
+   ],
+   "bytes": 304532,
+   "source": "https://polyhaven.com/a/tree_stump_01",
+   "sourceFile": "tree_stump_01",
+   "author": "Poly Haven contributors (see each model page)",
+   "pack": "Poly Haven models",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "ph_vase": {
+   "id": "ph_vase",
+   "file": "props/ph_vase.glb",
+   "category": "props",
+   "style": "pbr",
+   "size": [
+    0.204,
+    0.4,
+    0.204
+   ],
+   "tris": [
+    1200,
+    584
+   ],
+   "materials": [
+    "ceramic_vase_01"
+   ],
+   "bytes": 96264,
+   "source": "https://polyhaven.com/a/ceramic_vase_01",
+   "sourceFile": "ceramic_vase_01",
+   "author": "Poly Haven contributors (see each model page)",
+   "pack": "Poly Haven models",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "ph_vase_b": {
+   "id": "ph_vase_b",
+   "file": "props/ph_vase_b.glb",
+   "category": "props",
+   "style": "pbr",
+   "size": [
+    0.112,
+    0.414,
+    0.112
+   ],
+   "tris": [
+    1200,
+    389
+   ],
+   "materials": [
+    "ceramic_vase_03"
+   ],
+   "bytes": 138804,
+   "source": "https://polyhaven.com/a/ceramic_vase_03",
+   "sourceFile": "ceramic_vase_03",
+   "author": "Poly Haven contributors (see each model page)",
+   "pack": "Poly Haven models",
+   "license": "CC0-1.0",
+   "runtime": true
+  },
+  "stone_bridge": {
+   "id": "stone_bridge",
+   "file": "castles/stone_bridge.glb",
+   "category": "castles",
+   "style": "arch",
+   "size": [
+    41.0,
+    7.4,
+    7.0
+   ],
+   "tris": [
+    1040,
+    608
+   ],
+   "materials": [
+    "block"
+   ],
+   "bytes": 131836,
+   "colliders": [],
+   "source": "tools/blender/architecture.py",
+   "author": "Jade Caravan Online (procedural, Blender)",
+   "license": "project-original",
+   "runtime": false
+  },
+  "stone_cottage": {
+   "id": "stone_cottage",
+   "file": "buildings/stone_cottage.glb",
+   "category": "buildings",
+   "style": "arch",
+   "size": [
+    10.6,
+    8.2,
+    7.9
+   ],
+   "tris": [
+    518,
+    36
+   ],
+   "materials": [
+    "darkwood",
+    "paint",
+    "roof",
+    "stone",
+    "water",
+    "wood"
+   ],
+   "bytes": 49840,
+   "colliders": [
+    [
+     0.0,
+     0.0,
+     4.5,
+     3.0,
+     0.0
+    ]
+   ],
+   "source": "tools/blender/architecture.py",
+   "author": "Jade Caravan Online (procedural, Blender)",
+   "license": "project-original",
+   "runtime": true
+  },
+  "street_lamp": {
+   "id": "street_lamp",
+   "file": "props/street_lamp.glb",
+   "category": "props",
+   "style": "arch",
+   "size": [
+    0.9,
+    4.55,
+    0.78
+   ],
+   "tris": [
+    70,
+    70
+   ],
+   "materials": [
+    "metal",
+    "water"
+   ],
+   "bytes": 13572,
+   "colliders": [
+    [
+     0.0,
+     0.0,
+     0.3,
+     0.3,
+     0.0
+    ]
+   ],
+   "source": "tools/blender/architecture.py",
+   "author": "Jade Caravan Online (procedural, Blender)",
+   "license": "project-original",
+   "runtime": true
+  },
+  "timber_house": {
+   "id": "timber_house",
+   "file": "buildings/timber_house.glb",
+   "category": "buildings",
+   "style": "arch",
+   "size": [
+    10.2,
+    11.6,
+    9.2
+   ],
+   "tris": [
+    810,
+    56
+   ],
+   "materials": [
+    "darkwood",
+    "paint",
+    "plaster",
+    "roof",
+    "stone",
+    "water"
+   ],
+   "bytes": 75312,
+   "colliders": [
+    [
+     0.0,
+     0.0,
+     4.4,
+     3.9,
+     0.0
+    ]
+   ],
+   "source": "tools/blender/architecture.py",
+   "author": "Jade Caravan Online (procedural, Blender)",
+   "license": "project-original",
+   "runtime": true
+  },
+  "townhouse": {
+   "id": "townhouse",
+   "file": "buildings/townhouse.glb",
+   "category": "buildings",
+   "style": "arch",
+   "size": [
+    7.4,
+    14.3,
+    12.3
+   ],
+   "tris": [
+    736,
+    56
+   ],
+   "materials": [
+    "block",
+    "cloth",
+    "darkwood",
+    "plaster",
+    "slate",
+    "water"
+   ],
+   "bytes": 68628,
+   "colliders": [
+    [
+     0.0,
+     0.0,
+     3.2,
+     5.0,
+     0.0
+    ]
+   ],
+   "source": "tools/blender/architecture.py",
+   "author": "Jade Caravan Online (procedural, Blender)",
+   "license": "project-original",
+   "runtime": true
+  },
+  "triumphal_arch": {
+   "id": "triumphal_arch",
+   "file": "props/triumphal_arch.glb",
+   "category": "props",
+   "style": "arch",
+   "size": [
+    16.8,
+    18.3,
+    6.1
+   ],
+   "tris": [
+    642,
+    214
+   ],
+   "materials": [
+    "block",
+    "gold"
+   ],
+   "bytes": 67252,
+   "colliders": [
+    [
+     -6.6,
+     0.0,
+     1.5,
+     2.9,
+     0.0
+    ],
+    [
+     6.6,
+     0.0,
+     1.5,
+     2.9,
+     0.0
+    ],
+    [
+     -3.3,
+     0.0,
+     0.55,
+     2.9,
+     0.0
+    ],
+    [
+     3.3,
+     0.0,
+     0.55,
+     2.9,
+     0.0
+    ]
+   ],
+   "source": "tools/blender/architecture.py",
+   "author": "Jade Caravan Online (procedural, Blender)",
+   "license": "project-original",
+   "runtime": true
+  },
+  "wall_tower_round": {
+   "id": "wall_tower_round",
+   "file": "castles/wall_tower_round.glb",
+   "category": "castles",
+   "style": "arch",
+   "size": [
+    13.52,
+    29.4,
+    13.52
+   ],
+   "tris": [
+    546,
+    122
+   ],
+   "materials": [
+    "gold",
+    "metal",
+    "slate",
+    "stone",
+    "water"
+   ],
+   "bytes": 54124,
+   "colliders": [
+    [
+     0.0,
+     0.0,
+     5.3,
+     5.3,
+     0.0
+    ]
+   ],
+   "source": "tools/blender/architecture.py",
+   "author": "Jade Caravan Online (procedural, Blender)",
+   "license": "project-original",
+   "runtime": true
+  },
+  "watchtower_house": {
+   "id": "watchtower_house",
+   "file": "buildings/watchtower_house.glb",
+   "category": "buildings",
+   "style": "arch",
+   "size": [
+    8.6,
+    18.8,
+    8.6
+   ],
+   "tris": [
+    444,
+    94
+   ],
+   "materials": [
+    "darkwood",
+    "gold",
+    "plaster",
+    "roof",
+    "stone",
+    "water"
+   ],
+   "bytes": 49392,
+   "colliders": [
+    [
+     0.0,
+     0.0,
+     3.3,
+     3.3,
+     0.0
+    ]
+   ],
+   "source": "tools/blender/architecture.py",
+   "author": "Jade Caravan Online (procedural, Blender)",
+   "license": "project-original",
+   "runtime": true
+  }
+ }
+}

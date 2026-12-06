@@ -45,15 +45,15 @@ Character position is saved in `localStorage` until the Phase 5 server replaces 
 
 - **Server authority.** Spawn, respawn, combat and teleport logic are pure modules in `src/logic/` so the Phase 5 server can run them unchanged, but today they still run in the browser. There is no multiplayer yet, so nothing is described as synchronised.
 - Economy and trading, PvP, guilds and fortress wars, world-boss sync, dungeons and raids, mounts, pets and housing: these all need the Phase 5 server.
-- Hand-made 3D models and animations. Blender is not available in this environment and Mixamo needs a login, so every model is procedural.
+- Character animations from Mixamo (needs a login; deferred). City architecture and props now come from real 3D model libraries and Blender — see *Environment models* below.
 
 ## Graphics — Poly Haven PBR
 
 The open world uses CC0 materials and a sky HDRI from [Poly Haven](https://polyhaven.com), stored as compact WebP files (the HDRI as a log-encoded PNG)
-in `public/assets/polyhaven/` (~14 MB). Each source asset is listed in `credits.json`. They are fetched and converted by:
+in `public/assets/environment/materials/polyhaven/` (~13 MB). Each source asset is listed in `credits.json`. They are fetched and converted by:
 
 ```bash
-python3 tools/fetch_polyhaven.py          # needs Python 3 + Pillow; add --force to fetch everything again
+python3 tools/assets/fetch_polyhaven_materials.py   # needs Python 3 + Pillow; add --force to fetch everything again
 ```
 
 | Area | What it does |
@@ -64,9 +64,63 @@ python3 tools/fetch_polyhaven.py          # needs Python 3 + Pillow; add --force
 | Lighting | The sky HDRI (sun clamped) lights the scene through PMREM image-based lighting, scaled by the day/night cycle and weather. The flat hemisphere fill is reduced, and daytime haze is more neutral. Sun shadows use soft PCF (Vogel disk) with a per-quality radius. |
 | Fallback | Medium/Low quality use 512 px terrain layers. If the files cannot be loaded (or with `?nopbr`), the world uses the previous procedural materials. |
 
-Poly Haven's 3D tree and rock models (100k to millions of triangles each) are too heavy for a browser MMO without
-a decimation step. That step needs a tool such as Blender or gltf-transform, which this environment does not provide.
-So the plants and rocks are still procedural meshes, now with Poly Haven surfaces.
+Trees and the open-world rocks are still procedural meshes with Poly Haven surfaces; the cities now use real
+models (next section).
+
+## Environment models — castles, buildings, props
+
+```
+public/assets/environment/
+  castles/     keep, curtain walls, round towers, gatehouse, bridges, kit castle pieces   (GLB)
+  buildings/   cathedral, palace, pagoda, 9 house / hall designs, KayKit buildings          (GLB)
+  props/       fountain, statues, obelisk, arch, lamps, stalls, carts, barrels, crates…    (GLB)
+  materials/   Poly Haven PBR texture sets + sky HDRI
+  manifest.json   per model: file, size (m), triangles LOD0/LOD1, colliders, source, author, licence
+  CREDITS.md      every model and texture with its source and licence; licenses/ holds the packs' licence files
+```
+
+**Sources.** Only free licences that allow commercial use; all third-party assets are CC0 and recorded one by one in
+`tools/assets/sources.json` and `public/assets/environment/CREDITS.md`:
+
+| Library | Used for | Licence |
+|---|---|---|
+| Poly Haven | PBR materials, sky HDRI, 19 scanned props (statues, bust, lion head, wine barrel, crates, vases, lantern, bench, rocks, stump…) | CC0 |
+| Kenney — Castle Kit, Fantasy Town Kit | market stalls, cart, banners, lantern, siege engines, castle kit pieces | CC0 |
+| KayKit — Medieval Hexagon Pack (free edition only) | houses, tavern, blacksmith, barracks, windmill, well, tents, props | CC0 |
+| Blender (this project) | grand keep, curtain wall, round tower, gatehouse, stone and garden bridges, cathedral, eastern palace, pagoda, timber / stone / town / adobe / eastern / tower houses, merchant hall, guild hall with clock tower, market hall, grand fountain, triumphal arch, obelisk, street lamp | project-original |
+
+Sketchfab and Blend Swap need a signed-in account and Quaternius is served through Google Drive / poly.pizza, which the
+pipeline cannot reach, so no model was taken from them. ambientCG and cgbookcase textures were not needed. Paid KayKit
+editions are not used.
+
+**Pipeline** (Blender 4.2, Python 3):
+
+```bash
+python3 tools/assets/fetch_models.py                                         # download packs -> tools/.cache/raw
+blender -b --factory-startup --python tools/blender/process_models.py       # kits + Poly Haven -> GLB
+blender -b --factory-startup --python tools/blender/architecture.py         # project architecture -> GLB
+python3 tools/assets/write_credits.py                                        # CREDITS.md + licences
+```
+
+- Every GLB is in metres, origin at the centre of the footprint on the ground, and holds `<id>_lod0` and a lighter `<id>_lod1`.
+- Kit models use a palette texture; each face is sorted by palette colour and slope into a surface class (stone, plaster,
+  wood, roof, paint, metal, cloth, water) with the colour baked into vertex colours. Poly Haven scans are decimated to a
+  triangle budget (800–7000) with their own PBR maps downsized to 512/1024 px WebP.
+- The project's architecture is built from real geometry in `architecture.py`: arched passages cut through walls,
+  corbelled parapets and merlons, buttresses, flying buttresses, rose window, spires, flared double eaves. Faces carry a
+  surface class and a tint; colliders are exported with each model (passages stay walkable).
+
+**In the game** (`src/world/modelLib.js`): surface classes become shared world-space triplanar Poly Haven materials
+(castle stone, sandstone, plaster, adobe, planks, roof tiles, slate…) tinted by the vertex colours. Each (model, part,
+LOD) is one `InstancedMesh`; every half second instances are re-sorted by distance into LOD0 or LOD1 and dropped
+beyond the far range, so ~860 placed models in Aurelion cost ~220 draw calls. Big buildings sit on the lowest corner of
+their footprint, and their colliders are registered in the collision grid and the minimap. `?nomodels` turns the
+library off and the cities fall back to the previous procedural buildings.
+
+| City | Library models placed |
+|---|---|
+| Aurelion | curtain walls + round towers on all four sides, four gatehouses, Royal Keep with barracks, tents and siege engines, Cathedral of Dawn with lion statues, triumphal arch, grand fountain, Poly Haven statues on plinths, obelisks, street lamps, market hall with Kenney stalls, cart, barrels and crates, KayKit blacksmith, guild hall with busts, merchant hall, tavern + well, windmill; residential blocks mix nine different house designs |
+| Dunhuang Gate | governor's palace (Hall of Martial Arts), seven-tier pagoda, marble garden bridge on the walkable deck, garden rocks, grand fountain, inn, adobe houses, wares at the merchant stalls, barrels / crates in the storage quarter, lanterns |
 
 ## Run
 
@@ -151,6 +205,9 @@ src/
     combat.js           targeting, auto-attack, skills, buffs, AoE, arrows, potions, EXP, death, loot bags, FX
     npcs.js             town NPCs: models, quest markers, name plates, picking
     panels.js           inventory, skills, quest journal, NPC dialogue and shop windows, tooltips, tracker
+    cities.js           Dunhuang Gate outer districts and Aurelion
+    pbr.js              Poly Haven loader, terrain splat, triplanar surfaces, HDRI
+    modelLib.js         environment model library: GLB loading, PBR class materials, instancing + LOD
   logic/
     combat.js           pure rules (no DOM/THREE): monster tables, damage/hit/crit,
                         EXP curve, loot rolls, death penalty — to be shared with the Phase 5 server
@@ -159,6 +216,9 @@ src/
     quests.js           quest definitions and state machine (accept, progress, turn-in)
 styles/  main.css · login.css · character-selection.css · hud.css
 public/assets/  manifest.json + models/ textures/ audio/ fonts/ images/
+public/assets/environment/  castles/ buildings/ props/ materials/ manifest.json CREDITS.md licenses/
+tools/assets/   sources.json (every model's source + licence), fetch_models.py, fetch_polyhaven_materials.py, write_credits.py
+tools/blender/  process_models.py (kits -> GLB), architecture.py (project architecture), inspect.py
 ```
 
 ## Optional assets

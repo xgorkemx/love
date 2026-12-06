@@ -40,7 +40,7 @@ export const REGIONS = new Proxy({}, {
   },
 });
 
-export function createWorldEnvironment(engine, onProgress = () => {}, pbr = null) {
+export function createWorldEnvironment(engine, onProgress = () => {}, pbr = null, lib = null) {
   const scene = new THREE.Scene();
   const fogColor = new THREE.Color('#d6b48c');
   scene.fog = new THREE.FogExp2(fogColor, 0.0028);
@@ -102,7 +102,22 @@ export function createWorldEnvironment(engine, onProgress = () => {}, pbr = null
   const label = (x, z, text) => mapFeatures.labels.push({ x, z, text });
   const interactables = [], guards = [], portals = [];
   const decks = (d) => hf.addDeck(d);
+  /**
+   * Place a library model (public/assets/environment) and register its colliders.
+   * Returns false when the model is not available so callers can fall back to
+   * the procedural builders.
+   */
+  const model = (id, x, z, yaw = 0, { scale = 1, yOff = 0, collide = true, kind = 'building', sink = 0.15 } = {}) => {
+    if (!lib || !lib.has(id)) return false;
+    const [hx, hz] = lib.half(id, scale), c = Math.cos(yaw), s = Math.sin(yaw);
+    let y = H(x, z);
+    for (const [ax, az] of [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]]) y = Math.min(y, H(x + ax * c + az * s, z - ax * s + az * c));
+    const cols = lib.add(id, x, y - sink + yOff, z, yaw, scale);
+    if (collide) for (const [bx, bz, bhx, bhz, byaw] of cols) box(bx, bz, bhx, bhz, byaw, kind);
+    return true;
+  };
   const ctx = {
+    model, lib,
     scene, statics, hf, H, place, placeLoose, box, circ, M, PM, rnd, mapFeatures, pave, reserve, label, guards, interactables, deck: decks,
     bounds: WORLD,
     trees: (pts, kind) => { statics.add(withHeights(A.trees(pts.map(([x, z]) => [x, 0, z]), { kind, seed: pts.length * 7 }), H, pts)); pts.forEach(([x, z]) => circ(x, z, 0.4)); },
@@ -112,10 +127,20 @@ export function createWorldEnvironment(engine, onProgress = () => {}, pbr = null
       for (let z = z0; z < z1; z += 15) for (let x = x0; x < x1; x += 15) {
         const hx = x + (r() - 0.5) * 4, hz = z + (r() - 0.5) * 4;
         if (skip(hx, hz) || isReserved(hx, hz, 7) || r() < 0.2) continue;
-        const w = 6 + r() * 3, d = 5 + r() * 2.5, yaw = Math.round(r() * 4) * Math.PI / 2;
-        if (style === 'gabled') place(Q2.gabledHouse({ w, d, h: 3.4 + r() * 1.2, floors: r() < 0.6 ? 2 : 1, roof: r() < 0.5 ? 'slate' : 'terracotta', seed: Math.round(hx * 7 + hz) }), hx, hz, yaw, -0.05);
-        else place(P.adobeHouse(PM, M, { w, d, h: 3.6 + r() * 2, seed: Math.round(hx * 7 + hz), tiled: r() < 0.35 }), hx, hz, yaw, -0.05);
-        box(hx, hz, w / 2, d / 2, yaw, 'building');
+        let w = 6 + r() * 3, d = 5 + r() * 2.5;
+        const yaw = Math.round(r() * 4) * Math.PI / 2;
+        // mix the library's distinct house designs with the procedural ones
+        const pool = HOUSE_POOLS[style] || [];
+        const pick = pool[Math.floor(r() * pool.length)];
+        if (pick && lib?.has(pick)) {
+          const sz = lib.info(pick).size, sc = Math.min(1, 11 / Math.max(sz[0], sz[2]));
+          model(pick, hx, hz, yaw, { scale: sc });
+          [w, d] = [sz[0] * sc, sz[2] * sc];
+        } else {
+          if (style === 'gabled') place(Q2.gabledHouse({ w, d, h: 3.4 + r() * 1.2, floors: r() < 0.6 ? 2 : 1, roof: r() < 0.5 ? 'slate' : 'terracotta', seed: Math.round(hx * 7 + hz) }), hx, hz, yaw, -0.05);
+          else place(P.adobeHouse(PM, M, { w, d, h: 3.6 + r() * 2, seed: Math.round(hx * 7 + hz), tiled: r() < 0.35 }), hx, hz, yaw, -0.05);
+          box(hx, hz, w / 2, d / 2, yaw, 'building');
+        }
         if (r() < 0.25) { const tx = hx + (r() < 0.5 ? -1 : 1) * (w / 2 + 2.5), tz = hz; if (!isReserved(tx, tz, 2)) ctx.trees([[tx, tz]], style === 'gabled' ? 'pine' : 'blossom'); }
       }
     },
@@ -271,6 +296,7 @@ export function createWorldEnvironment(engine, onProgress = () => {}, pbr = null
     applySurfaces(pbr.sets, { M, PM, Q: Q2.materials2(), pave: paveMats, extra });
   }
   scene.add(batchStatic(statics));
+  if (lib) { lib.build(); scene.add(lib.group); }
 
   // ------------------------------------------------ atmosphere that follows the player
   const ambient = new THREE.Group();
@@ -285,7 +311,7 @@ export function createWorldEnvironment(engine, onProgress = () => {}, pbr = null
     name: 'world',
     scene, heightfield: hf, collision: col, mapFeatures, roads,
     ground, waterLevel: hf.waterLevel,
-    sun, sunDir, sky, interactables, guards, portals, wildlife,
+    sun, sunDir, sky, interactables, guards, portals, wildlife, models: lib,
     surfaceAt(x, z) { const c = cityAt(x, z); if (c) return 'stone'; const st = dominantStyle(x, z); return st === 'desert' || st === 'canyon' || st === 'citadel' || st === 'ruins' ? 'sand' : st === 'snow' ? 'snow' : 'grass'; },
     /** Keep shadows, LOD, vegetation and ambient particles centred on the player. */
     setFocus(p, dt = 0, t = 0) {
@@ -298,11 +324,17 @@ export function createWorldEnvironment(engine, onProgress = () => {}, pbr = null
       dome.position.set(p.x, 0, p.z);
       if ((lodT -= dt) <= 0) { lodT = 0.25; ground.userData.updateLod(p); }
       veg.update(p, t);
+      if (lib) lib.update(p, dt);
       wildlife.update(dt, p, t);
       sky.update(dt, p, t);
     },
   };
 }
+
+const HOUSE_POOLS = {
+  gabled: ['timber_house', 'stone_cottage', 'townhouse', 'watchtower_house', 'kk_home_a', 'kk_home_b', 'kk_home_a_red', 'timber_house', 'townhouse', null],
+  adobe: ['adobe_house', 'eastern_house', 'adobe_house', null, null],
+};
 
 function nearPortal(x, z) { return Object.values(CITIES).some((c) => Math.hypot(x - c.portal.x, z - c.portal.z) < 12); }
 

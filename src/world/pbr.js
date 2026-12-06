@@ -10,7 +10,7 @@
 // If anything fails to load the world keeps its procedural materials.
 import * as THREE from 'three';
 
-const BASE = new URL('assets/polyhaven/', document.baseURI).href;
+const BASE = new URL('assets/environment/materials/polyhaven/', document.baseURI).href;
 export const TERRAIN_LAYERS = ['grass', 'steppe', 'sand', 'rock', 'snow', 'mud', 'forest', 'redsoil'];
 
 async function bitmap(url) {
@@ -228,7 +228,7 @@ vTpPos = (modelMatrix * tpWP).xyz;
 `;
 const TRI_FRAG_PARS = /* glsl */`
 uniform sampler2D tpAlb; uniform sampler2D tpNor; uniform sampler2D tpArm;
-uniform float tpScale; uniform float tpNS;
+uniform float tpScale; uniform float tpNS; uniform vec3 tpMean;
 varying vec3 vTpPos;
 vec3 tpW; vec3 tpG; vec4 tpA;
 vec3 tpGeomNormal() {
@@ -248,7 +248,11 @@ if (tpW.x > 0.01) { tpC += texture2D(tpAlb, tpP.zy) * tpW.x; tpA += texture2D(tp
 if (tpW.y > 0.01) { tpC += texture2D(tpAlb, tpP.xz) * tpW.y; tpA += texture2D(tpArm, tpP.xz) * tpW.y; }
 if (tpW.z > 0.01) { tpC += texture2D(tpAlb, tpP.xy) * tpW.z; tpA += texture2D(tpArm, tpP.xy) * tpW.z; }
 tpC /= max(tpC.a, 1e-3); tpA /= max(dot(tpW, vec3(greaterThan(tpW, vec3(0.01)))), 1e-3);
+#ifdef TP_NORMALIZE
+diffuseColor.rgb *= clamp(tpC.rgb / max(tpMean, vec3(0.02)), 0.0, 2.6);
+#else
 diffuseColor.rgb *= tpC.rgb;
+#endif
 `;
 const TRI_NORMAL = /* glsl */`
 {
@@ -267,7 +271,7 @@ const TRI_NORMAL = /* glsl */`
  * (albedo × the material's colour, normal, AO/roughness/metal). `tile` overrides
  * the metres per texture repeat.
  */
-export function triplanar(mat, set, { color = '#ffffff', tile, normal = 1, roughness = 1, metalness } = {}) {
+export function triplanar(mat, set, { color = '#ffffff', tile, normal = 1, roughness = 1, metalness, normalize = false } = {}) {
   if (!mat || !set || mat.userData.triplanar) return mat;
   mat.userData.triplanar = true;
   mat.map = null; mat.bumpMap = null; mat.roughnessMap = null;
@@ -276,9 +280,12 @@ export function triplanar(mat, set, { color = '#ffffff', tile, normal = 1, rough
   if (metalness !== undefined) mat.metalness = metalness;
   const scale = 1 / (tile || set.scale);
   const prev = mat.customProgramCacheKey?.bind(mat);
-  mat.customProgramCacheKey = () => 'tri' + (prev ? prev() : '');
+  mat.customProgramCacheKey = () => 'tri' + (normalize ? 'n' : '') + (prev ? prev() : '');
+  // normalize: the texture only adds detail around its mean colour, so the
+  // material / vertex colour decides the albedo (used for tinted model kits)
+  if (normalize) mat.defines = { ...(mat.defines || {}), TP_NORMALIZE: '' };
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { tpAlb: { value: set.map }, tpNor: { value: set.normal }, tpArm: { value: set.arm }, tpScale: { value: scale }, tpNS: { value: normal } });
+    Object.assign(sh.uniforms, { tpAlb: { value: set.map }, tpNor: { value: set.normal }, tpArm: { value: set.arm }, tpScale: { value: scale }, tpNS: { value: normal }, tpMean: { value: set.mean || new THREE.Vector3(0.5, 0.5, 0.5) } });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\n' + TRI_VERT_PARS)
       .replace('#include <project_vertex>', '#include <project_vertex>\n' + TRI_VERT);

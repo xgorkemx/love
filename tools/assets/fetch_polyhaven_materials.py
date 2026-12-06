@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Download the Poly Haven (CC0) materials and sky HDRI the world uses and
-re-encode them as compact WebP files in public/assets/polyhaven/.
+re-encode them as compact WebP files in
+public/assets/environment/materials/polyhaven/.
 
-    python3 tools/fetch_polyhaven.py            # fetch what is missing
-    python3 tools/fetch_polyhaven.py --force    # fetch everything again
+    python3 tools/assets/fetch_polyhaven_materials.py            # fetch what is missing
+    python3 tools/assets/fetch_polyhaven_materials.py --force    # fetch everything again
 
 Each material gets three maps, packed for the shaders:
   <id>_diff.webp  albedo (sRGB)
@@ -14,9 +15,9 @@ A credits.json lists every source asset (all CC0, polyhaven.com).
 import io, json, os, sys, urllib.request
 from PIL import Image
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, 'public', 'assets', 'polyhaven')
-CACHE = os.path.join(ROOT, 'tools', '.cache')
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+OUT = os.path.join(ROOT, 'public', 'assets', 'environment', 'materials', 'polyhaven')
+CACHE = os.path.join(ROOT, 'tools', '.cache', 'materials')
 API = 'https://api.polyhaven.com'
 
 # id -> Poly Haven slug. Terrain layers first (their order is the layer index).

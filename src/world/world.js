@@ -19,6 +19,7 @@ import { addItem, ITEMS } from '../logic/items.js';
 import { grantExp } from '../logic/combat.js';
 import { Ambience } from './ambience.js';
 import { loadPolyHaven } from './pbr.js';
+import { loadModelLibrary } from './modelLib.js';
 import { WEATHER_NAMES, DAY_SECONDS } from './sky.js';
 
 export const SPAWN = { x: 0, z: 54, yaw: Math.PI }; // just inside the south gate, facing north
@@ -61,8 +62,13 @@ export class GameWorld {
       const aniso = Math.min(8, this.engine.renderer.capabilities.getMaxAnisotropy());
       this.pbr = location.search.includes('nopbr') ? null : await loadPolyHaven({ size: big ? 1024 : 512, anisotropy: aniso, onProgress: (f) => progress(0.02 + f * 0.08, 'Loading Poly Haven materials') });
     }
+    // environment model library (CC0 kits + project Blender architecture)
+    if (this.models === undefined) {
+      const aniso = Math.min(8, this.engine.renderer.capabilities.getMaxAnisotropy());
+      this.models = location.search.includes('nomodels') ? null : await loadModelLibrary({ pbr: this.pbr, anisotropy: aniso, onProgress: (f) => progress(0.1 + f * 0.05, 'Loading city architecture') });
+    }
     const steps = ['terrain', 'town', 'walls', 'temple', 'district', 'houses', 'oasis', 'districts', 'aurelion', 'roads', 'water', 'settlements', 'forests', 'batching'];
-    this.env = createWorldEnvironment(this.engine, (s) => { const i = steps.indexOf(s); if (i >= 0) progress(0.1 + 0.5 * (i / steps.length), `Building ${s}`); }, this.pbr);
+    this.env = createWorldEnvironment(this.engine, (s) => { const i = steps.indexOf(s); if (i >= 0) progress(0.1 + 0.5 * (i / steps.length), `Building ${s}`); }, this.pbr, this.models);
     this.env.regionAt = regionAt;
     progress(0.62, 'Drawing the province map');
     await nextFrame();
