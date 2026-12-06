@@ -62,11 +62,19 @@ img.filepath_raw = TEX_OUT
 img.file_format = "PNG"
 img.save()
 img.pack()
-for m in bpy.data.materials:
-    if m.name == "Warrior_Texture" and m.use_nodes:
-        for n in m.node_tree.nodes:
-            if n.type == "TEX_IMAGE":
-                n.image = img
+# the source uses a Diffuse BSDF, which glTF does not export: rebuild the
+# material as Principled BSDF with the recoloured texture as base colour
+m = bpy.data.materials["Warrior_Texture"]
+nt = m.node_tree
+nt.nodes.clear()
+out = nt.nodes.new("ShaderNodeOutputMaterial")
+bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+tex = nt.nodes.new("ShaderNodeTexImage")
+tex.image = img
+bsdf.inputs["Roughness"].default_value = 0.75
+bsdf.inputs["Metallic"].default_value = 0.0
+nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
 
 # --- hammer instead of the sword ---------------------------------------------
 sword = bpy.data.objects["Warrior_Sword"]
@@ -87,9 +95,9 @@ def box(cx, cy, cz, hx, hy, hz, mat):
 
 box(0, 0, 0.45, 0.06, 0.06, 0.9, 0)          # handle (local z = along the old blade)
 box(0, 0, -0.42, 0.075, 0.075, 0.05, 1)      # pommel ring
-box(0, 0, 1.42, 0.42, 0.17, 0.19, 1)         # head
-box(0.5, 0, 1.42, 0.08, 0.13, 0.15, 1)       # striking face
-box(0, 0, 1.22, 0.09, 0.09, 0.05, 1)         # collar
+box(0, 0, 1.38, 0.24, 0.1, 0.11, 1)          # head
+box(0.29, 0, 1.38, 0.05, 0.08, 0.09, 1)      # striking face
+box(0, 0, 1.25, 0.08, 0.08, 0.03, 1)         # collar
 bm_mesh.from_pydata(verts, [], faces)
 for p, m in zip(bm_mesh.polygons, mats):
     p.material_index = m

@@ -101,13 +101,15 @@ static func buy_back(c: Dictionary, i: int) -> Dictionary:
 	var e: Dictionary = bb[i]
 	if Items.free_slots(c) <= 0:
 		return {"ok": false, "msg": "Your bag is full."}
+	# Always paid from the real wallet, even in TEST_MODE: selling pays real
+	# gold, so a free buy-back would let sell/buy-back loops mint gold.
 	var price := int(e.price)
-	var why := spend(c, price)
-	if why != "":
-		return {"ok": false, "msg": why}
+	if wallet(c) < price:
+		return {"ok": false, "msg": "Not enough gold (need %s, have %s)." % [fmt(price), fmt(wallet(c))]}
+	c.gold = wallet(c) - price
 	var left := Items.add(c, e.key, int(e.n))
 	bb.remove_at(i)
-	return {"ok": true, "msg": "Bought back %s for %s gold%s.%s" % [Items.item(e.key).name, fmt(price), " (test mode: free)" if TEST_MODE else "", " Some did not fit." if left > 0 else ""]}
+	return {"ok": true, "msg": "Bought back %s for %s gold.%s" % [Items.item(e.key).name, fmt(price), " Some did not fit." if left > 0 else ""]}
 
 
 static func fmt(n: int) -> String:

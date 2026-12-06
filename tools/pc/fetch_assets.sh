@@ -22,3 +22,11 @@ for P in ${1:-$PACKS}; do
   done
   rm -r "$T"
 done
+# LowPoly RPG Characters (Quaternius, CC0) from OpenGameArt: base of the Armorer NPC
+# (tools/pc/build_armorer.py).
+if [ -z "$1" ] && [ ! -d ".cache/rpg-characters" ]; then
+  T=$(mktemp -d)
+  curl -s -L "https://opengameart.org/sites/default/files/rpg_characters_-_nov_2020.zip" -o $T/rpg.zip
+  unzip -oq $T/rpg.zip -d ".cache/rpg-characters" && echo "got rpg-characters"
+  rm -r "$T"
+fi
