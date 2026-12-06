@@ -499,6 +499,7 @@ export class CharacterModel {
     R.hips.position.x = i * Math.sin(t * 0.55) * 0.012;
     R.hips.rotation.y = w * Math.sin(ph) * 0.12;
     R.hips.rotation.z = i * Math.sin(t * 0.55) * 0.02;
+    R.hips.rotation.x = 0; // base pose: overlays (death fall) blend from here every frame
     R.spine.rotation.y = -w * Math.sin(ph) * 0.18;
     R.spine.rotation.x = i * (0.015 * br) + w * 0.08;
     R.chest.scale.set(1, 1 + i * 0.006 * br, 1);
