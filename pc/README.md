@@ -189,7 +189,8 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
   - It first asks "Enter Item Mall": Yes opens it, No closes the question.
   - Categories:
     - **Avatar** has three tabs: Hat, Dress and Attachment.
-    - **Pet** is empty until the pet models are added.
+    - **Pet** has three tabs: Growth Pet, Ability Pet and Vehicle. They are
+      empty until the pet models are added.
   - Each Avatar tab has 10 items for male and 10 for female characters. Male
     items are listed on the left and female items on the right.
   - There are ten themes: ninja, wedding (groom's tuxedo / bridal gown),
@@ -200,6 +201,11 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
   - Prices are in Silk. In test mode every purchase is free.
   - You can only buy items for your own body. You can still select the other
     body's items and see them on a stand-in figure in the 3D preview.
+  - A bought item goes into the inventory (one bag slot; it cannot be sold).
+    Double-click it, drag it onto the Avatar slots (Hat / Dress / Attachment)
+    under the character in the inventory, or press Wear in the mall to put it
+    on. Double-clicking an Avatar slot takes the item off and puts it back in
+    the bag.
   - You can wear one item per tab:
     - A dress replaces the outfit and hides armour (stats are unchanged).
     - A hat replaces the helmet. Tiara-like hats keep the hair visible.
