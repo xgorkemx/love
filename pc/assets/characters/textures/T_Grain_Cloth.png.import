@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dviwjjqonvqvb"
-path="res://.godot/imported/T_Cloak_Wool.png-b47c0243497faed71d83c52281f4bc71.ctex"
+uid="uid://ck61ve1gfbta7"
+path="res://.godot/imported/T_Grain_Cloth.png-e36cfcc8e69642e872a2b846522d7187.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/characters/textures/T_Cloak_Wool.png"
-dest_files=["res://.godot/imported/T_Cloak_Wool.png-b47c0243497faed71d83c52281f4bc71.ctex"]
+source_file="res://assets/characters/textures/T_Grain_Cloth.png"
+dest_files=["res://.godot/imported/T_Grain_Cloth.png-e36cfcc8e69642e872a2b846522d7187.ctex"]
 
 [params]
 

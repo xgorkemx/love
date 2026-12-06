@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bis2312a6etk1"
-path="res://.godot/imported/T_Peasant_East_BaseColor.png-dcfb52c513af8f5cca0ff9b14d8d5430.ctex"
+uid="uid://d2q565e8esxcl"
+path="res://.godot/imported/T_Grain_Silk.png-0a0d5d0c0642c6071b247918d09cb8c2.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/characters/textures/T_Peasant_East_BaseColor.png"
-dest_files=["res://.godot/imported/T_Peasant_East_BaseColor.png-dcfb52c513af8f5cca0ff9b14d8d5430.ctex"]
+source_file="res://assets/characters/textures/T_Grain_Silk.png"
+dest_files=["res://.godot/imported/T_Grain_Silk.png-0a0d5d0c0642c6071b247918d09cb8c2.ctex"]
 
 [params]
 

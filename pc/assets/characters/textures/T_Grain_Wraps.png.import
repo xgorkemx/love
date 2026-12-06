@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bw0m6htv73b8a"
-path="res://.godot/imported/T_Regular_Female_Dark_BaseColor.png-064592db26b2c439038c041cbf09e7dd.ctex"
+uid="uid://245dcbqxoj84"
+path="res://.godot/imported/T_Grain_Wraps.png-9a7f8d9b26d9932024d9c051c5a641f9.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/characters/textures/T_Regular_Female_Dark_BaseColor.png"
-dest_files=["res://.godot/imported/T_Regular_Female_Dark_BaseColor.png-064592db26b2c439038c041cbf09e7dd.ctex"]
+source_file="res://assets/characters/textures/T_Grain_Wraps.png"
+dest_files=["res://.godot/imported/T_Grain_Wraps.png-9a7f8d9b26d9932024d9c051c5a641f9.ctex"]
 
 [params]
 

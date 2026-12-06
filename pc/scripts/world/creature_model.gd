@@ -7,7 +7,8 @@ extends Node3D
 const ANIMALS := ["boar", "wolf"]
 ## humanoid monster looks: outfit index per culture, tint, weapons
 const HUMANOIDS := {
-	"bandit": {"archetype": "western", "outfit": 1, "gender": "male", "weapon": "longsword", "offhand": ""},
+	"bandit": {"archetype": "western", "outfit": 0, "gender": "male", "weapon": "longsword", "offhand": "",
+		"equip": {"chest": "shop_protector_chest_1", "head": "shop_protector_head_1"}},
 	"banditArcher": {"archetype": "western", "outfit": 1, "gender": "female", "weapon": "", "offhand": "bow"},
 }
 
@@ -44,7 +45,7 @@ func setup(key: String, def: Dictionary, palette_seed := 0) -> void:
 		avatar = Avatar.new()
 		add_child(avatar)
 		avatar.setup({"archetype": look.archetype, "gender": look.gender, "hair": palette_seed % 4, "hairColor": palette_seed % 3,
-			"skin": (palette_seed + 1) % 4, "outfit": look.outfit, "hat": false})
+			"skin": (palette_seed + 1) % 4, "outfit": look.outfit, "hat": false, "equip": look.get("equip", {})})
 		avatar.set_weapons(Props.weapon(look.weapon), Props.weapon(look.offhand))
 		avatar.anim_finished.connect(func(_n): pass)
 		anim = avatar.anim

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cm0yg6tmsuqvh"
-path="res://.godot/imported/T_Ranger_West_BaseColor.png-98bb3c72dbab70edc13062b36cde2054.ctex"
+uid="uid://f467jsm7dp8v"
+path="res://.godot/imported/T_Grain_Leather.png-f99e2f1a58087e1679940b69652e1ed5.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/characters/textures/T_Ranger_West_BaseColor.png"
-dest_files=["res://.godot/imported/T_Ranger_West_BaseColor.png-98bb3c72dbab70edc13062b36cde2054.ctex"]
+source_file="res://assets/characters/textures/T_Grain_Leather.png"
+dest_files=["res://.godot/imported/T_Grain_Leather.png-f99e2f1a58087e1679940b69652e1ed5.ctex"]
 
 [params]
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bfysh4b7x315s"
-path="res://.godot/imported/T_Robe_Silk.png-2278acde3bb74a7204624698eff6fe94.ctex"
+uid="uid://d33xftumjqevn"
+path="res://.godot/imported/T_Grain_Lamellar.png-6fce48f8d7391335ddc602ecd77cb063.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/characters/textures/T_Robe_Silk.png"
-dest_files=["res://.godot/imported/T_Robe_Silk.png-2278acde3bb74a7204624698eff6fe94.ctex"]
+source_file="res://assets/characters/textures/T_Grain_Lamellar.png"
+dest_files=["res://.godot/imported/T_Grain_Lamellar.png-6fce48f8d7391335ddc602ecd77cb063.ctex"]
 
 [params]
 

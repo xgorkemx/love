@@ -6,7 +6,7 @@
 set -e
 cd "$(dirname "$0")"; mkdir -p .cache
 PACKS="universal-base-characters universal-animation-library universal-animation-library-2
-modular-character-outfits-fantasy medieval-village-megakit fantasy-props-megakit stylized-nature-megakit
+medieval-village-megakit fantasy-props-megakit stylized-nature-megakit
 lowpoly-medieval-weapons bestiary-dungeon-monsters-kit"
 for P in ${1:-$PACKS}; do
   [ -d ".cache/$P" ] && { echo "have $P"; continue; }

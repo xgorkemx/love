@@ -21,26 +21,80 @@ const HAIR_NAMES := {
 	"male": ["Parted", "Close Crop", "Long Mane", "Bearded"],
 	"female": ["Long Flowing", "Twin Buns", "Close Crop", "Parted"],
 }
-const HAIR_COLORS := [Color("17110e"), Color("3b2416"), Color("6b4423"), Color("a8783f"), Color("d9c28d"), Color("8c8c8c"), Color("7a231c"), Color("25324f")]
+const HAIR_COLORS := [Color("17110e"), Color("3b2416"), Color("6b4423"), Color("a8783f"), Color("d9c28d"), Color("8c8c8c"), Color("7a231c"), Color("25324f"), Color("2a6b66")]
 const SKIN_TONES := [Color(1.0, 0.93, 0.86), Color(1.06, 0.98, 0.9), Color(0.92, 0.82, 0.74), Color(0.78, 0.66, 0.56)]
 const SKIN_NAMES := ["Sun-kissed", "Fair", "Olive", "Bronze"]
 
-## Outfits per culture: parts shown + texture overrides (material name -> texture file).
-const OUTFITS := {
-	"east": [
-		{"name": "Silk Robe", "parts": ["Outfit_Peasant_", "East_RobeSkirt"], "tex": {"MI_Peasant": "T_Peasant_East_BaseColor.png"}},
-		{"name": "Crimson Lamellar", "parts": ["Outfit_Ranger_", "East_Pauldron_"], "hide": ["Outfit_Ranger_Head_Hood", "Outfit_Ranger_Acc_Pauldron"], "tex": {"MI_Ranger": "T_Ranger_East_BaseColor.png"}},
-		{"name": "Vermilion Robe", "parts": ["Outfit_Peasant_", "East_RobeSkirt", "East_Pauldron_"], "tex": {"MI_Peasant": "T_Peasant_EastRed_BaseColor.png"}},
+## The six original looks, three per body (stored in appearance.outfit 0-2).
+## Each look shows garment parts built in Blender from the body itself
+## (tools/pc/build_characters.py), coloured [main, trim] here, and comes with a
+## hairstyle and hair colour (the player can still change both).
+const LOOKS := {
+	"male": [
+		{"name": "Wanderer", "hair": 0, "hairColor": 3, "parts": {
+			"L_Shirt": [Color(0.95, 0.88, 0.74), Color(0.82, 0.72, 0.56)],
+			"L_Trousers": [Color(0.36, 0.35, 0.36), Color(0.28, 0.27, 0.27)],
+			"L_Boots": [Color(0.62, 0.44, 0.28), Color(0.42, 0.29, 0.18)],
+			"L_Belt": [Color(0.42, 0.27, 0.15)], "L_Belt_Buckle": [Color(0.9, 0.75, 0.42)],
+			"L_Strap": [Color(0.5, 0.33, 0.19)], "L_Pauldron_L": [Color(0.55, 0.38, 0.22)]}},
+		{"name": "Blade Disciple", "hair": 0, "hairColor": 5, "parts": {
+			"L_Tunic": [Color(0.96, 0.96, 0.93), Color(0.3, 0.68, 0.55)],
+			"L_TunicSkirt": [Color(0.96, 0.96, 0.93), Color(0.3, 0.68, 0.55)],
+			"L_Collar": [Color(0.96, 0.96, 0.93), Color(0.3, 0.68, 0.55)],
+			"L_WideTrousers": [Color(0.86, 0.87, 0.85), Color(0.3, 0.68, 0.55)],
+			"L_Sash": [Color(0.28, 0.6, 0.5), Color(0.92, 0.9, 0.8)],
+			"L_ShinWraps": [Color(0.92, 0.92, 0.9)], "L_ArmWraps": [Color(0.3, 0.62, 0.52)],
+			"L_Shoes": [Color(0.22, 0.22, 0.22), Color(0.3, 0.68, 0.55)], "L_Topknot": []}},
+		{"name": "Fist Monk", "hair": 1, "hairColor": 0, "parts": {
+			"L_WideTrousers": [Color(0.5, 0.4, 0.3), Color(0.36, 0.27, 0.2)],
+			"L_Sash": [Color(0.8, 0.22, 0.16), Color(0.95, 0.8, 0.45)],
+			"L_ShinWraps": [Color(0.9, 0.86, 0.78)], "L_ArmWraps": [Color(0.9, 0.86, 0.78)],
+			"L_Headband": [Color(0.82, 0.18, 0.14)], "L_Headband_Tail": [Color(0.82, 0.18, 0.14)],
+			"L_Tattoo": [Color(1, 1, 1)], "L_Shoes": [Color(0.25, 0.2, 0.17), Color(0.18, 0.14, 0.12)]}},
 	],
-	"west": [
-		{"name": "Azure Ranger", "parts": ["Outfit_Ranger_", "West_Cloak"], "hide": ["Outfit_Ranger_Head_Hood"], "tex": {"MI_Ranger": "T_Ranger_West_BaseColor.png"}, "tint": {"M_Cloak": Color(0.25, 0.32, 0.62)}},
-		{"name": "Hooded Ranger", "parts": ["Outfit_Ranger_"], "tex": {}},
-		{"name": "Traveller", "parts": ["Outfit_Peasant_", "West_Cloak"], "tex": {"MI_Peasant": "T_Peasant_West_BaseColor.png"}, "tint": {"M_Cloak": Color(0.42, 0.3, 0.2)}},
+	"female": [
+		{"name": "Crimson Dancer", "hair": 0, "hairColor": 6, "parts": {
+			"L_Dress": [Color(0.86, 0.2, 0.17), Color(0.98, 0.82, 0.45)],
+			"L_DressSkirt": [Color(0.86, 0.2, 0.17), Color(0.98, 0.82, 0.45)],
+			"L_Collar": [Color(0.86, 0.2, 0.17), Color(0.98, 0.82, 0.45)],
+			"L_Sleeves": [Color(0.2, 0.18, 0.19), Color(0.98, 0.82, 0.45)],
+			"L_Boots": [Color(0.22, 0.2, 0.2), Color(0.45, 0.38, 0.3)]}},
+		{"name": "Sand Rover", "hair": 3, "hairColor": 8, "parts": {
+			"L_CropTop": [Color(0.66, 0.48, 0.32), Color(0.45, 0.31, 0.19)],
+			"L_ShortSkirt": [Color(0.66, 0.48, 0.32), Color(0.45, 0.31, 0.19)],
+			"L_Belt": [Color(0.4, 0.26, 0.15)], "L_Belt_Buckle": [Color(0.85, 0.72, 0.45)],
+			"L_Boots": [Color(0.6, 0.43, 0.27), Color(0.42, 0.29, 0.17)],
+			"L_ArmWraps": [Color(0.6, 0.43, 0.27)]}},
+		{"name": "Court Lady", "hair": 1, "hairColor": 0, "parts": {
+			"L_Robe": [Color(0.5, 0.62, 0.9), Color(0.96, 0.84, 0.5)],
+			"L_RobeSkirt": [Color(0.5, 0.62, 0.9), Color(0.96, 0.84, 0.5)],
+			"L_Collar": [Color(0.94, 0.94, 0.97), Color(0.96, 0.84, 0.5)],
+			"L_Sash": [Color(0.95, 0.8, 0.42), Color(0.8, 0.25, 0.2)],
+			"L_Ornament": [Color(1, 1, 1)], "L_Shoes": [Color(0.4, 0.5, 0.8), Color(0.96, 0.84, 0.5)]}},
 	],
+}
+
+## Body regions (Body_<name>) a garment covers completely: they are hidden
+## under it, so the skin never pokes through while animating.
+const COVERS := {
+	"L_Shirt": ["Torso", "UpperArms"], "L_Tunic": ["Torso"], "L_Dress": ["Torso"],
+	"L_Sleeves": ["UpperArms", "LowerArms"], "L_Robe": ["Torso", "UpperArms", "LowerArms", "Hips"],
+	"L_Trousers": ["Hips", "Thighs", "Calves"], "L_WideTrousers": ["Hips", "Thighs"],
+	"L_Boots": ["Feet"], "L_Shoes": ["Feet"],
+}
+## Equipment slot that replaces a look part when shop armour is worn there.
+const ZONE := {
+	"L_Shirt": "chest", "L_Tunic": "chest", "L_TunicSkirt": "chest", "L_Dress": "chest", "L_DressSkirt": "chest",
+	"L_CropTop": "chest", "L_ShortSkirt": "chest", "L_Robe": "chest", "L_RobeSkirt": "chest", "L_Collar": "chest",
+	"L_Strap": "chest", "L_Belt": "chest", "L_Belt_Buckle": "chest", "L_Sash": "chest", "L_Tattoo": "chest", "L_Sleeves": "chest",
+	"L_Pauldron_L": "shoulders", "L_Trousers": "legs", "L_WideTrousers": "legs", "L_ShinWraps": "legs",
+	"L_Boots": "feet", "L_Shoes": "feet", "L_ArmWraps": "hands",
+	"L_Headband": "head", "L_Headband_Tail": "head", "L_Ornament": "head", "L_Topknot": "head",
 }
 
 static var _anim_lib: AnimationLibrary
 static var _tex_cache := {}
+static var _mat_cache := {}
 
 var appearance := {}
 var model: Node3D
@@ -106,15 +160,10 @@ func setup(app: Dictionary) -> Avatar:
 	return self
 
 
-## Show the worn shop armour (see ArmorVisual). A helmet or hood hides the hair.
+## Show the worn shop armour (Blender-made pieces, see ArmorVisual).
 func set_equipment(equip: Dictionary) -> void:
 	appearance.equip = equip.duplicate()
 	apply_appearance()
-	if ArmorVisual.apply(self, equip):
-		for mi: MeshInstance3D in skeleton.find_children("*", "MeshInstance3D", true, false):
-			var n := String(mi.name)
-			if n.begins_with("Hair_") and n != "Hair_Beard" or n == "East_StrawHat":
-				mi.visible = false
 
 
 func _attach(bone: String) -> BoneAttachment3D:
@@ -124,64 +173,96 @@ func _attach(bone: String) -> BoneAttachment3D:
 	return b
 
 
+static func looks_for(gender: String) -> Array:
+	return LOOKS.get(gender, LOOKS.male)
+
+
+## The look (LOOKS entry) of an appearance; old saves keep their 0-2 index.
+static func look_of(app: Dictionary) -> Dictionary:
+	var ls := looks_for(app.get("gender", "male"))
+	return ls[clampi(int(app.get("outfit", 0)), 0, ls.size() - 1)]
+
+
 func apply_appearance() -> void:
 	var gender: String = appearance.get("gender", "male")
-	var culture := culture_of(appearance.get("archetype", "eastern"))
-	var outfits: Array = OUTFITS[culture]
-	var outfit: Dictionary = outfits[clampi(appearance.get("outfit", 0), 0, outfits.size() - 1)]
+	var lk := look_of(appearance)
+	var looks: Dictionary = lk.parts
 	var hairs: Array = HAIRS[gender]
-	var hair_name: String = hairs[clampi(appearance.get("hair", 0), 0, hairs.size() - 1)]
-	var hat: bool = appearance.get("hat", false) and culture == "east"
-	var hair_col: Color = HAIR_COLORS[clampi(appearance.get("hairColor", 0), 0, HAIR_COLORS.size() - 1)]
-	var skin: Color = SKIN_TONES[clampi(appearance.get("skin", 0), 0, SKIN_TONES.size() - 1)]
+	var hair_name: String = hairs[clampi(int(appearance.get("hair", 0)), 0, hairs.size() - 1)]
+	var hair_col: Color = HAIR_COLORS[clampi(int(appearance.get("hairColor", 0)), 0, HAIR_COLORS.size() - 1)]
+	var skin: Color = SKIN_TONES[clampi(int(appearance.get("skin", 0)), 0, SKIN_TONES.size() - 1)]
+	# shop armour worn: slot -> [category, set]
+	var worn := ArmorVisual.worn(appearance.get("equip", {}))
+	var helmet := worn.has("head")
+	var hat: bool = appearance.get("hat", false) and not helmet
+	var shown := {}
+	var covered := {}
+	for p: String in looks:
+		if not worn.has(ZONE.get(p, "")):
+			shown[p] = looks[p]
+			for r: String in COVERS.get(p, []):
+				covered[r] = true
+	for slot: String in worn:
+		for r: String in ArmorVisual.covers(slot, worn[slot][0]):
+			covered[r] = true
 	for mi: MeshInstance3D in skeleton.find_children("*", "MeshInstance3D", true, false):
 		var n := String(mi.name)
 		var show := false
-		if n in ["Head", "Eyes", "Brows"]:
+		var armour := ""
+		if n in ["Eyes", "Brows"]:
 			show = true
+		elif n.begins_with("Body_"):
+			show = not covered.has(n.substr(5))
 		elif n.begins_with("Hair_"):
-			show = n == hair_name and not (hat and n == "Hair_Long")
+			show = n == hair_name and not (hat and n == "Hair_Long") and not (helmet and n != "Hair_Beard")
 		elif n == "East_StrawHat":
 			show = hat
-		else:
-			for p: String in outfit.parts:
-				if n.begins_with(p):
-					show = true
-			for h: String in outfit.get("hide", []):
-				if n.begins_with(h):
-					show = false
+		elif n.begins_with("L_"):
+			show = shown.has(n)
+		elif n.begins_with("A_"):
+			armour = ArmorVisual.slot_of(n, worn)
+			show = armour != ""
 		mi.visible = show
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		if not show:
 			continue
-		for s in mi.get_surface_override_material_count():
+		for s in mi.mesh.get_surface_count():
 			var base: Material = mi.mesh.surface_get_material(s)
 			if not base is StandardMaterial3D:
 				continue
 			var mname := String(base.resource_name).get_slice(".", 0)
-			var m: StandardMaterial3D = base
-			var changed := false
-			if outfit.tex.has(mname):
-				m = base.duplicate()
-				m.albedo_texture = texture(outfit.tex[mname])
-				changed = true
-			if outfit.get("tint", {}).has(mname):
-				m = m.duplicate() if not changed else m
-				m.albedo_color = outfit.tint[mname]
-				changed = true
-			if n.begins_with("Hair_") or n == "Brows":
-				m = m.duplicate() if not changed else m
-				m.albedo_color = hair_col * 2.2
-				changed = true
+			var m: Material = null
+			if armour != "":
+				m = ArmorVisual.material(worn[armour][0], worn[armour][1], mname.trim_prefix("AM_"))
+			elif n == "L_Topknot":
+				m = _tinted(base, hair_col * 1.6 if s == 0 else Color(0.3, 0.6, 0.5))
+			elif n.begins_with("L_"):
+				var cols: Array = shown[n]
+				m = _tinted(base, cols[mini(s, cols.size() - 1)] if cols.size() > 0 else Color.WHITE)
+			elif n.begins_with("Hair_") or n == "Brows":
+				m = _tinted(base, hair_col * 2.2)
 			elif mname.contains("Superhero") or mname.contains("Regular"):
-				m = m.duplicate() if not changed else m
-				m.albedo_color = skin
-				changed = true
-			if m.cull_mode != BaseMaterial3D.CULL_DISABLED and (n.begins_with("Hair_") or n.begins_with("East_") or n.begins_with("West_")):
-				m = m.duplicate() if not changed else m
-				m.cull_mode = BaseMaterial3D.CULL_DISABLED
-				changed = true
-			mi.set_surface_override_material(s, m if changed else null)
+				m = _tinted(base, skin)
+			elif n == "East_StrawHat":
+				m = _tinted(base, Color.WHITE)
+			mi.set_surface_override_material(s, m)
+
+
+## A shared, cached copy of `base` with another albedo colour (two-sided cloth).
+static func _tinted(base: StandardMaterial3D, col: Color) -> StandardMaterial3D:
+	var key := "%d|%s" % [base.get_instance_id(), col.to_html()]
+	if _mat_cache.has(key):
+		return _mat_cache[key]
+	var m: StandardMaterial3D = base.duplicate()
+	m.albedo_color = col
+	var name := String(base.resource_name)
+	if not name.contains("Superhero") and not name.contains("Eyes"):
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if name.begins_with("M_Tattoo"):
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		m.alpha_scissor_threshold = 0.4
+	_mat_cache[key] = m
+	return m
 
 
 ## Hold weapons: scenes instanced on the hands (or cleared with null).

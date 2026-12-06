@@ -9,6 +9,7 @@ var ui: CanvasLayer
 var root: Control
 var screen := ""
 var _sel := 0
+var _draft_name := ""
 var _app := {}
 var _create_avatar: Avatar
 var _busy := false
@@ -335,7 +336,7 @@ func _enter_world() -> void:
 func _create() -> void:
 	stage.shot("create")
 	if _app.is_empty():
-		_app = {"archetype": "eastern", "gender": "male", "hair": 0, "hairColor": 0, "skin": 0, "outfit": 0, "hat": false}
+		_app = {"archetype": "eastern", "gender": "male", "hair": 0, "hairColor": 4, "skin": 0, "outfit": 0, "hat": false}
 	stage.spin = 0.0
 	_create_avatar = stage.show_single(_app)
 	var c := _full()
@@ -360,15 +361,24 @@ func _create() -> void:
 		b.toggled.connect(func(on):
 			if on:
 				_app.archetype = k
-				_app.outfit = 0
 				rebuild.call())
 		arch_row.add_child(b)
 	v.add_child(arch_row)
 	v.add_child(desc)
 	v.add_child(UI.divider())
+	var pick_look := func(i: int):
+		# a look brings its own hairstyle and hair colour (both can still be changed)
+		var lk: Dictionary = Avatar.looks_for(_app.gender)[i]
+		_app.outfit = i
+		_app.hair = lk.hair
+		_app.hairColor = lk.hairColor
 	v.add_child(_cycler("Body", func(): return "Male" if _app.gender == "male" else "Female", func(d):
 		_app.gender = "female" if _app.gender == "male" else "male"
-		rebuild.call()))
+		pick_look.call(clampi(int(_app.outfit), 0, 2))
+		go("create")))
+	v.add_child(_cycler("Character", func(): return Avatar.looks_for(_app.gender)[_app.outfit].name, func(d):
+		pick_look.call(posmod(_app.outfit + d, Avatar.looks_for(_app.gender).size()))
+		go("create")))
 	v.add_child(_cycler("Hair", func(): return Avatar.HAIR_NAMES[_app.gender][_app.hair], func(d):
 		_app.hair = posmod(_app.hair + d, 4)
 		_create_avatar.appearance = _app.duplicate()
@@ -381,12 +391,8 @@ func _create() -> void:
 		_app.skin = posmod(_app.skin + d, Avatar.SKIN_TONES.size())
 		_create_avatar.appearance = _app.duplicate()
 		_create_avatar.apply_appearance()))
-	v.add_child(_cycler("Attire", func(): return Avatar.OUTFITS[Avatar.culture_of(_app.archetype)][_app.outfit].name, func(d):
-		_app.outfit = posmod(_app.outfit + d, Avatar.OUTFITS[Avatar.culture_of(_app.archetype)].size())
-		_create_avatar.appearance = _app.duplicate()
-		_create_avatar.apply_appearance()))
 	var hat := CheckBox.new()
-	hat.text = "Bamboo travel hat (Eastern)"
+	hat.text = "Bamboo travel hat"
 	hat.button_pressed = _app.hat
 	hat.toggled.connect(func(on):
 		_app.hat = on
@@ -397,16 +403,22 @@ func _create() -> void:
 	var name_edit := LineEdit.new()
 	name_edit.placeholder_text = "Character name"
 	name_edit.max_length = 14
+	name_edit.text = _draft_name
+	name_edit.text_changed.connect(func(t): _draft_name = t)
 	v.add_child(name_edit)
 	var msg := UI.wrap("", 14, UI.RED)
 	v.add_child(msg)
 	var h := UI.hbox()
 	h.add_child(UI.button("Back", func():
 		_app = {}
+		_draft_name = ""
 		go("select")))
 	h.add_child(UI.button("Random", func():
-		_app = {"archetype": Game.ARCHETYPES.keys().pick_random(), "gender": ["male", "female"].pick_random(), "hair": randi() % 4,
-			"hairColor": randi() % Avatar.HAIR_COLORS.size(), "skin": randi() % 4, "outfit": randi() % 3, "hat": randf() < 0.3}
+		var o := randi() % 3
+		var gd: String = ["male", "female"].pick_random()
+		var lk: Dictionary = Avatar.looks_for(gd)[o]
+		_app = {"archetype": Game.ARCHETYPES.keys().pick_random(), "gender": gd, "hair": lk.hair if randf() < 0.7 else randi() % 4,
+			"hairColor": lk.hairColor if randf() < 0.7 else randi() % Avatar.HAIR_COLORS.size(), "skin": randi() % 4, "outfit": o, "hat": randf() < 0.15}
 		go("create")))
 	var create_btn := UI.button("Create", func():
 		var err := Game.name_error(name_edit.text)
@@ -418,6 +430,7 @@ func _create() -> void:
 		var ch := Game.create_character(_app, name_edit.text)
 		_sel = Game.characters.find(ch)
 		_app = {}
+		_draft_name = ""
 		go("select"))
 	h.add_child(create_btn)
 	v.add_child(h)

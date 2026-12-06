@@ -72,7 +72,7 @@ func _ready() -> void:
 	_cam.current = true
 	_avatar = Avatar.new()
 	_stage.add_child(_avatar)
-	_avatar.setup({"archetype": "western", "gender": "male", "outfit": 1})
+	_avatar.setup({"archetype": "western", "gender": "male", "outfit": 0})
 	_avatar.anim.stop()
 	_pump()
 
@@ -93,15 +93,13 @@ func _pump() -> void:
 	var slot := String(it.get("slot", ""))
 	_avatar.anim.stop()
 	_avatar.skeleton.reset_bone_poses()
-	ArmorVisual.clear(_avatar)
-	var fit := ArmorVisual.Fit.new(_avatar)
-	ArmorVisual.build(_avatar, fit, slot, String(it.category), int(it.band))
+	_avatar.set_equipment({slot: key})
 	await get_tree().process_frame
 	# hide the body, frame the piece
 	var box := AABB()
 	var first := true
 	for mi: MeshInstance3D in _avatar.skeleton.find_children("*", "MeshInstance3D", true, false):
-		var armour := mi.get_parent() is BoneAttachment3D and String(mi.get_parent().name).begins_with(ArmorVisual.NODE_PREFIX)
+		var armour := mi.visible and String(mi.name).begins_with("A_")
 		mi.visible = armour
 		if armour:
 			var b: AABB = mi.global_transform * mi.get_aabb()

@@ -18,13 +18,16 @@ const SPAWNS := [
 ]
 
 const NPC_LOOKS := {
-	"guard": {"archetype": "eastern", "outfit": 1, "weapon": "jian", "offhand": "shield_round", "names": ["Gate Guard"]},
-	"governor": {"archetype": "eastern", "outfit": 0, "weapon": "", "offhand": "", "names": ["Governor Shen Yao"]},
+	"guard": {"archetype": "eastern", "outfit": 1, "weapon": "jian", "offhand": "shield_round", "names": ["Gate Guard"],
+		"equip": {"head": "shop_armor_head_2", "shoulders": "shop_armor_shoulders_2", "chest": "shop_armor_chest_2",
+			"hands": "shop_armor_hands_2", "legs": "shop_armor_legs_2", "feet": "shop_armor_feet_2"}},
+	"governor": {"archetype": "eastern", "outfit": 1, "weapon": "", "offhand": "", "names": ["Governor Shen Yao"],
+		"equip": {"chest": "shop_garment_chest_3", "shoulders": "shop_garment_shoulders_3"}},
 	"merchant": {"archetype": "eastern", "outfit": 2, "weapon": "", "offhand": "", "names": ["Merchant Bai Lin"]},
 	"blacksmith": {"archetype": "western", "outfit": 2, "weapon": "longsword", "offhand": "", "names": ["Smith Hadrik"]},
 	"armorer": {"archetype": "western", "outfit": 1, "weapon": "", "offhand": "", "names": ["Armorer Gao Jin"], "shop": "armorer",
 		"model": "res://assets/npcs/armorer.glb", "height": 1.85},
-	"townsfolk": {"archetype": "eastern", "outfit": 0, "weapon": "", "offhand": "", "names": ["Tea Seller", "Caravan Porter", "Pilgrim"]},
+	"townsfolk": {"archetype": "eastern", "outfit": -1, "weapon": "", "offhand": "", "names": ["Tea Seller", "Caravan Porter", "Pilgrim"]},
 }
 
 var terrain: Terrain
@@ -291,7 +294,8 @@ func _spawn_npcs() -> void:
 			var av := Avatar.new()
 			n.add_child(av)
 			av.setup({"archetype": look.archetype, "gender": "female" if (role == "townsfolk" and k % 2 == 1) or role == "merchant" else "male",
-				"hair": k % 4, "hairColor": (k * 3) % 5, "skin": k % 4, "outfit": look.outfit, "hat": role == "townsfolk" and k % 2 == 0})
+				"hair": k % 4, "hairColor": (k * 3) % 5, "skin": k % 4, "outfit": look.outfit if look.outfit >= 0 else (k / 2) % 3, "hat": role == "townsfolk" and k % 4 == 0,
+				"equip": look.get("equip", {})})
 			av.set_weapons(Props.weapon(look.weapon), Props.weapon(look.offhand))
 			av.play_base(&"Sword_Idle" if role == "guard" else (&"Idle_FoldArms" if role == "blacksmith" else &"Idle"))
 		var names: Array = look.names

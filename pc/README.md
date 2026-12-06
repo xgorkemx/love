@@ -21,13 +21,34 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
     - Blade Warden: Eastern, jian and round shield.
     - Iron Knight: Western, longsword and kite shield.
     - Wind Archer: Eastern, recurve bow.
-  - Each character can be male or female, with 4 hairstyles, 8 hair colours,
-    4 complexions, 3 outfits per culture and an optional straw hat.
+  - Each character can be male or female and picks one of **six original
+    looks**, three per body (`Avatar.LOOKS`):
+    - male: Wanderer (linen shirt, bandolier, leather shoulder guard, tall
+      boots), Blade Disciple (sleeveless white tunic with jade hems, split
+      skirt, wide trousers, topknot), Fist Monk (bare chest with ink tattoos,
+      headband, wraps, wide trousers);
+    - female: Crimson Dancer (red high-collar short dress with gold hems, dark
+      sleeves, boots), Sand Rover (leather crop top and short skirt, belt,
+      boots), Court Lady (blue robe with bell sleeves, hair ornaments).
+    - A look brings its hairstyle and hair colour; 4 hairstyles, 9 hair
+      colours, 4 complexions and an optional straw hat can still be changed.
+    - Old characters keep their saved look index (0-2), so saves stay valid.
+  - The clothes are built in Blender from the body itself
+    (`tools/pc/build_characters.py`): faces of the body are copied, relaxed and
+    pushed out, and keep the body's skin weights, so they fit and move with
+    every animation. Body regions under a garment are hidden.
 - **The world around Dunhuang Gate.**
   - A 1.28 × 1.28 km heightfield with PBR splat texturing and LOD chunks.
   - The walled city has four gate towers, the governor's hall, pagodas,
     paifang arches, merchant streets, market stalls and lanterns that light up
     at dusk.
+  - Dense districts: about 80 houses in walled blocks with alleys, shop rows
+    along the avenues, and gold, jade, red and blue glazed roofs.
+  - Landmarks: an imperial palace compound (gold roofs, terraces, side halls),
+    a four-storey inn (two in the city), a walled caravanserai with corner
+    towers and arcades, a jade temple, pavilions and a drum tower.
+  - A stone canal crosses the city east-west, with quays, mooring rings and
+    three bridges.
   - A river and lakes with an animated water shader, and a timber bridge.
   - Trees, bushes, rocks and grass.
   - A 24-minute day/night cycle.
@@ -124,11 +145,15 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
     in the buy-back row and can be bought back at the price they were sold
     for, paid from the real wallet (also in `TEST_MODE`, so selling and
     buying back cannot create gold).
-  - **Worn armor changes the character's look** (`scripts/character/armor_visual.gd`):
-    each piece is built as shells fitted to the body's own vertices and bound
-    to its bones, so it moves with every animation. Each category and level
-    band has its own look (steel plate, lacquered leather, silk garment) and
-    a head piece hides the hair.
+  - **Worn armor changes the character's look**: every piece (3 categories ×
+    6 slots, both bodies) is modelled in Blender from the body, like the
+    clothes. Armor is laced lamellar with pauldrons and a crested helmet,
+    Protector is leather with a short skirt, Garment is a cloth / silk robe
+    with a long skirt and hood. The level band sets the colours
+    (`scripts/character/armor_visual.gd`). A worn piece replaces the look's
+    clothes in its slot, and a head piece hides the hair.
+  - Gate guards wear the Lamellar set, the governor a Moon-Silk robe and
+    bandits leather; other NPCs use the six looks.
   - The armorer is a redesigned Quaternius warrior (`tools/pc/build_armorer.py`,
     Blender): bronze-and-steel recolour, a smith's hammer instead of the
     sword, and idle / hammering animations.
