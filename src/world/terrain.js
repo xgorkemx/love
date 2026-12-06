@@ -1,16 +1,21 @@
-// Heightfield terrain: deterministic height function baked into a grid that is
-// used for BOTH the rendered mesh and gameplay collision (bilinear sampling),
-// so the player's feet always match the visible ground.
+// Heightfield terrain for the whole continent. A deterministic height function
+// (zone styles, rivers, lakes, cities, border mountains) is baked into one grid
+// that is used for BOTH rendering (chunked meshes with two levels of detail) and
+// gameplay (bilinear sampling, bridge decks, water queries), so feet always
+// match the visible ground.
 import * as THREE from 'three';
 import { mulberry32 } from '../utils.js';
+import { WORLD_BOUNDS, ZONES, CITIES, RIVERS, LAKES, PLATEAUS } from '../logic/zones.js';
 
 export const WORLD = {
-  size: 640,          // metres, square, centred on origin
-  res: 256,           // grid cells per side
+  ...WORLD_BOUNDS,
+  cell: 2.5,
+  chunkCells: 64,                         // 160 m chunks
   town: { x: 0, z: 0, radius: 78, height: 2 },
-  oasis: { x: 112, z: -26, radius: 24 },
-  bound: 268,         // walkable radius
+  oasis: { x: 118, z: -112, radius: 24 },
 };
+WORLD.sizeX = WORLD.x1 - WORLD.x0; WORLD.sizeZ = WORLD.z1 - WORLD.z0;
+WORLD.size = Math.max(WORLD.sizeX, WORLD.sizeZ);
 
 // ---------------------------------------------------------------- noise
 const perm = (() => {
@@ -28,121 +33,361 @@ export function noise2(x, y) {
   const a = perm[X] + Y, b = perm[X + 1] + Y;
   const l1 = grad(perm[a], x, y) + u * (grad(perm[b], x - 1, y) - grad(perm[a], x, y));
   const l2 = grad(perm[a + 1], x, y - 1) + u * (grad(perm[b + 1], x - 1, y - 1) - grad(perm[a + 1], x, y - 1));
-  return (l1 + v * (l2 - l1)) * 0.25; // ~[-1,1]
+  return (l1 + v * (l2 - l1)) * 0.25;
 }
 export function fbm(x, y, oct = 4) {
   let s = 0, a = 0.5, f = 1;
   for (let i = 0; i < oct; i++) { s += a * noise2(x * f, y * f); f *= 2.03; a *= 0.5; }
   return s;
 }
-const smooth = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+export const smooth = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
 
-// ---------------------------------------------------------------- regional masks (also used for colouring and region names)
-export function masks(x, z) {
-  const r = Math.hypot(x, z);
-  const desert = smooth(-70, -150, x + fbm(z / 90, 3.1, 2) * 30);
-  const meadow = smooth(70, 140, x + fbm(z / 80, 7.7, 2) * 25) * (1 - desert);
-  const mountain = smooth(200, 255, r + fbm(x / 60, z / 60, 2) * 25);
-  const townD = Math.hypot(x - WORLD.town.x, z - WORLD.town.z);
-  const town = smooth(WORLD.town.radius + 6, WORLD.town.radius - 10, townD);
-  const oasisD = Math.hypot(x - WORLD.oasis.x, z - WORLD.oasis.z);
-  const oasis = smooth(WORLD.oasis.radius + 22, WORLD.oasis.radius, oasisD);
-  return { r, desert, meadow, mountain, town, oasis, oasisD, townD };
+// ---------------------------------------------------------------- styles
+export const STYLES = ['steppe', 'meadow', 'desert', 'canyon', 'forest', 'darkforest', 'mountain', 'snow', 'swamp', 'volcanic', 'ruins', 'citadel'];
+const STYLE_COLORS = {
+  steppe: ['#8f8c4a', '#9c8260'], meadow: ['#55772f', '#7a8c3e'], desert: ['#b48f5c', '#d3b27a'], canyon: ['#9a5a3c', '#c08055'],
+  forest: ['#3d5a28', '#566f34'], darkforest: ['#3a3a2c', '#4f4a3a'], mountain: ['#6f6a5a', '#7d7c64'], snow: ['#dfe4ea', '#c9d0d8'],
+  swamp: ['#454d2c', '#5a5a36'], volcanic: ['#2b2624', '#4a3328'], ruins: ['#ad9e7e', '#c2b190'], citadel: ['#c8b078', '#dcc690'],
+};
+const SC = Object.fromEntries(Object.entries(STYLE_COLORS).map(([k, [a, b]]) => [k, [new THREE.Color(a), new THREE.Color(b)]]));
+
+/** Zone style weights at a point (0..1 each, plus the west desert belt). */
+export function styleWeights(x, z) {
+  const out = {};
+  for (const zn of ZONES) {
+    if (zn.hidden) continue;
+    const d = Math.hypot(x - zn.x, z - zn.z), w = smooth(zn.r * 1.35, zn.r * 0.7, d);
+    if (w > 0) out[zn.style] = Math.max(out[zn.style] || 0, w);
+  }
+  const belt = smooth(-120, -260, x + fbm(z / 70, 3.1, 3) * 90 + fbm(z / 23, 7.7, 2) * 18); // the old desert west of Dunhuang (ragged edge)
+  if (belt > 0) out.desert = Math.max(out.desert || 0, belt);
+  return out;
 }
 
-/** Raw analytic height (used to bake the grid). */
-export function heightFn(x, z) {
-  const m = masks(x, z);
+export function dominantStyle(x, z) {
+  const w = styleWeights(x, z); let best = 'steppe', bw = 0.35;
+  for (const [k, v] of Object.entries(w)) if (v > bw) { bw = v; best = k; }
+  return best;
+}
+
+function styleDelta(style, x, z, base) {
+  switch (style) {
+    case 'meadow': return fbm(x / 55 + 9, z / 55, 4) * 12 + 2;
+    case 'desert': {
+      const ridge = Math.sin(x * 0.04 + z * 0.012 + fbm(x / 70, z / 70, 3) * 4);
+      return Math.pow(ridge * 0.5 + 0.5, 2.2) * 9 + fbm(x / 35, z / 35, 3) * 3;
+    }
+    case 'canyon': return Math.pow(Math.max(0, Math.abs(noise2(x / 95 + 4, z / 95)) * 2 - 0.2), 1.3) * 30 + fbm(x / 40, z / 40, 3) * 3;
+    case 'forest': return fbm(x / 70, z / 70, 4) * 14 + 3;
+    case 'darkforest': return fbm(x / 60 + 2, z / 60, 4) * 12 + 2;
+    case 'mountain': return 10 + fbm(x / 85, z / 85, 5) * 26 + Math.abs(noise2(x / 40, z / 40)) * 8;
+    case 'snow': return 18 + fbm(x / 95, z / 95, 5) * 30 + Math.abs(noise2(x / 45, z / 45)) * 10;
+    case 'swamp': return -base * 0.8 + fbm(x / 28, z / 28, 3) * 2.2 - 0.6;
+    case 'volcanic': return fbm(x / 60, z / 60, 4) * 12 + 3 + Math.pow(Math.abs(noise2(x / 30, z / 30)), 2) * 6;
+    case 'ruins': return fbm(x / 80, z / 80, 3) * 5 + 1;
+    case 'citadel': return 6 + fbm(x / 120, z / 120, 3) * 2;
+    default: return 0;
+  }
+}
+
+function cityMask(c, x, z) {
+  const e = Math.max(Math.abs(x - c.x), Math.abs(z - c.z));
+  return smooth(c.half + 34, c.half + 6, e);
+}
+const CITY_H = { dunhuang: 2, aurelion: 5 };
+
+let lastWeights = null, lastWater = -Infinity;
+/** Terrain height before water carving. */
+function landHeight(x, z) {
   let h = fbm(x / 140, z / 140, 4) * 7 + 1.5;
-  // desert: long wind-shaped dune ridges
-  const ridge = Math.sin(x * 0.04 + z * 0.012 + fbm(x / 70, z / 70, 3) * 4);
-  h += m.desert * (Math.pow(ridge * 0.5 + 0.5, 2.2) * 9 + fbm(x / 35, z / 35, 3) * 3);
-  // meadows: rolling hills
-  h += m.meadow * (fbm(x / 55 + 9, z / 55, 4) * 14 + 3);
-  // mountains ring
-  h += m.mountain * (38 + fbm(x / 40, z / 40, 5) * 34 + Math.abs(noise2(x / 25, z / 25)) * 14);
-  // oasis basin
-  h -= m.oasis * 5.5 * smooth(WORLD.oasis.radius + 6, 0, m.oasisD);
-  h = h * (1 - m.oasis * 0.35) + m.oasis * 0.35 * 0.8;
-  // town plateau
-  h = h * (1 - m.town) + WORLD.town.height * m.town;
+  const base = h;
+  h += fbm(x / 90 + 5, z / 90, 3) * 6; // steppe hills
+  const w = styleWeights(x, z); lastWeights = w;
+  let tw = 0;
+  for (const k in w) tw += w[k];
+  const norm = tw > 1 ? 1 / tw : 1;
+  for (const k in w) h += styleDelta(k, x, z, base) * w[k] * norm - (fbm(x / 90 + 5, z / 90, 3) * 6) * w[k] * norm;
+  // border mountains: the edge of the continent
+  const e = Math.min(x - WORLD.x0, WORLD.x1 - x, z - WORLD.z0, WORLD.z1 - z);
+  const bw = smooth(110, 25, e + fbm(x / 70, z / 70, 2) * 30);
+  h += bw * (55 + fbm(x / 50, z / 50, 5) * 50 + Math.abs(noise2(x / 30, z / 30)) * 20);
+  // plateaus (Pine Falls)
+  for (const p of PLATEAUS) {
+    const d = Math.hypot(x - p.x, z - p.z);
+    h += p.h * smooth(p.r + 7, p.r - 1, d + fbm(x / 20, z / 20, 2) * 6);
+  }
+  // cities are flat
+  for (const [id, c] of Object.entries(CITIES)) {
+    const m = cityMask(c, x, z);
+    if (m > 0) h = h * (1 - m) + CITY_H[id] * m;
+  }
   return h;
 }
 
-/** Baked heightfield with bilinear sampling. */
+// ---------------------------------------------------------------- rivers (smoothed, meandering polylines with a descending water profile)
+const riverData = RIVERS.map((r) => {
+  const curve = new THREE.CatmullRomCurve3(r.pts.map(([x, z]) => new THREE.Vector3(x, 0, z)));
+  const len = curve.getLength(), n = Math.max(8, Math.ceil(len / 14));
+  const pts = [];
+  const p = new THREE.Vector3(), t = new THREE.Vector3();
+  for (let i = 0; i <= n; i++) {
+    curve.getPointAt(i / n, p); curve.getTangentAt(i / n, t);
+    const off = i === 0 || i === n ? 0 : fbm(p.x / 160, p.z / 160 + r.width, 2) * r.width * 1.4;
+    pts.push([p.x - t.z * off, p.z + t.x * off]);
+  }
+  // water level: running minimum of the bank height downstream
+  let lvl = Infinity;
+  const levels = pts.map(([x, z]) => { lvl = Math.min(lvl, landHeight(x, z) - 0.9); return lvl; });
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const [x, z] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+  const m = r.width / 2 + 16;
+  return { ...r, pts, levels, bbox: [x0 - m, x1 + m, z0 - m, z1 + m] };
+});
+export const RIVER_DATA = riverData;
+
+/** Nearest point on a river: { d, level, i, t } or null outside its banks' reach. */
+function riverQuery(r, x, z) {
+  const [bx0, bx1, bz0, bz1] = r.bbox;
+  if (x < bx0 || x > bx1 || z < bz0 || z > bz1) return null;
+  let best = Infinity, lv = 0;
+  const P = r.pts;
+  for (let i = 0; i < P.length - 1; i++) {
+    const ax = P[i][0], az = P[i][1], dx = P[i + 1][0] - ax, dz = P[i + 1][1] - az;
+    const L2 = dx * dx + dz * dz;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2));
+    const ex = x - (ax + dx * t), ez = z - (az + dz * t), d2 = ex * ex + ez * ez;
+    if (d2 < best) { best = d2; lv = r.levels[i] + (r.levels[i + 1] - r.levels[i]) * t; }
+  }
+  return { d: Math.sqrt(best), level: lv };
+}
+
+const lakeLevels = new Map();
+function lakeLevel(l) {
+  if (!lakeLevels.has(l.id)) lakeLevels.set(l.id, landHeight(l.x, l.z) - 1.0);
+  return lakeLevels.get(l.id);
+}
+const SWAMP = ZONES.find((z) => z.style === 'swamp');
+export const SWAMP_LEVEL = 0.2;
+let OASIS_LEVEL = -Infinity;
+
+/** Raw analytic height (used to bake the grid). */
+export function heightFn(x, z) {
+  let h = landHeight(x, z);
+  let water = -Infinity;
+  // Dunhuang oasis basin (kept from Phase 1)
+  const od = Math.hypot(x - WORLD.oasis.x, z - WORLD.oasis.z);
+  const om = smooth(WORLD.oasis.radius + 22, WORLD.oasis.radius, od);
+  if (od < WORLD.oasis.radius + 12) water = OASIS_LEVEL;
+  if (om > 0) { h -= om * 5.5 * smooth(WORLD.oasis.radius + 6, 0, od); h = h * (1 - om * 0.35) + om * 0.35 * 0.8; }
+  for (const l of LAKES) {
+    const d = Math.hypot(x - l.x, z - l.z);
+    if (d > l.r + 14) continue;
+    const lv = lakeLevel(l);
+    if (d < l.r + 6) water = Math.max(water, lv);
+    const bed = lv - Math.min(5, l.r * 0.25) * (1 - Math.min(1, d / l.r) ** 2);
+    if (d < l.r) h = Math.min(h, bed);
+    else h = Math.min(h, lv + 0.6 + (h - lv - 0.6) * smooth(l.r, l.r + 14, d));
+  }
+  for (const r of riverData) {
+    const q = riverQuery(r, x, z);
+    if (!q) continue;
+    const hw = r.width / 2;
+    if (q.d < hw + 3) water = Math.max(water, q.level);
+    if (q.d < hw) h = Math.min(h, q.level - r.depth * (1 - (q.d / hw) ** 2) - 0.2);
+    else if (q.d < hw + 14) h = Math.min(h, q.level + 0.5 + Math.max(0, h - q.level - 0.5) * smooth(hw, hw + 14, q.d));
+  }
+  if (SWAMP && Math.hypot(x - SWAMP.x, z - SWAMP.z) < SWAMP.r * 1.2) water = Math.max(water, SWAMP_LEVEL);
+  lastWater = water;
+  return h;
+}
+
+// ---------------------------------------------------------------- baked grid
 export class Heightfield {
   constructor() {
-    const { size, res } = WORLD;
-    this.size = size; this.res = res; this.cell = size / res; this.half = size / 2;
-    this.h = new Float32Array((res + 1) * (res + 1));
-    for (let j = 0; j <= res; j++) for (let i = 0; i <= res; i++) {
-      this.h[j * (res + 1) + i] = heightFn(-this.half + i * this.cell, -this.half + j * this.cell);
+    const { cell, x0, z0, sizeX, sizeZ } = WORLD;
+    this.cell = cell; this.x0 = x0; this.z0 = z0;
+    this.nx = Math.round(sizeX / cell); this.nz = Math.round(sizeZ / cell);
+    this.W = this.nx + 1;
+    this.h = new Float32Array((this.nx + 1) * (this.nz + 1));
+    this.col = new Uint8Array((this.nx + 1) * (this.nz + 1) * 3);
+    this.water = new Float32Array((this.nx + 1) * (this.nz + 1));
+    OASIS_LEVEL = heightFn(WORLD.oasis.x, WORLD.oasis.z) + 2.2;
+    const c = new THREE.Color(), tmp = new THREE.Color();
+    for (let j = 0; j <= this.nz; j++) for (let i = 0; i <= this.nx; i++) {
+      const x = x0 + i * cell, z = z0 + j * cell, k = j * this.W + i;
+      this.h[k] = heightFn(x, z); this.water[k] = lastWater;
+      // base colour from the zone styles
+      const v = fbm(x / 9, z / 9, 2) * 0.5 + 0.5;
+      c.copy(SC.steppe[0]).lerp(SC.steppe[1], 0.35 + v * 0.3);
+      const w = lastWeights;
+      for (const s in w) c.lerp(tmp.copy(SC[s][0]).lerp(SC[s][1], v), w[s]);
+      for (const [id, ci] of Object.entries(CITIES)) { const m = cityMask(ci, x, z); if (m > 0) c.lerp(tmp.set(id === 'aurelion' ? '#a49a86' : '#9c8260'), m * 0.85); }
+      this.col[k * 3] = c.r * 255; this.col[k * 3 + 1] = c.g * 255; this.col[k * 3 + 2] = c.b * 255;
     }
-    const c = masks(WORLD.oasis.x, WORLD.oasis.z);
-    this.waterLevel = this.sample(WORLD.oasis.x, WORLD.oasis.z) + 2.2 + c.r * 0;
+    this.decks = [];
+    this.waterLevel = OASIS_LEVEL; // Dunhuang oasis
   }
 
-  sample(x, z) {
-    const { res, cell, half } = this;
-    let fx = (x + half) / cell, fz = (z + half) / cell;
-    fx = Math.min(res - 1e-4, Math.max(0, fx)); fz = Math.min(res - 1e-4, Math.max(0, fz));
+  get half() { return -this.x0; }
+  get res() { return this.nx; }
+
+  /** Ground height only (ignores bridge decks). */
+  ground(x, z) {
+    const { cell } = this;
+    let fx = (x - this.x0) / cell, fz = (z - this.z0) / cell;
+    fx = Math.min(this.nx - 1e-4, Math.max(0, fx)); fz = Math.min(this.nz - 1e-4, Math.max(0, fz));
     const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
-    const W = res + 1, H = this.h;
-    // match PlaneGeometry triangulation (diagonal from (i,j+1) to (i+1,j))
+    const W = this.W, H = this.h;
     const h00 = H[j * W + i], h10 = H[j * W + i + 1], h01 = H[(j + 1) * W + i], h11 = H[(j + 1) * W + i + 1];
     if (u + v <= 1) return h00 + (h10 - h00) * u + (h01 - h00) * v;
     return h11 + (h01 - h11) * (1 - u) + (h10 - h11) * (1 - v);
   }
 
+  /** Walkable height: ground, or a bridge deck above it. */
+  sample(x, z) {
+    let g = this.ground(x, z);
+    for (let i = 0; i < this.decks.length; i++) {
+      const d = this.decks[i];
+      const dx = x - d.x, dz = z - d.z;
+      if (dx * dx + dz * dz > d.R2) continue;
+      const lx = dx * d.cos - dz * d.sin, lz = dx * d.sin + dz * d.cos;
+      if (Math.abs(lx) > d.hx || Math.abs(lz) > d.hz) continue;
+      const t = lz / d.hz; // along the span
+      const y = d.y0 + (d.y1 - d.y0) * (t * 0.5 + 0.5) + d.arch * (1 - t * t);
+      if (y > g) g = y;
+    }
+    return g;
+  }
+
+  /** Bridge deck: centre, half width (hx), half length along local z (hz), yaw, end heights, arch. */
+  addDeck(d) {
+    this.decks.push({ ...d, cos: Math.cos(d.yaw), sin: Math.sin(d.yaw), R2: (d.hx * d.hx + d.hz * d.hz) + 1, arch: d.arch || 0 });
+  }
+
   normal(x, z, out = new THREE.Vector3()) {
     const e = this.cell;
-    return out.set(this.sample(x - e, z) - this.sample(x + e, z), 2 * e, this.sample(x, z - e) - this.sample(x, z + e)).normalize();
+    return out.set(this.ground(x - e, z) - this.ground(x + e, z), 2 * e, this.ground(x, z - e) - this.ground(x, z + e)).normalize();
   }
 
-  /** Build the render mesh with vertex colours by biome / slope. */
-  buildMesh(detailMap) {
-    const { size, res } = this;
-    const geo = new THREE.PlaneGeometry(size, size, res, res);
-    geo.rotateX(-Math.PI / 2);
-    const pos = geo.attributes.position;
-    const cols = new Float32Array(pos.count * 3);
-    const C = {
-      sand: new THREE.Color('#cfae78'), sandDark: new THREE.Color('#b48f5c'),
-      grass: new THREE.Color('#5b7a35'), grassDry: new THREE.Color('#8f8c4a'),
-      earth: new THREE.Color('#9c8260'), rock: new THREE.Color('#7b7068'), snow: new THREE.Color('#eceef2'),
-      oasis: new THREE.Color('#4f7a3a'), mud: new THREE.Color('#5d4c36'),
-    };
-    const c = new THREE.Color(), n = new THREE.Vector3();
-    for (let k = 0; k < pos.count; k++) {
-      const x = pos.getX(k), z = pos.getZ(k);
-      // PlaneGeometry rows go from +z(top) after rotation? sample grid directly for exact match
-      const y = this.sample(x, z);
-      pos.setY(k, y);
-      const m = masks(x, z);
-      this.normal(x, z, n);
-      const slope = 1 - n.y;
-      const v = fbm(x / 9, z / 9, 2) * 0.5 + 0.5;
-      c.copy(C.grassDry).lerp(C.earth, 0.35 + v * 0.3);                // steppe
-      c.lerp(C.sandDark.clone().lerp(C.sand, v), m.desert);              // desert
-      c.lerp(C.grass.clone().lerp(C.grassDry, v * 0.5), m.meadow);       // meadow
-      c.lerp(C.earth.clone().lerp(C.sandDark, v * 0.4), m.town * 0.85);  // packed earth
-      c.lerp(C.oasis, m.oasis * smooth(3, 0.5, y - this.waterLevel + 3)); // lush ring
-      c.lerp(C.mud, m.oasis * smooth(0.6, -0.4, y - this.waterLevel));
-      c.lerp(C.rock, Math.min(1, smooth(0.18, 0.45, slope) + m.mountain * 0.75));
-      c.lerp(C.snow, smooth(48, 62, y + v * 6) * smooth(0.5, 0.25, slope));
-      cols[k * 3] = c.r; cols[k * 3 + 1] = c.g; cols[k * 3 + 2] = c.b;
+  /** Water surface height at a point (from the baked grid), or -Infinity if there is no water. */
+  waterAt(x, z) {
+    const fx = (x - this.x0) / this.cell, fz = (z - this.z0) / this.cell;
+    const i = Math.max(0, Math.min(this.nx - 1, Math.floor(fx))), j = Math.max(0, Math.min(this.nz - 1, Math.floor(fz)));
+    const W = this.W, A = this.water;
+    return Math.max(A[j * W + i], A[j * W + i + 1], A[(j + 1) * W + i], A[(j + 1) * W + i + 1]);
+  }
+
+  inBounds(x, z, pad = 0) { return x > WORLD.x0 + pad && x < WORLD.x1 - pad && z > WORLD.z0 + pad && z < WORLD.z1 - pad; }
+
+  /** Final vertex colour (slope rock, snow line, wet banks) for grid vertex (i, j). */
+  _vertexColor(i, j, c, n) {
+    const k = j * this.W + i, x = this.x0 + i * this.cell, z = this.z0 + j * this.cell, y = this.h[k];
+    c.setRGB(this.col[k * 3] / 255, this.col[k * 3 + 1] / 255, this.col[k * 3 + 2] / 255);
+    const H = this.h, W = this.W, e = this.cell;
+    const hl = H[j * W + Math.max(0, i - 1)], hr = H[j * W + Math.min(this.nx, i + 1)], hu = H[Math.max(0, j - 1) * W + i], hd = H[Math.min(this.nz, j + 1) * W + i];
+    n.set(hl - hr, 2 * e, hu - hd).normalize();
+    const slope = 1 - n.y, v = (this.col[k * 3] & 7) / 7;
+    const water = this.water[k];
+    if (water > -1e9) {
+      c.lerp(C_MUD, smooth(1.2, -0.3, y - water));
+      c.lerp(C_LUSH, smooth(3.5, 1.0, y - water) * (1 - smooth(1.0, 0.2, y - water)) * 0.6);
     }
-    geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-    geo.computeVertexNormals();
+    c.lerp(C_ROCK, smooth(0.2, 0.48, slope));
+    c.lerp(C_SNOW, smooth(54, 68, y + v * 8) * smooth(0.55, 0.25, slope));
+  }
+
+  /** Geometry for chunk (ci, cj) at the given step (1 = full detail). */
+  chunkGeometry(ci, cj, step) {
+    const C = WORLD.chunkCells, i0 = ci * C, j0 = cj * C;
+    const i1 = Math.min(this.nx, i0 + C), j1 = Math.min(this.nz, j0 + C);
+    const cols = Math.floor((i1 - i0) / step) + 1, rows = Math.floor((j1 - j0) / step) + 1;
+    // No skirts: full-detail chunks are stitched at their borders instead (see edgeH).
+    const skirt = false;
+    const vcount = cols * rows + (skirt ? 2 * (cols + rows) : 0);
+    const pos = new Float32Array(vcount * 3), nor = new Float32Array(vcount * 3), col = new Float32Array(vcount * 3), uv = new Float32Array(vcount * 2);
+    const idx = [];
+    const c = new THREE.Color(), n = new THREE.Vector3();
+    let v = 0;
+    // Border vertices of full-detail chunks follow the coarse LOD's straight edge
+    // segments (every LOD_STEP cells), so neighbouring LODs always meet without cracks.
+    const LOD_STEP = 4, H = this.h, W = this.W;
+    const edgeH = (i, j) => {
+      const onI = i === i0 || i === i1, onJ = j === j0 || j === j1;
+      if (step !== 1 || onI === onJ) return H[j * W + i];          // interior or corner
+      if (onI) { const ja = j0 + Math.floor((j - j0) / LOD_STEP) * LOD_STEP, jb = Math.min(j1, ja + LOD_STEP); const t = jb > ja ? (j - ja) / (jb - ja) : 0; return H[ja * W + i] * (1 - t) + H[jb * W + i] * t; }
+      const ia = i0 + Math.floor((i - i0) / LOD_STEP) * LOD_STEP, ib = Math.min(i1, ia + LOD_STEP); const t = ib > ia ? (i - ia) / (ib - ia) : 0;
+      return H[j * W + ia] * (1 - t) + H[j * W + ib] * t;
+    };
+    const put = (i, j, drop) => {
+      const x = this.x0 + i * this.cell, z = this.z0 + j * this.cell;
+      pos[v * 3] = x; pos[v * 3 + 1] = edgeH(i, j) - drop; pos[v * 3 + 2] = z;
+      this._vertexColor(i, j, c, n);
+      nor[v * 3] = n.x; nor[v * 3 + 1] = n.y; nor[v * 3 + 2] = n.z;
+      col[v * 3] = c.r; col[v * 3 + 1] = c.g; col[v * 3 + 2] = c.b;
+      uv[v * 2] = x / 4; uv[v * 2 + 1] = z / 4;
+      return v++;
+    };
+    for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) put(Math.min(i1, i0 + q * step), Math.min(j1, j0 + r * step), 0);
+    for (let r = 0; r < rows - 1; r++) for (let q = 0; q < cols - 1; q++) {
+      const a = r * cols + q, b = a + cols, d = a + 1, e = b + 1;
+      idx.push(a, b, d, b, e, d);
+    }
+    if (skirt) { // vertical skirts hide cracks against full-detail neighbours
+      const edge = (list) => {
+        for (let k = 0; k < list.length - 1; k++) {
+          const [a0, ia, ja] = list[k], [b0, ib, jb] = list[k + 1];
+          const a1 = put(ia, ja, 4), b1 = put(ib, jb, 4);
+          idx.push(a0, a1, b0, b0, a1, b1, a0, b0, a1, b0, b1, a1);
+        }
+      };
+      const top = [], bot = [], left = [], right = [];
+      for (let q = 0; q < cols; q++) { const i = Math.min(i1, i0 + q * step); top.push([q, i, j0]); bot.push([(rows - 1) * cols + q, i, Math.min(j1, j0 + (rows - 1) * step)]); }
+      for (let r = 0; r < rows; r++) { const j = Math.min(j1, j0 + r * step); left.push([r * cols, i0, j]); right.push([r * cols + cols - 1, Math.min(i1, i0 + (cols - 1) * step), j]); }
+      edge(top); edge(bot); edge(left); edge(right);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos.subarray(0, v * 3), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(nor.subarray(0, v * 3), 3));
+    g.setAttribute('color', new THREE.BufferAttribute(col.subarray(0, v * 3), 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(uv.subarray(0, v * 2), 2));
+    g.setIndex(idx);
+    g.computeBoundingSphere();
+    return g;
+  }
+
+  /** Chunked terrain with two LODs; call terrain.update(cameraPos) each frame. */
+  buildMesh(detailMap) {
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, map: detailMap, metalness: 0 });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.receiveShadow = true;
-    mesh.name = 'terrain';
-    return mesh;
+    const group = new THREE.Group(); group.name = 'terrain';
+    const C = WORLD.chunkCells, chunks = [];
+    const ncx = Math.ceil(this.nx / C), ncz = Math.ceil(this.nz / C);
+    for (let cj = 0; cj < ncz; cj++) for (let ci = 0; ci < ncx; ci++) {
+      const near = new THREE.Mesh(this.chunkGeometry(ci, cj, 1), mat);
+      const far = new THREE.Mesh(this.chunkGeometry(ci, cj, 4), mat);
+      near.receiveShadow = true; far.receiveShadow = true; near.castShadow = false;
+      far.visible = false; near.visible = false;
+      group.add(near, far);
+      const cx = this.x0 + (ci + 0.5) * C * this.cell, cz = this.z0 + (cj + 0.5) * C * this.cell;
+      chunks.push({ near, far, cx, cz });
+    }
+    const half = C * this.cell * 0.5;
+    group.userData.chunks = chunks;
+    group.userData.material = mat;
+    /** Distance-based LOD and culling around the focus point. */
+    group.userData.updateLod = (p, viewDist = 520) => {
+      for (const ch of chunks) {
+        const dx = Math.max(0, Math.abs(p.x - ch.cx) - half), dz = Math.max(0, Math.abs(p.z - ch.cz) - half);
+        const d = Math.hypot(dx, dz);
+        ch.near.visible = d < 170;
+        ch.far.visible = !ch.near.visible && d < viewDist;
+      }
+    };
+    return group;
   }
 }
+const C_MUD = new THREE.Color('#5d4c36'), C_LUSH = new THREE.Color('#4f7a3a'), C_ROCK = new THREE.Color('#7b7068'), C_SNOW = new THREE.Color('#eceef2');
 
-/** Greyscale tiling grain texture multiplied over the vertex colours. */
+/** Greyscale tiling grain texture multiplied over the vertex colours (uv = world metres / 4). */
 export function detailTexture(size = 256) {
   const c = document.createElement('canvas'); c.width = c.height = size;
   const g = c.getContext('2d');
@@ -159,7 +404,6 @@ export function detailTexture(size = 256) {
   g.putImageData(img, 0, 0);
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(160, 160);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
   return t;

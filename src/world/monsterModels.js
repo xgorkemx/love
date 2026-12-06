@@ -3,12 +3,58 @@
 //   { group, radius, height, update(dt, speed), attack(), hit(), die(), revive(), setFade(a), dispose() }
 import * as THREE from 'three';
 import { damp } from '../utils.js';
+import { CharacterModel } from '../characters.js';
 
 const shared = new Map();
 function mat(key, opts) {
   if (!shared.has(key)) shared.set(key, new THREE.MeshStandardMaterial(opts));
   return shared.get(key);
 }
+
+// Colour palettes per bestiary `pal` key: a = main, b = dark, c = light, e = eye glow,
+// g = optional emissive accent (cracks, embers, frost).
+export const PALETTES = {
+  boar: { a: '#6b4a32', b: '#2a1d14', c: '#b77a6a', e: '#0b0705' },
+  elite: { a: '#2f2620', b: '#150e0a', c: '#8a5a50', e: '#ff3a2a' },
+  marsh: { a: '#4a5234', b: '#22261a', c: '#8a7a5a', e: '#0b0705' },
+  highland: { a: '#7a6a5a', b: '#3a2e24', c: '#c8b09a', e: '#ffb347' },
+  fox: { a: '#c8682a', b: '#3a2014', c: '#f4e6d0', e: '#ffcf6a' },
+  jackal: { a: '#b88a52', b: '#5a3d22', c: '#e2c79a', e: '#ffb347' },
+  grey: { a: '#7a7a78', b: '#3a3a3a', c: '#c8c4bc', e: '#ffd86a' },
+  moon: { a: '#d8dcec', b: '#7a80a0', c: '#ffffff', e: '#7ad8ff', g: '#5aa8ff' },
+  shadow: { a: '#2a2630', b: '#121016', c: '#4a4450', e: '#c040ff', g: '#6a20a0' },
+  leopard: { a: '#d8d0c0', b: '#5a5450', c: '#f4f0ea', e: '#8ad8ff' },
+  reed: { a: '#6a7040', b: '#2e3220', c: '#b0a878', e: '#d8ff6a' },
+  dire: { a: '#3a3028', b: '#18120e', c: '#7a6a5a', e: '#ff3a2a' },
+  frost: { a: '#c8dcec', b: '#6a8aa8', c: '#ffffff', e: '#6ad8ff', g: '#4ab0ff' },
+  sand: { a: '#c8a46a', b: '#7a5a30', c: '#e8d0a0', e: '#ff6a2a' },
+  forest: { a: '#3a4a2a', b: '#1a2212', c: '#8a9a5a', e: '#ff3a2a' },
+  ash: { a: '#4a4440', b: '#1a1614', c: '#a09890', e: '#ff5a1a', g: '#ff4a10' },
+  cave: { a: '#3a3440', b: '#16121a', c: '#7a6a8a', e: '#6aff8a' },
+  mire: { a: '#3a4a3a', b: '#141a14', c: '#6a8a5a', e: '#c8ff3a', g: '#6aa020' },
+  scorpion: { a: '#5b3b1c', b: '#2a1208', c: '#a06a2f', e: '#ff3a2a', g: '#7a2b06' },
+  magma: { a: '#2a1a14', b: '#120806', c: '#7a2a10', e: '#ffd23a', g: '#ff5a10' },
+  sandstone: { a: '#c49a64', b: '#7a5a38', c: '#e0c08a', e: '#ffb347', g: '#ff9a2a' },
+  granite: { a: '#7a7672', b: '#45423f', c: '#a8a49e', e: '#6ad8ff', g: '#3aa0ff' },
+  rubble: { a: '#6a6258', b: '#3a342e', c: '#948a7c', e: '#ffd86a', g: '#c89a3a' },
+  bog: { a: '#3a4230', b: '#1a2014', c: '#5a6a40', e: '#c8ff3a', g: '#7ab020' },
+  ice: { a: '#a8c8e0', b: '#5a7a98', c: '#e8f4ff', e: '#ffffff', g: '#6ad8ff' },
+  flame: { a: '#3a2a22', b: '#1a100c', c: '#6a3a22', e: '#ffd23a', g: '#ff6a10' },
+  sun: { a: '#d8c08a', b: '#8a6a30', c: '#fff0c0', e: '#fff4a0', g: '#ffc83a' },
+  // humanoid outfits (tints over the hero model's textures)
+  bandit: { a: '#8a6a4a', b: '#3a2a20', c: '#c8a070', e: '#000', arch: 'eastern', hair: 1 },
+  banditArcher: { a: '#7a6a4a', b: '#3a3020', c: '#b0a070', e: '#000', arch: 'archer', hair: 2 },
+  cultist: { a: '#5a2a2a', b: '#1a1010', c: '#8a5a50', e: '#000', arch: 'archer', hair: 0 },
+  miner: { a: '#a87a4a', b: '#4a3020', c: '#d8a878', e: '#000', arch: 'western', hair: 1 },
+  bone: { a: '#d8d0b8', b: '#6a6050', c: '#f4f0e0', e: '#000', arch: 'western', hair: 5, skin: '#c8c0a8' },
+};
+const palMat = (pal, part, extra = {}) => {
+  const P = PALETTES[pal] || PALETTES.boar;
+  const key = `${pal}:${part}`;
+  if (part === 'eye') return mat(key, { color: '#100', emissive: P.e, emissiveIntensity: 1.8 });
+  if (part === 'glow') return mat(key, { color: P.b, emissive: P.g || P.e, emissiveIntensity: 1.4, roughness: 0.6 });
+  return mat(key, { color: P[part], roughness: 0.9, ...extra });
+};
 
 function mesh(geo, m, parent, pos = [0, 0, 0], rot = [0, 0, 0], scl) {
   const o = new THREE.Mesh(geo, m);
@@ -55,13 +101,10 @@ class Base {
 
 // ------------------------------------------------------------------ jackal
 class Jackal extends Base {
-  constructor() {
+  constructor(pal = 'jackal') {
     super();
     this.radius = 0.6; this.height = 1.1;
-    const fur = mat('jackalFur', { color: '#b88a52', roughness: 0.95 });
-    const dark = mat('jackalDark', { color: '#5a3d22', roughness: 0.95 });
-    const belly = mat('jackalBelly', { color: '#e2c79a', roughness: 0.95 });
-    const eye = mat('eyeGlow', { color: '#200', emissive: '#ffb347', emissiveIntensity: 1.6 });
+    const fur = palMat(pal, 'a'), dark = palMat(pal, 'b'), belly = palMat(pal, 'c'), eye = palMat(pal, 'eye');
     const r = this.root;
     this.body = new THREE.Group(); this.body.position.y = 0.62; r.add(this.body);
     mesh(new THREE.CapsuleGeometry(0.2, 0.62, 6, 12), fur, this.body, [0, 0, 0], [Math.PI / 2, 0, 0]);
@@ -114,13 +157,12 @@ class Jackal extends Base {
 
 // ------------------------------------------------------------------ scorpion
 class Scorpion extends Base {
-  constructor() {
+  constructor(pal = 'scorpion') {
     super();
     this.radius = 1.0; this.height = 1.3;
-    const shell = mat('scorpShell', { color: '#5b3b1c', roughness: 0.45, metalness: 0.15 });
-    const edge = mat('scorpEdge', { color: '#a06a2f', roughness: 0.5, metalness: 0.1 });
-    const sting = mat('scorpSting', { color: '#2a1208', roughness: 0.3, emissive: '#7a2b06', emissiveIntensity: 0.6 });
-    const eye = mat('eyeRed', { color: '#100', emissive: '#ff3a2a', emissiveIntensity: 2 });
+    const shell = palMat(pal, 'a', { roughness: 0.45, metalness: 0.15 });
+    const edge = palMat(pal, 'c', { roughness: 0.5, metalness: 0.1 });
+    const sting = palMat(pal, 'glow'), eye = palMat(pal, 'eye');
     this.body = new THREE.Group(); this.body.position.y = 0.42; this.root.add(this.body);
     for (let i = 0; i < 4; i++) {
       const s = 1 - i * 0.12;
@@ -178,16 +220,13 @@ class Scorpion extends Base {
 
 // ------------------------------------------------------------------ boar
 class Boar extends Base {
-  constructor(elite = false) {
+  constructor(pal = 'boar') {
     super();
-    const k = elite ? 1.9 : 1;
-    this.radius = 0.7 * k; this.height = 1.1 * k;
-    const hide = elite ? mat('boarHideElite', { color: '#2f2620', roughness: 0.95 }) : mat('boarHide', { color: '#6b4a32', roughness: 0.95 });
-    const bristle = mat('boarBristle', { color: '#2a1d14', roughness: 1 });
+    this.radius = 0.7; this.height = 1.1;
+    const hide = palMat(pal, 'a', { roughness: 0.95 }), bristle = palMat(pal, 'b', { roughness: 1 });
     const ivory = mat('ivory', { color: '#efe3c6', roughness: 0.4 });
-    const snout = mat('boarSnout', { color: '#b77a6a', roughness: 0.8 });
-    const eye = elite ? mat('eyeRed', { color: '#100', emissive: '#ff3a2a', emissiveIntensity: 2 }) : mat('eyeDark', { color: '#0b0705', roughness: 0.3 });
-    this.root.scale.setScalar(k);
+    const snout = palMat(pal, 'c', { roughness: 0.8 });
+    const eye = palMat(pal, 'eye');
     this.body = new THREE.Group(); this.body.position.y = 0.56; this.root.add(this.body);
     mesh(new THREE.SphereGeometry(0.4, 16, 12), hide, this.body, [0, 0.02, 0], [0, 0, 0], [0.85, 0.82, 1.35]);
     mesh(new THREE.SphereGeometry(0.36, 14, 10), hide, this.body, [0, 0.08, 0.28], [0, 0, 0], [0.95, 0.95, 0.9]);
@@ -223,8 +262,148 @@ class Boar extends Base {
   }
 }
 
-export function createMonsterModel(kind, { elite = false } = {}) {
-  const m = kind === 'jackal' ? new Jackal() : kind === 'scorpion' ? new Scorpion() : new Boar(elite);
+// ------------------------------------------------------------------ spider
+class Spider extends Base {
+  constructor(pal = 'forest') {
+    super();
+    this.radius = 0.8; this.height = 0.9;
+    const a = palMat(pal, 'a', { roughness: 0.6 }), b = palMat(pal, 'b', { roughness: 0.7 }), c = palMat(pal, 'c'), eye = palMat(pal, 'eye');
+    this.body = new THREE.Group(); this.body.position.y = 0.55; this.root.add(this.body);
+    this.abdomen = mesh(new THREE.SphereGeometry(0.42, 16, 12), a, this.body, [0, 0.12, -0.45], [0, 0, 0], [1, 0.85, 1.25]);
+    mesh(new THREE.SphereGeometry(0.2, 10, 8), c, this.body, [0, 0.34, -0.5], [0, 0, 0], [1.2, 0.4, 1.6]);
+    mesh(new THREE.SphereGeometry(0.26, 14, 10), b, this.body, [0, 0, 0.05], [0, 0, 0], [1, 0.8, 1.1]);
+    this.head = new THREE.Group(); this.head.position.set(0, 0.02, 0.3); this.body.add(this.head);
+    mesh(new THREE.SphereGeometry(0.16, 12, 10), a, this.head, [0, 0, 0.04]);
+    for (let i = 0; i < 4; i++) mesh(new THREE.SphereGeometry(0.028, 8, 6), eye, this.head, [(i - 1.5) * 0.05, 0.08 + (i % 2) * 0.03, 0.16]);
+    this.fangs = [];
+    for (const s of [-1, 1]) this.fangs.push(mesh(new THREE.ConeGeometry(0.03, 0.16, 6), c, this.head, [s * 0.05, -0.08, 0.16], [Math.PI * 0.85, 0, 0]));
+    this.legs = [];
+    for (let i = 0; i < 4; i++) for (const s of [-1, 1]) {
+      const hip = new THREE.Group(); hip.position.set(s * 0.18, 0.02, 0.18 - i * 0.12); hip.rotation.y = s * (Math.PI / 2) + (i - 1.5) * -0.35 * s; this.body.add(hip);
+      const up = new THREE.Group(); up.rotation.z = 0; hip.add(up);
+      const g1 = new THREE.CylinderGeometry(0.035, 0.03, 0.55, 6); g1.translate(0, 0.275, 0);
+      const seg1 = mesh(g1, b, up); seg1.rotation.x = 0; up.rotation.x = 0;
+      const k = new THREE.Group(); k.position.y = 0.55; up.add(k);
+      const g2 = new THREE.CylinderGeometry(0.03, 0.012, 0.75, 6); g2.translate(0, 0.375, 0); mesh(g2, a, k);
+      up.rotation.order = 'YXZ';
+      this.legs.push({ up, k, phase: i * 1.6 + (s > 0 ? Math.PI : 0) });
+    }
+  }
+  update(dt, speed) {
+    this._common(dt, speed);
+    const w = this.move, g = this.gait * 3, t = this.t;
+    this.legs.forEach((l) => {
+      l.up.rotation.x = 0.75 - Math.max(0, Math.sin(g + l.phase)) * 0.3 * w;   // lift
+      l.up.rotation.y = Math.sin(g + l.phase + 1.4) * 0.3 * w;                   // swing
+      l.k.rotation.x = 1.75;
+    });
+    this.body.position.y = 0.55 + Math.sin(g * 2) * 0.02 * w + Math.sin(t * 1.5) * 0.01;
+    this.abdomen.rotation.x = Math.sin(t * 1.2) * 0.05;
+    const bite = this.atk > 0 ? Math.sin(Math.min(1, (1 - this.atk) * 1.25) * Math.PI) : 0;
+    this.body.rotation.x = -bite * 0.35 - this.hitT * 0.2;
+    this.body.position.z = bite * 0.25;
+    this.fangs.forEach((f, i) => { f.rotation.z = (i ? 1 : -1) * bite * 0.6; });
+    this.root.rotation.z = this.dead * Math.PI; this.root.position.y = this.dead * 0.6;
+  }
+}
+
+// ------------------------------------------------------------------ golem (stone / ice / magma)
+class Golem extends Base {
+  constructor(pal = 'granite') {
+    super();
+    this.radius = 0.95; this.height = 2.4;
+    const a = palMat(pal, 'a', { roughness: 0.95, flatShading: true }), b = palMat(pal, 'b', { roughness: 1, flatShading: true });
+    const c = palMat(pal, 'c', { roughness: 0.9, flatShading: true }), glow = palMat(pal, 'glow'), eye = palMat(pal, 'eye');
+    const rock = (r, d = 0) => new THREE.DodecahedronGeometry(r, d);
+    this.hips = new THREE.Group(); this.hips.position.y = 1.05; this.root.add(this.hips);
+    mesh(rock(0.38), b, this.hips, [0, 0, 0], [0.3, 0.5, 0], [1.3, 0.8, 1]);
+    this.torso = new THREE.Group(); this.torso.position.y = 0.3; this.hips.add(this.torso);
+    mesh(rock(0.6, 1), a, this.torso, [0, 0.45, 0], [0.2, 0.3, 0.1], [1.25, 1.05, 0.9]);
+    mesh(new THREE.OctahedronGeometry(0.16), glow, this.torso, [0, 0.45, 0.48]);
+    for (const s of [-1, 1]) mesh(rock(0.32), c, this.torso, [s * 0.62, 0.85, 0], [s, 0.4, 0.2]);
+    this.head = new THREE.Group(); this.head.position.set(0, 1.05, 0.12); this.torso.add(this.head);
+    mesh(rock(0.24), a, this.head, [0, 0.08, 0], [0.4, 0.2, 0], [1.1, 0.85, 1]);
+    for (const s of [-1, 1]) mesh(new THREE.SphereGeometry(0.04, 8, 6), eye, this.head, [s * 0.09, 0.1, 0.2]);
+    // crystals on the back
+    for (let i = 0; i < 4; i++) mesh(new THREE.ConeGeometry(0.08, 0.4 + i * 0.05, 5), glow, this.torso, [(i - 1.5) * 0.22, 0.95, -0.35], [-0.5, 0, (i - 1.5) * 0.3]);
+    this.arms = [];
+    for (const s of [-1, 1]) {
+      const sh = new THREE.Group(); sh.position.set(s * 0.78, 0.75, 0); this.torso.add(sh);
+      mesh(rock(0.22), b, sh, [0, -0.28, 0], [0.3, 0, 0], [0.9, 1.4, 0.9]);
+      const el = new THREE.Group(); el.position.y = -0.6; sh.add(el);
+      mesh(rock(0.2), a, el, [0, -0.28, 0.02], [0, 0.4, 0], [0.9, 1.4, 0.9]);
+      mesh(rock(0.3), c, el, [0, -0.66, 0.05], [0.5, 0.2, 0]);
+      this.arms.push({ sh, el, s });
+    }
+    this.legs = [];
+    for (const s of [-1, 1]) {
+      const hip = new THREE.Group(); hip.position.set(s * 0.34, -0.1, 0); this.hips.add(hip);
+      mesh(rock(0.24), b, hip, [0, -0.38, 0], [0, 0.3, 0], [1, 1.5, 1]);
+      mesh(rock(0.24), a, hip, [0, -0.85, 0.06], [0.3, 0, 0], [1.1, 0.7, 1.3]);
+      this.legs.push({ hip, s });
+    }
+  }
+  update(dt, speed) {
+    this._common(dt, speed);
+    const w = this.move, g = this.gait * 1.5, t = this.t;
+    this.legs.forEach((l) => { l.hip.rotation.x = Math.sin(g + (l.s > 0 ? Math.PI : 0)) * 0.45 * w; });
+    this.hips.position.y = 1.05 + Math.abs(Math.sin(g)) * 0.06 * w;
+    this.torso.rotation.y = Math.sin(g) * 0.12 * w;
+    const k = this.atk > 0 ? 1 - this.atk : 0, raise = k < 0.45 ? k / 0.45 : 1, slam = k < 0.45 ? 0 : Math.min(1, (k - 0.45) / 0.2);
+    const env = this.atk > 0 ? Math.sin(Math.PI * Math.min(1, k * 1.1)) : 0;
+    this.arms.forEach((a) => {
+      a.sh.rotation.x = Math.sin(g + (a.s > 0 ? 0 : Math.PI)) * 0.35 * w + Math.sin(t * 0.9) * 0.03 + env * (-2.6 * raise + slam * 2.4);
+      a.sh.rotation.z = a.s * 0.12;
+      a.el.rotation.x = -0.35 - env * 0.4;
+    });
+    this.torso.rotation.x = env * slam * 0.35 - this.hitT * 0.15 + Math.sin(t * 0.8) * 0.02;
+    this.root.rotation.x = -this.dead * 1.35; this.root.position.y = this.dead * 0.35;
+  }
+}
+
+// ------------------------------------------------------------------ humanoid (bandits, cultists, soldiers)
+/** Wraps the hero CharacterModel with tinted outfit materials and the monster interface. */
+class Humanoid {
+  constructor(pal = 'bandit') {
+    const P = PALETTES[pal] || PALETTES.bandit;
+    this.model = new CharacterModel({ archetype: P.arch || 'eastern', gender: 'male', hair: P.hair ?? 1, hairColor: 1, face: pal === 'bone' ? 0 : 1 });
+    this.model.setReveal(1e9);
+    const M = this.model.M;
+    for (const k of ['torso', 'sleeve', 'robe', 'cloth', 'shoulder', 'skirt']) M[k]?.color?.set(P.a);
+    for (const k of ['leg', 'forearm', 'hand', 'boot']) M[k]?.color?.set(P.c);
+    if (P.skin) M.skin.color.set(P.skin);
+    if (M.steel && pal !== 'miner') M.steel.color.set(P.c);
+    this.group = new THREE.Group(); this.group.add(this.model.group);
+    this.radius = 0.5; this.height = 1.8; this.fade = 1;
+  }
+  update(dt, speed) { this.model.setAnimation(speed > 0.4 ? 'walk' : 'idle'); this.model.animRate = Math.max(1, speed / 2.2); this.model.update(dt); }
+  attack() { this.model.playAction('attack'); }
+  hit() { this.model.playAction('hit'); }
+  die() { this.model.setDead(true); }
+  revive() { this.model.setDead(false); this.model.deadBlend = 0; this.setFade(1); }
+  setFade(a) {
+    if (a === this.fade) return; this.fade = a;
+    this.model.materials.forEach((m) => { m.transparent = a < 1; m.opacity = a; m.depthWrite = a > 0.6; });
+  }
+  dispose() { this.model.dispose(); this.group.removeFromParent(); }
+}
+
+/**
+ * Build a monster model for a bestiary entry.
+ * @param {string} kind  boar | wolf | jackal | spider | scorpion | golem | humanoid
+ * @param {{pal?: string, scale?: number, elite?: boolean}} opts
+ */
+export function createMonsterModel(kind, { pal, scale = 1, elite = false } = {}) {
+  let m;
+  switch (kind) {
+    case 'wolf': case 'jackal': m = new Jackal(pal || 'jackal'); break;
+    case 'scorpion': m = new Scorpion(pal || 'scorpion'); break;
+    case 'spider': m = new Spider(pal || 'forest'); break;
+    case 'golem': m = new Golem(pal || 'granite'); break;
+    case 'humanoid': m = new Humanoid(pal || 'bandit'); break;
+    default: m = new Boar(pal || (elite ? 'elite' : 'boar'));
+  }
+  if (scale !== 1) { m.group.scale.setScalar(scale); m.radius *= scale; m.height *= scale; }
   m.group.name = `monster:${kind}`;
   return m;
 }

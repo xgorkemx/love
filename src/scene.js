@@ -4,6 +4,26 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+
+// Replaces NaN/Inf pixels before bloom: a single invalid pixel (driver precision
+// edge cases) would otherwise be blurred by the bloom mips across the whole screen.
+const SanitizeShader = {
+  uniforms: { tDiffuse: { value: null } },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
+    bool bad(float v) { return !(v == v) || abs(v) > 6.0e4; }
+    void main() {
+      vec4 c = texture2D(tDiffuse, vUv);
+      if (bad(c.r) || bad(c.g) || bad(c.b) || bad(c.a)) {
+        // borrow a valid neighbour so the hole is invisible
+        vec2 px = vec2(dFdx(vUv.x), dFdy(vUv.y));
+        vec4 n = texture2D(tDiffuse, vUv + vec2(px.x, 0.0));
+        c = (bad(n.r) || bad(n.g) || bad(n.b)) ? vec4(0.0, 0.0, 0.0, 1.0) : n;
+      }
+      gl_FragColor = c;
+    }`,
+};
 import { CameraRig } from './camera.js';
 import { QUALITY, applyLightQuality } from './lighting.js';
 import { setMaxAnisotropy } from './textures.js';
@@ -39,6 +59,7 @@ export class Engine {
     this.renderPass = new RenderPass(new THREE.Scene(), this.camera);
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.32, 0.5, 0.9);
     this.composer.addPass(this.renderPass);
+    this.composer.addPass(new ShaderPass(SanitizeShader));
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
 

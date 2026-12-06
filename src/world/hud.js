@@ -49,9 +49,23 @@ export class HUD {
     });
   }
 
-  bindWorld(base, labels) {
+  bindWorld(base, features, levelInfo) {
     this.minimap = new Minimap($('#minimap'), base);
-    this.worldMap = new WorldMap($('#worldmap'), base, labels);
+    this.worldMap = new WorldMap($('#worldmap'), base, features, { levelInfo, onZone: (info) => this.showZoneInfo(info) });
+  }
+
+  /** Zone details on the world map (all values come from the live spawn table). */
+  showZoneInfo(z) {
+    const el = $('#map-zone');
+    if (!z) { el.hidden = true; return; }
+    const lv = z.min ? `[LV ${z.min === z.max ? z.min : `${z.min}–${z.max}`}]` : '[No monsters]';
+    const rows = [['Difficulty', `<span class="dif-${z.difficulty.cls}">${z.difficulty.label}</span>`], ['Recommended level', z.recommended], ['Distance', `${z.distance} m`], ['Route', escapeHtml(z.route)]];
+    if (z.minLevel) rows.push(['Entry', `Level ${z.minLevel}+ only`]);
+    el.innerHTML = `<h3>${escapeHtml(z.name)}</h3><div class="lv dif-${z.difficulty.cls}">${lv}</div><p>${escapeHtml(z.desc)}</p>`
+      + rows.map(([a, b]) => `<div class="row"><span>${a}</span><span>${b}</span></div>`).join('')
+      + (z.monsters.length ? `<ul>${z.monsters.map((m) => `<li>${escapeHtml(m.name)} — Lv ${m.min === m.max ? m.min : `${m.min}–${m.max}`} · ${m.count} spawns${m.aggressive ? ' · aggressive' : ''}</li>`).join('')}</ul>` : '')
+      + (z.elites.length ? `<ul>${z.elites.map((e) => `<li class="${e.title === 'Rare' ? 'rare' : 'boss'}">☠ ${escapeHtml(e.name)} — Lv ${e.level} (${escapeHtml(e.title || 'Elite')})</li>`).join('')}</ul>` : '');
+    el.hidden = false;
   }
 
   setCharacter(c, stats) {
@@ -91,6 +105,7 @@ export class HUD {
   }
 
   setClock(text) { $('#hud-clock').textContent = text; }
+  setWeather(text) { $('#hud-weather').textContent = text; }
   setPerf(text) { $('#hud-perf').textContent = text; }
 
   banner(title, sub = '') {
@@ -114,6 +129,7 @@ export class HUD {
     this.audio.play(name === 'map' ? 'map' : 'panel');
     $$('#hud-menu .menu-btn').forEach((b) => b.classList.toggle('active', b.dataset.panel === name));
     if (name === 'character') this.renderCharacter();
+    if (name === 'map' && this.worldMap) { this.worldMap.view = null; this.worldMap.selected = null; this.worldMap.char = this.char; $('#map-zone').hidden = true; }
   }
 
   close(silent = false) {
@@ -211,7 +227,7 @@ export class HUD {
     if (monsters) for (const m of monsters.list) {
       if (m.state === 'dead' || !(m.inCombat || m.lastHitT < 8 || m === this.target)) continue;
       if (m.pos.distanceTo(player.pos) > 45) continue;
-      p.copy(m.pos); p.y += m.model.height + 0.5; p.project(camera);
+      p.copy(m.pos); p.y += m.height + 0.5; p.project(camera);
       if (p.z > 1 || Math.abs(p.x) > 1.1 || Math.abs(p.y) > 1.1) continue;
       seen.add(m.id);
       let el = this.plates.get(m.id);

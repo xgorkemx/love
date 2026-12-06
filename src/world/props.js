@@ -42,14 +42,14 @@ export function adobeHouse(P, M, { w = 7, d = 6, h = 4, seed = 1, tiled = false 
   }
   const door = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.2, 0.12), P.darkWood); door.position.set((r() - 0.5) * (w - 3), 1.1, d / 2 + 0.02); g.add(door);
   const lintel = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.2, 0.3), P.wood); lintel.position.set(door.position.x, 2.3, d / 2 + 0.1); g.add(lintel);
-  const winMat = new THREE.MeshStandardMaterial({ color: '#1d140c', emissive: '#ffa24a', emissiveIntensity: r() < 0.4 ? 0.5 : 0 });
+  const winMat = r() < 0.4 ? (P._winLit ||= new THREE.MeshStandardMaterial({ color: '#1d140c', emissive: '#ffa24a', emissiveIntensity: 0.5 })) : (P._winDark ||= new THREE.MeshStandardMaterial({ color: '#1d140c' }));
   for (let i = 0; i < 2; i++) {
     const wx = (i ? 1 : -1) * (w / 2 - 1.1);
     if (Math.abs(wx - door.position.x) < 1.4) continue;
     const win = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.8), winMat); win.position.set(wx, h * 0.62, d / 2 + 0.01); g.add(win);
   }
   if (tiled) { // a tiled pent roof gives some houses a richer silhouette
-    const roofMat = new THREE.MeshStandardMaterial({ map: T.roofTiles({ repeat: [3, 2] }), roughness: 0.6, side: THREE.DoubleSide });
+    const roofMat = (P._pentRoof ||= new THREE.MeshStandardMaterial({ map: T.roofTiles({ repeat: [3, 2] }), roughness: 0.6, side: THREE.DoubleSide }));
     const roof = shadow(new THREE.Mesh(new THREE.PlaneGeometry(w + 1.6, 2.2), roofMat)); roof.rotation.x = -Math.PI / 2 + 0.5; roof.position.set(0, h - 0.4, d / 2 + 0.75); g.add(roof);
   }
   if (r() < 0.6) { // rooftop clutter

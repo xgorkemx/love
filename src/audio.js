@@ -229,6 +229,18 @@ const SFX = {
   skill: (a, t) => { a.noise(t, 0.4, { gain: 0.12, type: 'bandpass', freq: 400, freqTo: 3000, q: 1.2, attack: 0.05, reverb: 0.25 }); a.bell(NOTE(81), t + 0.05, { gain: 0.06, decay: 1.2 }); },
   levelUp: (a, t) => { [69, 73, 76, 81, 85, 88].forEach((n, i) => a.bell(NOTE(n), t + i * 0.09, { gain: 0.08, decay: 2.5 })); a.osc('sine', NOTE(45), t, 1.5, { gain: 0.08, reverb: 0.4 }); },
   death: (a, t) => { [64, 60, 57, 52].forEach((n, i) => a.pluck(NOTE(n), t + i * 0.28, { gain: 0.12, decay: 2.2, dest: a.sfxBus })); a.osc('sine', 80, t, 1.2, { gain: 0.1, glideTo: 40, reverb: 0.3 }); },
+  portalOpen: (a, t) => { a.noise(t, 1.2, { gain: 0.08, freq: 300, freqTo: 2400, q: 2, attack: 0.3, reverb: 0.6 }); [62, 69, 74].forEach((n, i) => a.bell(NOTE(n + 12), t + i * 0.12, { gain: 0.05, decay: 2 })); },
+  teleport: (a, t) => {
+    a.noise(t, 1.6, { gain: 0.16, freq: 200, freqTo: 6000, q: 2.5, attack: 0.6, reverb: 0.8 });
+    a.osc('sine', 110, t, 1.8, { gain: 0.12, glideTo: 440, attack: 0.4, reverb: 0.6 });
+    [74, 78, 81, 86, 90, 93].forEach((n, i) => a.bell(NOTE(n), t + 0.6 + i * 0.07, { gain: 0.05, decay: 2.2 }));
+  },
+  gather: (a, t) => { for (let i = 0; i < 3; i++) a.noise(t + i * 0.16, 0.1, { gain: 0.05, type: 'bandpass', freq: 1800 + Math.random() * 900, q: 1.2, attack: 0.005, reverb: 0.05 }); },
+  mine: (a, t) => { a.osc('triangle', 1800 + Math.random() * 300, t, 0.15, { gain: 0.05, glideTo: 1200, reverb: 0.2 }); a.noise(t, 0.08, { gain: 0.08, type: 'highpass', freq: 3000, attack: 0.001, reverb: 0.1 }); },
+  splash: (a, t) => a.noise(t, 0.5, { gain: 0.08, type: 'lowpass', freq: 1600, freqTo: 400, q: 0.6, attack: 0.01, reverb: 0.2 }),
+  chest: (a, t) => { a.osc('sawtooth', 90, t, 0.4, { gain: 0.04, glideTo: 70, reverb: 0.2 }); [76, 81, 88].forEach((n, i) => a.bell(NOTE(n), t + 0.3 + i * 0.1, { gain: 0.06, decay: 1.6 })); },
+  discover: (a, t) => { [69, 74, 78, 81].forEach((n, i) => a.pluck(NOTE(n + 12), t + i * 0.1, { gain: 0.1, decay: 1.6, dest: a.sfxBus })); },
+  thunder: (a, t) => { a.noise(t, 3.5, { gain: 0.35, type: 'lowpass', freq: 380, freqTo: 60, q: 0.5, attack: 0.04, reverb: 0.8 }); a.noise(t + 0.05, 0.4, { gain: 0.15, type: 'lowpass', freq: 1200, freqTo: 200, attack: 0.005, reverb: 0.5 }); },
   enterWorld: (a, t) => { a.bell(NOTE(69), t, { gain: 0.09, decay: 3 }); a.bell(NOTE(76), t + 0.2, { gain: 0.07, decay: 3 }); a.bell(NOTE(81), t + 0.4, { gain: 0.06, decay: 4 }); },
 };
 

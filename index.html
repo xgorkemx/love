@@ -322,6 +322,7 @@
           <button class="mm-btn" id="mm-zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
         </div>
         <div class="hud-clock" id="hud-clock">—</div>
+        <div class="hud-weather" id="hud-weather"></div>
       </div>
 
       <!-- chat -->
@@ -388,6 +389,22 @@
         <div class="shop-list" id="shop-list"></div>
         <p class="win-note">Click items in your inventory to sell them.</p>
       </div>
+      <div class="hud-window panel pw" id="win-storage" hidden data-pos="left">
+        <button class="win-close" aria-label="Close">×</button>
+        <div class="panel-title">Storage</div>
+        <div class="bag-grid storage-grid" id="storage-grid"></div>
+        <p class="win-note" id="storage-info"></p>
+      </div>
+      <div class="hud-window panel pw wide-2" id="win-portal" hidden data-pos="center">
+        <button class="win-close" aria-label="Close">×</button>
+        <div class="panel-title">Jade Portal</div>
+        <p class="win-note" id="portal-from"></p>
+        <div class="portal-list" id="portal-list"></div>
+        <div class="portal-actions"><button class="btn" id="portal-go"><span class="btn-label">Travel</span></button></div>
+      </div>
+      <div class="interact-prompt" id="interact-prompt" hidden></div>
+      <div class="channel-bar" id="channel-bar" hidden><div class="cb-fill" id="channel-fill"></div><span id="channel-text"></span></div>
+      <div class="teleport-fade" id="teleport-fade"></div>
       <div class="quest-tracker" id="quest-tracker"></div>
       <div class="item-tip" id="item-tip" hidden></div>
       <div class="death-overlay" id="death-overlay" hidden>
@@ -421,8 +438,11 @@
       </div>
       <div class="hud-window panel wide" id="win-map" hidden>
         <button class="win-close" aria-label="Close">×</button>
-        <div class="panel-title">Dunhuang Province</div>
-        <canvas id="worldmap"></canvas>
+        <div class="panel-title">The Silk Road</div>
+        <div class="map-wrap">
+          <canvas id="worldmap"></canvas>
+          <div class="map-zone" id="map-zone" hidden></div>
+        </div>
       </div>
       <div class="hud-window panel" id="win-system" hidden>
         <div class="panel-title">System</div>

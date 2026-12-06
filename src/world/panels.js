@@ -5,8 +5,12 @@ import { ITEMS, SLOTS, SLOT_NAMES, RARITY, statLines, canUseClass, equipFromSlot
 import { SKILL_TREES, MAX_RANK, freePoints, canLearn, learn, describe } from '../logic/skills.js';
 import { QUESTS, questState, progress, accept, abandon, turnIn, onTalk, turnInNpc } from '../logic/quests.js';
 import { NPCS } from './npcs.js';
+import { destinations } from '../logic/travel.js';
+import { CITIES } from '../logic/zones.js';
 
-const OWN = ['inv', 'skills', 'quests', 'npc', 'shop'];
+export const STORAGE_SLOTS = 60;
+
+const OWN = ['inv', 'skills', 'quests', 'npc', 'shop', 'portal', 'storage'];
 
 export class Panels {
   constructor({ hud, audio }) {
@@ -43,7 +47,7 @@ export class Panels {
     $(`#win-${name}`).hidden = true;
     $$('#hud-menu .menu-btn').forEach((b) => { if (b.dataset.panel === name) b.classList.remove('active'); });
     if (name === 'npc') { this.close('shop'); this.npc = null; }
-    if (name === 'shop') $('#inv-hint').textContent = 'Click: equip / use · Click equipped item: unequip';
+    if (name === 'shop' || name === 'storage') $('#inv-hint').textContent = 'Click: equip / use · Click equipped item: unequip';
     this.hideTip();
   }
 
@@ -63,6 +67,8 @@ export class Panels {
     else if (name === 'skills') this.renderSkills();
     else if (name === 'quests') this.renderQuests();
     else if (name === 'shop') this.renderShop();
+    else if (name === 'portal') this.renderPortal();
+    else if (name === 'storage') this.renderStorage();
   }
 
   /** Re-render whatever is open (after loot, level-up, purchase…). */
@@ -140,6 +146,7 @@ export class Panels {
     const c = this.char, e = c.inv[i]; if (!e) return;
     const it = ITEMS[e.k];
     this.hideTip();
+    if (this.isOpen('storage')) { this.deposit(i); return; }
     if (this.isOpen('shop')) {
       if (it.kind === 'trophy' && Object.keys(QUESTS).some((id) => questState(c, id) === 'active' && QUESTS[id].objectives.some((o) => o.item === e.k))) {
         this.audio.play('error'); this.hud.system('You need that for a quest.', 'error'); return;
@@ -286,6 +293,8 @@ export class Panels {
       else if (st === 'active' && turnInNpc(id) === key) opts.push([`${q.title} (in progress)`, () => this.showQuestProgress(id), '…']);
     }
     if (d.shop) opts.push(['Show me your wares.', () => this.openShop()]);
+    if (d.storage) opts.push(['Open my storage.', () => this.openStorage()]);
+    if (d.portal) opts.push(['I want to use the portal.', () => { this.close('npc'); this.openPortal(d.portal); }]);
     opts.push(['Farewell.', () => this.close('npc')]);
     this._npcView(d.greet, opts);
   }
@@ -372,5 +381,77 @@ export class Panels {
     this.audio.play('coins');
     this.hud.system(`Bought ${it.name} for ${it.price} gold.`, 'loot');
     this._changed();
+  }
+
+  // ================================================================ storage (shared by every storage keeper)
+  ensureStorage() { const c = this.char; c.storage = c.storage || []; while (c.storage.length < STORAGE_SLOTS) c.storage.push(null); return c.storage; }
+  openStorage() {
+    this.ensureStorage();
+    this.open('storage'); this.open('inv');
+    $('#inv-hint').textContent = 'Storage open: click an item in your bag to deposit it.';
+  }
+  renderStorage() {
+    const st = this.ensureStorage();
+    const cells = st.map((e, i) => {
+      if (!e) return h('div', { class: 'bag-cell empty-cell' });
+      const it = ITEMS[e.k];
+      const el = h('div', { class: 'bag-cell', 'data-item': e.k }, it.icon, ...(e.n > 1 ? [h('span', { class: 'count' }, String(e.n))] : []), ...(it.rarity ? [h('span', { class: 'rar', style: { '--rc': RARITY[it.rarity] } })] : []));
+      el.addEventListener('mouseenter', (ev) => this.showTip(e.k, ev));
+      el.addEventListener('mouseleave', () => this.hideTip());
+      el.addEventListener('click', () => this.withdraw(i));
+      return el;
+    });
+    $('#storage-grid').replaceChildren(...cells);
+    $('#storage-info').textContent = `${st.filter(Boolean).length} / ${STORAGE_SLOTS} slots used · click to withdraw`;
+  }
+  deposit(i) {
+    const c = this.char, e = c.inv[i]; if (!e) return;
+    const st = this.ensureStorage(), it = ITEMS[e.k], max = it.kind === 'equip' ? 1 : 999;
+    let n = e.n;
+    for (const s of st) if (n > 0 && s && s.k === e.k && s.n < max) { const a = Math.min(n, max - s.n); s.n += a; n -= a; }
+    for (let j = 0; j < st.length && n > 0; j++) if (!st[j]) { const a = Math.min(n, max); st[j] = { k: e.k, n: a }; n -= a; }
+    if (n === e.n) { this.audio.play('error'); this.hud.system('Your storage is full.', 'error'); return; }
+    const moved = e.n - n;
+    if (n > 0) e.n = n; else c.inv[i] = null;
+    this.hideTip(); this.audio.play('pickup');
+    this.hud.system(`Stored ${moved}× ${it.name}.`);
+    this._changed();
+  }
+  withdraw(i) {
+    const st = this.ensureStorage(), e = st[i]; if (!e) return;
+    const rest = addItem(this.char, e.k, e.n);
+    if (rest === e.n) { this.audio.play('error'); this.hud.system('Your bag is full.', 'error'); return; }
+    const it = ITEMS[e.k], moved = e.n - rest;
+    if (rest > 0) e.n = rest; else st[i] = null;
+    this.hideTip(); this.audio.play('pickup');
+    this.hud.system(`Withdrew ${moved}× ${it.name}.`);
+    this._changed();
+  }
+
+  // ================================================================ portal
+  openPortal(from) {
+    this.portalFrom = from;
+    const list = destinations(this.char, from);
+    this.portalSel = list.find((d) => d.unlocked)?.id || list[0]?.id || null;
+    this.open('portal');
+    this.audio.play('portalOpen');
+  }
+  renderPortal() {
+    const from = this.portalFrom; if (!from) return;
+    $('#portal-from').textContent = `Departing from ${CITIES[from].name}`;
+    const list = destinations(this.char, from);
+    const cards = list.map((d) => {
+      const img = this.world.previews?.[d.id];
+      const el = h('button', { class: `portal-card${d.id === this.portalSel ? ' sel' : ''}${d.unlocked ? '' : ' locked'}`, 'data-dest': d.id },
+        img ? h('img', { src: img, alt: d.name }) : h('div', { class: 'ph' }),
+        h('div', { class: 'pn' }, d.name), h('div', { class: 'pd' }, d.unlocked ? d.desc : 'Not yet attuned — travel there on foot first.'));
+      el.addEventListener('click', () => { this.portalSel = d.id; this.audio.play('click'); this.renderPortal(); });
+      return el;
+    });
+    $('#portal-list').replaceChildren(...cards);
+    const sel = list.find((d) => d.id === this.portalSel);
+    const go = $('#portal-go');
+    go.disabled = !sel?.unlocked;
+    go.onclick = () => { if (sel?.unlocked) this.world.teleport(from, sel.id); };
   }
 }

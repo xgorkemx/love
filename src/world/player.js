@@ -62,8 +62,8 @@ export class PlayerController {
   }
 
   surfaceSound() {
-    const region = this.env.regionAt?.(this.pos.x, this.pos.z);
-    return region === 'desert' ? 'stepSand' : region === 'town' ? 'stepStone' : 'stepGrass';
+    const surf = this.env.surfaceAt?.(this.pos.x, this.pos.z) || 'grass';
+    return surf === 'sand' || surf === 'snow' ? 'stepSand' : surf === 'stone' ? 'stepStone' : 'stepGrass';
   }
 
   /** @param camYaw yaw of the camera, so WASD is camera-relative */
@@ -109,15 +109,15 @@ export class PlayerController {
     const h0 = hf.sample(this.pos.x, this.pos.z), h1 = hf.sample(nx, nz);
     const step = Math.hypot(nx - this.pos.x, nz - this.pos.z);
     const slope = step > 1e-5 ? (h1 - h0) / step : 0;
-    const deepWater = h1 < this.env.waterLevel - 0.9;
+    const deepWater = hf.waterAt(nx, nz) - h1 > 0.9;   // wading is fine, swimming is not (bridges count as land)
     if ((slope > MAX_SLOPE && this.grounded) || deepWater) {
       // blocked: slide along the contour instead of climbing
       this.vel.multiplyScalar(0.2);
       if (this.moveTarget) this.setMoveTarget(null);
     } else { this.pos.x = nx; this.pos.z = nz; }
     // world bounds
-    const r = Math.hypot(this.pos.x, this.pos.z);
-    if (r > WORLD.bound) { this.pos.x *= WORLD.bound / r; this.pos.z *= WORLD.bound / r; }
+    this.pos.x = clamp(this.pos.x, WORLD.x0 + 12, WORLD.x1 - 12);
+    this.pos.z = clamp(this.pos.z, WORLD.z0 + 12, WORLD.z1 - 12);
     // static obstacles
     if (this.env.collision.resolve(this.pos, RADIUS) && this.moveTarget) {
       // if pushed away while auto-walking and making no progress, give up

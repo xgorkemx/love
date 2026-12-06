@@ -4,7 +4,7 @@ export const INV_SIZE = 30;
 export const STACK = 50;
 export const SLOTS = ['weapon', 'shield', 'chest', 'feet', 'ring'];
 export const SLOT_NAMES = { weapon: 'Weapon', shield: 'Shield', chest: 'Chest', feet: 'Feet', ring: 'Ring' };
-export const RARITY = { common: '#d8cfbf', fine: '#7fd38a', rare: '#6fb6ff', epic: '#c78bff' };
+export const RARITY = { common: '#d8cfbf', fine: '#7fd38a', rare: '#6fb6ff', epic: '#c78bff', legendary: '#ffb347' };
 
 export const ITEMS = {
   hpPotion: { name: 'Herbal Draught', kind: 'consumable', icon: '🧪', desc: 'Restores 35% HP.', heal: { hp: 0.35 }, cooldown: 1.5, value: 12, price: 30 },
@@ -16,6 +16,24 @@ export const ITEMS = {
   tusk: { name: 'Boar Tusk', kind: 'material', icon: '🦷', desc: 'Carved into charms.', value: 18 },
   oldTusk: { name: "Old Tusk's Ivory", kind: 'trophy', icon: '✨', desc: 'Trophy of a legendary boar.', value: 250 },
   jadeShard: { name: 'Jade Shard', kind: 'material', icon: '💠', desc: 'Rare gemstone fragment. Sells well.', value: 60 },
+  foxTail: { name: 'Fox Tail', kind: 'material', icon: '🦊', desc: 'Soft and red. Hat-makers love them.', value: 5 },
+  spiderSilk: { name: 'Spider Silk', kind: 'material', icon: '🕸', desc: 'Strong thread for tailors.', value: 14 },
+  banditInsignia: { name: 'Bandit Insignia', kind: 'material', icon: '🏴', desc: 'Proof of a bandit defeated.', value: 16 },
+  wolfPelt: { name: 'Wolf Pelt', kind: 'material', icon: '🐺', desc: 'Thick winter fur.', value: 20 },
+  golemCore: { name: 'Golem Core', kind: 'material', icon: '🔶', desc: 'Still warm with old magic.', value: 45 },
+  moonPelt: { name: 'Moonfang Pelt', kind: 'trophy', icon: '🌙', desc: 'Silver fur of a rare wolf.', value: 300 },
+  ashDust: { name: 'Ash Dust', kind: 'material', icon: '⚱', desc: 'Grey dust from the Ashen Wood.', value: 24 },
+  leopardPelt: { name: 'Snow Leopard Pelt', kind: 'material', icon: '🐆', desc: 'Spotted white fur.', value: 34 },
+  copperOre: { name: 'Copper Ore', kind: 'material', icon: '🪨', desc: 'Smelted by blacksmiths.', value: 18 },
+  boneDust: { name: 'Bone Dust', kind: 'material', icon: '🦴', desc: 'Used in grim remedies.', value: 30 },
+  mireEssence: { name: 'Mire Essence', kind: 'material', icon: '🟢', desc: 'Bottled swamp light.', value: 48 },
+  frostCrystal: { name: 'Frost Crystal', kind: 'material', icon: '❄', desc: 'Never melts.', value: 60 },
+  emberCore: { name: 'Ember Core', kind: 'material', icon: '🔥', desc: 'Glows like a coal.', value: 75 },
+  sunShard: { name: 'Sun Shard', kind: 'material', icon: '🌞', desc: 'A splinter of the fallen sun.', value: 110 },
+  herb: { name: 'Wild Ginseng', kind: 'material', icon: '🌿', desc: 'Gathered in the wilds. Apothecaries buy it.', value: 10 },
+  ore: { name: 'Iron Ore', kind: 'material', icon: '⛏', desc: 'Mined from rock veins.', value: 12 },
+  fish: { name: 'River Carp', kind: 'material', icon: '🐟', desc: 'Fresh from the river.', value: 9 },
+  relic: { name: 'Ancient Relic', kind: 'material', icon: '🏺', desc: 'Found in a hidden cache. Collectors pay well.', value: 150 },
 };
 
 // ------------------------------------------------------------------ equipment tables
@@ -24,15 +42,17 @@ const TIERS = [
   { t: 2, level: 8, rarity: 'fine', mul: 2.4 },
   { t: 3, level: 20, rarity: 'rare', mul: 5 },
   { t: 4, level: 35, rarity: 'epic', mul: 8.5 },
+  { t: 5, level: 45, rarity: 'epic', mul: 12 },
+  { t: 6, level: 55, rarity: 'legendary', mul: 16 },
 ];
 const NAMES = {
-  eastern: { weapon: ['Recruit Jian', 'Bronze Jian', 'Jade-Tassel Jian', 'Dragonbone Jian'], chest: ['Padded Tunic', 'Ox-Hide Lamellar', 'Crimson Lamellar Cuirass', 'Golden Scale Armour'], icon: '🗡', chestIcon: '🥋' },
-  western: { weapon: ['Iron Longsword', 'Steel Longsword', 'Greyfell Longsword', 'Sunforged Blade'], chest: ['Quilted Gambeson', 'Chainmail Hauberk', 'Tempered Plate Cuirass', 'Lionheart Plate'], icon: '⚔', chestIcon: '🦺' },
-  archer: { weapon: ['Hunting Bow', 'Horn Bow', 'Willow Recurve Bow', 'Phoenix Bow'], chest: ['Wind Robe', 'Hardened Leather Vest', 'Jade Wind Robe', 'Skyweaver Mantle'], icon: '🏹', chestIcon: '🧥' },
+  eastern: { weapon: ['Recruit Jian', 'Bronze Jian', 'Jade-Tassel Jian', 'Dragonbone Jian', 'Heavenfall Jian', 'Celestial Emperor Jian'], chest: ['Padded Tunic', 'Ox-Hide Lamellar', 'Crimson Lamellar Cuirass', 'Golden Scale Armour', 'Thunder Scale Armour', 'Celestial Dragon Armour'], icon: '🗡', chestIcon: '🥋' },
+  western: { weapon: ['Iron Longsword', 'Steel Longsword', 'Greyfell Longsword', 'Sunforged Blade', 'Aurelian Greatsword', 'Dawnbreaker'], chest: ['Quilted Gambeson', 'Chainmail Hauberk', 'Tempered Plate Cuirass', 'Lionheart Plate', 'Aurelian Plate', 'Dawnforged Plate'], icon: '⚔', chestIcon: '🦺' },
+  archer: { weapon: ['Hunting Bow', 'Horn Bow', 'Willow Recurve Bow', 'Phoenix Bow', 'Stormcaller Bow', 'Starfall Bow'], chest: ['Wind Robe', 'Hardened Leather Vest', 'Jade Wind Robe', 'Skyweaver Mantle', 'Frostwind Mantle', 'Sunwind Mantle'], icon: '🏹', chestIcon: '🧥' },
 };
-const SHIELDS = ['Wicker Shield', 'Bronze-Rimmed Shield', 'Cloudspiral Shield', 'Lion Kite Shield'];
-const BOOTS = ['Cloth Shoes', 'Trail Boots', 'Black Ox Boots', 'Steel Sabatons'];
-const RINGS = ['Copper Ring', 'Jade Ring', 'Ruby Signet', 'Phoenix Seal'];
+const SHIELDS = ['Wicker Shield', 'Bronze-Rimmed Shield', 'Cloudspiral Shield', 'Lion Kite Shield', 'Aurelian Tower Shield', 'Aegis of Dawn'];
+const BOOTS = ['Cloth Shoes', 'Trail Boots', 'Black Ox Boots', 'Steel Sabatons', 'Frostwalker Greaves', 'Sunstride Greaves'];
+const RINGS = ['Copper Ring', 'Jade Ring', 'Ruby Signet', 'Phoenix Seal', 'Moonstone Seal', 'Sunfire Seal'];
 
 for (const tier of TIERS) {
   const { t, level, rarity, mul } = tier;

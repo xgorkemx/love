@@ -1,31 +1,18 @@
+import { LEVEL_CAP } from './config.js';
 // Pure game rules: no DOM, no THREE. (Item tables live in items.js, skills in skills.js.) The same module is meant to run on the
 // authoritative server in Phase 5, so every random roll takes an rng argument.
-/** Monster templates. hp/atk/def scale with level. */
-export const MONSTERS = {
-  jackal: {
-    name: 'Sand Jackal', model: 'jackal', levels: [3, 6], aggressive: true, aggroRange: 9, leash: 34,
-    hp: 70, hpPerLv: 26, atk: 9, atkPerLv: 3.2, def: 4, defPerLv: 1.6, speed: 5.2, attackRange: 1.7, attackCd: 1.6,
-    exp: 26, gold: [3, 9], drops: [['jackalPelt', 0.55], ['hpPotion', 0.12], ['jadeShard', 0.02], ['boots_1', 0.04], ['ring_1', 0.02], ['archer_chest_1', 0.02]],
-  },
-  scorpion: {
-    name: 'Giant Scorpion', model: 'scorpion', levels: [7, 11], aggressive: true, aggroRange: 11, leash: 30,
-    hp: 120, hpPerLv: 40, atk: 14, atkPerLv: 4.2, def: 9, defPerLv: 2.4, speed: 3.8, attackRange: 2.3, attackCd: 2.0,
-    exp: 48, gold: [8, 20], drops: [['stinger', 0.45], ['carapace', 0.35], ['mpPotion', 0.15], ['jadeShard', 0.04], ['boots_2', 0.04], ['shield_2', 0.03], ['eastern_weapon_2', 0.015], ['western_weapon_2', 0.015], ['archer_weapon_2', 0.015], ['eastern_chest_2', 0.015], ['western_chest_2', 0.015], ['archer_chest_2', 0.015]],
-  },
-  boar: {
-    name: 'Steppe Boar', model: 'boar', levels: [1, 4], aggressive: false, aggroRange: 0, leash: 32,
-    hp: 60, hpPerLv: 22, atk: 7, atkPerLv: 2.8, def: 5, defPerLv: 1.4, speed: 4.6, attackRange: 1.9, attackCd: 1.8,
-    exp: 20, gold: [2, 7], drops: [['boarHide', 0.5], ['tusk', 0.25], ['hpPotion', 0.15], ['eastern_weapon_1', 0.02], ['western_weapon_1', 0.02], ['archer_weapon_1', 0.02], ['shield_1', 0.03]],
-  },
-  oldTusk: {
-    name: 'Old Tusk', title: 'Elite', model: 'boar', elite: true, levels: [12, 12], aggressive: false, aggroRange: 0, leash: 45,
-    hp: 900, hpPerLv: 120, atk: 30, atkPerLv: 5, def: 22, defPerLv: 3, speed: 5.0, attackRange: 2.8, attackCd: 2.2,
-    exp: 900, gold: [120, 220], drops: [['oldTusk', 1], ['tusk', 1], ['jadeShard', 0.6], ['hpPotion', 1], ['ring_2', 1], ['shield_3', 0.3]], respawn: 180,
-  },
-};
+import { MONSTERS } from './bestiary.js';
+export { MONSTERS };
 
 export function monsterStats(key, level) {
   const d = MONSTERS[key], L = level - 1;
+  if (d.curve) { // shared 1–60 curve × species multipliers
+    const k = d.curve;
+    return {
+      level, maxHp: Math.round((60 + 22 * L + 0.25 * L * L) * (k.hp || 1)), atk: Math.round((10 + 4 * L + 0.07 * L * L) * (k.atk || 1)),
+      def: Math.round((4 + 1.3 * L) * (k.def || 1)), hit: 10 + level * 3, parry: 6 + level * 2,
+    };
+  }
   return {
     level, maxHp: Math.round(d.hp + d.hpPerLv * L), atk: Math.round(d.atk + d.atkPerLv * L),
     def: Math.round(d.def + d.defPerLv * L), hit: 10 + level * 3, parry: 6 + level * 2,
@@ -63,7 +50,7 @@ export function rollLoot(key, rng) {
   return { gold, items };
 }
 
-export const MAX_LEVEL = 100;
+export const MAX_LEVEL = LEVEL_CAP;
 export const expToNext = (level) => Math.round(100 * Math.pow(level, 1.85));
 
 /** Add EXP to a character record; returns the number of levels gained. */

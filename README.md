@@ -2,7 +2,8 @@
 
 An original Silk-Road fantasy MMORPG client, built with Three.js. It covers the flow from game
 launch to character selection, a walkable open world (Phase 1), monster combat with
-levelling and loot (Phase 2), and inventory, equipment, skill trees, NPCs, shops and quests (Phase 3).
+levelling and loot (Phase 2), inventory, equipment, skill trees, NPCs, shops and quests (Phase 3), and a
+2.8 × 1.6 km Silk Road with two cities, portals, 15 hunting zones and 2 hidden glades up to the level-60 cap, gathering, weather and day/night (Phase 4).
 
 ```
 GAME START → PUBLISHER SPLASH → LOADING → MAIN MENU / LOGIN → SERVER SELECTION
@@ -16,12 +17,35 @@ GAME START → PUBLISHER SPLASH → LOADING → MAIN MENU / LOGIN → SERVER SEL
 | 1 | Character → world, movement, camera, terrain collision, basic HUD | **Done** |
 | 2 | Monsters, targeting, combat, HP/MP, XP/levelling, loot | **Done** (local; becomes server-authoritative in Phase 5) |
 | 3 | Inventory, equipment, skills, NPCs, shops, quests | **Done** (local; becomes server-authoritative in Phase 5) |
-| 4 | More towns, world map travel, dungeons, bosses, weather, day/night | Not started |
+| 4 | Two cities + portals, Lv 1–60 world, spawn director (3 s respawn), world map from spawn data, storage, gathering, wildlife, weather, day/night | **Done** (local; see *Phase 4* below for what is deferred) |
 | 5 | Authoritative Node/TypeScript WebSocket server, database, chat, parties, guilds, trading, persistence | Not started |
 | 6 | Professions, events, effects, optimisation, polish | Not started |
 
 Today everything runs in the browser. Chat is local echo only, and the HUD labels it "Offline".
 Character position is saved in `localStorage` until the Phase 5 server replaces it.
+
+## Phase 4 — The Silk Road
+
+| Area | What is implemented |
+|---|---|
+| World | One 2 840 × 1 560 m map (x −800…2040, z −780…780), chunked heightfield with two LOD levels and stitched borders. Biomes: meadow, desert, red canyon, pine forest, burned forest, mountain, river valley, swamp, snow, volcanic, citadel. Rivers (Jade, Aurel, Meadow Brook, Pine Falls) and lakes with animated water; 14 named roads; bridges. |
+| Cities | **Dunhuang Gate** (eastern start city, expanded: inn, storage, gear, herbalist, scout, portal) and **Aurelion** (western stone city, 1 450 m east: captain, storage, gear Lv 4–6, potions, archivist, portal). Gate guards and walking townsfolk are pooled models. Villages and camps along the road (Willowford, Halfway Inn …). |
+| Portals | Each city has a portal keeper. The portal window lists every destination with a live-rendered preview image; the player **chooses** the city. Travel is checked by `validateTeleport` (in range of a portal, destination unlocked, not in combat) before the fade-and-place. |
+| Levels | `LEVEL_CAP = 60` (`src/logic/config.js`). Start-city zones are Lv 1–20 (Jade Meadows, Dune Fringe, Bandit Ravine, Whispering Pines, Singing Dunes, Ashen Wood, Qilian Pass); Lv 21–60 are beyond the Jade River and around Aurelion, ending at **Sunfall Citadel** (min. level 50, players below are turned back at the edge). Level-up rewards every 5 levels. |
+| Spawns | `src/logic/spawns.js` builds 379 spawn slots from the zone table and the bestiary (34 monster types, elites and named uniques). `SpawnDirector`: one record per slot, `kill()` schedules `respawnAt = diedAt + 3 s` (`RESPAWN_SECONDS`), refuses a second kill of the same slot, and `due(now)` returns the slots to revive — so a slot can never hold two monsters. Models are pooled by distance; the logic records always exist. `/respawn` prints live slot stats. |
+| Monsters | New rigs: spider, golem, humanoid (bandits, cultists, bone soldiers …) plus recoloured wolf/jackal/scorpion/boar palettes. Ranged enemies shoot arrows. Monsters do not chase into cities or water. |
+| World map (`M`) | Rendered from the real terrain colours, roads, water and buildings. Zone circles and `[LV a–b]` labels come from the spawn table, coloured by difficulty for your level. Click a zone for name, description, route, monsters, elites and distance. Hidden zones show only after you discover them. Drag to pan, wheel to zoom. |
+| Living world | Deer and rabbits that graze and flee, birds, fish, butterflies by day and fireflies at night. Weather by climate (clear, overcast, rain, thunderstorm, fog, wind; sandstorms in the desert, snowfall and blizzards in the peaks, ashfall in the volcanic basin), changing every 6 minutes, and a 40-minute day/night cycle; HUD clock and weather readout, `/time`. Ambient sound beds (wind, rain, river, city, birds, crickets, owls, bells). |
+| Interactables | Herb, ore and fishing nodes (channelled gathering with a progress bar; nodes regrow), treasure chests and lore steles (once per character), campfires (rest bonus ×3 regeneration). Zone and city discovery give EXP. `F` uses the nearest NPC → portal → interactable → attack. |
+| Storage | 60-slot storage with the storage NPC of each city; deposit from the bag while it is open, withdraw by clicking. Saved with the character. |
+| Quests | Seven new quests from Lv 7 to Lv 46, including the road quest from Dunhuang Gate to Aurelion. |
+| Performance | Distance-based model pooling for monsters (build < 150 m, drop > 185 m), NPC extras and wildlife; batched/instanced vegetation and props; LOD terrain; a sanitize pass stops a single NaN pixel from being spread by bloom. |
+
+**Not done in Phase 4 — deferred, not faked:**
+
+- **Server authority.** Spawn, respawn, combat and teleport logic are pure modules in `src/logic/` so the Phase 5 server can run them unchanged, but today they still run in the browser. There is no multiplayer yet, so nothing is described as synchronised.
+- Economy and trading, PvP, guilds and fortress wars, world-boss sync, dungeons and raids, mounts, pets and housing: these all need the Phase 5 server.
+- Hand-made 3D models and animations. Blender is not available in this environment and Mixamo needs a login, so every model is procedural.
 
 ## Run
 
@@ -46,7 +70,7 @@ Test account: **demo / caravan123** (also `merchant / silkroute`).
 | Models | Three procedurally built, rigged characters (Blade Warden, Iron Knight, Wind Archer), male and female, with 4 hairstyles, 8 hair colours and 4 faces. Unique armour and weapons, plus procedural idle and walk animation with secondary motion (cape, skirt panels, hair, tassel). |
 | Creation | Name validation (3–16 characters, allowed characters, no duplicates or reserved names), race/class, gender, hair, colour and face, randomize, face/body camera, live preview. |
 | Audio | Web Audio manager with master/music/SFX buses, crossfaded procedural music (menu and hall themes, never overlapping), and synthesized UI, login, server, switch, materialize and gong sounds. |
-| World (Phase 1) | 640 × 640 m zone. A heightfield terrain (dunes to the west, meadows to the east, a snow-capped mountain ring, an oasis basin) is shared by rendering, collision, click-picking and the map. Walled caravan town "Dunhuang Gate" has four gates with towers, a temple and pagoda, a paved avenue, a bazaar with 10 stalls, lanterns, 20 houses, a well and a caravanserai with camels. Beyond the walls: the Crescent Oasis with palms, roads, pines, rocks, wind-swayed grass and a ruined beacon. Sun shadows follow the player, plus fog, bloom and ambient motes. |
+| World (Phase 1) | Originally a 640 × 640 m zone (now part of the Phase 4 map). A heightfield terrain (dunes to the west, meadows to the east, a snow-capped mountain ring, an oasis basin) is shared by rendering, collision, click-picking and the map. Walled caravan town "Dunhuang Gate" has four gates with towers, a temple and pagoda, a paved avenue, a bazaar with 10 stalls, lanterns, 20 houses, a well and a caravanserai with camels. Beyond the walls: the Crescent Oasis with palms, roads, pines, rocks, wind-swayed grass and a ruined beacon. Sun shadows follow the player, plus fog, bloom and ambient motes. |
 | Player | The selected character spawns, or resumes where it last stood. Camera-relative WASD, click-to-move with a ground marker, run/walk (`Shift` hold, `R` toggle), jump with gravity, terrain following, slope limit, deep-water blocking, world bounds, and collision against buildings, walls, stalls, trees and props. Gait speed, lean and jump pose are driven by velocity. Footstep sounds change with the surface (sand/grass/stone). |
 | Camera | Third-person orbit: right-drag or `Q`/`E` to rotate, wheel to zoom (2.5–26 m), `PgUp`/`PgDn` to pitch, smooth follow, stays above terrain and pulls in front of buildings. |
 | HUD | Player frame with portrait crest, level and HP/MP from derived stats; EXP bar; 10 hotbar slots (skills 1–4, potions 9/0, with cooldown sweeps); minimap built from the real terrain with view cone, zoom, coordinates, region name and clock; zone banners; chat with tabs, `/help` `/loc` `/stuck` `/clear`; menu bar; character window (`C`); world map (`M`); controls help (`H`); system menu (`Esc`: settings, back to character select, log out, exit); FPS, draw-call and triangle readout. |
@@ -131,8 +155,8 @@ If a listed file is missing or invalid, the client falls back to the procedural 
 
 - The render loop runs only while a 3D screen is visible and pauses when the tab is hidden.
   Replaced character models are disposed, while shared textures are cached.
-- Monsters are drawn within 95 m (the fog hides anything further) and run AI within 130 m.
-- The world is ~490 draw calls and ~230k triangles at High. Vegetation, rocks and grass are instanced.
+- Monster models exist within 150–185 m; logic records for all 379 slots always run.
+- The world is ~300–1 400 draw calls depending on where you stand (cities are the heaviest). Vegetation, rocks and grass are instanced.
   The Low quality preset turns off shadows and bloom and reduces grass and particles.
 - The name, factions, places, characters and artwork are original and only inspired by the genre.
 - Equipment changes stats but not yet the 3D model's look; visible gear swaps come later.

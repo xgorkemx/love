@@ -6,6 +6,7 @@ import { ATTACK_RANGE, rollDamage, expForKill, rollLoot, grantExp, deathPenalty,
 import { ITEMS, ensureInventory, countItem, removeItem, addItem } from '../logic/items.js';
 import { SKILL_TREES, ensureSkills, skillAt, describe } from '../logic/skills.js';
 import { ensureQuests } from '../logic/quests.js';
+import { levelRewards, LEVEL_CAP } from '../logic/config.js';
 import { deriveStats } from './stats.js';
 
 const SWING_INTERVAL = { eastern: 1.15, western: 1.3, archer: 1.35 };
@@ -286,7 +287,7 @@ export class CombatSystem {
   }
 
   _resolveAoe(h) {
-    const hits = this.monsters.list.filter((m) => m.state !== 'dead' && Math.hypot(m.pos.x - h.aoe.center.x, m.pos.z - h.aoe.center.z) < h.aoe.radius + m.model.radius);
+    const hits = this.monsters.list.filter((m) => m.state !== 'dead' && Math.hypot(m.pos.x - h.aoe.center.x, m.pos.z - h.aoe.center.z) < h.aoe.radius + m.radius);
     this._shockwave(h.aoe.center, '#ffb070');
     if (!hits.length) { this.hud.floatText(h.aoe.center.clone().setY(h.aoe.center.y + 1.5), 'No targets', 'miss'); return; }
     for (const m of hits) this._resolveHit({ ...h, aoe: null, monster: m });
@@ -297,7 +298,7 @@ export class CombatSystem {
     const m = h.monster;
     if (!m || m.state === 'dead') return;
     const r = rollDamage({ atk: this.stats.atk, hit: this.stats.hit, level: this.stats.level, critChance: this.stats.critChance }, { def: m.defense, parry: m.parry, level: m.level }, this.rng, h.mult);
-    const at = this._v.copy(m.pos).setY(m.pos.y + m.model.height * 0.9).clone();
+    const at = this._v.copy(m.pos).setY(m.pos.y + m.height * 0.9).clone();
     if (r.miss) { this.hud.floatText(at, 'Miss', 'miss'); this.audio.play('miss'); m.lastHitT = 0; if (m.state === 'idle' || m.state === 'wander') m.state = 'chase'; return; }
     this.hud.floatText(at, r.crit ? `${r.amount}!` : `${r.amount}`, r.crit ? 'crit' : 'dmg');
     this.audio.play(r.crit ? 'crit' : 'hit');
@@ -344,7 +345,7 @@ export class CombatSystem {
     const lvBefore = this.char.level;
     const gained = grantExp(this.char, exp);
     this.hud.system(`${m.def.name} (Lv ${m.level}) defeated. +${exp} EXP.`, 'notice');
-    this.hud.floatText(this._v.copy(m.pos).setY(m.pos.y + m.model.height + 0.6).clone(), `+${exp} EXP`, 'exp');
+    this.hud.floatText(this._v.copy(m.pos).setY(m.pos.y + m.height + 0.6).clone(), `+${exp} EXP`, 'exp');
     if (this.target === m) { this.target = null; this.attacking = false; this.hud.setTarget(null); }
     this._dropBag(m, rollLoot(m.key, this.rng));
     this.onKill?.(m);
@@ -361,6 +362,15 @@ export class CombatSystem {
     this.audio.play('levelUp');
     this.hud.banner(`Level ${this.char.level}`, 'Your strength grows');
     this.hud.system(`Level up! ${from} → ${this.char.level}. HP and MP fully restored.`, 'levelup');
+    // milestone rewards every 5 levels (configured in logic/config.js)
+    for (let lv = from + 1; lv <= this.char.level; lv++) {
+      const r = levelRewards(lv); if (!r) continue;
+      this.char.gold += r.gold;
+      const got = r.items.filter(([k, n]) => addItem(this.char, k, n) < n).map(([k, n]) => `${n}× ${ITEMS[k].name}`);
+      this.hud.system(`Level ${lv} milestone reward: ${r.gold} gold${got.length ? `, ${got.join(', ')}` : ''}.`, 'loot');
+      this.hud.setGold(this.char.gold);
+    }
+    if (this.char.level >= LEVEL_CAP) this.hud.system(`You have reached the level cap (${LEVEL_CAP}).`, 'notice');
     this._pushStats();
   }
 
@@ -404,7 +414,7 @@ export class CombatSystem {
     // auto-attack: approach, face, swing
     if (this.attacking && this.target && !p.dead) {
       const m = this.target, d = Math.hypot(m.pos.x - p.pos.x, m.pos.z - p.pos.z);
-      const range = (this.queued ? this.queued.range : this.range) + m.model.radius;
+      const range = (this.queued ? this.queued.range : this.range) + m.radius;
       if (d > range) {
         if (!p.moveTarget || p.moveTarget.distanceTo(m.pos) > 1) p.setMoveTarget(m.pos, { silent: true });
         else p.moveTarget.copy(m.pos);
@@ -427,7 +437,7 @@ export class CombatSystem {
     // arrows home in on their target
     for (let i = this.arrows.length - 1; i >= 0; i--) {
       const a = this.arrows[i], m = a.h.monster;
-      const tgt = this._v.copy(m.pos).setY(m.pos.y + m.model.height * 0.6);
+      const tgt = this._v.copy(m.pos).setY(m.pos.y + m.height * 0.6);
       const dir = tgt.sub(a.obj.position), d = dir.length();
       if (m.state === 'dead' || d < 0.5) { if (m.state !== 'dead') this._resolveHit(a.h); a.obj.removeFromParent(); this.arrows.splice(i, 1); continue; }
       dir.divideScalar(d);
@@ -437,9 +447,11 @@ export class CombatSystem {
     // regeneration (faster out of combat)
     if (!p.dead) {
       const ooc = this.combatT > 6;
+      const rest = this.restBonus > 0 && ooc ? 3 : 1;   // campfire rest
+      if (this.restBonus > 0) this.restBonus -= dt;
       const before = [Math.ceil(this.hp), Math.floor(this.mp)];
-      this.hp = Math.min(this.stats.maxHP, this.hp + this.stats.maxHP * (ooc ? 0.025 : 0.002) * dt);
-      this.mp = Math.min(this.stats.maxMP, this.mp + this.stats.maxMP * (ooc ? 0.03 : 0.006) * dt);
+      this.hp = Math.min(this.stats.maxHP, this.hp + this.stats.maxHP * (ooc ? 0.025 : 0.002) * rest * dt);
+      this.mp = Math.min(this.stats.maxMP, this.mp + this.stats.maxMP * (ooc ? 0.03 : 0.006) * rest * dt);
       if (before[0] !== Math.ceil(this.hp) || before[1] !== Math.floor(this.mp)) this._pushStats();
     }
     // bags expire
@@ -455,7 +467,7 @@ export class CombatSystem {
       const m = this.target;
       this.ring.visible = true;
       this.ring.position.set(m.pos.x, m.pos.y + 0.06, m.pos.z);
-      this.ring.scale.setScalar(m.model.radius * 1.4 + 0.3);
+      this.ring.scale.setScalar(m.radius * 1.4 + 0.3);
       this.ringMesh.material.color.set(m.def.aggressive || m.inCombat ? '#ff5a3c' : '#ffd24a');
       this.ring.rotation.y += dt;
     } else this.ring.visible = false;
