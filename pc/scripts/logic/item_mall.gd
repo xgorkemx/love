@@ -25,6 +25,21 @@ const SUB_LABEL := {"hat": "Hat", "dress": "Dress", "attachment": "Attachment"}
 ## Pet tabs: shown under Pet, empty until the pet models arrive.
 const PET_SUBS := ["growth_pet", "ability_pet", "vehicle"]
 const PET_SUB_LABEL := {"growth_pet": "Growth Pet", "ability_pet": "Ability Pet", "vehicle": "Vehicle"}
+## Pets (for every character). Ability pets ("pickup") collect the gold and
+## items that drop near you; growth pets ("attack") fight your target. The
+## summon item stays in the bag: double-click it to call or send away the pet.
+## Models: assets/pets (PetModel).
+const PETS := [
+	{"id": "pet_bee", "name": "Honey Bee", "sub": "ability_pet", "kind": "pickup", "model": "bee", "price": 600, "tag": "N",
+		"desc": "Flies around you and collects the gold and items that drop nearby."},
+	{"id": "pet_hummingbird", "name": "Jewel Hummingbird", "sub": "ability_pet", "kind": "pickup", "model": "hummingbird", "price": 650, "tag": "N",
+		"desc": "Darts out to collect the gold and items that drop nearby."},
+	{"id": "pet_penguin", "name": "Skating Penguin", "sub": "ability_pet", "kind": "pickup", "model": "penguin", "price": 550, "tag": "H",
+		"desc": "Skates over to collect the gold and items that drop nearby."},
+	{"id": "pet_dog", "name": "Loyal Shiba", "sub": "growth_pet", "kind": "attack", "model": "dog", "price": 900, "tag": "N",
+		"desc": "Fights beside you: attacks the monster you are fighting."},
+]
+const PET_KIND_LABEL := {"pickup": "Pickup pet", "attack": "Attack pet"}
 const SLOT_KEY := {"hat": "avatar_hat", "dress": "avatar", "attachment": "avatar_att"}
 const GENDERS := ["male", "female"]
 const ALL := ["Torso", "UpperArms", "LowerArms", "Hips", "Thighs", "Calves", "Feet"]
@@ -241,6 +256,10 @@ static func id_of(k: String) -> String:
 
 ## The bag entry definition of a "mall_<id>" key (Items.item uses it), or {}.
 static func bag_item(k: String) -> Dictionary:
+	var pt := pet(id_of(k))
+	if not pt.is_empty():
+		return {"name": pt.name, "kind": "pet", "mall_id": pt.id, "pet_kind": pt.kind, "rarity": "legendary", "nosell": true, "value": 0,
+			"desc": "%s. %s Double-click to call or send away." % [PET_KIND_LABEL[pt.kind], pt.desc]}
 	var a := item("", id_of(k))
 	if a.is_empty():
 		return {}
@@ -276,6 +295,8 @@ static func ensure(c: Dictionary) -> void:
 ## Buy item `id`; it goes into the bag. Returns {ok, msg}.
 static func buy(c: Dictionary, id: String) -> Dictionary:
 	var a := item(c.get("gender", "male"), id)
+	if a.is_empty():
+		a = pet(id)
 	if a.is_empty():
 		var other := item("", id)
 		if not other.is_empty():
@@ -335,3 +356,40 @@ static func wear(c: Dictionary, id: String, sub := "dress", to := -1) -> Diction
 	c.inv[i] = {"key": bag_key(prev), "n": 1} if prev != "" else null
 	c[SLOT_KEY[a.sub]] = id
 	return {"ok": true, "msg": "You are wearing %s." % a.name}
+
+
+# ------------------------------------------------------------------ pets
+## A pet by id, or {}.
+static func pet(id: String) -> Dictionary:
+	for p: Dictionary in PETS:
+		if p.id == id:
+			return p
+	return {}
+
+
+## The pets of one tab ("ability_pet", "growth_pet", "vehicle"), optionally
+## filtered by a name search.
+static func pets_for(sub: String, query := "") -> Array:
+	return PETS.filter(func(p): return p.sub == sub and (query == "" or String(p.name).to_lower().contains(query.to_lower())))
+
+
+## The pet out of kind `kind` ("pickup" / "attack"), or "".
+static func pet_out(c: Dictionary, kind: String) -> String:
+	var o = c.get("pets_out", {})
+	return String(o.get(kind, "")) if typeof(o) == TYPE_DICTIONARY else ""
+
+
+## Call pet `id` (its summon item must be in the bag) or send it away when it
+## is out. One pet of each kind can be out. Returns {ok, msg}.
+static func toggle_pet(c: Dictionary, id: String) -> Dictionary:
+	var p := pet(id)
+	if p.is_empty() or not owns(c, id) or bag_index(c, id) < 0:
+		return {"ok": false, "msg": "You do not have this pet."}
+	if typeof(c.get("pets_out")) != TYPE_DICTIONARY:
+		c.pets_out = {}
+	if pet_out(c, p.kind) == id:
+		c.pets_out.erase(p.kind)
+		return {"ok": true, "msg": "%s goes back to rest." % p.name}
+	var old := pet(pet_out(c, p.kind))
+	c.pets_out[p.kind] = id
+	return {"ok": true, "msg": ("%s is here (%s goes back to rest)." % [p.name, old.name]) if not old.is_empty() else "%s is here." % p.name}

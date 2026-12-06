@@ -11,6 +11,7 @@ before use.
 | LowPoly RPG Characters (Warrior) — base of the Armorer NPC | Quaternius — opengameart.org/content/lowpoly-rpg-characters | CC0 1.0 | `assets/npcs/armorer.glb` (reshaped, recoloured, hammer added by `tools/pc/build_armorer.py`) |
 | PBR textures (20 sets) and the sky HDRI | Poly Haven — polyhaven.com | CC0 1.0 | `assets/materials`, `assets/sky` — authors listed per set in `assets/materials/CREDITS.json` |
 | Cinzel, Noto Sans, Cormorant Garamond | Google Fonts | SIL Open Font License 1.1 | `assets/fonts` |
+| Pet models: Flying bee, Flying hummingbird, Skating penguin, Playful dog (with their animations) | Supplied by the project owner (glTF files, exported with the Microsoft glTF exporter) | **Not recorded yet: the owner must confirm the source and licence before release** | `assets/pets` (textures downscaled to 1024 px / 512 px by `tools/pc/shrink_glb.py`, otherwise unchanged) |
 
 **Not used:** the Quaternius *Bestiary* kit was downloaded to evaluate it. It
 uses the Quaternius Asset License, which allows use in games but not

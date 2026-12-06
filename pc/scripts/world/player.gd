@@ -45,6 +45,7 @@ var cam_yaw := 0.0
 var cam_pitch := -0.32
 var cam_dist := 9.0
 var _rmb := false
+var pets := {}                # "pickup" / "attack" -> Pet
 
 
 func setup(t: Terrain, pos: Vector3, yaw: float) -> void:
@@ -52,6 +53,7 @@ func setup(t: Terrain, pos: Vector3, yaw: float) -> void:
 	c = Game.current
 	Items.ensure(c)
 	ItemMall.ensure(c)
+	sync_pets.call_deferred()
 	add_to_group("player")
 	collision_layer = 2
 	collision_mask = 1
@@ -176,7 +178,7 @@ func _unhandled_input(e: InputEvent) -> void:
 func _click(screen: Vector2, double: bool) -> void:
 	var from := camera.project_ray_origin(screen)
 	var dir := camera.project_ray_normal(screen)
-	var q := PhysicsRayQueryParameters3D.create(from, from + dir * 600.0, 1 | 4)
+	var q := PhysicsRayQueryParameters3D.create(from, from + dir * 600.0, 1 | 4 | Drop.LAYER)
 	q.exclude = [get_rid()]
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	if hit.is_empty():
@@ -186,6 +188,11 @@ func _click(screen: Vector2, double: bool) -> void:
 		pending_npc = npc
 		_move_to = npc.global_position + (global_position - npc.global_position).normalized() * 1.6
 		_auto_attack = false
+		return
+	if hit.collider is Drop:
+		_move_to = hit.collider.global_position
+		_auto_attack = false
+		_pending_skill = {}
 		return
 	if hit.collider is Monster:
 		var m: Monster = hit.collider
@@ -360,6 +367,9 @@ func _physics_process(dt: float) -> void:
 	var gy := terrain.height_at(global_position.x, global_position.z)
 	if global_position.y < gy - 0.05:
 		global_position.y = gy
+	for d: Drop in get_tree().get_nodes_in_group("drops"):
+		if _flat(d.global_position) < 0.9 and absf(d.global_position.y - global_position.y) < 1.5 and can_pick(d):
+			pick_up(d)
 	_update_camera(dt)
 
 
@@ -612,13 +622,18 @@ func on_monster_died(m: Monster) -> void:
 	var gain := Rules.exp_for_kill(float(m.def.exp), m.level, stats.level)
 	var ups := Game.grant_exp(c, gain)
 	var loot := Rules.roll_loot(m.key)
-	Economy.earn(c, int(loot.gold))
-	message.emit("%s defeated: +%d EXP, +%d gold" % [m.def.name, gain, loot.gold], UI.GOLD)
+	message.emit("%s defeated: +%d EXP" % [m.def.name, gain], UI.GOLD)
+	# gold and items fall on the ground around the body
+	var drops := []
+	if int(loot.gold) > 0:
+		drops.append(["", int(loot.gold)])
 	for k: String in loot.items:
-		if add_item(k, loot.items[k]):
-			message.emit("Looted %s ×%d" % [Game.data.items.ITEMS[k].name, loot.items[k]], UI.GREEN)
-		else:
-			message.emit("Inventory full", UI.RED)
+		drops.append([k, int(loot.items[k])])
+	for i in drops.size():
+		var a := TAU * i / maxf(1.0, drops.size()) + randf() * 0.6
+		var p := m.global_position + Vector3(cos(a), 0, sin(a)) * randf_range(0.6, 1.3)
+		p.y = terrain.height_at(p.x, p.z)
+		Drop.spawn(get_parent(), p, drops[i][0], drops[i][1])
 	if ups > 0:
 		_recalc()
 		hp = stats.maxHP
@@ -634,6 +649,68 @@ func on_monster_died(m: Monster) -> void:
 
 
 # ------------------------------------------------------------------ inventory
+# ------------------------------------------------------------------ drops and pets
+## True when drop `d` would fit (gold always does).
+func can_pick(d: Drop) -> bool:
+	if d.key == "":
+		return true
+	for e in c.inv:
+		if e == null or (e.key == d.key and int(e.n) + d.amount <= Items.max_stack(d.key)):
+			return true
+	return false
+
+
+## Pick up drop `d` (walking over it, clicking it, or brought by pet `by`).
+func pick_up(d: Drop, by: Node3D = null) -> bool:
+	if not is_instance_valid(d) or not d.is_in_group("drops"):
+		return false
+	if d.key == "":
+		Economy.earn(c, d.amount)
+		message.emit("Picked up %s gold%s" % [Economy.fmt(d.amount), (" (%s)" % by.def.name) if by else ""], UI.GOLD)
+	else:
+		if not can_pick(d):
+			d.claimed = false
+			message.emit("Inventory full", UI.RED)
+			return false
+		add_item(d.key, d.amount)
+		message.emit("Picked up %s ×%d%s" % [Items.item(d.key).get("name", d.key), d.amount, (" (%s)" % by.def.name) if by else ""], UI.GREEN)
+	d.vanish_to((by if by else self).global_position + Vector3(0, 0.6, 0))
+	changed.emit()
+	return true
+
+
+## True while the player is fighting monster `m` (attacking it or chased by it).
+func in_combat_with(m: Monster) -> bool:
+	return target == m and (_auto_attack or not _pending_skill.is_empty() or _combat_timer > 0.0 or m.target == self)
+
+
+## Call pet `id` or send it away (its item must be in the bag).
+func toggle_pet(id: String) -> Dictionary:
+	var r := ItemMall.toggle_pet(c, id)
+	message.emit(r.msg, UI.GOLD if r.ok else UI.RED)
+	if r.ok:
+		sync_pets()
+		changed.emit()
+		save()
+	return r
+
+
+## Pets out (c.pets_out) are spawned, the others sent away.
+func sync_pets() -> void:
+	for kind in ["pickup", "attack"]:
+		var want := ItemMall.pet_out(c, kind)
+		var cur: Pet = pets.get(kind)
+		if cur and is_instance_valid(cur) and cur.id != want:
+			cur.queue_free()
+			cur = null
+			pets.erase(kind)
+		if want != "" and not cur and get_parent():
+			var pt := Pet.new()
+			get_parent().add_child(pt)
+			pt.setup(self, want)
+			pets[kind] = pt
+
+
 func add_item(k: String, n: int) -> bool:
 	return Items.add(c, k, n) == 0
 
@@ -669,6 +746,9 @@ func use_bag_slot(i: int) -> void:
 			message.emit("Used %s" % it.name, UI.GREEN)
 		"avatar":
 			wear_costume(it.mall_id)
+			return
+		"pet":
+			toggle_pet(it.mall_id)
 			return
 		"equip":
 			var why := Items.equip_from(c, i)

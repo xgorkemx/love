@@ -56,7 +56,7 @@ func set_item(k: String, n := 1) -> void:
 		count = 0
 	else:
 		var it: Dictionary = Items.item(k)
-		if it.has("category") or it.get("kind", "") == "avatar":
+		if it.has("category") or it.get("kind", "") in ["avatar", "pet"]:
 			_tex = ArmorIcons.icon(_icon_key(k))
 			if not _tex:
 				var ai := ArmorIcons.instance()
@@ -75,6 +75,8 @@ static func _icon_key(k: String) -> String:
 	var it: Dictionary = Items.item(k)
 	if it.get("kind", "") == "avatar":
 		return "avatar:%s:%s" % [it.gender, it.mall_id]
+	if it.get("kind", "") == "pet":
+		return "pet:%s" % it.mall_id
 	return k
 
 

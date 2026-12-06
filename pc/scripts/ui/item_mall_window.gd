@@ -35,6 +35,7 @@ var _msg: Label
 # preview
 var _pv_pivot: Node3D
 var _pv_avatar: Avatar
+var _pv_pet: PetModel
 var _spin := 0.0
 
 
@@ -343,6 +344,24 @@ func _build_preview() -> Control:
 
 ## Show the character in the preview, wearing item `id` ("" = as they are now).
 func _preview_app(id: String) -> void:
+	if _pv_pet:
+		_pv_pet.queue_free()
+		_pv_pet = null
+	var pt := ItemMall.pet(id)
+	if not pt.is_empty():
+		# a pet: shown on the stand instead of the character, scaled up a little
+		if _pv_avatar:
+			_pv_avatar.queue_free()
+			_pv_avatar = null
+		_pv_pet = PetModel.new()
+		_pv_pivot.add_child(_pv_pet)
+		_pv_pet.setup(pt.model)
+		var k := 1.05 / float(_pv_pet.def.h)
+		_pv_pet.scale = Vector3.ONE * k
+		_pv_pet.position.y = 0.55 if PetModel.DEFS.has(pt.model) and pt.model in ["bee", "hummingbird"] else 0.0
+		_pv_pet.play("idle" if pt.model != "dog" else "move")
+		_update_side()
+		return
 	var app: Dictionary = player.c.duplicate()
 	var it := ItemMall.item("", id)
 	if not it.is_empty() and it.gender != app.get("gender", "male"):
@@ -397,16 +416,21 @@ func _refresh_cards() -> void:
 			if men.is_empty() and women.is_empty():
 				_list.add_child(UI.label("No item matches \"%s\"." % q, 15, UI.MUTED))
 			if _view == "main":
-				_list.add_child(_section("Pet"))
-				_list.add_child(UI.wrap("Pets are coming soon: their models will be added to the Item Mall.", 14, UI.MUTED))
+				_add_grid("Pet", ItemMall.PETS.filter(func(p): return q == "" or String(p.name).to_lower().contains(q.to_lower())))
 		"growth_pet", "ability_pet", "vehicle":
+			var list := ItemMall.pets_for(_view, q)
 			_list.add_child(_section(_sub_label(_view)))
-			_list.add_child(UI.wrap("No items yet.", 15, UI.MUTED))
+			if list.is_empty():
+				_list.add_child(UI.wrap("No items yet." if q == "" else "No item matches \"%s\"." % q, 15, UI.MUTED))
+			else:
+				_list.add_child(UI.wrap("Ability pets collect the gold and items that drop near you. Growth pets fight beside you." , 13, UI.MUTED))
+				_add_grid("", list)
 		"obtained":
 			_list.add_child(_section("Obtained list"))
 			var own := ItemMall.entries(player.c.get("gender", "male")).filter(func(a): return ItemMall.owns(player.c, a.id))
+			own += ItemMall.PETS.filter(func(a): return ItemMall.owns(player.c, a.id))
 			if own.is_empty():
-				_list.add_child(UI.label("You have not bought any Avatar item yet.", 15, UI.MUTED))
+				_list.add_child(UI.label("You have not bought any item yet.", 15, UI.MUTED))
 			else:
 				_add_grid("", own)
 		"buying":
@@ -483,7 +507,8 @@ func _card(a: Dictionary) -> Control:
 	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	tr.custom_minimum_size = Vector2(ICON - 8, ICON - 8)
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var ik := "avatar:%s:%s" % [a.gender, id]
+	var is_pet: bool = a.has("kind")
+	var ik := ("pet:%s" % id) if is_pet else "avatar:%s:%s" % [a.gender, id]
 	tr.texture = ArmorIcons.icon(ik)
 	if not _icons.has(ik):
 		_icons[ik] = []
@@ -504,9 +529,9 @@ func _card(a: Dictionary) -> Control:
 	var pr := UI.label("%s ◉ Silk" % Economy.fmt(int(a.price)), 16, UI.GOLD)
 	pr.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	v.add_child(pr)
-	var mine: bool = a.gender == player.c.get("gender", "male")
-	var state := "Worn" if ItemMall.worn_id(player.c, a.sub) == id else ("Owned" if ItemMall.owns(player.c, id) else ("1 Unit" if mine else "%s only" % a.gender.capitalize()))
-	var st := UI.label(state, 13, UI.GREEN if state in ["Worn", "Owned"] else UI.MUTED)
+	var mine: bool = is_pet or a.gender == player.c.get("gender", "male")
+	var state := ("Out" if ItemMall.pet_out(player.c, a.kind) == id else ("Owned" if ItemMall.owns(player.c, id) else "1 Unit")) if is_pet else "Worn" if ItemMall.worn_id(player.c, a.sub) == id else ("Owned" if ItemMall.owns(player.c, id) else ("1 Unit" if mine else "%s only" % a.gender.capitalize()))
+	var st := UI.label(state, 13, UI.GREEN if state in ["Worn", "Owned", "Out"] else UI.MUTED)
 	st.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	v.add_child(st)
 	h.add_child(v)
@@ -537,7 +562,15 @@ func _update_side() -> void:
 		var w := ItemMall.item(g, ItemMall.worn_id(c, sub))
 		any = any or not w.is_empty()
 		lines.append("%s: %s" % [ItemMall.SUB_LABEL[sub], w.name if not w.is_empty() else "none"])
+	for kind in ["pickup", "attack"]:
+		var pp := ItemMall.pet(ItemMall.pet_out(c, kind))
+		lines.append("%s: %s" % [ItemMall.PET_KIND_LABEL[kind], pp.name if not pp.is_empty() else "none"])
 	_worn.text = "\n".join(lines)
+	var pt := ItemMall.pet(_sel)
+	if not pt.is_empty():
+		_buy.disabled = false
+		_buy.text = ("Send back" if ItemMall.pet_out(c, pt.kind) == _sel else "Call pet") if ItemMall.owns(c, _sel) else "Buy"
+		return
 	var it := ItemMall.item("", _sel)
 	if not it.is_empty() and it.gender != g:
 		_buy.text = "%s only" % it.gender.capitalize()
@@ -560,7 +593,12 @@ func _on_buy() -> void:
 	var r: Dictionary
 	var c := player.c
 	var it := ItemMall.item(c.get("gender", "male"), _sel)
-	if _sel != "" and it.is_empty():
+	if not ItemMall.pet(_sel).is_empty():
+		if ItemMall.owns(c, _sel):
+			r = player.toggle_pet(_sel)
+		else:
+			r = player.buy_from_mall(_sel)
+	elif _sel != "" and it.is_empty():
 		r = player.buy_from_mall(_sel)        # the other body's item: refused with a reason
 	elif it.is_empty():
 		r = player.wear_costume("", "")

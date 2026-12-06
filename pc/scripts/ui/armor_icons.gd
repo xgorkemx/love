@@ -89,6 +89,11 @@ func _pump() -> void:
 		return
 	_busy = true
 	var key: String = _queue.pop_front()
+	if key.begins_with("pet:"):
+		await _pet_icon(key)
+		_busy = false
+		_pump()
+		return
 	var it := Items.item(key)
 	var slot := String(it.get("slot", ""))
 	# "avatar:<gender>:<item id>": a dress is the whole figure, a hat or an
@@ -151,3 +156,31 @@ func _pump() -> void:
 		icon_ready.emit(key)
 	_busy = false
 	_pump()
+
+
+## "pet:<id>": the pet's model, three-quarter view.
+func _pet_icon(key: String) -> void:
+	var pt := ItemMall.pet(key.get_slice(":", 1))
+	if pt.is_empty():
+		return
+	_avatar.visible = false
+	var pm := PetModel.new()
+	_stage.add_child(pm)
+	pm.setup(pt.model)
+	pm.play("idle" if pt.model != "dog" else "move", 1.0, 0.0)
+	pm.anim.seek(0.5, true)
+	pm.anim.pause()
+	await get_tree().process_frame
+	var h := float(pm.def.h)
+	var centre := Vector3(0, h * 0.5, 0)
+	var dist := h * 0.62 / sin(deg_to_rad(_cam.fov * 0.5))
+	_cam.look_at_from_position(centre + Vector3(0.75, 0.35, 1.0).normalized() * dist, centre, Vector3.UP)
+	render_target_update_mode = SubViewport.UPDATE_ONCE
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var img := get_texture().get_image()
+	if img:
+		_cache[key] = ImageTexture.create_from_image(img)
+		icon_ready.emit(key)
+	pm.queue_free()
+	_avatar.visible = true

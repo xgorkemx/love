@@ -189,8 +189,20 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
   - It first asks "Enter Item Mall": Yes opens it, No closes the question.
   - Categories:
     - **Avatar** has three tabs: Hat, Dress and Attachment.
-    - **Pet** has three tabs: Growth Pet, Ability Pet and Vehicle. They are
-      empty until the pet models are added.
+    - **Pet** has three tabs: Growth Pet, Ability Pet and Vehicle.
+      - Ability Pet: Honey Bee, Jewel Hummingbird and Skating Penguin. These
+        pickup pets collect the gold and items that drop near you.
+      - Growth Pet: Loyal Shiba. This attack pet runs to the monster you are
+        fighting and bites it (damage from your attack; the monster keeps
+        attacking you).
+      - Vehicle is empty for now.
+      - A bought pet's item goes into the inventory and stays there.
+        Double-click it (or press Call pet in the mall) to call the pet;
+        double-click again to send it back. One pickup pet and one attack
+        pet can be out at the same time, and they come back when you log in.
+- **Loot on the ground:** gold and items from a defeated monster fall around
+  its body. Walk over them or click them to pick them up, or let a pickup pet
+  collect them. They disappear after two minutes.
   - Each Avatar tab has 10 items for male and 10 for female characters. Male
     items are listed on the left and female items on the right.
   - There are ten themes: ninja, wedding (groom's tuxedo / bridal gown),
