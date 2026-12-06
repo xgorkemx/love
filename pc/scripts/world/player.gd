@@ -1,0 +1,586 @@
+class_name Player
+extends CharacterBody3D
+## The local player's character: WASD or click-to-move, MMO orbit camera,
+## targeting, auto-attack and the archetype's four skills, using the shared
+## combat rules. Progress (level, exp, gold, items, hp/mp) is written back to
+## the character save. Single-player preview: there is no server authority.
+
+signal message(text: String, color: Color)
+signal changed
+signal floating(pos: Vector3, text: String, color: Color)
+signal target_changed(t: Node3D)
+
+const WALK_SPEED := 6.2
+const ATTACK_CD := 1.25
+
+var c: Dictionary                # the character save record (Game.current)
+var stats := {}
+var hp := 1
+var mp := 1
+var avatar: Avatar
+var terrain: Terrain
+var target: Monster
+var skills: Array = []
+var cooldowns := {}              # skill key -> seconds left
+var buffs := {}                  # stat -> {value, left}
+var _attack_cd := 0.0
+var _move_to := Vector3.INF
+var _auto_attack := false
+var _pending_skill := {}
+var _combat_timer := 0.0
+var _regen_acc := 0.0
+var _save_timer := 10.0
+var _dead := false
+var _respawn_at := Vector3.ZERO
+var _pot_cd := 0.0
+
+# camera
+var cam_rig: Node3D
+var cam_pivot: Node3D
+var spring: SpringArm3D
+var camera: Camera3D
+var cam_yaw := 0.0
+var cam_pitch := -0.32
+var cam_dist := 9.0
+var _rmb := false
+
+
+func setup(t: Terrain, pos: Vector3, yaw: float) -> void:
+	terrain = t
+	c = Game.current
+	add_to_group("player")
+	collision_layer = 2
+	collision_mask = 1
+	var cs := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.35
+	cap.height = 1.8
+	cs.shape = cap
+	cs.position.y = 0.9
+	add_child(cs)
+	floor_snap_length = 0.6
+	floor_max_angle = deg_to_rad(50)
+	avatar = Avatar.new()
+	add_child(avatar)
+	avatar.setup(c)
+	var a: Dictionary = Game.ARCHETYPES[c.archetype]
+	avatar.set_weapons(Props.weapon(a.weapon), Props.weapon(a.offhand))
+	skills = Game.data.skills.SKILL_TREES[c.archetype]
+	_recalc()
+	hp = int(c.get("hp", -1))
+	mp = int(c.get("mp", -1))
+	if hp <= 0 or hp > stats.maxHP: hp = stats.maxHP
+	if mp < 0 or mp > stats.maxMP: mp = stats.maxMP
+	_respawn_at = pos
+	position = pos
+	rotation.y = yaw
+	cam_yaw = yaw + PI
+	_build_camera()
+	avatar.play_base(_idle_anim())
+
+
+func _build_camera() -> void:
+	cam_rig = Node3D.new()
+	cam_rig.top_level = true
+	add_child(cam_rig)
+	cam_pivot = Node3D.new()
+	cam_rig.add_child(cam_pivot)
+	spring = SpringArm3D.new()
+	spring.collision_mask = 1
+	spring.margin = 0.3
+	var sph := SphereShape3D.new()
+	sph.radius = 0.25
+	spring.shape = sph
+	cam_pivot.add_child(spring)
+	camera = Camera3D.new()
+	camera.fov = 58.0
+	camera.far = 2600.0
+	camera.near = 0.08
+	spring.add_child(camera)
+	camera.current = true
+	spring.add_excluded_object(get_rid())
+	_update_camera(0.0)
+
+
+func _update_camera(dt: float) -> void:
+	var p := global_position + Vector3(0, 1.65, 0)
+	cam_rig.global_position = p if dt == 0.0 else cam_rig.global_position.lerp(p, minf(1.0, dt * 14.0))
+	cam_rig.rotation.y = cam_yaw
+	cam_pivot.rotation.x = cam_pitch
+	spring.spring_length = cam_dist
+	# keep the camera above the ground on slopes
+	var cp := camera.global_position
+	var gy := terrain.height_at(cp.x, cp.z) + 0.6
+	if cp.y < gy:
+		camera.global_position.y = gy
+
+
+func _idle_anim() -> StringName:
+	return &"Sword_Idle" if c.archetype != "archer" else &"Idle"
+
+
+func _recalc() -> void:
+	var b := {}
+	for k in buffs:
+		b[k] = buffs[k].value
+	stats = Rules.derive_stats(c, b)
+
+
+func is_dead() -> bool:
+	return _dead
+
+
+func head_pos() -> Vector3:
+	return global_position + Vector3(0, 1.9, 0)
+
+
+func attack_range() -> float:
+	return float(Game.data.config.ATTACK_RANGE.get(c.archetype, 2.3))
+
+
+# ------------------------------------------------------------------ input
+func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventMouseButton:
+		if e.button_index == MOUSE_BUTTON_RIGHT:
+			_rmb = e.pressed
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if e.pressed else Input.MOUSE_MODE_VISIBLE
+		elif e.button_index == MOUSE_BUTTON_WHEEL_UP and e.pressed:
+			cam_dist = maxf(2.5, cam_dist * 0.9)
+		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN and e.pressed:
+			cam_dist = minf(26.0, cam_dist * 1.1)
+		elif e.button_index == MOUSE_BUTTON_LEFT and e.pressed and not _dead:
+			_click(e.position, e.double_click)
+	elif e is InputEventMouseMotion and _rmb:
+		cam_yaw -= e.relative.x * 0.005
+		cam_pitch = clampf(cam_pitch - e.relative.y * 0.004, -1.2, 0.25)
+	elif e is InputEventKey and e.pressed and not e.echo and not _dead:
+		match e.keycode:
+			KEY_1, KEY_2, KEY_3, KEY_4:
+				use_skill(e.keycode - KEY_1)
+			KEY_TAB:
+				target_nearest()
+			KEY_F:
+				if target: _auto_attack = true
+			KEY_ESCAPE:
+				set_target(null)
+			KEY_Q:
+				use_potion("hpPotion")
+			KEY_E:
+				use_potion("mpPotion")
+
+
+func _click(screen: Vector2, double: bool) -> void:
+	var from := camera.project_ray_origin(screen)
+	var dir := camera.project_ray_normal(screen)
+	var q := PhysicsRayQueryParameters3D.create(from, from + dir * 600.0, 1 | 4)
+	q.exclude = [get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		return
+	if hit.collider is Monster:
+		var m: Monster = hit.collider
+		if target == m or double:
+			_auto_attack = true
+		set_target(m)
+		return
+	_move_to = hit.position
+	_auto_attack = false
+	_pending_skill = {}
+
+
+func set_target(m: Monster) -> void:
+	if target == m:
+		return
+	target = m
+	if not m:
+		_auto_attack = false
+	target_changed.emit(m)
+
+
+func target_nearest() -> void:
+	var best: Monster = null
+	var bd := 40.0
+	for m: Monster in get_tree().get_nodes_in_group("monsters"):
+		if m.is_dead() or m == target:
+			continue
+		var d := m.global_position.distance_to(global_position)
+		if d < bd:
+			bd = d
+			best = m
+	if best:
+		set_target(best)
+
+
+# ------------------------------------------------------------------ frame
+func _physics_process(dt: float) -> void:
+	_tick_timers(dt)
+	if _dead:
+		velocity = Vector3(0, velocity.y - 30.0 * dt, 0)
+		move_and_slide()
+		_update_camera(dt)
+		return
+	var input := Vector2(Input.get_axis(&"ui_left", &"ui_right"), Input.get_axis(&"ui_up", &"ui_down"))
+	input += Vector2(float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)),
+		float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W)))
+	input = input.limit_length(1.0)
+	var vel := Vector3.ZERO
+	var speed: float = WALK_SPEED * (1.0 + float(stats.speedBonus))
+	if input.length() > 0.05:
+		_move_to = Vector3.INF
+		_auto_attack = false
+		_pending_skill = {}
+		var dir := Vector3(input.x, 0, input.y).rotated(Vector3.UP, cam_yaw + PI)
+		vel = dir * speed
+	elif target and (_auto_attack or not _pending_skill.is_empty()) and not target.is_dead():
+		var reach: float = _pending_skill.get("range", attack_range())
+		var d := _flat(target.global_position)
+		if d > reach:
+			vel = _toward(target.global_position) * speed
+		else:
+			_face(target.global_position, 1.0)
+			if not _pending_skill.is_empty():
+				var s: Dictionary = _pending_skill
+				_pending_skill = {}
+				_cast(s)
+			elif _attack_cd <= 0.0 and not avatar.is_busy():
+				_basic_attack()
+	elif _move_to != Vector3.INF:
+		if _flat(_move_to) < 0.4:
+			_move_to = Vector3.INF
+		else:
+			vel = _toward(_move_to) * speed
+	if target and target.is_dead():
+		_auto_attack = false
+	if vel.length() > 0.1:
+		_face(global_position + vel, minf(1.0, dt * 12.0))
+		avatar.play_base(&"Jog_Fwd", 0.15, 1.05)
+	else:
+		avatar.play_base(_idle_anim())
+	velocity = Vector3(vel.x, velocity.y - 30.0 * dt if not is_on_floor() else -2.0, vel.z)
+	move_and_slide()
+	var gy := terrain.height_at(global_position.x, global_position.z)
+	if global_position.y < gy - 0.05:
+		global_position.y = gy
+	_update_camera(dt)
+
+
+func _flat(p: Vector3) -> float:
+	return Vector2(global_position.x - p.x, global_position.z - p.z).length()
+
+
+func _toward(p: Vector3) -> Vector3:
+	var d := p - global_position
+	d.y = 0
+	return d.normalized() if d.length() > 0.01 else Vector3.ZERO
+
+
+func _face(p: Vector3, w: float) -> void:
+	var d := p - global_position
+	if Vector2(d.x, d.z).length() > 0.05:
+		rotation.y = lerp_angle(rotation.y, atan2(d.x, d.z), w)
+
+
+func _tick_timers(dt: float) -> void:
+	_attack_cd -= dt
+	_pot_cd -= dt
+	_combat_timer -= dt
+	for k in cooldowns.keys():
+		cooldowns[k] -= dt
+		if cooldowns[k] <= 0.0:
+			cooldowns.erase(k)
+	var buff_gone := false
+	for k in buffs.keys():
+		buffs[k].left -= dt
+		if buffs[k].left <= 0.0:
+			buffs.erase(k)
+			buff_gone = true
+	if buff_gone:
+		_recalc()
+		changed.emit()
+	if _dead:
+		return
+	# regeneration, faster out of combat
+	_regen_acc += dt
+	if _regen_acc >= 1.0:
+		_regen_acc -= 1.0
+		var f := 0.012 if _combat_timer > 0.0 else 0.05
+		var old := [hp, mp]
+		hp = mini(stats.maxHP, hp + maxi(1, int(stats.maxHP * f)))
+		mp = mini(stats.maxMP, mp + maxi(1, int(stats.maxMP * f * 1.2)))
+		if old != [hp, mp]:
+			changed.emit()
+	_save_timer -= dt
+	if _save_timer <= 0.0:
+		_save_timer = 15.0
+		save()
+
+
+# ------------------------------------------------------------------ combat
+func _my_att(mult_crit := 0.0) -> Dictionary:
+	return {"atk": stats.atk, "hit": stats.hit, "level": stats.level, "critChance": stats.critChance + mult_crit}
+
+
+func _basic_attack() -> void:
+	_attack_cd = ATTACK_CD
+	_combat_timer = 6.0
+	if c.archetype == "archer":
+		avatar.play_once(&"Spell_Simple_Shoot", 0.1, 1.3)
+	else:
+		avatar.play_once([&"Sword_Attack", &"Sword_Regular_A", &"Sword_Regular_B"].pick_random(), 0.1, 1.15)
+	var t := target
+	await get_tree().create_timer(0.38).timeout
+	if not is_instance_valid(t) or t.is_dead() or _dead:
+		return
+	if c.archetype == "archer":
+		await _arrow(t)
+		if not is_instance_valid(t) or t.is_dead():
+			return
+	_deal(t, 1.0)
+
+
+func _deal(m: Monster, mult: float) -> void:
+	var r := Rules.roll_damage(_my_att(), {"def": m.stats.def, "parry": m.stats.parry, "level": m.level}, mult)
+	if r.miss:
+		floating.emit(m.head_pos(), "Miss", Color(0.8, 0.8, 0.8))
+		m.take_damage(0, self)
+		return
+	floating.emit(m.head_pos(), ("%d!" if r.crit else "%d") % r.amount, Color(1.0, 0.85, 0.3) if r.crit else Color(1, 1, 1))
+	m.take_damage(r.amount, self)
+
+
+func _arrow(t: Monster) -> void:
+	var a := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.015
+	cyl.bottom_radius = 0.015
+	cyl.height = 0.8
+	a.mesh = cyl
+	a.material_override = Mats.color(Color(0.35, 0.25, 0.15))
+	get_parent().add_child(a)
+	var from := global_position + Vector3(0, 1.4, 0)
+	var to := t.head_pos() - Vector3(0, 0.3, 0)
+	a.global_position = from
+	a.look_at_from_position(from, to, Vector3.UP)
+	a.rotate_object_local(Vector3.RIGHT, PI / 2)
+	var dur := clampf(from.distance_to(to) / 45.0, 0.05, 0.5)
+	var tw := a.create_tween()
+	tw.tween_property(a, "global_position", to, dur)
+	await tw.finished
+	a.queue_free()
+
+
+func skill_ready(i: int) -> String:
+	## "" when usable, otherwise the reason.
+	if i >= skills.size():
+		return "No skill"
+	var s: Dictionary = skills[i]
+	if stats.level < s.level:
+		return "Requires level %d" % s.level
+	if cooldowns.has(s.key):
+		return "Not ready"
+	if mp < int(s.mp):
+		return "Not enough MP"
+	return ""
+
+
+func use_skill(i: int) -> void:
+	var why := skill_ready(i)
+	if why != "":
+		message.emit(why, UI.MUTED)
+		return
+	var s: Dictionary = skills[i]
+	if s.type == "buff":
+		_cast(s)
+		return
+	if s.type == "aoe" and s.get("center", "self") == "self":
+		_cast(s)
+		return
+	if not target or target.is_dead():
+		target_nearest()
+	if not target:
+		message.emit("No target", UI.MUTED)
+		return
+	_pending_skill = s
+	_auto_attack = true
+
+
+func _cast(s: Dictionary) -> void:
+	if mp < int(s.mp) or cooldowns.has(s.key):
+		return
+	mp -= int(s.mp)
+	cooldowns[s.key] = float(s.cooldown)
+	_combat_timer = 6.0
+	changed.emit()
+	match s.type:
+		"buff":
+			avatar.play_once(&"Spell_Simple_Shoot" if c.archetype == "archer" else &"Idle_Shield_Break")
+			for k in s.buff:
+				buffs[k] = {"value": float(s.buff[k]), "left": float(s.duration)}
+			_recalc()
+			message.emit("%s — %d s" % [s.name, int(s.duration)], UI.BLUE)
+			_burst(global_position + Vector3(0, 1, 0), Color(0.5, 0.75, 1.0), 1.4)
+		"aoe":
+			avatar.play_once(&"Sword_Regular_Combo" if c.archetype != "archer" else &"Spell_Simple_Shoot", 0.1, 1.2)
+			await get_tree().create_timer(0.45).timeout
+			var centre := global_position if s.get("center", "self") == "self" or not is_instance_valid(target) else target.global_position
+			_burst(centre + Vector3(0, 0.3, 0), Color(1.0, 0.7, 0.3), float(s.radius))
+			for m: Monster in get_tree().get_nodes_in_group("monsters"):
+				if not m.is_dead() and Vector2(m.global_position.x - centre.x, m.global_position.z - centre.z).length() <= float(s.radius):
+					_deal(m, float(s.mult))
+		_:
+			var t := target
+			avatar.play_once(&"Sword_Heavy_Combo" if c.archetype != "archer" else &"Spell_Simple_Shoot", 0.1, 1.25)
+			await get_tree().create_timer(0.4).timeout
+			if not is_instance_valid(t) or t.is_dead():
+				return
+			if c.archetype == "archer":
+				await _arrow(t)
+				if not is_instance_valid(t) or t.is_dead():
+					return
+			_burst(t.head_pos(), Color(1.0, 0.55, 0.25), 0.8)
+			_deal(t, float(s.mult))
+	_attack_cd = maxf(_attack_cd, 0.6)
+
+
+func _burst(p: Vector3, col: Color, radius: float) -> void:
+	var m := MeshInstance3D.new()
+	var sp := SphereMesh.new()
+	sp.radius = 0.5
+	sp.height = 1.0
+	m.mesh = sp
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(col, 0.55)
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.material_override = mat
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	get_parent().add_child(m)
+	m.global_position = p
+	m.scale = Vector3.ONE * 0.2
+	var tw := m.create_tween().set_parallel()
+	tw.tween_property(m, "scale", Vector3(radius * 2, radius * 0.6, radius * 2), 0.4)
+	tw.tween_property(mat, "albedo_color:a", 0.0, 0.45)
+	tw.chain().tween_callback(m.queue_free)
+
+
+## Monster attacks land here.
+func take_hit(from: Node3D, att: Dictionary) -> void:
+	if _dead:
+		return
+	_combat_timer = 6.0
+	var r := Rules.roll_damage(att, {"def": stats.def, "parry": stats.parry, "level": stats.level})
+	if r.miss:
+		floating.emit(head_pos(), "Dodge", Color(0.7, 0.85, 1.0))
+		return
+	hp -= r.amount
+	floating.emit(head_pos(), "-%d" % r.amount, Color(1.0, 0.35, 0.3))
+	if not target and from is Monster:
+		set_target(from)
+	if hp <= 0:
+		_die()
+	elif not avatar.is_busy() and randf() < 0.25:
+		avatar.play_once(&"Hit_Chest")
+	changed.emit()
+
+
+func _die() -> void:
+	hp = 0
+	_dead = true
+	_auto_attack = false
+	_pending_skill = {}
+	_move_to = Vector3.INF
+	var lost := Rules.death_penalty(c)
+	avatar._oneshot = true
+	avatar.anim.play(&"Death01", 0.15)
+	message.emit("You have fallen. Lost %d EXP. Returning to the city…" % lost, UI.RED)
+	changed.emit()
+	await get_tree().create_timer(4.0).timeout
+	_dead = false
+	avatar._oneshot = false
+	hp = int(stats.maxHP * 0.5)
+	mp = int(stats.maxMP * 0.5)
+	global_position = _respawn_at
+	set_target(null)
+	avatar.play_base(_idle_anim())
+	changed.emit()
+	save()
+
+
+func on_monster_died(m: Monster) -> void:
+	if target == m:
+		_auto_attack = false
+	var gain := Rules.exp_for_kill(float(m.def.exp), m.level, stats.level)
+	var ups := Game.grant_exp(c, gain)
+	var loot := Rules.roll_loot(m.key)
+	c.gold = int(c.get("gold", 0)) + int(loot.gold)
+	message.emit("%s defeated: +%d EXP, +%d gold" % [m.def.name, gain, loot.gold], UI.GOLD)
+	for k: String in loot.items:
+		if add_item(k, loot.items[k]):
+			message.emit("Looted %s ×%d" % [Game.data.items.ITEMS[k].name, loot.items[k]], UI.GREEN)
+		else:
+			message.emit("Inventory full", UI.RED)
+	if ups > 0:
+		_recalc()
+		hp = stats.maxHP
+		mp = stats.maxMP
+		message.emit("Level up! You are now level %d." % stats.level, UI.GOLD)
+		_burst(global_position + Vector3(0, 1, 0), Color(1.0, 0.85, 0.4), 2.0)
+	else:
+		_recalc()
+	changed.emit()
+	await get_tree().create_timer(1.2).timeout
+	if target == m:
+		set_target(null)
+
+
+# ------------------------------------------------------------------ inventory
+func add_item(k: String, n: int) -> bool:
+	var inv: Array = c.get("inv", [])
+	var stack: int = Game.data.items.STACK
+	var stackable: bool = Game.data.items.ITEMS[k].kind in ["consumable", "material"]
+	if stackable:
+		for e in inv:
+			if e.key == k and int(e.n) + n <= stack:
+				e.n = int(e.n) + n
+				return true
+	if inv.size() >= int(Game.data.items.INV_SIZE):
+		return false
+	inv.append({"key": k, "n": n})
+	c.inv = inv
+	return true
+
+
+func count_item(k: String) -> int:
+	var n := 0
+	for e in c.get("inv", []):
+		if e.key == k:
+			n += int(e.n)
+	return n
+
+
+func use_potion(k: String) -> void:
+	if _pot_cd > 0.0:
+		return
+	var inv: Array = c.get("inv", [])
+	for e in inv:
+		if e.key == k:
+			var heal: Dictionary = Game.data.items.ITEMS[k].heal
+			hp = mini(stats.maxHP, hp + int(stats.maxHP * heal.get("hp", 0.0)))
+			mp = mini(stats.maxMP, mp + int(stats.maxMP * heal.get("mp", 0.0)))
+			e.n = int(e.n) - 1
+			if e.n <= 0:
+				inv.erase(e)
+			_pot_cd = 1.5
+			avatar.play_once(&"Consume", 0.1, 1.5)
+			message.emit("Used %s" % Game.data.items.ITEMS[k].name, UI.GREEN)
+			changed.emit()
+			return
+	message.emit("No %s left" % Game.data.items.ITEMS[k].name, UI.MUTED)
+
+
+func save() -> void:
+	c.hp = hp
+	c.mp = mp
+	c.lastPlayed = Time.get_unix_time_from_system()
+	Game.save_characters()

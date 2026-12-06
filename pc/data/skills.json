@@ -1,0 +1,200 @@
+{
+ "SKILL_TREES": {
+  "eastern": [
+   {
+    "key": "risingDragon",
+    "name": "Rising Dragon Cut",
+    "icon": "🐉",
+    "type": "strike",
+    "level": 1,
+    "mp": 40,
+    "mpPerRank": 6,
+    "cooldown": 6,
+    "mult": 2.1,
+    "multPerRank": 0.25,
+    "range": 2.6,
+    "desc": "A leaping two-handed cut."
+   },
+   {
+    "key": "whirlingLotus",
+    "name": "Whirling Lotus",
+    "icon": "🌀",
+    "type": "aoe",
+    "level": 3,
+    "mp": 55,
+    "mpPerRank": 7,
+    "cooldown": 10,
+    "mult": 1.4,
+    "multPerRank": 0.15,
+    "range": 2.6,
+    "radius": 3.5,
+    "center": "self",
+    "desc": "Spin and strike every enemy around you."
+   },
+   {
+    "key": "ironWill",
+    "name": "Iron Will",
+    "icon": "🗿",
+    "type": "buff",
+    "level": 6,
+    "mp": 50,
+    "mpPerRank": 5,
+    "cooldown": 45,
+    "duration": 30,
+    "buff": {
+     "def": 0.2
+    },
+    "buffPerRank": {
+     "def": 0.05
+    },
+    "desc": "Steel your body: more Defence for 30 s."
+   },
+   {
+    "key": "heavenSplitter",
+    "name": "Heaven Splitter",
+    "icon": "⚡",
+    "type": "strike",
+    "level": 10,
+    "mp": 90,
+    "mpPerRank": 10,
+    "cooldown": 18,
+    "mult": 3.5,
+    "multPerRank": 0.4,
+    "range": 2.8,
+    "desc": "A devastating overhead blow."
+   }
+  ],
+  "western": [
+   {
+    "key": "shieldBash",
+    "name": "Shield Bash",
+    "icon": "🛡",
+    "type": "strike",
+    "level": 1,
+    "mp": 35,
+    "mpPerRank": 5,
+    "cooldown": 8,
+    "mult": 1.6,
+    "multPerRank": 0.2,
+    "range": 2.4,
+    "stun": 2,
+    "desc": "Slam with the shield; stuns for 2 s."
+   },
+   {
+    "key": "cleave",
+    "name": "Cleave",
+    "icon": "🪓",
+    "type": "aoe",
+    "level": 3,
+    "mp": 50,
+    "mpPerRank": 7,
+    "cooldown": 10,
+    "mult": 1.5,
+    "multPerRank": 0.15,
+    "range": 2.6,
+    "radius": 3.5,
+    "center": "self",
+    "desc": "A wide sweep that hits all nearby enemies."
+   },
+   {
+    "key": "bulwark",
+    "name": "Bulwark",
+    "icon": "🏰",
+    "type": "buff",
+    "level": 6,
+    "mp": 45,
+    "mpPerRank": 5,
+    "cooldown": 45,
+    "duration": 30,
+    "buff": {
+     "def": 0.3
+    },
+    "buffPerRank": {
+     "def": 0.06
+    },
+    "desc": "Brace behind your shield: much more Defence for 30 s."
+   },
+   {
+    "key": "judgement",
+    "name": "Judgement",
+    "icon": "☀",
+    "type": "strike",
+    "level": 10,
+    "mp": 85,
+    "mpPerRank": 10,
+    "cooldown": 16,
+    "mult": 3.2,
+    "multPerRank": 0.35,
+    "range": 2.6,
+    "desc": "A radiant finishing strike."
+   }
+  ],
+  "archer": [
+   {
+    "key": "piercingShot",
+    "name": "Piercing Shot",
+    "icon": "➶",
+    "type": "strike",
+    "level": 1,
+    "mp": 40,
+    "mpPerRank": 6,
+    "cooldown": 6,
+    "mult": 2.3,
+    "multPerRank": 0.25,
+    "range": 18,
+    "desc": "A charged arrow."
+   },
+   {
+    "key": "arrowRain",
+    "name": "Arrow Rain",
+    "icon": "🌧",
+    "type": "aoe",
+    "level": 3,
+    "mp": 55,
+    "mpPerRank": 7,
+    "cooldown": 12,
+    "mult": 1.3,
+    "multPerRank": 0.15,
+    "range": 18,
+    "radius": 4,
+    "center": "target",
+    "desc": "Arrows fall on the target and everything near it."
+   },
+   {
+    "key": "hawkEye",
+    "name": "Hawk Eye",
+    "icon": "🦅",
+    "type": "buff",
+    "level": 6,
+    "mp": 45,
+    "mpPerRank": 5,
+    "cooldown": 45,
+    "duration": 30,
+    "buff": {
+     "atk": 0.2,
+     "crit": 0.08
+    },
+    "buffPerRank": {
+     "atk": 0.04,
+     "crit": 0.01
+    },
+    "desc": "Sharpened focus: more Attack and Critical for 30 s."
+   },
+   {
+    "key": "phoenixArrow",
+    "name": "Phoenix Arrow",
+    "icon": "🔥",
+    "type": "strike",
+    "level": 10,
+    "mp": 90,
+    "mpPerRank": 10,
+    "cooldown": 18,
+    "mult": 3.6,
+    "multPerRank": 0.4,
+    "range": 18,
+    "desc": "A burning arrow of immense power."
+   }
+  ]
+ },
+ "MAX_RANK": 5
+}

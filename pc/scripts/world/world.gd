@@ -1,0 +1,443 @@
+extends Node3D
+## The playable region around Dunhuang Gate: terrain, city, river and bridge,
+## vegetation, day/night, monster spawn zones, NPCs, the player and the HUD.
+
+const DAY_MINUTES := 24.0          # real minutes per in-game day
+
+## Spawn zones: monster key, centre (x, z), radius, count.
+const SPAWNS := [
+	["boar", Vector2(215, -60), 55.0, 9],
+	["fox", Vector2(205, 150), 50.0, 7],
+	["boar", Vector2(180, 230), 40.0, 5],
+	["jackal", Vector2(-250, 60), 60.0, 8],
+	["jackal", Vector2(-260, -110), 45.0, 6],
+	["bandit", Vector2(40, 360), 45.0, 6],
+	["banditArcher", Vector2(-10, 380), 40.0, 4],
+	["wolf", Vector2(-120, -300), 55.0, 7],
+	["wolf", Vector2(150, -310), 50.0, 6],
+]
+
+const NPC_LOOKS := {
+	"guard": {"archetype": "eastern", "outfit": 1, "weapon": "jian", "offhand": "shield_round", "names": ["Gate Guard"]},
+	"governor": {"archetype": "eastern", "outfit": 0, "weapon": "", "offhand": "", "names": ["Governor Shen Yao"]},
+	"merchant": {"archetype": "eastern", "outfit": 2, "weapon": "", "offhand": "", "names": ["Merchant Bai Lin"]},
+	"blacksmith": {"archetype": "western", "outfit": 2, "weapon": "longsword", "offhand": "", "names": ["Smith Hadrik"]},
+	"townsfolk": {"archetype": "eastern", "outfit": 0, "weapon": "", "offhand": "", "names": ["Tea Seller", "Caravan Porter", "Pilgrim"]},
+}
+
+var terrain: Terrain
+var city: City
+var nature: Nature
+var player: Player
+var hud: Hud
+var env: Environment
+var sun: DirectionalLight3D
+var moon: DirectionalLight3D
+var sky_mat: PanoramaSkyMaterial
+var minimap_tex: ImageTexture
+var npcs: Array[Node3D] = []
+var time_of_day := 9.5             # hours
+var _ready_done := false
+var _debug_cam: Camera3D
+
+
+func _ready() -> void:
+	if Game.current.is_empty():
+		# launched directly without logging in: back to the login screens
+		get_tree().change_scene_to_file.call_deferred("res://scenes/main.tscn")
+		return
+	var t0 := Time.get_ticks_msec()
+	_build_environment()
+	terrain = Terrain.new()
+	add_child(terrain)
+	terrain.build()
+	_build_water()
+	_build_bridges()
+	city = City.new()
+	add_child(city)
+	city.build(terrain)
+	nature = Nature.new()
+	add_child(nature)
+	nature.build(terrain)
+	_build_minimap()
+	_spawn_npcs()
+	player = Player.new()
+	add_child(player)
+	var start := Vector3(0, 0, 24)
+	start.y = terrain.height_at(start.x, start.z) + 0.1
+	player.setup(terrain, start, PI)
+	_spawn_monsters()
+	hud = Hud.new()
+	add_child(hud)
+	hud.setup(player, self)
+	print("world ready in ", Time.get_ticks_msec() - t0, " ms")
+	_apply_time()
+	await get_tree().process_frame
+	_ready_done = true
+
+
+func is_ready() -> bool:
+	return _ready_done
+
+
+# ------------------------------------------------------------------ environment
+func _build_environment() -> void:
+	var we := WorldEnvironment.new()
+	env = Environment.new()
+	var sky := Sky.new()
+	sky_mat = PanoramaSkyMaterial.new()
+	sky_mat.panorama = load("res://assets/sky/day.hdr")
+	sky.sky_material = sky_mat
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 0.88
+	env.ssao_enabled = true
+	env.ssao_radius = 1.5
+	env.glow_enabled = true
+	env.glow_intensity = 0.4
+	env.glow_bloom = 0.04
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.78, 0.74, 0.66)
+	env.fog_density = 0.0011
+	env.fog_aerial_perspective = 0.6
+	env.fog_sky_affect = 0.25
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.06
+	env.adjustment_contrast = 1.04
+	we.environment = env
+	add_child(we)
+	sun = DirectionalLight3D.new()
+	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_max_distance = 220.0
+	sun.shadow_blur = 1.5
+	add_child(sun)
+	moon = DirectionalLight3D.new()
+	moon.light_color = Color(0.55, 0.65, 0.95)
+	moon.shadow_enabled = false
+	add_child(moon)
+
+
+func _process(dt: float) -> void:
+	if not _ready_done:
+		return
+	time_of_day = fmod(time_of_day + dt * 24.0 / (DAY_MINUTES * 60.0), 24.0)
+	_apply_time()
+
+
+func _apply_time() -> void:
+	var h := time_of_day
+	var day := clampf(sin((h - 6.0) / 12.0 * PI), -1.0, 1.0)   # 1 at noon, <0 at night
+	var elev := day * 62.0
+	sun.rotation_degrees = Vector3(-maxf(elev, -10.0), (h - 12.0) * 15.0 + 200.0, 0)
+	var dl := clampf(day * 2.5, 0.0, 1.0)
+	var warm := 1.0 - clampf(day * 1.8, 0.0, 1.0)            # low sun -> warm light
+	sun.light_color = Color(1.0, 0.95, 0.88).lerp(Color(1.0, 0.62, 0.36), warm)
+	sun.light_energy = 1.55 * dl
+	sun.visible = dl > 0.01
+	var night := clampf(-day * 3.0, 0.0, 1.0)
+	moon.rotation_degrees = Vector3(-50, 30, 0)
+	moon.light_energy = 0.45 * night
+	moon.visible = night > 0.01
+	var sky_e := lerpf(0.12, 1.0, clampf(day * 2.0 + 0.15, 0.0, 1.0))
+	sky_mat.energy_multiplier = sky_e
+	env.ambient_light_energy = lerpf(0.55, 0.85, clampf(day * 2.0 + 0.15, 0.0, 1.0))
+	env.fog_light_color = Color(0.78, 0.74, 0.66).lerp(Color(0.9, 0.6, 0.4), warm * dl).lerp(Color(0.1, 0.12, 0.18), night)
+	var lamps := 1.0 - clampf(day * 4.0 + 0.2, 0.0, 1.0)
+	for l in city.lights if city else []:
+		l.light_energy = 2.2 * lamps
+
+
+func clock_text() -> String:
+	var h := int(time_of_day)
+	var m := int((time_of_day - h) * 60.0)
+	var part := "Night"
+	if time_of_day >= 5.0 and time_of_day < 8.0: part = "Dawn"
+	elif time_of_day >= 8.0 and time_of_day < 17.0: part = "Day"
+	elif time_of_day >= 17.0 and time_of_day < 20.0: part = "Dusk"
+	return "%02d:%02d · %s · %s" % [h, m, part, Game.server.get("name", "")]
+
+
+func area_name(p: Vector3) -> String:
+	if maxf(absf(p.x), absf(p.z)) < Terrain.CITY_HALF:
+		return "Dunhuang Gate"
+	if Terrain.line_dist(Vector2(p.x, p.z), Terrain.RIVER) < 60.0:
+		return "Jade River"
+	if p.z < -220.0:
+		return "Pinewind Heights"
+	if p.x < -180.0:
+		return "Singing Dunes"
+	if p.x > 160.0:
+		return "Eastern Meadows"
+	if p.z > 220.0:
+		return "Bandit Road"
+	return "Dunhuang Outskirts"
+
+
+# ------------------------------------------------------------------ water & bridges
+func _water_normal(seed_n: int, freq: float) -> Texture2D:
+	var n := FastNoiseLite.new()
+	n.seed = seed_n
+	n.frequency = freq
+	n.fractal_octaves = 3
+	var t := NoiseTexture2D.new()
+	t.width = 512
+	t.height = 512
+	t.seamless = true
+	t.as_normal_map = true
+	t.bump_strength = 6.0
+	t.noise = n
+	t.generate_mipmaps = true
+	return t
+
+
+func _build_water() -> void:
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/water.gdshader")
+	mat.set_shader_parameter("normal_a", _water_normal(5, 0.02))
+	mat.set_shader_parameter("normal_b", _water_normal(9, 0.035))
+	# one strip mesh per river segment, wider than the channel (the terrain hides the rest)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var pts: Array = Terrain.RIVER
+	var w := Terrain.RIVER_W * 1.6
+	for i in pts.size() - 1:
+		var a: Vector2 = pts[i]
+		var b: Vector2 = pts[i + 1]
+		var dir := (b - a).normalized()
+		var side := Vector2(-dir.y, dir.x) * w
+		var ext := dir * w                      # overlap segments at the bends
+		var q := [a - ext - side, a - ext + side, b + ext + side, b + ext - side]
+		for k in [0, 1, 2, 0, 2, 3]:
+			st.set_normal(Vector3.UP)
+			st.add_vertex(Vector3(q[k].x, Terrain.RIVER_Y, q[k].y))
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+
+func _build_bridges() -> void:
+	# wherever a road crosses the river: a timber bridge on stone piers
+	for road: Array in Terrain.ROADS:
+		for i in road.size() - 1:
+			for j in Terrain.RIVER.size() - 1:
+				var hit = Geometry2D.segment_intersects_segment(road[i], road[i + 1], Terrain.RIVER[j], Terrain.RIVER[j + 1])
+				if hit != null:
+					_bridge(hit, (road[i + 1] - road[i]).normalized())
+
+
+func _bridge(p: Vector2, dir: Vector2) -> void:
+	var n := Node3D.new()
+	add_child(n)
+	var deck_y := Terrain.RIVER_Y + 2.3
+	n.position = Vector3(p.x, deck_y, p.y)
+	n.rotation.y = atan2(dir.x, dir.y)
+	var length := Terrain.RIVER_W * 2.4
+	var wood := Mats.pbr("planks", Vector3(0.5, 0.5, 0.5), true, Color(0.85, 0.75, 0.65), true)
+	var stone := Mats.pbr("wallstone", Vector3(0.4, 0.4, 0.4), true, Color.WHITE, true)
+	var lacquer := Mats.pbr("lacquer", Vector3(0.5, 0.5, 0.5), true, Color(1.0, 0.55, 0.5), true)
+	_box(n, Vector3(5.2, 0.35, length), Vector3(0, -0.17, 0), wood, true)
+	for s in [-1, 1]:
+		_box(n, Vector3(0.18, 0.9, length), Vector3(s * 2.5, 0.45, 0), lacquer, true)
+		for k in range(-4, 5):
+			_box(n, Vector3(0.26, 1.25, 0.26), Vector3(s * 2.5, 0.6, k * length / 8.5), lacquer, false)
+	for k in [-1, 0, 1]:
+		_box(n, Vector3(6.0, 6.0, 2.2), Vector3(0, -3.3, k * length * 0.3), stone, false)
+	# ramps down to the banks on both ends
+	for s in [-1, 1]:
+		var end: Vector3 = Vector3(p.x, 0, p.y) + Vector3(dir.x, 0, dir.y) * s * (length / 2.0 + 4.0)
+		var gy := terrain.height_at(end.x, end.z)
+		var drop := deck_y - gy
+		if drop > 0.05:
+			var r := _box(n, Vector3(5.2, 0.35, 8.4), Vector3(0, -drop / 2.0 - 0.17, s * (length / 2.0 + 4.0)), wood, true)
+			r.rotation.x = s * atan2(drop, 8.0)
+
+
+func _box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material, collide: bool) -> Node3D:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.material_override = mat
+	mi.position = pos
+	parent.add_child(mi)
+	if collide:
+		var body := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = size
+		cs.shape = bs
+		body.add_child(cs)
+		mi.add_child(body)
+	return mi
+
+
+# ------------------------------------------------------------------ minimap
+func _build_minimap() -> void:
+	var cols := [Color(0.36, 0.45, 0.22), Color(0.55, 0.52, 0.32), Color(0.78, 0.68, 0.46), Color(0.45, 0.43, 0.4),
+		Color(0.62, 0.56, 0.45), Color(0.6, 0.58, 0.54), Color(0.5, 0.42, 0.3), Color(0.22, 0.32, 0.18)]
+	var S := 320
+	var img := Image.create(S, S, false, Image.FORMAT_RGB8)
+	for j in S:
+		for i in S:
+			var x := (i + 0.5) / S * Terrain.SIZE - Terrain.HALF
+			var z := (j + 0.5) / S * Terrain.SIZE - Terrain.HALF
+			var gi := clampi(int((x + Terrain.HALF) / Terrain.CELL), 0, Terrain.N - 1)
+			var gj := clampi(int((z + Terrain.HALF) / Terrain.CELL), 0, Terrain.N - 1)
+			var a := terrain.control_a.get_pixel(gi, gj)
+			var b := terrain.control_b.get_pixel(gi, gj)
+			var w := [a.r, a.g, a.b, a.a, b.r, b.g, b.b, b.a]
+			var c := Color(0, 0, 0)
+			var tot := 0.0
+			for k in 8:
+				c += cols[k] * w[k]
+				tot += w[k]
+			c = c / maxf(tot, 0.001)
+			var h := terrain.height_at(x, z)
+			if h < Terrain.RIVER_Y:
+				c = Color(0.2, 0.36, 0.42)
+			else:
+				var nrm := terrain.normal_at(x, z)
+				c = c * (0.75 + 0.35 * clampf(nrm.x * -0.7 + nrm.z * -0.7 + 0.6, 0.0, 1.0))
+			img.set_pixel(i, j, c)
+	# city walls
+	var wl := Terrain.CITY_HALF - 8.0
+	for k in S:
+		var p := (k + 0.5) / S * Terrain.SIZE - Terrain.HALF
+		if absf(p) <= wl:
+			for q in [-wl, wl]:
+				var u := int((q + Terrain.HALF) / Terrain.SIZE * S)
+				var v := int((p + Terrain.HALF) / Terrain.SIZE * S)
+				img.set_pixel(u, v, Color(0.85, 0.7, 0.45))
+				img.set_pixel(v, u, Color(0.85, 0.7, 0.45))
+	minimap_tex = ImageTexture.create_from_image(img)
+
+
+# ------------------------------------------------------------------ actors
+func _spawn_npcs() -> void:
+	var counters := {}
+	for spot in city.npc_spots:
+		var role: String = spot[2]
+		var look: Dictionary = NPC_LOOKS[role]
+		var k: int = counters.get(role, 0)
+		counters[role] = k + 1
+		var n := Node3D.new()
+		var pos: Vector3 = spot[0]
+		pos.y = terrain.height_at(pos.x, pos.z)
+		n.position = pos
+		n.rotation.y = spot[1]
+		add_child(n)
+		var av := Avatar.new()
+		n.add_child(av)
+		av.setup({"archetype": look.archetype, "gender": "female" if (role == "townsfolk" and k % 2 == 1) or role == "merchant" else "male",
+			"hair": k % 4, "hairColor": (k * 3) % 5, "skin": k % 4, "outfit": look.outfit, "hat": role == "townsfolk" and k % 2 == 0})
+		av.set_weapons(Props.weapon(look.weapon), Props.weapon(look.offhand))
+		av.play_base(&"Sword_Idle" if role == "guard" else (&"Idle_FoldArms" if role == "blacksmith" else &"Idle"))
+		var names: Array = look.names
+		var lbl := Label3D.new()
+		lbl.text = names[k % names.size()]
+		lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		lbl.fixed_size = true
+		lbl.pixel_size = 0.0009
+		lbl.font_size = 20
+		lbl.outline_size = 6
+		lbl.modulate = Color(0.55, 0.9, 1.0)
+		lbl.position.y = 2.15
+		lbl.visibility_range_end = 40.0
+		n.add_child(lbl)
+		var body := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var cap := CapsuleShape3D.new()
+		cap.radius = 0.35
+		cs.shape = cap
+		cs.position.y = 0.9
+		body.add_child(cs)
+		n.add_child(body)
+		npcs.append(n)
+
+
+func _spawn_monsters() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 99
+	var count := 0
+	for z in SPAWNS:
+		var key: String = z[0]
+		var def: Dictionary = Game.data.monsters[key]
+		for i in int(z[3]):
+			var p: Vector2 = z[1] + Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * float(z[2])
+			if Terrain.line_dist(p, Terrain.RIVER) < Terrain.RIVER_W:
+				continue
+			var m := Monster.new()
+			add_child(m)
+			m.add_to_group("monsters")
+			var lvl := rng.randi_range(int(def.levels[0]), int(def.levels[1]))
+			m.setup(key, lvl, Vector3(p.x, terrain.height_at(p.x, p.y), p.y), terrain, i)
+			m.died.connect(player.on_monster_died)
+			count += 1
+	print("monsters spawned: ", count)
+
+
+# ------------------------------------------------------------------ leaving
+func leave_to_menu() -> void:
+	player.save()
+	get_tree().change_scene_to_file("res://scenes/main.tscn")
+
+
+func quit_game() -> void:
+	player.save()
+	get_tree().quit()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and player:
+		player.save()
+
+
+# ------------------------------------------------------------------ dev hooks (autotest)
+func debug_teleport(pos: Vector3, yaw: float) -> void:
+	pos.y = terrain.height_at(pos.x, pos.z) + 0.2
+	player.global_position = pos
+	player.rotation.y = yaw
+	player.cam_yaw = yaw + PI
+	player._update_camera(0.0)
+	player.camera.current = true
+
+
+func debug_camera(x: float, y: float, z: float) -> void:
+	if not _debug_cam:
+		_debug_cam = Camera3D.new()
+		_debug_cam.far = 2600.0
+		_debug_cam.fov = 58.0
+		add_child(_debug_cam)
+	_debug_cam.global_position = Vector3(x, y, z)
+	_debug_cam.look_at(player.global_position + Vector3(0, 1.5, 0))
+	_debug_cam.current = true
+
+
+func debug_near_monster() -> void:
+	var best: Monster = null
+	for m: Monster in get_tree().get_nodes_in_group("monsters"):
+		if not best or m.global_position.distance_to(player.global_position) < best.global_position.distance_to(player.global_position):
+			best = m
+	var dir := Vector3(1, 0, 0.4).normalized()
+	debug_teleport(best.global_position - dir * 6.0, atan2(dir.x, dir.z))
+	player.cam_dist = 7.0
+	player.set_target(best)
+
+
+func debug_fight() -> void:
+	player._auto_attack = true
+
+
+func debug_skill(i := 0) -> void:
+	player.use_skill(i)
+
+
+func debug_night() -> void:
+	time_of_day = 21.5
+	_apply_time()

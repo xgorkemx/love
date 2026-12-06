@@ -1,0 +1,1138 @@
+{
+ "ITEMS": {
+  "hpPotion": {
+   "name": "Herbal Draught",
+   "kind": "consumable",
+   "icon": "🧪",
+   "desc": "Restores 35% HP.",
+   "heal": {
+    "hp": 0.35
+   },
+   "cooldown": 1.5,
+   "value": 12,
+   "price": 30
+  },
+  "mpPotion": {
+   "name": "Lotus Tea",
+   "kind": "consumable",
+   "icon": "🍵",
+   "desc": "Restores 35% MP.",
+   "heal": {
+    "mp": 0.35
+   },
+   "cooldown": 1.5,
+   "value": 12,
+   "price": 30
+  },
+  "jackalPelt": {
+   "name": "Jackal Pelt",
+   "kind": "material",
+   "icon": "🦊",
+   "desc": "Sold to tanners.",
+   "value": 8
+  },
+  "stinger": {
+   "name": "Scorpion Stinger",
+   "kind": "material",
+   "icon": "🦂",
+   "desc": "Prized by apothecaries.",
+   "value": 22
+  },
+  "carapace": {
+   "name": "Chitin Plate",
+   "kind": "material",
+   "icon": "🛡",
+   "desc": "Hard as lacquer.",
+   "value": 16
+  },
+  "boarHide": {
+   "name": "Boar Hide",
+   "kind": "material",
+   "icon": "🐗",
+   "desc": "Thick, bristly leather.",
+   "value": 9
+  },
+  "tusk": {
+   "name": "Boar Tusk",
+   "kind": "material",
+   "icon": "🦷",
+   "desc": "Carved into charms.",
+   "value": 18
+  },
+  "oldTusk": {
+   "name": "Old Tusk's Ivory",
+   "kind": "trophy",
+   "icon": "✨",
+   "desc": "Trophy of a legendary boar.",
+   "value": 250
+  },
+  "jadeShard": {
+   "name": "Jade Shard",
+   "kind": "material",
+   "icon": "💠",
+   "desc": "Rare gemstone fragment. Sells well.",
+   "value": 60
+  },
+  "foxTail": {
+   "name": "Fox Tail",
+   "kind": "material",
+   "icon": "🦊",
+   "desc": "Soft and red. Hat-makers love them.",
+   "value": 5
+  },
+  "spiderSilk": {
+   "name": "Spider Silk",
+   "kind": "material",
+   "icon": "🕸",
+   "desc": "Strong thread for tailors.",
+   "value": 14
+  },
+  "banditInsignia": {
+   "name": "Bandit Insignia",
+   "kind": "material",
+   "icon": "🏴",
+   "desc": "Proof of a bandit defeated.",
+   "value": 16
+  },
+  "wolfPelt": {
+   "name": "Wolf Pelt",
+   "kind": "material",
+   "icon": "🐺",
+   "desc": "Thick winter fur.",
+   "value": 20
+  },
+  "golemCore": {
+   "name": "Golem Core",
+   "kind": "material",
+   "icon": "🔶",
+   "desc": "Still warm with old magic.",
+   "value": 45
+  },
+  "moonPelt": {
+   "name": "Moonfang Pelt",
+   "kind": "trophy",
+   "icon": "🌙",
+   "desc": "Silver fur of a rare wolf.",
+   "value": 300
+  },
+  "ashDust": {
+   "name": "Ash Dust",
+   "kind": "material",
+   "icon": "⚱",
+   "desc": "Grey dust from the Ashen Wood.",
+   "value": 24
+  },
+  "leopardPelt": {
+   "name": "Snow Leopard Pelt",
+   "kind": "material",
+   "icon": "🐆",
+   "desc": "Spotted white fur.",
+   "value": 34
+  },
+  "copperOre": {
+   "name": "Copper Ore",
+   "kind": "material",
+   "icon": "🪨",
+   "desc": "Smelted by blacksmiths.",
+   "value": 18
+  },
+  "boneDust": {
+   "name": "Bone Dust",
+   "kind": "material",
+   "icon": "🦴",
+   "desc": "Used in grim remedies.",
+   "value": 30
+  },
+  "mireEssence": {
+   "name": "Mire Essence",
+   "kind": "material",
+   "icon": "🟢",
+   "desc": "Bottled swamp light.",
+   "value": 48
+  },
+  "frostCrystal": {
+   "name": "Frost Crystal",
+   "kind": "material",
+   "icon": "❄",
+   "desc": "Never melts.",
+   "value": 60
+  },
+  "emberCore": {
+   "name": "Ember Core",
+   "kind": "material",
+   "icon": "🔥",
+   "desc": "Glows like a coal.",
+   "value": 75
+  },
+  "sunShard": {
+   "name": "Sun Shard",
+   "kind": "material",
+   "icon": "🌞",
+   "desc": "A splinter of the fallen sun.",
+   "value": 110
+  },
+  "redClay": {
+   "name": "Red Clay",
+   "kind": "material",
+   "icon": "🟫",
+   "desc": "Fine clay from the Great Ravine. Potters pay well.",
+   "value": 30
+  },
+  "echoScale": {
+   "name": "Echo Scale",
+   "kind": "material",
+   "icon": "🐉",
+   "desc": "It still hums with the voice of the slot canyon.",
+   "value": 260
+  },
+  "kasgarHelm": {
+   "name": "Kasgar's Helm",
+   "kind": "material",
+   "icon": "⛑",
+   "desc": "Proof that the warlord of the ravine has fallen.",
+   "value": 320
+  },
+  "crabShell": {
+   "name": "Crab Shell",
+   "kind": "material",
+   "icon": "🦀",
+   "desc": "Hard as bronze.",
+   "value": 46
+  },
+  "pearl": {
+   "name": "Pearl",
+   "kind": "material",
+   "icon": "⚪",
+   "desc": "A sea pearl from the Saltmere coast.",
+   "value": 180
+  },
+  "corsairCoin": {
+   "name": "Corsair Coin",
+   "kind": "material",
+   "icon": "🪙",
+   "desc": "Minted by no kingdom.",
+   "value": 70
+  },
+  "vaneCompass": {
+   "name": "Vane's Compass",
+   "kind": "material",
+   "icon": "🧭",
+   "desc": "It points to treasure, never to north.",
+   "value": 600
+  },
+  "herb": {
+   "name": "Wild Ginseng",
+   "kind": "material",
+   "icon": "🌿",
+   "desc": "Gathered in the wilds. Apothecaries buy it.",
+   "value": 10
+  },
+  "ore": {
+   "name": "Iron Ore",
+   "kind": "material",
+   "icon": "⛏",
+   "desc": "Mined from rock veins.",
+   "value": 12
+  },
+  "fish": {
+   "name": "River Carp",
+   "kind": "material",
+   "icon": "🐟",
+   "desc": "Fresh from the river.",
+   "value": 9
+  },
+  "relic": {
+   "name": "Ancient Relic",
+   "kind": "material",
+   "icon": "🏺",
+   "desc": "Found in a hidden cache. Collectors pay well.",
+   "value": 150
+  },
+  "eastern_weapon_1": {
+   "name": "Recruit Jian",
+   "kind": "equip",
+   "slot": "weapon",
+   "cls": [
+    "eastern"
+   ],
+   "level": 1,
+   "rarity": "common",
+   "icon": "🗡",
+   "stats": {
+    "atk": 9
+   },
+   "value": 20,
+   "price": 60
+  },
+  "eastern_chest_1": {
+   "name": "Padded Tunic",
+   "kind": "equip",
+   "slot": "chest",
+   "cls": [
+    "eastern"
+   ],
+   "level": 1,
+   "rarity": "common",
+   "icon": "🥋",
+   "stats": {
+    "def": 7,
+    "hp": 25
+   },
+   "value": 18,
+   "price": 55
+  },
+  "western_weapon_1": {
+   "name": "Iron Longsword",
+   "kind": "equip",
+   "slot": "weapon",
+   "cls": [
+    "western"
+   ],
+   "level": 1,
+   "rarity": "common",
+   "icon": "⚔",
+   "stats": {
+    "atk": 9
+   },
+   "value": 20,
+   "price": 60
+  },
+  "western_chest_1": {
+   "name": "Quilted Gambeson",
+   "kind": "equip",
+   "slot": "chest",
+   "cls": [
+    "western"
+   ],
+   "level": 1,
+   "rarity": "common",
+   "icon": "🦺",
+   "stats": {
+    "def": 7,
+    "hp": 25
+   },
+   "value": 18,
+   "price": 55
+  },
+  "archer_weapon_1": {
+   "name": "Hunting Bow",
+   "kind": "equip",
+   "slot": "weapon",
+   "cls": [
+    "archer"
+   ],
+   "level": 1,
+   "rarity": "common",
+   "icon": "🏹",
+   "stats": {
+    "atk": 9
+   },
+   "value": 20,
+   "price": 60
+  },
+  "archer_chest_1": {
+   "name": "Wind Robe",
+   "kind": "equip",
+   "slot": "chest",
+   "cls": [
+    "archer"
+   ],
+   "level": 1,
+   "rarity": "common",
+   "icon": "🧥",
+   "stats": {
+    "def": 5,
+    "hp": 25
+   },
+   "value": 18,
+   "price": 55
+  },
+  "shield_1": {
+   "name": "Wicker Shield",
+   "kind": "equip",
+   "slot": "shield",
+   "cls": [
+    "eastern",
+    "western"
+   ],
+   "level": 1,
+   "rarity": "common",
+   "icon": "🛡",
+   "stats": {
+    "def": 5,
+    "hp": 10
+   },
+   "value": 15,
+   "price": 45
+  },
+  "boots_1": {
+   "name": "Cloth Shoes",
+   "kind": "equip",
+   "slot": "feet",
+   "level": 1,
+   "rarity": "common",
+   "icon": "🥾",
+   "stats": {
+    "def": 2,
+    "speed": 0
+   },
+   "value": 10,
+   "price": 30
+  },
+  "ring_1": {
+   "name": "Copper Ring",
+   "kind": "equip",
+   "slot": "ring",
+   "level": 1,
+   "rarity": "common",
+   "icon": "💍",
+   "stats": {
+    "crit": 0.01,
+    "mp": 15
+   },
+   "value": 25,
+   "price": 80
+  },
+  "eastern_weapon_2": {
+   "name": "Bronze Jian",
+   "kind": "equip",
+   "slot": "weapon",
+   "cls": [
+    "eastern"
+   ],
+   "level": 8,
+   "rarity": "fine",
+   "icon": "🗡",
+   "stats": {
+    "atk": 22
+   },
+   "value": 115,
+   "price": 346
+  },
+  "eastern_chest_2": {
+   "name": "Ox-Hide Lamellar",
+   "kind": "equip",
+   "slot": "chest",
+   "cls": [
+    "eastern"
+   ],
+   "level": 8,
+   "rarity": "fine",
+   "icon": "🥋",
+   "stats": {
+    "def": 17,
+    "hp": 60
+   },
+   "value": 104,
+   "price": 317
+  },
+  "western_weapon_2": {
+   "name": "Steel Longsword",
+   "kind": "equip",
+   "slot": "weapon",
+   "cls": [
+    "western"
+   ],
+   "level": 8,
+   "rarity": "fine",
+   "icon": "⚔",
+   "stats": {
+    "atk": 22
+   },
+   "value": 115,
+   "price": 346
+  },
+  "western_chest_2": {
+   "name": "Chainmail Hauberk",
+   "kind": "equip",
+   "slot": "chest",
+   "cls": [
+    "western"
+   ],
+   "level": 8,
+   "rarity": "fine",
+   "icon": "🦺",
+   "stats": {
+    "def": 17,
+    "hp": 60
+   },
+   "value": 104,
+   "price": 317
+  },
+  "archer_weapon_2": {
+   "name": "Horn Bow",
+   "kind": "equip",
+   "slot": "weapon",
+   "cls": [
+    "archer"
+   ],
+   "level": 8,
+   "rarity": "fine",
+   "icon": "🏹",
+   "stats": {
+    "atk": 22
+   },
+   "value": 115,
+   "price": 346
+  },
+  "archer_chest_2": {
+   "name": "Hardened Leather Vest",
+   "kind": "equip",
+   "slot": "chest",
+   "cls": [
+    "archer"
+   ],
+   "level": 8,
+   "rarity": "fine",
+   "icon": "🧥",
+   "stats": {
+    "def": 12,
+    "hp": 60
+   },
+   "value": 104,
+   "price": 317
+  },
+  "shield_2": {
+   "name": "Bronze-Rimmed Shield",
+   "kind": "equip",
+   "slot": "shield",
+   "cls": [
+    "eastern",
+    "western"
+   ],
+   "level": 8,
+   "rarity": "fine",
+   "icon": "🛡",
+   "stats": {
+    "def": 12,
+    "hp": 24
+   },
+   "value": 86,
+   "price": 259
+  },
+  "boots_2": {
+   "name": "Trail Boots",
+   "kind": "equip",
+   "slot": "feet",
+   "level": 8,
+   "rarity": "fine",
+   "icon": "🥾",
+   "stats": {
+    "def": 5,
+    "speed": 0
+   },
+   "value": 58,
+   "price": 173
+  },
+  "ring_2": {
+   "name": "Jade Ring",
+   "kind": "equip",
+   "slot": "ring",
+   "level": 8,
+   "rarity": "fine",
+   "icon": "💍",
+   "stats": {
+    "crit": 0.02,
+    "mp": 36
+   },
+   "value": 144,
+   "price": 461
+  },
+  "eastern_weapon_3": {
+   "name": "Jade-Tassel Jian",
+   "kind": "equip",
+   "slot": "weapon",
+   "cls": [
+    "eastern"
+   ],
+   "level": 20,
+   "rarity": "rare",
+   "icon": "🗡",
+   "stats": {
+    "atk": 45
+   },
+   "value": 500,
+   "price": 1500
+  },
+  "eastern_chest_3": {
+   "name": "Crimson Lamellar Cuirass",
+   "kind": "equip",
+   "slot": "chest",
+   "cls": [
+    "eastern"
+   ],
+   "level": 20,
+   "rarity": "rare",
+   "icon": "🥋",
+   "stats": {
+    "def": 35,
+    "hp": 125
+   },
+   "value": 450,
+   "price": 1375
+  },
+  "western_weapon_3": {
+   "name": "Greyfell Longsword",
+   "kind": "equip",
+   "slot": "weapon",
+   "cls": [
+    "western"
+   ],
+   "level": 20,
+   "rarity": "rare",
+   "icon": "⚔",
+   "stats": {
+    "atk": 45
+   },
+   "value": 500,
+   "price": 1500
+  },
+  "western_chest_3": {
+   "name": "Tempered Plate Cuirass",
+   "kind": "equip",
+   "slot": "chest",
+   "cls": [
+    "western"
+   ],
+   "level": 20,
+   "rarity": "rare",
+   "icon": "🦺",
+   "stats": {
+    "def": 35,
+    "hp": 125
+   },
+   "value": 450,
+   "price": 1375
+  },
+  "archer_weapon_3": {
+   "name": "Willow Recurve Bow",
+   "kind": "equip",
+   "slot": "weapon",
+   "cls": [
+    "archer"
+   ],
+   "level": 20,
+   "rarity": "rare",
+   "icon": "🏹",
+   "stats": {
+    "atk": 45
+   },
+   "value": 500,
+   "price": 1500
+  },
+  "archer_chest_3": {
+   "name": "Jade Wind Robe",
+   "kind": "equip",
+   "slot": "chest",
+   "cls": [
+    "archer"
+   ],
+   "level": 20,
+   "rarity": "rare",
+   "icon": "🧥",
+   "stats": {
+    "def": 25,
+    "hp": 125
+   },
+   "value": 450,
+   "price": 1375
+  },
+  "shield_3": {
+   "name": "Cloudspiral Shield",
+   "kind": "equip",
+   "slot": "shield",
+   "cls": [
+    "eastern",
+    "western"
+   ],
+   "level": 20,
+   "rarity": "rare",
+   "icon": "🛡",
+   "stats": {
+    "def": 25,
+    "hp": 50
+   },
+   "value": 375,
+   "price": 1125
+  },
+  "boots_3": {
+   "name": "Black Ox Boots",
+   "kind": "equip",
+   "slot": "feet",
+   "level": 20,
+   "rarity": "rare",
+   "icon": "🥾",
+   "stats": {
+    "def": 10,
+    "speed": 0.05
+   },
+   "value": 250,
+   "price": 750
+  },
+  "ring_3": {
+   "name": "Ruby Signet",
+   "kind": "equip",
+   "slot": "ring",
+   "level": 20,
+   "rarity": "rare",
+   "icon": "💍",
+   "stats": {
+    "crit": 0.03,
+    "mp": 75
+   },
+   "value": 625,
+   "price": 2000
+  },
+  "eastern_weapon_4": {
+   "name": "Dragonbone Jian",
+   "kind": "equip",
+   "slot": "weapon",
+   "cls": [
+    "eastern"
+   ],
+   "level": 35,
+   "rarity": "epic",
+   "icon": "🗡",
+   "stats": {
+    "atk": 77
+   },
+   "value": 1445,
+   "price": 4335
+  },
+  "eastern_chest_4": {
+   "name": "Golden Scale Armour",
+   "kind": "equip",
+   "slot": "chest",
+   "cls": [
+    "eastern"
+   ],
+   "level": 35,
+   "rarity": "epic",
+   "icon": "🥋",
+   "stats": {
+    "def": 60,
+    "hp": 213
+   },
+   "value": 1301,
+   "price": 3974
+  },
+  "western_weapon_4": {
+   "name": "Sunforged Blade",
+   "kind": "equip",
+   "slot": "weapon",
+   "cls": [
+    "western"
+   ],
+   "level": 35,
+   "rarity": "epic",
+   "icon": "⚔",
+   "stats": {
+    "atk": 77
+   },
+   "value": 1445,
+   "price": 4335
+  },
+  "western_chest_4": {
+   "name": "Lionheart Plate",
+   "kind": "equip",
+   "slot": "chest",
+   "cls": [
+    "western"
+   ],
+   "level": 35,
+   "rarity": "epic",
+   "icon": "🦺",
+   "stats": {
+    "def": 60,
+    "hp": 213
+   },
+   "value": 1301,
+   "price": 3974
+  },
+  "archer_weapon_4": {
+   "name": "Phoenix Bow",
+   "kind": "equip",
+   "slot": "weapon",
+   "cls": [
+    "archer"
+   ],
+   "level": 35,
+   "rarity": "epic",
+   "icon": "🏹",
+   "stats": {
+    "atk": 77
+   },
+   "value": 1445,
+   "price": 4335
+  },
+  "archer_chest_4": {
+   "name": "Skyweaver Mantle",
+   "kind": "equip",
+   "slot": "chest",
+   "cls": [
+    "archer"
+   ],
+   "level": 35,
+   "rarity": "epic",
+   "icon": "🧥",
+   "stats": {
+    "def": 43,
+    "hp": 213
+   },
+   "value": 1301,
+   "price": 3974
+  },
+  "shield_4": {
+   "name": "Lion Kite Shield",
+   "kind": "equip",
+   "slot": "shield",
+   "cls": [
+    "eastern",
+    "western"
+   ],
+   "level": 35,
+   "rarity": "epic",
+   "icon": "🛡",
+   "stats": {
+    "def": 43,
+    "hp": 85
+   },
+   "value": 1084,
+   "price": 3251
+  },
+  "boots_4": {
+   "name": "Steel Sabatons",
+   "kind": "equip",
+   "slot": "feet",
+   "level": 35,
+   "rarity": "epic",
+   "icon": "🥾",
+   "stats": {
+    "def": 17,
+    "speed": 0.05
+   },
+   "value": 723,
+   "price": 2168
+  },
+  "ring_4": {
+   "name": "Phoenix Seal",
+   "kind": "equip",
+   "slot": "ring",
+   "level": 35,
+   "rarity": "epic",
+   "icon": "💍",
+   "stats": {
+    "crit": 0.04,
+    "mp": 128
+   },
+   "value": 1806,
+   "price": 5780
+  },
+  "eastern_weapon_5": {
+   "name": "Heavenfall Jian",
+   "kind": "equip",
+   "slot": "weapon",
+   "cls": [
+    "eastern"
+   ],
+   "level": 45,
+   "rarity": "epic",
+   "icon": "🗡",
+   "stats": {
+    "atk": 108
+   },
+   "value": 2880,
+   "price": 8640
+  },
+  "eastern_chest_5": {
+   "name": "Thunder Scale Armour",
+   "kind": "equip",
+   "slot": "chest",
+   "cls": [
+    "eastern"
+   ],
+   "level": 45,
+   "rarity": "epic",
+   "icon": "🥋",
+   "stats": {
+    "def": 84,
+    "hp": 300
+   },
+   "value": 2592,
+   "price": 7920
+  },
+  "western_weapon_5": {
+   "name": "Aurelian Greatsword",
+   "kind": "equip",
+   "slot": "weapon",
+   "cls": [
+    "western"
+   ],
+   "level": 45,
+   "rarity": "epic",
+   "icon": "⚔",
+   "stats": {
+    "atk": 108
+   },
+   "value": 2880,
+   "price": 8640
+  },
+  "western_chest_5": {
+   "name": "Aurelian Plate",
+   "kind": "equip",
+   "slot": "chest",
+   "cls": [
+    "western"
+   ],
+   "level": 45,
+   "rarity": "epic",
+   "icon": "🦺",
+   "stats": {
+    "def": 84,
+    "hp": 300
+   },
+   "value": 2592,
+   "price": 7920
+  },
+  "archer_weapon_5": {
+   "name": "Stormcaller Bow",
+   "kind": "equip",
+   "slot": "weapon",
+   "cls": [
+    "archer"
+   ],
+   "level": 45,
+   "rarity": "epic",
+   "icon": "🏹",
+   "stats": {
+    "atk": 108
+   },
+   "value": 2880,
+   "price": 8640
+  },
+  "archer_chest_5": {
+   "name": "Frostwind Mantle",
+   "kind": "equip",
+   "slot": "chest",
+   "cls": [
+    "archer"
+   ],
+   "level": 45,
+   "rarity": "epic",
+   "icon": "🧥",
+   "stats": {
+    "def": 60,
+    "hp": 300
+   },
+   "value": 2592,
+   "price": 7920
+  },
+  "shield_5": {
+   "name": "Aurelian Tower Shield",
+   "kind": "equip",
+   "slot": "shield",
+   "cls": [
+    "eastern",
+    "western"
+   ],
+   "level": 45,
+   "rarity": "epic",
+   "icon": "🛡",
+   "stats": {
+    "def": 60,
+    "hp": 120
+   },
+   "value": 2160,
+   "price": 6480
+  },
+  "boots_5": {
+   "name": "Frostwalker Greaves",
+   "kind": "equip",
+   "slot": "feet",
+   "level": 45,
+   "rarity": "epic",
+   "icon": "🥾",
+   "stats": {
+    "def": 24,
+    "speed": 0.05
+   },
+   "value": 1440,
+   "price": 4320
+  },
+  "ring_5": {
+   "name": "Moonstone Seal",
+   "kind": "equip",
+   "slot": "ring",
+   "level": 45,
+   "rarity": "epic",
+   "icon": "💍",
+   "stats": {
+    "crit": 0.05,
+    "mp": 180
+   },
+   "value": 3600,
+   "price": 11520
+  },
+  "eastern_weapon_6": {
+   "name": "Celestial Emperor Jian",
+   "kind": "equip",
+   "slot": "weapon",
+   "cls": [
+    "eastern"
+   ],
+   "level": 55,
+   "rarity": "legendary",
+   "icon": "🗡",
+   "stats": {
+    "atk": 144
+   },
+   "value": 5120,
+   "price": 15360
+  },
+  "eastern_chest_6": {
+   "name": "Celestial Dragon Armour",
+   "kind": "equip",
+   "slot": "chest",
+   "cls": [
+    "eastern"
+   ],
+   "level": 55,
+   "rarity": "legendary",
+   "icon": "🥋",
+   "stats": {
+    "def": 112,
+    "hp": 400
+   },
+   "value": 4608,
+   "price": 14080
+  },
+  "western_weapon_6": {
+   "name": "Dawnbreaker",
+   "kind": "equip",
+   "slot": "weapon",
+   "cls": [
+    "western"
+   ],
+   "level": 55,
+   "rarity": "legendary",
+   "icon": "⚔",
+   "stats": {
+    "atk": 144
+   },
+   "value": 5120,
+   "price": 15360
+  },
+  "western_chest_6": {
+   "name": "Dawnforged Plate",
+   "kind": "equip",
+   "slot": "chest",
+   "cls": [
+    "western"
+   ],
+   "level": 55,
+   "rarity": "legendary",
+   "icon": "🦺",
+   "stats": {
+    "def": 112,
+    "hp": 400
+   },
+   "value": 4608,
+   "price": 14080
+  },
+  "archer_weapon_6": {
+   "name": "Starfall Bow",
+   "kind": "equip",
+   "slot": "weapon",
+   "cls": [
+    "archer"
+   ],
+   "level": 55,
+   "rarity": "legendary",
+   "icon": "🏹",
+   "stats": {
+    "atk": 144
+   },
+   "value": 5120,
+   "price": 15360
+  },
+  "archer_chest_6": {
+   "name": "Sunwind Mantle",
+   "kind": "equip",
+   "slot": "chest",
+   "cls": [
+    "archer"
+   ],
+   "level": 55,
+   "rarity": "legendary",
+   "icon": "🧥",
+   "stats": {
+    "def": 80,
+    "hp": 400
+   },
+   "value": 4608,
+   "price": 14080
+  },
+  "shield_6": {
+   "name": "Aegis of Dawn",
+   "kind": "equip",
+   "slot": "shield",
+   "cls": [
+    "eastern",
+    "western"
+   ],
+   "level": 55,
+   "rarity": "legendary",
+   "icon": "🛡",
+   "stats": {
+    "def": 80,
+    "hp": 160
+   },
+   "value": 3840,
+   "price": 11520
+  },
+  "boots_6": {
+   "name": "Sunstride Greaves",
+   "kind": "equip",
+   "slot": "feet",
+   "level": 55,
+   "rarity": "legendary",
+   "icon": "🥾",
+   "stats": {
+    "def": 32,
+    "speed": 0.05
+   },
+   "value": 2560,
+   "price": 7680
+  },
+  "ring_6": {
+   "name": "Sunfire Seal",
+   "kind": "equip",
+   "slot": "ring",
+   "level": 55,
+   "rarity": "legendary",
+   "icon": "💍",
+   "stats": {
+    "crit": 0.06,
+    "mp": 240
+   },
+   "value": 6400,
+   "price": 20480
+  }
+ },
+ "SLOTS": [
+  "weapon",
+  "shield",
+  "chest",
+  "feet",
+  "ring"
+ ],
+ "RARITY": {
+  "common": "#d8cfbf",
+  "fine": "#7fd38a",
+  "rare": "#6fb6ff",
+  "epic": "#c78bff",
+  "legendary": "#ffb347"
+ },
+ "INV_SIZE": 30,
+ "STACK": 50
+}

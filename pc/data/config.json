@@ -1,0 +1,9 @@
+{
+ "LEVEL_CAP": 60,
+ "RESPAWN_SECONDS": 3,
+ "ATTACK_RANGE": {
+  "eastern": 2.3,
+  "western": 2.3,
+  "archer": 16
+ }
+}

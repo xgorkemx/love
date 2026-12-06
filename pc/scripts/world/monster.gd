@@ -1,0 +1,234 @@
+class_name Monster
+extends CharacterBody3D
+## A field monster: wanders around its spawn slot, notices the player (aggressive
+## species), chases, attacks with the shared combat rules, leashes back home,
+## dies with loot and EXP, and respawns after the configured delay.
+## Runs locally — this is the single-player preview; a server would own this state.
+
+signal died(m: Monster)
+
+enum S { IDLE, WANDER, CHASE, ATTACK, RETURN, DEAD }
+
+var key := ""
+var def := {}
+var stats := {}
+var level := 1
+var hp := 1
+var state := S.IDLE
+var home := Vector3.ZERO
+var target: Node3D
+var model: CreatureModel
+var terrain: Terrain
+var _timer := 0.0
+var _attack_cd := 0.0
+var _wander_to := Vector3.ZERO
+var _respawn := 3.0
+var nameplate: Label3D
+var _hp_bar: Sprite3D
+
+
+func setup(k: String, lvl: int, pos: Vector3, t: Terrain, seed_n := 0) -> void:
+	key = k
+	def = Game.data.monsters[k]
+	level = lvl
+	terrain = t
+	home = pos
+	stats = Rules.monster_stats(k, lvl)
+	hp = stats.maxHp
+	_respawn = float(Game.data.config.get("RESPAWN_SECONDS", 3))
+	collision_layer = 4
+	collision_mask = 1
+	var cs := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.45 if def.model != "humanoid" else 0.35
+	cap.height = 1.2 if def.model != "humanoid" else 1.8
+	cs.shape = cap
+	cs.position.y = cap.height / 2.0
+	add_child(cs)
+	model = CreatureModel.new()
+	add_child(model)
+	model.setup(k, def, seed_n)
+	nameplate = Label3D.new()
+	nameplate.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	nameplate.no_depth_test = false
+	nameplate.fixed_size = true
+	nameplate.pixel_size = 0.0009
+	nameplate.font_size = 20
+	nameplate.outline_size = 6
+	nameplate.position.y = 1.4 if def.model != "humanoid" else 2.15
+	nameplate.text = "%s  Lv %d" % [def.name, level]
+	nameplate.modulate = _name_color()
+	nameplate.visibility_range_end = 45.0
+	add_child(nameplate)
+	position = pos
+	rotation.y = randf() * TAU
+	_timer = randf_range(1.0, 4.0)
+
+
+func _name_color() -> Color:
+	var diff: int = level - int(Game.current.get("level", 1))
+	if diff >= 5: return Color(1.0, 0.35, 0.3)
+	if diff >= 2: return Color(1.0, 0.7, 0.3)
+	if diff >= -2: return Color(1.0, 1.0, 0.85)
+	if diff >= -6: return Color(0.5, 0.9, 0.5)
+	return Color(0.65, 0.65, 0.65)
+
+
+func is_dead() -> bool:
+	return state == S.DEAD
+
+
+func head_pos() -> Vector3:
+	return global_position + Vector3(0, nameplate.position.y - 0.3, 0)
+
+
+func _physics_process(dt: float) -> void:
+	if state == S.DEAD:
+		_timer -= dt
+		if _timer <= 0.0:
+			_revive()
+		return
+	_attack_cd -= dt
+	var speed: float = def.get("speed", 4.0)
+	var vel := Vector3.ZERO
+	match state:
+		S.IDLE:
+			model.play(&"Idle")
+			_timer -= dt
+			if _timer <= 0.0:
+				_wander_to = home + Vector3(randf_range(-9, 9), 0, randf_range(-9, 9))
+				state = S.WANDER
+			_look_for_player()
+		S.WANDER:
+			vel = _steer(_wander_to, speed * 0.35)
+			model.play(&"Walk")
+			if _flat_dist(_wander_to) < 0.8:
+				state = S.IDLE
+				_timer = randf_range(3.0, 8.0)
+			_look_for_player()
+		S.CHASE:
+			if not _valid_target() or _flat_dist(home) > def.get("leash", 34.0):
+				_go_home()
+			else:
+				var reach: float = def.get("attackRange", 2.0) + 0.4
+				if _flat_dist(target.global_position) <= reach:
+					state = S.ATTACK
+				else:
+					vel = _steer(target.global_position, speed)
+					model.play(&"Run")
+		S.ATTACK:
+			if not _valid_target():
+				_go_home()
+			else:
+				_face(target.global_position)
+				var reach: float = def.get("attackRange", 2.0) + 0.6
+				if _flat_dist(target.global_position) > reach:
+					state = S.CHASE
+				elif _attack_cd <= 0.0:
+					_attack_cd = def.get("attackCd", 1.8)
+					model.play_once(&"Attack")
+					_hit_target_later()
+				else:
+					model.play(&"Idle")
+		S.RETURN:
+			vel = _steer(home, speed * 1.2)
+			model.play(&"Run")
+			hp = mini(stats.maxHp, hp + int(stats.maxHp * 0.5 * dt) + 1)
+			if _flat_dist(home) < 1.5:
+				state = S.IDLE
+				hp = stats.maxHp
+				_timer = 2.0
+	velocity = Vector3(vel.x, velocity.y - 30.0 * dt, vel.z)
+	move_and_slide()
+	var gy := terrain.height_at(global_position.x, global_position.z)
+	if global_position.y < gy:
+		global_position.y = gy
+		velocity.y = 0.0
+
+
+func _valid_target() -> bool:
+	return is_instance_valid(target) and not target.is_dead()
+
+
+func _look_for_player() -> void:
+	if not def.get("aggressive", false):
+		return
+	var p: Node3D = get_tree().get_first_node_in_group("player")
+	if p and not p.is_dead() and _flat_dist(p.global_position) < def.get("aggroRange", 10.0):
+		target = p
+		state = S.CHASE
+
+
+func _go_home() -> void:
+	target = null
+	state = S.RETURN
+
+
+func _flat_dist(p: Vector3) -> float:
+	return Vector2(global_position.x - p.x, global_position.z - p.z).length()
+
+
+func _face(p: Vector3) -> void:
+	var d := p - global_position
+	if Vector2(d.x, d.z).length() > 0.05:
+		rotation.y = lerp_angle(rotation.y, atan2(d.x, d.z), 0.25)
+
+
+func _steer(p: Vector3, speed: float) -> Vector3:
+	var d := p - global_position
+	d.y = 0
+	if d.length() < 0.1:
+		return Vector3.ZERO
+	_face(p)
+	return d.normalized() * speed
+
+
+func _hit_target_later() -> void:
+	await get_tree().create_timer(0.35).timeout
+	if state == S.DEAD or not _valid_target():
+		return
+	if _flat_dist(target.global_position) <= def.get("attackRange", 2.0) + 1.2:
+		target.take_hit(self, {"atk": stats.atk, "hit": stats.hit, "level": level, "critChance": 0.05})
+
+
+## Called by the player's attacks. Returns the roll result.
+func take_damage(amount: int, attacker: Node3D) -> void:
+	if state == S.DEAD:
+		return
+	hp -= amount
+	if hp <= 0:
+		_die()
+		return
+	if state in [S.IDLE, S.WANDER, S.RETURN]:
+		target = attacker
+		state = S.CHASE
+	if randf() < 0.35:
+		model.play_once(&"Hit")
+
+
+func _die() -> void:
+	hp = 0
+	state = S.DEAD
+	_timer = _respawn + 3.0         # corpse lingers ~3 s, then the configured respawn delay
+	model.play_death()
+	collision_layer = 0
+	nameplate.visible = false
+	died.emit(self)
+	var tw := create_tween()
+	tw.tween_interval(2.6)
+	tw.tween_property(model, "position:y", -1.2, 0.6)
+
+
+func _revive() -> void:
+	position = home + Vector3(randf_range(-4, 4), 0, randf_range(-4, 4))
+	position.y = terrain.height_at(position.x, position.z)
+	hp = stats.maxHp
+	state = S.IDLE
+	_timer = 2.0
+	collision_layer = 4
+	nameplate.visible = true
+	nameplate.modulate = _name_color()
+	model.queue_free()
+	model = CreatureModel.new()
+	add_child(model)
+	model.setup(key, def, randi() % 7)

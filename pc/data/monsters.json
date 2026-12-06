@@ -1,0 +1,4258 @@
+{
+ "boar": {
+  "name": "Steppe Boar",
+  "model": "boar",
+  "levels": [
+   1,
+   3
+  ],
+  "pal": "boar",
+  "scale": 1,
+  "elite": false,
+  "boss": false,
+  "rank": "normal",
+  "aggressive": false,
+  "aggroRange": 0,
+  "leash": 34,
+  "speed": 4.6,
+  "attackRange": 2,
+  "attackCd": 1.8,
+  "ranged": false,
+  "curve": {
+   "hp": 1,
+   "atk": 1,
+   "def": 1
+  },
+  "exp": 19,
+  "gold": [
+   5,
+   12
+  ],
+  "drops": [
+   [
+    "boarHide",
+    0.5
+   ],
+   [
+    "tusk",
+    0.25
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_1",
+    0.012
+   ],
+   [
+    "western_weapon_1",
+    0.012
+   ],
+   [
+    "archer_weapon_1",
+    0.012
+   ],
+   [
+    "eastern_chest_1",
+    0.012
+   ],
+   [
+    "western_chest_1",
+    0.012
+   ],
+   [
+    "archer_chest_1",
+    0.012
+   ],
+   [
+    "shield_1",
+    0.012
+   ],
+   [
+    "boots_1",
+    0.012
+   ],
+   [
+    "ring_1",
+    0.0072
+   ]
+  ]
+ },
+ "fox": {
+  "name": "Grass Fox",
+  "model": "wolf",
+  "levels": [
+   1,
+   3
+  ],
+  "pal": "fox",
+  "scale": 0.8,
+  "elite": false,
+  "boss": false,
+  "rank": "normal",
+  "aggressive": false,
+  "aggroRange": 0,
+  "leash": 34,
+  "speed": 5.4,
+  "attackRange": 2,
+  "attackCd": 1.8,
+  "ranged": false,
+  "curve": {
+   "hp": 0.85,
+   "atk": 1,
+   "def": 1
+  },
+  "exp": 19,
+  "gold": [
+   5,
+   12
+  ],
+  "drops": [
+   [
+    "foxTail",
+    0.45
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_1",
+    0.012
+   ],
+   [
+    "western_weapon_1",
+    0.012
+   ],
+   [
+    "archer_weapon_1",
+    0.012
+   ],
+   [
+    "eastern_chest_1",
+    0.012
+   ],
+   [
+    "western_chest_1",
+    0.012
+   ],
+   [
+    "archer_chest_1",
+    0.012
+   ],
+   [
+    "shield_1",
+    0.012
+   ],
+   [
+    "boots_1",
+    0.012
+   ],
+   [
+    "ring_1",
+    0.0072
+   ]
+  ]
+ },
+ "jackal": {
+  "name": "Sand Jackal",
+  "model": "wolf",
+  "levels": [
+   4,
+   6
+  ],
+  "pal": "jackal",
+  "scale": 1,
+  "elite": false,
+  "boss": false,
+  "rank": "aggressive",
+  "aggressive": true,
+  "aggroRange": 9,
+  "leash": 34,
+  "speed": 5.2,
+  "attackRange": 2,
+  "attackCd": 1.8,
+  "ranged": false,
+  "curve": {
+   "hp": 1,
+   "atk": 1,
+   "def": 1
+  },
+  "exp": 23,
+  "gold": [
+   9,
+   21
+  ],
+  "drops": [
+   [
+    "jackalPelt",
+    0.55
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_1",
+    0.012
+   ],
+   [
+    "western_weapon_1",
+    0.012
+   ],
+   [
+    "archer_weapon_1",
+    0.012
+   ],
+   [
+    "eastern_chest_1",
+    0.012
+   ],
+   [
+    "western_chest_1",
+    0.012
+   ],
+   [
+    "archer_chest_1",
+    0.012
+   ],
+   [
+    "shield_1",
+    0.012
+   ],
+   [
+    "boots_1",
+    0.012
+   ],
+   [
+    "ring_1",
+    0.0072
+   ]
+  ]
+ },
+ "crawler": {
+  "name": "Sand Crawler",
+  "model": "spider",
+  "levels": [
+   4,
+   6
+  ],
+  "pal": "sand",
+  "scale": 0.8,
+  "elite": false,
+  "boss": false,
+  "rank": "aggressive",
+  "aggressive": true,
+  "aggroRange": 10,
+  "leash": 34,
+  "speed": 4.6,
+  "attackRange": 2,
+  "attackCd": 1.8,
+  "ranged": false,
+  "curve": {
+   "hp": 0.9,
+   "atk": 1,
+   "def": 1
+  },
+  "exp": 23,
+  "gold": [
+   9,
+   21
+  ],
+  "drops": [
+   [
+    "spiderSilk",
+    0.35
+   ],
+   [
+    "carapace",
+    0.2
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_1",
+    0.012
+   ],
+   [
+    "western_weapon_1",
+    0.012
+   ],
+   [
+    "archer_weapon_1",
+    0.012
+   ],
+   [
+    "eastern_chest_1",
+    0.012
+   ],
+   [
+    "western_chest_1",
+    0.012
+   ],
+   [
+    "archer_chest_1",
+    0.012
+   ],
+   [
+    "shield_1",
+    0.012
+   ],
+   [
+    "boots_1",
+    0.012
+   ],
+   [
+    "ring_1",
+    0.0072
+   ]
+  ]
+ },
+ "bandit": {
+  "name": "Ravine Bandit",
+  "model": "humanoid",
+  "levels": [
+   7,
+   9
+  ],
+  "pal": "bandit",
+  "scale": 1,
+  "elite": false,
+  "boss": false,
+  "rank": "aggressive",
+  "aggressive": true,
+  "aggroRange": 10,
+  "leash": 34,
+  "speed": 4.6,
+  "attackRange": 2,
+  "attackCd": 1.8,
+  "ranged": false,
+  "curve": {
+   "hp": 1,
+   "atk": 1,
+   "def": 1
+  },
+  "exp": 27,
+  "gold": [
+   13,
+   30
+  ],
+  "drops": [
+   [
+    "banditInsignia",
+    0.4
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_2",
+    0.012
+   ],
+   [
+    "western_weapon_2",
+    0.012
+   ],
+   [
+    "archer_weapon_2",
+    0.012
+   ],
+   [
+    "eastern_chest_2",
+    0.012
+   ],
+   [
+    "western_chest_2",
+    0.012
+   ],
+   [
+    "archer_chest_2",
+    0.012
+   ],
+   [
+    "shield_2",
+    0.012
+   ],
+   [
+    "boots_2",
+    0.012
+   ],
+   [
+    "ring_2",
+    0.0072
+   ]
+  ]
+ },
+ "banditArcher": {
+  "name": "Bandit Archer",
+  "model": "humanoid",
+  "levels": [
+   7,
+   9
+  ],
+  "pal": "banditArcher",
+  "scale": 1,
+  "elite": false,
+  "boss": false,
+  "rank": "aggressive",
+  "aggressive": true,
+  "aggroRange": 13,
+  "leash": 34,
+  "speed": 4.6,
+  "attackRange": 12,
+  "attackCd": 1.8,
+  "ranged": true,
+  "curve": {
+   "hp": 0.8,
+   "atk": 0.9,
+   "def": 1
+  },
+  "exp": 27,
+  "gold": [
+   13,
+   30
+  ],
+  "drops": [
+   [
+    "banditInsignia",
+    0.4
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_2",
+    0.012
+   ],
+   [
+    "western_weapon_2",
+    0.012
+   ],
+   [
+    "archer_weapon_2",
+    0.012
+   ],
+   [
+    "eastern_chest_2",
+    0.012
+   ],
+   [
+    "western_chest_2",
+    0.012
+   ],
+   [
+    "archer_chest_2",
+    0.012
+   ],
+   [
+    "shield_2",
+    0.012
+   ],
+   [
+    "boots_2",
+    0.012
+   ],
+   [
+    "ring_2",
+    0.0072
+   ]
+  ]
+ },
+ "wolf": {
+  "name": "Grey Wolf",
+  "model": "wolf",
+  "levels": [
+   10,
+   12
+  ],
+  "pal": "grey",
+  "scale": 1.2,
+  "elite": false,
+  "boss": false,
+  "rank": "aggressive",
+  "aggressive": true,
+  "aggroRange": 10,
+  "leash": 34,
+  "speed": 5.6,
+  "attackRange": 2,
+  "attackCd": 1.8,
+  "ranged": false,
+  "curve": {
+   "hp": 1,
+   "atk": 1,
+   "def": 1
+  },
+  "exp": 31,
+  "gold": [
+   17,
+   39
+  ],
+  "drops": [
+   [
+    "wolfPelt",
+    0.5
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_2",
+    0.012
+   ],
+   [
+    "western_weapon_2",
+    0.012
+   ],
+   [
+    "archer_weapon_2",
+    0.012
+   ],
+   [
+    "eastern_chest_2",
+    0.012
+   ],
+   [
+    "western_chest_2",
+    0.012
+   ],
+   [
+    "archer_chest_2",
+    0.012
+   ],
+   [
+    "shield_2",
+    0.012
+   ],
+   [
+    "boots_2",
+    0.012
+   ],
+   [
+    "ring_2",
+    0.0072
+   ]
+  ]
+ },
+ "pineSpider": {
+  "name": "Pine Weaver",
+  "model": "spider",
+  "levels": [
+   10,
+   12
+  ],
+  "pal": "forest",
+  "scale": 1,
+  "elite": false,
+  "boss": false,
+  "rank": "aggressive",
+  "aggressive": true,
+  "aggroRange": 10,
+  "leash": 34,
+  "speed": 4.6,
+  "attackRange": 2,
+  "attackCd": 1.8,
+  "ranged": false,
+  "curve": {
+   "hp": 1,
+   "atk": 1,
+   "def": 1
+  },
+  "exp": 31,
+  "gold": [
+   17,
+   39
+  ],
+  "drops": [
+   [
+    "spiderSilk",
+    0.5
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_2",
+    0.012
+   ],
+   [
+    "western_weapon_2",
+    0.012
+   ],
+   [
+    "archer_weapon_2",
+    0.012
+   ],
+   [
+    "eastern_chest_2",
+    0.012
+   ],
+   [
+    "western_chest_2",
+    0.012
+   ],
+   [
+    "archer_chest_2",
+    0.012
+   ],
+   [
+    "shield_2",
+    0.012
+   ],
+   [
+    "boots_2",
+    0.012
+   ],
+   [
+    "ring_2",
+    0.0072
+   ]
+  ]
+ },
+ "oldTusk": {
+  "name": "Old Tusk",
+  "model": "boar",
+  "levels": [
+   12,
+   12
+  ],
+  "pal": "elite",
+  "scale": 1.5,
+  "elite": true,
+  "boss": false,
+  "title": "Elite",
+  "rank": "elite",
+  "aggressive": false,
+  "aggroRange": 0,
+  "leash": 45,
+  "speed": 4.6,
+  "attackRange": 2,
+  "attackCd": 1.8,
+  "ranged": false,
+  "curve": {
+   "hp": 3.2,
+   "atk": 1.4,
+   "def": 1.3
+  },
+  "exp": 164,
+  "gold": [
+   114,
+   336
+  ],
+  "drops": [
+   [
+    "oldTusk",
+    1
+   ],
+   [
+    "tusk",
+    1
+   ],
+   [
+    "ring_2",
+    1
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_2",
+    0.18
+   ],
+   [
+    "western_weapon_2",
+    0.18
+   ],
+   [
+    "archer_weapon_2",
+    0.18
+   ],
+   [
+    "eastern_chest_2",
+    0.18
+   ],
+   [
+    "western_chest_2",
+    0.18
+   ],
+   [
+    "archer_chest_2",
+    0.18
+   ],
+   [
+    "shield_2",
+    0.18
+   ],
+   [
+    "boots_2",
+    0.18
+   ],
+   [
+    "ring_2",
+    0.108
+   ]
+  ]
+ },
+ "scorpion": {
+  "name": "Giant Scorpion",
+  "model": "scorpion",
+  "levels": [
+   13,
+   15
+  ],
+  "pal": "scorpion",
+  "scale": 1,
+  "elite": false,
+  "boss": false,
+  "rank": "aggressive",
+  "aggressive": true,
+  "aggroRange": 11,
+  "leash": 34,
+  "speed": 3.8,
+  "attackRange": 2.3,
+  "attackCd": 1.8,
+  "ranged": false,
+  "curve": {
+   "hp": 1,
+   "atk": 1,
+   "def": 1
+  },
+  "exp": 36,
+  "gold": [
+   22,
+   48
+  ],
+  "drops": [
+   [
+    "stinger",
+    0.45
+   ],
+   [
+    "carapace",
+    0.35
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_2",
+    0.012
+   ],
+   [
+    "western_weapon_2",
+    0.012
+   ],
+   [
+    "archer_weapon_2",
+    0.012
+   ],
+   [
+    "eastern_chest_2",
+    0.012
+   ],
+   [
+    "western_chest_2",
+    0.012
+   ],
+   [
+    "archer_chest_2",
+    0.012
+   ],
+   [
+    "shield_2",
+    0.012
+   ],
+   [
+    "boots_2",
+    0.012
+   ],
+   [
+    "ring_2",
+    0.0072
+   ],
+   [
+    "jadeShard",
+    0.03
+   ]
+  ]
+ },
+ "sandGuardian": {
+  "name": "Sandstone Guardian",
+  "model": "golem",
+  "levels": [
+   13,
+   15
+  ],
+  "pal": "sandstone",
+  "scale": 1,
+  "elite": false,
+  "boss": false,
+  "rank": "aggressive",
+  "aggressive": true,
+  "aggroRange": 8,
+  "leash": 34,
+  "speed": 3.2,
+  "attackRange": 2.6,
+  "attackCd": 2.4,
+  "ranged": false,
+  "curve": {
+   "hp": 1.3,
+   "atk": 1,
+   "def": 1.3
+  },
+  "exp": 36,
+  "gold": [
+   22,
+   48
+  ],
+  "drops": [
+   [
+    "golemCore",
+    0.25
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_2",
+    0.012
+   ],
+   [
+    "western_weapon_2",
+    0.012
+   ],
+   [
+    "archer_weapon_2",
+    0.012
+   ],
+   [
+    "eastern_chest_2",
+    0.012
+   ],
+   [
+    "western_chest_2",
+    0.012
+   ],
+   [
+    "archer_chest_2",
+    0.012
+   ],
+   [
+    "shield_2",
+    0.012
+   ],
+   [
+    "boots_2",
+    0.012
+   ],
+   [
+    "ring_2",
+    0.0072
+   ],
+   [
+    "jadeShard",
+    0.03
+   ]
+  ]
+ },
+ "moonfang": {
+  "name": "Moonfang",
+  "model": "wolf",
+  "levels": [
+   16,
+   16
+  ],
+  "pal": "moon",
+  "scale": 1.5,
+  "elite": false,
+  "boss": false,
+  "title": "Rare",
+  "rank": "rare",
+  "aggressive": true,
+  "aggroRange": 10,
+  "leash": 34,
+  "speed": 6,
+  "attackRange": 2,
+  "attackCd": 1.8,
+  "ranged": false,
+  "curve": {
+   "hp": 2.2,
+   "atk": 1.3,
+   "def": 1
+  },
+  "exp": 115,
+  "gold": [
+   24,
+   54
+  ],
+  "drops": [
+   [
+    "moonPelt",
+    1
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_2",
+    0.08
+   ],
+   [
+    "western_weapon_2",
+    0.08
+   ],
+   [
+    "archer_weapon_2",
+    0.08
+   ],
+   [
+    "eastern_chest_2",
+    0.08
+   ],
+   [
+    "western_chest_2",
+    0.08
+   ],
+   [
+    "archer_chest_2",
+    0.08
+   ],
+   [
+    "shield_2",
+    0.08
+   ],
+   [
+    "boots_2",
+    0.08
+   ],
+   [
+    "ring_2",
+    0.048
+   ],
+   [
+    "jadeShard",
+    0.03
+   ]
+  ]
+ },
+ "shadowWolf": {
+  "name": "Shadow Wolf",
+  "model": "wolf",
+  "levels": [
+   16,
+   18
+  ],
+  "pal": "shadow",
+  "scale": 1.25,
+  "elite": false,
+  "boss": false,
+  "rank": "aggressive",
+  "aggressive": true,
+  "aggroRange": 10,
+  "leash": 34,
+  "speed": 5.8,
+  "attackRange": 2,
+  "attackCd": 1.8,
+  "ranged": false,
+  "curve": {
+   "hp": 1,
+   "atk": 1,
+   "def": 1
+  },
+  "exp": 40,
+  "gold": [
+   26,
+   57
+  ],
+  "drops": [
+   [
+    "wolfPelt",
+    0.45
+   ],
+   [
+    "ashDust",
+    0.3
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_2",
+    0.012
+   ],
+   [
+    "western_weapon_2",
+    0.012
+   ],
+   [
+    "archer_weapon_2",
+    0.012
+   ],
+   [
+    "eastern_chest_2",
+    0.012
+   ],
+   [
+    "western_chest_2",
+    0.012
+   ],
+   [
+    "archer_chest_2",
+    0.012
+   ],
+   [
+    "shield_2",
+    0.012
+   ],
+   [
+    "boots_2",
+    0.012
+   ],
+   [
+    "ring_2",
+    0.0072
+   ],
+   [
+    "jadeShard",
+    0.03
+   ]
+  ]
+ },
+ "cultist": {
+  "name": "Ash Cultist",
+  "model": "humanoid",
+  "levels": [
+   16,
+   18
+  ],
+  "pal": "cultist",
+  "scale": 1,
+  "elite": false,
+  "boss": false,
+  "rank": "aggressive",
+  "aggressive": true,
+  "aggroRange": 10,
+  "leash": 34,
+  "speed": 4.6,
+  "attackRange": 2,
+  "attackCd": 1.8,
+  "ranged": false,
+  "curve": {
+   "hp": 1,
+   "atk": 1,
+   "def": 1
+  },
+  "exp": 40,
+  "gold": [
+   26,
+   57
+  ],
+  "drops": [
+   [
+    "ashDust",
+    0.45
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_2",
+    0.012
+   ],
+   [
+    "western_weapon_2",
+    0.012
+   ],
+   [
+    "archer_weapon_2",
+    0.012
+   ],
+   [
+    "eastern_chest_2",
+    0.012
+   ],
+   [
+    "western_chest_2",
+    0.012
+   ],
+   [
+    "archer_chest_2",
+    0.012
+   ],
+   [
+    "shield_2",
+    0.012
+   ],
+   [
+    "boots_2",
+    0.012
+   ],
+   [
+    "ring_2",
+    0.0072
+   ],
+   [
+    "jadeShard",
+    0.03
+   ]
+  ]
+ },
+ "matriarch": {
+  "name": "Ashen Matriarch",
+  "model": "spider",
+  "levels": [
+   19,
+   19
+  ],
+  "pal": "ash",
+  "scale": 2.2,
+  "elite": true,
+  "boss": false,
+  "title": "Mini-boss",
+  "rank": "elite",
+  "aggressive": true,
+  "aggroRange": 10,
+  "leash": 34,
+  "speed": 4.6,
+  "attackRange": 3.2,
+  "attackCd": 1.8,
+  "ranged": false,
+  "curve": {
+   "hp": 3.2,
+   "atk": 1.4,
+   "def": 1.3
+  },
+  "exp": 213,
+  "gold": [
+   174,
+   504
+  ],
+  "drops": [
+   [
+    "spiderSilk",
+    1
+   ],
+   [
+    "ashDust",
+    1
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_2",
+    0.18
+   ],
+   [
+    "western_weapon_2",
+    0.18
+   ],
+   [
+    "archer_weapon_2",
+    0.18
+   ],
+   [
+    "eastern_chest_2",
+    0.18
+   ],
+   [
+    "western_chest_2",
+    0.18
+   ],
+   [
+    "archer_chest_2",
+    0.18
+   ],
+   [
+    "shield_2",
+    0.18
+   ],
+   [
+    "boots_2",
+    0.18
+   ],
+   [
+    "ring_2",
+    0.108
+   ],
+   [
+    "jadeShard",
+    0.5
+   ]
+  ]
+ },
+ "leopard": {
+  "name": "Snow Leopard",
+  "model": "wolf",
+  "levels": [
+   19,
+   20
+  ],
+  "pal": "leopard",
+  "scale": 1.15,
+  "elite": false,
+  "boss": false,
+  "rank": "aggressive",
+  "aggressive": true,
+  "aggroRange": 10,
+  "leash": 34,
+  "speed": 6.2,
+  "attackRange": 2,
+  "attackCd": 1.8,
+  "ranged": false,
+  "curve": {
+   "hp": 1,
+   "atk": 1.1,
+   "def": 1
+  },
+  "exp": 43,
+  "gold": [
+   29,
+   65
+  ],
+  "drops": [
+   [
+    "leopardPelt",
+    0.45
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_3",
+    0.012
+   ],
+   [
+    "western_weapon_3",
+    0.012
+   ],
+   [
+    "archer_weapon_3",
+    0.012
+   ],
+   [
+    "eastern_chest_3",
+    0.012
+   ],
+   [
+    "western_chest_3",
+    0.012
+   ],
+   [
+    "archer_chest_3",
+    0.012
+   ],
+   [
+    "shield_3",
+    0.012
+   ],
+   [
+    "boots_3",
+    0.012
+   ],
+   [
+    "ring_3",
+    0.0072
+   ],
+   [
+    "jadeShard",
+    0.03
+   ]
+  ]
+ },
+ "passWarden": {
+  "name": "Pass Warden",
+  "model": "golem",
+  "levels": [
+   19,
+   20
+  ],
+  "pal": "granite",
+  "scale": 1,
+  "elite": false,
+  "boss": false,
+  "rank": "aggressive",
+  "aggressive": true,
+  "aggroRange": 10,
+  "leash": 34,
+  "speed": 3.4,
+  "attackRange": 2.6,
+  "attackCd": 2.4,
+  "ranged": false,
+  "curve": {
+   "hp": 1.3,
+   "atk": 1,
+   "def": 1.3
+  },
+  "exp": 43,
+  "gold": [
+   29,
+   65
+  ],
+  "drops": [
+   [
+    "golemCore",
+    0.3
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_3",
+    0.012
+   ],
+   [
+    "western_weapon_3",
+    0.012
+   ],
+   [
+    "archer_weapon_3",
+    0.012
+   ],
+   [
+    "eastern_chest_3",
+    0.012
+   ],
+   [
+    "western_chest_3",
+    0.012
+   ],
+   [
+    "archer_chest_3",
+    0.012
+   ],
+   [
+    "shield_3",
+    0.012
+   ],
+   [
+    "boots_3",
+    0.012
+   ],
+   [
+    "ring_3",
+    0.0072
+   ],
+   [
+    "jadeShard",
+    0.03
+   ]
+  ]
+ },
+ "colossus": {
+  "name": "Qilian Colossus",
+  "model": "golem",
+  "levels": [
+   20,
+   20
+  ],
+  "pal": "granite",
+  "scale": 2.6,
+  "elite": true,
+  "boss": true,
+  "title": "Regional boss",
+  "rank": "boss",
+  "aggressive": true,
+  "aggroRange": 10,
+  "leash": 40,
+  "speed": 4.6,
+  "attackRange": 4,
+  "attackCd": 3,
+  "ranged": false,
+  "curve": {
+   "hp": 8,
+   "atk": 1.8,
+   "def": 1.3
+  },
+  "exp": 616,
+  "gold": [
+   180,
+   528
+  ],
+  "drops": [
+   [
+    "golemCore",
+    1
+   ],
+   [
+    "jadeShard",
+    1
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_3",
+    0.6
+   ],
+   [
+    "western_weapon_3",
+    0.6
+   ],
+   [
+    "archer_weapon_3",
+    0.6
+   ],
+   [
+    "eastern_chest_3",
+    0.6
+   ],
+   [
+    "western_chest_3",
+    0.6
+   ],
+   [
+    "archer_chest_3",
+    0.6
+   ],
+   [
+    "shield_3",
+    0.6
+   ],
+   [
+    "boots_3",
+    0.6
+   ],
+   [
+    "ring_3",
+    0.36
+   ],
+   [
+    "jadeShard",
+    0.5
+   ]
+  ]
+ },
+ "marshBoar": {
+  "name": "Marsh Boar",
+  "model": "boar",
+  "levels": [
+   21,
+   25
+  ],
+  "pal": "marsh",
+  "scale": 1.2,
+  "elite": false,
+  "boss": false,
+  "rank": "aggressive",
+  "aggressive": true,
+  "aggroRange": 10,
+  "leash": 34,
+  "speed": 4.6,
+  "attackRange": 2,
+  "attackCd": 1.8,
+  "ranged": false,
+  "curve": {
+   "hp": 1,
+   "atk": 1,
+   "def": 1
+  },
+  "exp": 48,
+  "gold": [
+   34,
+   75
+  ],
+  "drops": [
+   [
+    "boarHide",
+    0.5
+   ],
+   [
+    "tusk",
+    0.3
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_3",
+    0.012
+   ],
+   [
+    "western_weapon_3",
+    0.012
+   ],
+   [
+    "archer_weapon_3",
+    0.012
+   ],
+   [
+    "eastern_chest_3",
+    0.012
+   ],
+   [
+    "western_chest_3",
+    0.012
+   ],
+   [
+    "archer_chest_3",
+    0.012
+   ],
+   [
+    "shield_3",
+    0.012
+   ],
+   [
+    "boots_3",
+    0.012
+   ],
+   [
+    "ring_3",
+    0.0072
+   ],
+   [
+    "jadeShard",
+    0.03
+   ]
+  ]
+ },
+ "reedStalker": {
+  "name": "Reed Stalker",
+  "model": "wolf",
+  "levels": [
+   21,
+   25
+  ],
+  "pal": "reed",
+  "scale": 1,
+  "elite": false,
+  "boss": false,
+  "rank": "aggressive",
+  "aggressive": true,
+  "aggroRange": 10,
+  "leash": 34,
+  "speed": 5.6,
+  "attackRange": 2,
+  "attackCd": 1.8,
+  "ranged": false,
+  "curve": {
+   "hp": 1,
+   "atk": 1,
+   "def": 1
+  },
+  "exp": 48,
+  "gold": [
+   34,
+   75
+  ],
+  "drops": [
+   [
+    "wolfPelt",
+    0.4
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_3",
+    0.012
+   ],
+   [
+    "western_weapon_3",
+    0.012
+   ],
+   [
+    "archer_weapon_3",
+    0.012
+   ],
+   [
+    "eastern_chest_3",
+    0.012
+   ],
+   [
+    "western_chest_3",
+    0.012
+   ],
+   [
+    "archer_chest_3",
+    0.012
+   ],
+   [
+    "shield_3",
+    0.012
+   ],
+   [
+    "boots_3",
+    0.012
+   ],
+   [
+    "ring_3",
+    0.0072
+   ],
+   [
+    "jadeShard",
+    0.03
+   ]
+  ]
+ },
+ "mineRaider": {
+  "name": "Mine Raider",
+  "model": "humanoid",
+  "levels": [
+   26,
+   30
+  ],
+  "pal": "miner",
+  "scale": 1,
+  "elite": false,
+  "boss": false,
+  "rank": "aggressive",
+  "aggressive": true,
+  "aggroRange": 10,
+  "leash": 34,
+  "speed": 4.6,
+  "attackRange": 2,
+  "attackCd": 1.8,
+  "ranged": false,
+  "curve": {
+   "hp": 1,
+   "atk": 1,
+   "def": 1
+  },
+  "exp": 55,
+  "gold": [
+   41,
+   90
+  ],
+  "drops": [
+   [
+    "copperOre",
+    0.5
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_3",
+    0.012
+   ],
+   [
+    "western_weapon_3",
+    0.012
+   ],
+   [
+    "archer_weapon_3",
+    0.012
+   ],
+   [
+    "eastern_chest_3",
+    0.012
+   ],
+   [
+    "western_chest_3",
+    0.012
+   ],
+   [
+    "archer_chest_3",
+    0.012
+   ],
+   [
+    "shield_3",
+    0.012
+   ],
+   [
+    "boots_3",
+    0.012
+   ],
+   [
+    "ring_3",
+    0.0072
+   ],
+   [
+    "jadeShard",
+    0.03
+   ]
+  ]
+ },
+ "caveSpider": {
+  "name": "Cave Spider",
+  "model": "spider",
+  "levels": [
+   26,
+   30
+  ],
+  "pal": "cave",
+  "scale": 1.2,
+  "elite": false,
+  "boss": false,
+  "rank": "aggressive",
+  "aggressive": true,
+  "aggroRange": 10,
+  "leash": 34,
+  "speed": 4.6,
+  "attackRange": 2,
+  "attackCd": 1.8,
+  "ranged": false,
+  "curve": {
+   "hp": 1,
+   "atk": 1,
+   "def": 1
+  },
+  "exp": 55,
+  "gold": [
+   41,
+   90
+  ],
+  "drops": [
+   [
+    "spiderSilk",
+    0.5
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_3",
+    0.012
+   ],
+   [
+    "western_weapon_3",
+    0.012
+   ],
+   [
+    "archer_weapon_3",
+    0.012
+   ],
+   [
+    "eastern_chest_3",
+    0.012
+   ],
+   [
+    "western_chest_3",
+    0.012
+   ],
+   [
+    "archer_chest_3",
+    0.012
+   ],
+   [
+    "shield_3",
+    0.012
+   ],
+   [
+    "boots_3",
+    0.012
+   ],
+   [
+    "ring_3",
+    0.0072
+   ],
+   [
+    "jadeShard",
+    0.03
+   ]
+  ]
+ },
+ "boneSoldier": {
+  "name": "Bone Soldier",
+  "model": "humanoid",
+  "levels": [
+   31,
+   35
+  ],
+  "pal": "bone",
+  "scale": 1,
+  "elite": false,
+  "boss": false,
+  "rank": "aggressive",
+  "aggressive": true,
+  "aggroRange": 10,
+  "leash": 34,
+  "speed": 4.6,
+  "attackRange": 2,
+  "attackCd": 1.8,
+  "ranged": false,
+  "curve": {
+   "hp": 1,
+   "atk": 1,
+   "def": 1.2
+  },
+  "exp": 62,
+  "gold": [
+   48,
+   105
+  ],
+  "drops": [
+   [
+    "boneDust",
+    0.5
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_4",
+    0.012
+   ],
+   [
+    "western_weapon_4",
+    0.012
+   ],
+   [
+    "archer_weapon_4",
+    0.012
+   ],
+   [
+    "eastern_chest_4",
+    0.012
+   ],
+   [
+    "western_chest_4",
+    0.012
+   ],
+   [
+    "archer_chest_4",
+    0.012
+   ],
+   [
+    "shield_4",
+    0.012
+   ],
+   [
+    "boots_4",
+    0.012
+   ],
+   [
+    "ring_4",
+    0.0072
+   ],
+   [
+    "jadeShard",
+    0.03
+   ]
+  ]
+ },
+ "rubbleGolem": {
+  "name": "Rubble Golem",
+  "model": "golem",
+  "levels": [
+   31,
+   35
+  ],
+  "pal": "rubble",
+  "scale": 1,
+  "elite": false,
+  "boss": false,
+  "rank": "aggressive",
+  "aggressive": true,
+  "aggroRange": 10,
+  "leash": 34,
+  "speed": 3.2,
+  "attackRange": 2.6,
+  "attackCd": 2.4,
+  "ranged": false,
+  "curve": {
+   "hp": 1.3,
+   "atk": 1,
+   "def": 1.3
+  },
+  "exp": 62,
+  "gold": [
+   48,
+   105
+  ],
+  "drops": [
+   [
+    "golemCore",
+    0.3
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_4",
+    0.012
+   ],
+   [
+    "western_weapon_4",
+    0.012
+   ],
+   [
+    "archer_weapon_4",
+    0.012
+   ],
+   [
+    "eastern_chest_4",
+    0.012
+   ],
+   [
+    "western_chest_4",
+    0.012
+   ],
+   [
+    "archer_chest_4",
+    0.012
+   ],
+   [
+    "shield_4",
+    0.012
+   ],
+   [
+    "boots_4",
+    0.012
+   ],
+   [
+    "ring_4",
+    0.0072
+   ],
+   [
+    "jadeShard",
+    0.03
+   ]
+  ]
+ },
+ "direWolf": {
+  "name": "Dire Wolf",
+  "model": "wolf",
+  "levels": [
+   36,
+   40
+  ],
+  "pal": "dire",
+  "scale": 1.5,
+  "elite": false,
+  "boss": false,
+  "rank": "aggressive",
+  "aggressive": true,
+  "aggroRange": 10,
+  "leash": 34,
+  "speed": 6,
+  "attackRange": 2,
+  "attackCd": 1.8,
+  "ranged": false,
+  "curve": {
+   "hp": 1,
+   "atk": 1,
+   "def": 1
+  },
+  "exp": 69,
+  "gold": [
+   55,
+   120
+  ],
+  "drops": [
+   [
+    "wolfPelt",
+    0.6
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_4",
+    0.012
+   ],
+   [
+    "western_weapon_4",
+    0.012
+   ],
+   [
+    "archer_weapon_4",
+    0.012
+   ],
+   [
+    "eastern_chest_4",
+    0.012
+   ],
+   [
+    "western_chest_4",
+    0.012
+   ],
+   [
+    "archer_chest_4",
+    0.012
+   ],
+   [
+    "shield_4",
+    0.012
+   ],
+   [
+    "boots_4",
+    0.012
+   ],
+   [
+    "ring_4",
+    0.0072
+   ],
+   [
+    "jadeShard",
+    0.03
+   ]
+  ]
+ },
+ "highlandBoar": {
+  "name": "Highland Boar",
+  "model": "boar",
+  "levels": [
+   36,
+   40
+  ],
+  "pal": "highland",
+  "scale": 1.4,
+  "elite": false,
+  "boss": false,
+  "rank": "aggressive",
+  "aggressive": true,
+  "aggroRange": 10,
+  "leash": 34,
+  "speed": 4.6,
+  "attackRange": 2,
+  "attackCd": 1.8,
+  "ranged": false,
+  "curve": {
+   "hp": 1,
+   "atk": 1,
+   "def": 1
+  },
+  "exp": 69,
+  "gold": [
+   55,
+   120
+  ],
+  "drops": [
+   [
+    "tusk",
+    0.5
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_4",
+    0.012
+   ],
+   [
+    "western_weapon_4",
+    0.012
+   ],
+   [
+    "archer_weapon_4",
+    0.012
+   ],
+   [
+    "eastern_chest_4",
+    0.012
+   ],
+   [
+    "western_chest_4",
+    0.012
+   ],
+   [
+    "archer_chest_4",
+    0.012
+   ],
+   [
+    "shield_4",
+    0.012
+   ],
+   [
+    "boots_4",
+    0.012
+   ],
+   [
+    "ring_4",
+    0.0072
+   ],
+   [
+    "jadeShard",
+    0.03
+   ]
+  ]
+ },
+ "mireSpider": {
+  "name": "Mire Spider",
+  "model": "spider",
+  "levels": [
+   41,
+   45
+  ],
+  "pal": "mire",
+  "scale": 1.4,
+  "elite": false,
+  "boss": false,
+  "rank": "aggressive",
+  "aggressive": true,
+  "aggroRange": 10,
+  "leash": 34,
+  "speed": 4.6,
+  "attackRange": 2,
+  "attackCd": 1.8,
+  "ranged": false,
+  "curve": {
+   "hp": 1,
+   "atk": 1,
+   "def": 1
+  },
+  "exp": 76,
+  "gold": [
+   62,
+   135
+  ],
+  "drops": [
+   [
+    "mireEssence",
+    0.4
+   ],
+   [
+    "spiderSilk",
+    0.3
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_5",
+    0.012
+   ],
+   [
+    "western_weapon_5",
+    0.012
+   ],
+   [
+    "archer_weapon_5",
+    0.012
+   ],
+   [
+    "eastern_chest_5",
+    0.012
+   ],
+   [
+    "western_chest_5",
+    0.012
+   ],
+   [
+    "archer_chest_5",
+    0.012
+   ],
+   [
+    "shield_5",
+    0.012
+   ],
+   [
+    "boots_5",
+    0.012
+   ],
+   [
+    "ring_5",
+    0.0072
+   ],
+   [
+    "jadeShard",
+    0.03
+   ]
+  ]
+ },
+ "bogHorror": {
+  "name": "Bog Horror",
+  "model": "golem",
+  "levels": [
+   41,
+   45
+  ],
+  "pal": "bog",
+  "scale": 1,
+  "elite": false,
+  "boss": false,
+  "rank": "aggressive",
+  "aggressive": true,
+  "aggroRange": 10,
+  "leash": 34,
+  "speed": 3.4,
+  "attackRange": 2.6,
+  "attackCd": 2.4,
+  "ranged": false,
+  "curve": {
+   "hp": 1.3,
+   "atk": 1,
+   "def": 1
+  },
+  "exp": 76,
+  "gold": [
+   62,
+   135
+  ],
+  "drops": [
+   [
+    "mireEssence",
+    0.5
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_5",
+    0.012
+   ],
+   [
+    "western_weapon_5",
+    0.012
+   ],
+   [
+    "archer_weapon_5",
+    0.012
+   ],
+   [
+    "eastern_chest_5",
+    0.012
+   ],
+   [
+    "western_chest_5",
+    0.012
+   ],
+   [
+    "archer_chest_5",
+    0.012
+   ],
+   [
+    "shield_5",
+    0.012
+   ],
+   [
+    "boots_5",
+    0.012
+   ],
+   [
+    "ring_5",
+    0.0072
+   ],
+   [
+    "jadeShard",
+    0.03
+   ]
+  ]
+ },
+ "frostWolf": {
+  "name": "Frost Wolf",
+  "model": "wolf",
+  "levels": [
+   46,
+   50
+  ],
+  "pal": "frost",
+  "scale": 1.35,
+  "elite": false,
+  "boss": false,
+  "rank": "aggressive",
+  "aggressive": true,
+  "aggroRange": 10,
+  "leash": 34,
+  "speed": 6,
+  "attackRange": 2,
+  "attackCd": 1.8,
+  "ranged": false,
+  "curve": {
+   "hp": 1,
+   "atk": 1,
+   "def": 1
+  },
+  "exp": 83,
+  "gold": [
+   69,
+   150
+  ],
+  "drops": [
+   [
+    "frostCrystal",
+    0.35
+   ],
+   [
+    "wolfPelt",
+    0.4
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_5",
+    0.012
+   ],
+   [
+    "western_weapon_5",
+    0.012
+   ],
+   [
+    "archer_weapon_5",
+    0.012
+   ],
+   [
+    "eastern_chest_5",
+    0.012
+   ],
+   [
+    "western_chest_5",
+    0.012
+   ],
+   [
+    "archer_chest_5",
+    0.012
+   ],
+   [
+    "shield_5",
+    0.012
+   ],
+   [
+    "boots_5",
+    0.012
+   ],
+   [
+    "ring_5",
+    0.0072
+   ],
+   [
+    "jadeShard",
+    0.03
+   ]
+  ]
+ },
+ "iceGolem": {
+  "name": "Ice Golem",
+  "model": "golem",
+  "levels": [
+   46,
+   50
+  ],
+  "pal": "ice",
+  "scale": 1,
+  "elite": false,
+  "boss": false,
+  "rank": "aggressive",
+  "aggressive": true,
+  "aggroRange": 10,
+  "leash": 34,
+  "speed": 3.2,
+  "attackRange": 2.7,
+  "attackCd": 2.4,
+  "ranged": false,
+  "curve": {
+   "hp": 1.35,
+   "atk": 1,
+   "def": 1.3
+  },
+  "exp": 83,
+  "gold": [
+   69,
+   150
+  ],
+  "drops": [
+   [
+    "frostCrystal",
+    0.5
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_5",
+    0.012
+   ],
+   [
+    "western_weapon_5",
+    0.012
+   ],
+   [
+    "archer_weapon_5",
+    0.012
+   ],
+   [
+    "eastern_chest_5",
+    0.012
+   ],
+   [
+    "western_chest_5",
+    0.012
+   ],
+   [
+    "archer_chest_5",
+    0.012
+   ],
+   [
+    "shield_5",
+    0.012
+   ],
+   [
+    "boots_5",
+    0.012
+   ],
+   [
+    "ring_5",
+    0.0072
+   ],
+   [
+    "jadeShard",
+    0.03
+   ]
+  ]
+ },
+ "magmaScorpion": {
+  "name": "Magma Scorpion",
+  "model": "scorpion",
+  "levels": [
+   51,
+   55
+  ],
+  "pal": "magma",
+  "scale": 1.3,
+  "elite": false,
+  "boss": false,
+  "rank": "aggressive",
+  "aggressive": true,
+  "aggroRange": 10,
+  "leash": 34,
+  "speed": 4.6,
+  "attackRange": 2.6,
+  "attackCd": 1.8,
+  "ranged": false,
+  "curve": {
+   "hp": 1,
+   "atk": 1,
+   "def": 1
+  },
+  "exp": 90,
+  "gold": [
+   76,
+   165
+  ],
+  "drops": [
+   [
+    "emberCore",
+    0.4
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_6",
+    0.012
+   ],
+   [
+    "western_weapon_6",
+    0.012
+   ],
+   [
+    "archer_weapon_6",
+    0.012
+   ],
+   [
+    "eastern_chest_6",
+    0.012
+   ],
+   [
+    "western_chest_6",
+    0.012
+   ],
+   [
+    "archer_chest_6",
+    0.012
+   ],
+   [
+    "shield_6",
+    0.012
+   ],
+   [
+    "boots_6",
+    0.012
+   ],
+   [
+    "ring_6",
+    0.0072
+   ],
+   [
+    "jadeShard",
+    0.03
+   ]
+  ]
+ },
+ "flameGolem": {
+  "name": "Flame Golem",
+  "model": "golem",
+  "levels": [
+   51,
+   55
+  ],
+  "pal": "flame",
+  "scale": 1,
+  "elite": false,
+  "boss": false,
+  "rank": "aggressive",
+  "aggressive": true,
+  "aggroRange": 10,
+  "leash": 34,
+  "speed": 3.4,
+  "attackRange": 2.7,
+  "attackCd": 2.4,
+  "ranged": false,
+  "curve": {
+   "hp": 1.35,
+   "atk": 1,
+   "def": 1
+  },
+  "exp": 90,
+  "gold": [
+   76,
+   165
+  ],
+  "drops": [
+   [
+    "emberCore",
+    0.5
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_6",
+    0.012
+   ],
+   [
+    "western_weapon_6",
+    0.012
+   ],
+   [
+    "archer_weapon_6",
+    0.012
+   ],
+   [
+    "eastern_chest_6",
+    0.012
+   ],
+   [
+    "western_chest_6",
+    0.012
+   ],
+   [
+    "archer_chest_6",
+    0.012
+   ],
+   [
+    "shield_6",
+    0.012
+   ],
+   [
+    "boots_6",
+    0.012
+   ],
+   [
+    "ring_6",
+    0.0072
+   ],
+   [
+    "jadeShard",
+    0.03
+   ]
+  ]
+ },
+ "sunGuardian": {
+  "name": "Sun Guardian",
+  "model": "humanoid",
+  "levels": [
+   56,
+   60
+  ],
+  "pal": "sun",
+  "scale": 1,
+  "elite": false,
+  "boss": false,
+  "rank": "aggressive",
+  "aggressive": true,
+  "aggroRange": 10,
+  "leash": 34,
+  "speed": 4.6,
+  "attackRange": 2,
+  "attackCd": 1.8,
+  "ranged": false,
+  "curve": {
+   "hp": 1.2,
+   "atk": 1,
+   "def": 1.25
+  },
+  "exp": 97,
+  "gold": [
+   83,
+   180
+  ],
+  "drops": [
+   [
+    "sunShard",
+    0.4
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_6",
+    0.012
+   ],
+   [
+    "western_weapon_6",
+    0.012
+   ],
+   [
+    "archer_weapon_6",
+    0.012
+   ],
+   [
+    "eastern_chest_6",
+    0.012
+   ],
+   [
+    "western_chest_6",
+    0.012
+   ],
+   [
+    "archer_chest_6",
+    0.012
+   ],
+   [
+    "shield_6",
+    0.012
+   ],
+   [
+    "boots_6",
+    0.012
+   ],
+   [
+    "ring_6",
+    0.0072
+   ],
+   [
+    "jadeShard",
+    0.03
+   ]
+  ]
+ },
+ "gorgeStalker": {
+  "name": "Gorge Stalker",
+  "model": "wolf",
+  "levels": [
+   21,
+   23
+  ],
+  "pal": "redstone",
+  "scale": 1.2,
+  "elite": false,
+  "boss": false,
+  "rank": "aggressive",
+  "aggressive": true,
+  "aggroRange": 10,
+  "leash": 34,
+  "speed": 5.8,
+  "attackRange": 2,
+  "attackCd": 1.8,
+  "ranged": false,
+  "curve": {
+   "hp": 1,
+   "atk": 1,
+   "def": 1
+  },
+  "exp": 47,
+  "gold": [
+   33,
+   72
+  ],
+  "drops": [
+   [
+    "wolfPelt",
+    0.45
+   ],
+   [
+    "redClay",
+    0.3
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_3",
+    0.012
+   ],
+   [
+    "western_weapon_3",
+    0.012
+   ],
+   [
+    "archer_weapon_3",
+    0.012
+   ],
+   [
+    "eastern_chest_3",
+    0.012
+   ],
+   [
+    "western_chest_3",
+    0.012
+   ],
+   [
+    "archer_chest_3",
+    0.012
+   ],
+   [
+    "shield_3",
+    0.012
+   ],
+   [
+    "boots_3",
+    0.012
+   ],
+   [
+    "ring_3",
+    0.0072
+   ],
+   [
+    "jadeShard",
+    0.03
+   ]
+  ]
+ },
+ "redScorpion": {
+  "name": "Redstone Scorpion",
+  "model": "scorpion",
+  "levels": [
+   22,
+   25
+  ],
+  "pal": "redstone",
+  "scale": 1.1,
+  "elite": false,
+  "boss": false,
+  "rank": "aggressive",
+  "aggressive": true,
+  "aggroRange": 10,
+  "leash": 34,
+  "speed": 4.6,
+  "attackRange": 2.4,
+  "attackCd": 1.8,
+  "ranged": false,
+  "curve": {
+   "hp": 1,
+   "atk": 1,
+   "def": 1
+  },
+  "exp": 49,
+  "gold": [
+   35,
+   77
+  ],
+  "drops": [
+   [
+    "stinger",
+    0.4
+   ],
+   [
+    "redClay",
+    0.35
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_3",
+    0.012
+   ],
+   [
+    "western_weapon_3",
+    0.012
+   ],
+   [
+    "archer_weapon_3",
+    0.012
+   ],
+   [
+    "eastern_chest_3",
+    0.012
+   ],
+   [
+    "western_chest_3",
+    0.012
+   ],
+   [
+    "archer_chest_3",
+    0.012
+   ],
+   [
+    "shield_3",
+    0.012
+   ],
+   [
+    "boots_3",
+    0.012
+   ],
+   [
+    "ring_3",
+    0.0072
+   ],
+   [
+    "jadeShard",
+    0.03
+   ]
+  ]
+ },
+ "marauder": {
+  "name": "Canyon Marauder",
+  "model": "humanoid",
+  "levels": [
+   26,
+   29
+  ],
+  "pal": "marauder",
+  "scale": 1,
+  "elite": false,
+  "boss": false,
+  "rank": "aggressive",
+  "aggressive": true,
+  "aggroRange": 10,
+  "leash": 34,
+  "speed": 4.6,
+  "attackRange": 2,
+  "attackCd": 1.8,
+  "ranged": false,
+  "curve": {
+   "hp": 1,
+   "atk": 1,
+   "def": 1
+  },
+  "exp": 55,
+  "gold": [
+   41,
+   89
+  ],
+  "drops": [
+   [
+    "banditInsignia",
+    0.4
+   ],
+   [
+    "redClay",
+    0.2
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_3",
+    0.012
+   ],
+   [
+    "western_weapon_3",
+    0.012
+   ],
+   [
+    "archer_weapon_3",
+    0.012
+   ],
+   [
+    "eastern_chest_3",
+    0.012
+   ],
+   [
+    "western_chest_3",
+    0.012
+   ],
+   [
+    "archer_chest_3",
+    0.012
+   ],
+   [
+    "shield_3",
+    0.012
+   ],
+   [
+    "boots_3",
+    0.012
+   ],
+   [
+    "ring_3",
+    0.0072
+   ],
+   [
+    "jadeShard",
+    0.03
+   ]
+  ]
+ },
+ "marauderArcher": {
+  "name": "Marauder Bowman",
+  "model": "humanoid",
+  "levels": [
+   26,
+   29
+  ],
+  "pal": "marauder",
+  "scale": 1,
+  "elite": false,
+  "boss": false,
+  "rank": "aggressive",
+  "aggressive": true,
+  "aggroRange": 14,
+  "leash": 34,
+  "speed": 4.6,
+  "attackRange": 13,
+  "attackCd": 1.8,
+  "ranged": true,
+  "curve": {
+   "hp": 0.8,
+   "atk": 0.95,
+   "def": 1
+  },
+  "exp": 55,
+  "gold": [
+   41,
+   89
+  ],
+  "drops": [
+   [
+    "banditInsignia",
+    0.4
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_3",
+    0.012
+   ],
+   [
+    "western_weapon_3",
+    0.012
+   ],
+   [
+    "archer_weapon_3",
+    0.012
+   ],
+   [
+    "eastern_chest_3",
+    0.012
+   ],
+   [
+    "western_chest_3",
+    0.012
+   ],
+   [
+    "archer_chest_3",
+    0.012
+   ],
+   [
+    "shield_3",
+    0.012
+   ],
+   [
+    "boots_3",
+    0.012
+   ],
+   [
+    "ring_3",
+    0.0072
+   ],
+   [
+    "jadeShard",
+    0.03
+   ]
+  ]
+ },
+ "kasgar": {
+  "name": "Warlord Kasgar",
+  "model": "humanoid",
+  "levels": [
+   31,
+   31
+  ],
+  "pal": "marauder",
+  "scale": 1.35,
+  "elite": true,
+  "boss": false,
+  "title": "Elite",
+  "rank": "elite",
+  "aggressive": true,
+  "aggroRange": 10,
+  "leash": 40,
+  "speed": 4.6,
+  "attackRange": 2,
+  "attackCd": 1.8,
+  "ranged": false,
+  "curve": {
+   "hp": 3.2,
+   "atk": 1.4,
+   "def": 1.3
+  },
+  "exp": 297,
+  "gold": [
+   270,
+   792
+  ],
+  "drops": [
+   [
+    "kasgarHelm",
+    1
+   ],
+   [
+    "jadeShard",
+    1
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_3",
+    0.18
+   ],
+   [
+    "western_weapon_3",
+    0.18
+   ],
+   [
+    "archer_weapon_3",
+    0.18
+   ],
+   [
+    "eastern_chest_3",
+    0.18
+   ],
+   [
+    "western_chest_3",
+    0.18
+   ],
+   [
+    "archer_chest_3",
+    0.18
+   ],
+   [
+    "shield_3",
+    0.18
+   ],
+   [
+    "boots_3",
+    0.18
+   ],
+   [
+    "ring_3",
+    0.108
+   ],
+   [
+    "jadeShard",
+    0.5
+   ]
+  ]
+ },
+ "redGolem": {
+  "name": "Redrock Golem",
+  "model": "golem",
+  "levels": [
+   29,
+   31
+  ],
+  "pal": "redrock",
+  "scale": 1,
+  "elite": false,
+  "boss": false,
+  "rank": "aggressive",
+  "aggressive": true,
+  "aggroRange": 10,
+  "leash": 34,
+  "speed": 3.2,
+  "attackRange": 2.6,
+  "attackCd": 2.4,
+  "ranged": false,
+  "curve": {
+   "hp": 1.3,
+   "atk": 1,
+   "def": 1.3
+  },
+  "exp": 58,
+  "gold": [
+   44,
+   96
+  ],
+  "drops": [
+   [
+    "golemCore",
+    0.3
+   ],
+   [
+    "redClay",
+    0.4
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_3",
+    0.012
+   ],
+   [
+    "western_weapon_3",
+    0.012
+   ],
+   [
+    "archer_weapon_3",
+    0.012
+   ],
+   [
+    "eastern_chest_3",
+    0.012
+   ],
+   [
+    "western_chest_3",
+    0.012
+   ],
+   [
+    "archer_chest_3",
+    0.012
+   ],
+   [
+    "shield_3",
+    0.012
+   ],
+   [
+    "boots_3",
+    0.012
+   ],
+   [
+    "ring_3",
+    0.0072
+   ],
+   [
+    "jadeShard",
+    0.03
+   ]
+  ]
+ },
+ "plateauHyena": {
+  "name": "Plateau Hyena",
+  "model": "wolf",
+  "levels": [
+   32,
+   35
+  ],
+  "pal": "hyena",
+  "scale": 1.15,
+  "elite": false,
+  "boss": false,
+  "rank": "aggressive",
+  "aggressive": true,
+  "aggroRange": 10,
+  "leash": 34,
+  "speed": 6,
+  "attackRange": 2,
+  "attackCd": 1.8,
+  "ranged": false,
+  "curve": {
+   "hp": 1,
+   "atk": 1,
+   "def": 1
+  },
+  "exp": 63,
+  "gold": [
+   49,
+   107
+  ],
+  "drops": [
+   [
+    "wolfPelt",
+    0.5
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_4",
+    0.012
+   ],
+   [
+    "western_weapon_4",
+    0.012
+   ],
+   [
+    "archer_weapon_4",
+    0.012
+   ],
+   [
+    "eastern_chest_4",
+    0.012
+   ],
+   [
+    "western_chest_4",
+    0.012
+   ],
+   [
+    "archer_chest_4",
+    0.012
+   ],
+   [
+    "shield_4",
+    0.012
+   ],
+   [
+    "boots_4",
+    0.012
+   ],
+   [
+    "ring_4",
+    0.0072
+   ],
+   [
+    "jadeShard",
+    0.03
+   ]
+  ]
+ },
+ "ravineSpider": {
+  "name": "Ravine Widow",
+  "model": "spider",
+  "levels": [
+   32,
+   35
+  ],
+  "pal": "ravine",
+  "scale": 1.3,
+  "elite": false,
+  "boss": false,
+  "rank": "aggressive",
+  "aggressive": true,
+  "aggroRange": 10,
+  "leash": 34,
+  "speed": 4.6,
+  "attackRange": 2,
+  "attackCd": 1.8,
+  "ranged": false,
+  "curve": {
+   "hp": 1,
+   "atk": 1,
+   "def": 1
+  },
+  "exp": 63,
+  "gold": [
+   49,
+   107
+  ],
+  "drops": [
+   [
+    "spiderSilk",
+    0.5
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_4",
+    0.012
+   ],
+   [
+    "western_weapon_4",
+    0.012
+   ],
+   [
+    "archer_weapon_4",
+    0.012
+   ],
+   [
+    "eastern_chest_4",
+    0.012
+   ],
+   [
+    "western_chest_4",
+    0.012
+   ],
+   [
+    "archer_chest_4",
+    0.012
+   ],
+   [
+    "shield_4",
+    0.012
+   ],
+   [
+    "boots_4",
+    0.012
+   ],
+   [
+    "ring_4",
+    0.0072
+   ],
+   [
+    "jadeShard",
+    0.03
+   ]
+  ]
+ },
+ "echoWyrm": {
+  "name": "Echo Wyrm",
+  "model": "scorpion",
+  "levels": [
+   34,
+   34
+  ],
+  "pal": "cave",
+  "scale": 1.8,
+  "elite": false,
+  "boss": false,
+  "title": "Rare",
+  "rank": "rare",
+  "aggressive": true,
+  "aggroRange": 10,
+  "leash": 34,
+  "speed": 4.6,
+  "attackRange": 3,
+  "attackCd": 1.8,
+  "ranged": false,
+  "curve": {
+   "hp": 2.4,
+   "atk": 1.3,
+   "def": 1
+  },
+  "exp": 191,
+  "gold": [
+   50,
+   108
+  ],
+  "drops": [
+   [
+    "echoScale",
+    1
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_3",
+    0.08
+   ],
+   [
+    "western_weapon_3",
+    0.08
+   ],
+   [
+    "archer_weapon_3",
+    0.08
+   ],
+   [
+    "eastern_chest_3",
+    0.08
+   ],
+   [
+    "western_chest_3",
+    0.08
+   ],
+   [
+    "archer_chest_3",
+    0.08
+   ],
+   [
+    "shield_3",
+    0.08
+   ],
+   [
+    "boots_3",
+    0.08
+   ],
+   [
+    "ring_3",
+    0.048
+   ],
+   [
+    "jadeShard",
+    0.03
+   ]
+  ]
+ },
+ "shoreCrab": {
+  "name": "Shore Crab",
+  "model": "scorpion",
+  "levels": [
+   36,
+   39
+  ],
+  "pal": "crab",
+  "scale": 1.05,
+  "elite": false,
+  "boss": false,
+  "rank": "aggressive",
+  "aggressive": true,
+  "aggroRange": 8,
+  "leash": 34,
+  "speed": 3.6,
+  "attackRange": 2.2,
+  "attackCd": 1.8,
+  "ranged": false,
+  "curve": {
+   "hp": 1,
+   "atk": 1,
+   "def": 1
+  },
+  "exp": 69,
+  "gold": [
+   55,
+   119
+  ],
+  "drops": [
+   [
+    "crabShell",
+    0.5
+   ],
+   [
+    "pearl",
+    0.04
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_4",
+    0.012
+   ],
+   [
+    "western_weapon_4",
+    0.012
+   ],
+   [
+    "archer_weapon_4",
+    0.012
+   ],
+   [
+    "eastern_chest_4",
+    0.012
+   ],
+   [
+    "western_chest_4",
+    0.012
+   ],
+   [
+    "archer_chest_4",
+    0.012
+   ],
+   [
+    "shield_4",
+    0.012
+   ],
+   [
+    "boots_4",
+    0.012
+   ],
+   [
+    "ring_4",
+    0.0072
+   ],
+   [
+    "jadeShard",
+    0.03
+   ]
+  ]
+ },
+ "drowned": {
+  "name": "Drowned Raider",
+  "model": "humanoid",
+  "levels": [
+   38,
+   41
+  ],
+  "pal": "drowned",
+  "scale": 1,
+  "elite": false,
+  "boss": false,
+  "rank": "aggressive",
+  "aggressive": true,
+  "aggroRange": 10,
+  "leash": 34,
+  "speed": 4.6,
+  "attackRange": 2,
+  "attackCd": 1.8,
+  "ranged": false,
+  "curve": {
+   "hp": 1,
+   "atk": 1,
+   "def": 1.1
+  },
+  "exp": 71,
+  "gold": [
+   57,
+   125
+  ],
+  "drops": [
+   [
+    "pearl",
+    0.08
+   ],
+   [
+    "boneDust",
+    0.3
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_4",
+    0.012
+   ],
+   [
+    "western_weapon_4",
+    0.012
+   ],
+   [
+    "archer_weapon_4",
+    0.012
+   ],
+   [
+    "eastern_chest_4",
+    0.012
+   ],
+   [
+    "western_chest_4",
+    0.012
+   ],
+   [
+    "archer_chest_4",
+    0.012
+   ],
+   [
+    "shield_4",
+    0.012
+   ],
+   [
+    "boots_4",
+    0.012
+   ],
+   [
+    "ring_4",
+    0.0072
+   ],
+   [
+    "jadeShard",
+    0.03
+   ]
+  ]
+ },
+ "corsair": {
+  "name": "Corsair",
+  "model": "humanoid",
+  "levels": [
+   44,
+   47
+  ],
+  "pal": "corsair",
+  "scale": 1,
+  "elite": false,
+  "boss": false,
+  "rank": "aggressive",
+  "aggressive": true,
+  "aggroRange": 10,
+  "leash": 34,
+  "speed": 4.6,
+  "attackRange": 2,
+  "attackCd": 1.8,
+  "ranged": false,
+  "curve": {
+   "hp": 1,
+   "atk": 1,
+   "def": 1
+  },
+  "exp": 80,
+  "gold": [
+   66,
+   143
+  ],
+  "drops": [
+   [
+    "corsairCoin",
+    0.45
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_5",
+    0.012
+   ],
+   [
+    "western_weapon_5",
+    0.012
+   ],
+   [
+    "archer_weapon_5",
+    0.012
+   ],
+   [
+    "eastern_chest_5",
+    0.012
+   ],
+   [
+    "western_chest_5",
+    0.012
+   ],
+   [
+    "archer_chest_5",
+    0.012
+   ],
+   [
+    "shield_5",
+    0.012
+   ],
+   [
+    "boots_5",
+    0.012
+   ],
+   [
+    "ring_5",
+    0.0072
+   ],
+   [
+    "jadeShard",
+    0.03
+   ]
+  ]
+ },
+ "corsairGunner": {
+  "name": "Corsair Gunner",
+  "model": "humanoid",
+  "levels": [
+   44,
+   47
+  ],
+  "pal": "corsair",
+  "scale": 1,
+  "elite": false,
+  "boss": false,
+  "rank": "aggressive",
+  "aggressive": true,
+  "aggroRange": 15,
+  "leash": 34,
+  "speed": 4.6,
+  "attackRange": 14,
+  "attackCd": 1.8,
+  "ranged": true,
+  "curve": {
+   "hp": 0.8,
+   "atk": 1,
+   "def": 1
+  },
+  "exp": 80,
+  "gold": [
+   66,
+   143
+  ],
+  "drops": [
+   [
+    "corsairCoin",
+    0.45
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_5",
+    0.012
+   ],
+   [
+    "western_weapon_5",
+    0.012
+   ],
+   [
+    "archer_weapon_5",
+    0.012
+   ],
+   [
+    "eastern_chest_5",
+    0.012
+   ],
+   [
+    "western_chest_5",
+    0.012
+   ],
+   [
+    "archer_chest_5",
+    0.012
+   ],
+   [
+    "shield_5",
+    0.012
+   ],
+   [
+    "boots_5",
+    0.012
+   ],
+   [
+    "ring_5",
+    0.0072
+   ],
+   [
+    "jadeShard",
+    0.03
+   ]
+  ]
+ },
+ "captainVane": {
+  "name": "Captain Vane",
+  "model": "humanoid",
+  "levels": [
+   48,
+   48
+  ],
+  "pal": "corsair",
+  "scale": 1.4,
+  "elite": true,
+  "boss": false,
+  "title": "Mini-boss",
+  "rank": "elite",
+  "aggressive": true,
+  "aggroRange": 10,
+  "leash": 40,
+  "speed": 4.6,
+  "attackRange": 2,
+  "attackCd": 1.8,
+  "ranged": false,
+  "curve": {
+   "hp": 3.2,
+   "atk": 1.4,
+   "def": 1.3
+  },
+  "exp": 416,
+  "gold": [
+   414,
+   1200
+  ],
+  "drops": [
+   [
+    "vaneCompass",
+    1
+   ],
+   [
+    "pearl",
+    1
+   ],
+   [
+    "jadeShard",
+    1
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_5",
+    0.18
+   ],
+   [
+    "western_weapon_5",
+    0.18
+   ],
+   [
+    "archer_weapon_5",
+    0.18
+   ],
+   [
+    "eastern_chest_5",
+    0.18
+   ],
+   [
+    "western_chest_5",
+    0.18
+   ],
+   [
+    "archer_chest_5",
+    0.18
+   ],
+   [
+    "shield_5",
+    0.18
+   ],
+   [
+    "boots_5",
+    0.18
+   ],
+   [
+    "ring_5",
+    0.108
+   ],
+   [
+    "jadeShard",
+    0.5
+   ]
+  ]
+ },
+ "islePanther": {
+  "name": "Isle Panther",
+  "model": "wolf",
+  "levels": [
+   52,
+   55
+  ],
+  "pal": "panther",
+  "scale": 1.4,
+  "elite": false,
+  "boss": false,
+  "rank": "aggressive",
+  "aggressive": true,
+  "aggroRange": 10,
+  "leash": 34,
+  "speed": 6.4,
+  "attackRange": 2,
+  "attackCd": 1.8,
+  "ranged": false,
+  "curve": {
+   "hp": 1,
+   "atk": 1.1,
+   "def": 1
+  },
+  "exp": 91,
+  "gold": [
+   77,
+   167
+  ],
+  "drops": [
+   [
+    "wolfPelt",
+    0.5
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_6",
+    0.012
+   ],
+   [
+    "western_weapon_6",
+    0.012
+   ],
+   [
+    "archer_weapon_6",
+    0.012
+   ],
+   [
+    "eastern_chest_6",
+    0.012
+   ],
+   [
+    "western_chest_6",
+    0.012
+   ],
+   [
+    "archer_chest_6",
+    0.012
+   ],
+   [
+    "shield_6",
+    0.012
+   ],
+   [
+    "boots_6",
+    0.012
+   ],
+   [
+    "ring_6",
+    0.0072
+   ],
+   [
+    "jadeShard",
+    0.03
+   ]
+  ]
+ },
+ "jungleBrute": {
+  "name": "Jungle Brute",
+  "model": "golem",
+  "levels": [
+   53,
+   56
+  ],
+  "pal": "moss",
+  "scale": 1,
+  "elite": false,
+  "boss": false,
+  "rank": "aggressive",
+  "aggressive": true,
+  "aggroRange": 10,
+  "leash": 34,
+  "speed": 3.4,
+  "attackRange": 2.7,
+  "attackCd": 2.4,
+  "ranged": false,
+  "curve": {
+   "hp": 1.35,
+   "atk": 1,
+   "def": 1
+  },
+  "exp": 92,
+  "gold": [
+   78,
+   170
+  ],
+  "drops": [
+   [
+    "golemCore",
+    0.35
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_6",
+    0.012
+   ],
+   [
+    "western_weapon_6",
+    0.012
+   ],
+   [
+    "archer_weapon_6",
+    0.012
+   ],
+   [
+    "eastern_chest_6",
+    0.012
+   ],
+   [
+    "western_chest_6",
+    0.012
+   ],
+   [
+    "archer_chest_6",
+    0.012
+   ],
+   [
+    "shield_6",
+    0.012
+   ],
+   [
+    "boots_6",
+    0.012
+   ],
+   [
+    "ring_6",
+    0.0072
+   ],
+   [
+    "jadeShard",
+    0.03
+   ]
+  ]
+ },
+ "sunColossus": {
+  "name": "Celestial Colossus",
+  "model": "golem",
+  "levels": [
+   60,
+   60
+  ],
+  "pal": "sun",
+  "scale": 3,
+  "elite": true,
+  "boss": true,
+  "title": "Regional boss",
+  "rank": "boss",
+  "aggressive": true,
+  "aggroRange": 10,
+  "leash": 45,
+  "speed": 4.6,
+  "attackRange": 4.5,
+  "attackCd": 3,
+  "ranged": false,
+  "curve": {
+   "hp": 8,
+   "atk": 1.8,
+   "def": 1.3
+  },
+  "exp": 1400,
+  "gold": [
+   516,
+   1488
+  ],
+  "drops": [
+   [
+    "sunShard",
+    1
+   ],
+   [
+    "jadeShard",
+    1
+   ],
+   [
+    "hpPotion",
+    0.14
+   ],
+   [
+    "mpPotion",
+    0.1
+   ],
+   [
+    "eastern_weapon_6",
+    0.6
+   ],
+   [
+    "western_weapon_6",
+    0.6
+   ],
+   [
+    "archer_weapon_6",
+    0.6
+   ],
+   [
+    "eastern_chest_6",
+    0.6
+   ],
+   [
+    "western_chest_6",
+    0.6
+   ],
+   [
+    "archer_chest_6",
+    0.6
+   ],
+   [
+    "shield_6",
+    0.6
+   ],
+   [
+    "boots_6",
+    0.6
+   ],
+   [
+    "ring_6",
+    0.36
+   ],
+   [
+    "jadeShard",
+    0.5
+   ]
+  ]
+ }
+}

@@ -1,0 +1,148 @@
+# Jade Caravan Online — PC client (Godot 4)
+
+A desktop (Windows / Linux) version of Jade Caravan Online, made in Godot 4.7.
+It is fully 3D with a Silk Road look: semi-realistic Eastern and Western
+characters, a walled Chinese caravan city, steppe, dunes, a river and mountains.
+All characters, buildings and creatures are original. Nothing is copied from
+any existing MMORPG.
+
+The web client in the repository root is unchanged. This folder is a separate
+project that reuses the game data (monsters, items, skills, quests), which is
+exported from `src/logic` by `tools/pc/export_logic.mjs`.
+
+## What works now (tested)
+
+- **Title, login, realm list, character select, character creation and delete.**
+  - Login uses the same account hashes as the web client, with a lockout after
+    5 failed tries.
+  - The password field is masked and is never printed or saved. Only the
+    account ID can be remembered.
+  - Character creation offers two races / three archetypes:
+    - Blade Warden: Eastern, jian and round shield.
+    - Iron Knight: Western, longsword and kite shield.
+    - Wind Archer: Eastern, recurve bow.
+  - Each character can be male or female, with 4 hairstyles, 8 hair colours,
+    4 complexions, 3 outfits per culture and an optional straw hat.
+- **The world around Dunhuang Gate.**
+  - A 1.28 × 1.28 km heightfield with PBR splat texturing and LOD chunks.
+  - The walled city has four gate towers, the governor's hall, pagodas,
+    paifang arches, merchant streets, market stalls and lanterns that light up
+    at dusk.
+  - A river with an animated water shader and a timber bridge.
+  - Trees, bushes, rocks and grass.
+  - A 24-minute day/night cycle.
+  - Named NPCs: guards, the governor, a merchant, a smith and townsfolk.
+- **Movement and camera.**
+  - Move with WASD or the arrow keys, or click on the ground.
+  - MMO camera: right-drag to orbit, mouse wheel to zoom. It does not pass
+    through walls.
+- **Monsters.** 58 monsters in 9 spawn zones:
+  - Steppe Boar and Red Fox, Lv 1–3
+  - Sand Jackal, Lv 4–6
+  - Bandits and bandit archers, Lv 7–9
+  - Wolves, Lv 10–12
+
+  Their AI wanders, aggressive species notice the player, chase, attack, leash
+  back home, die, and respawn after `RESPAWN_SECONDS` (3 s).
+- **Combat.**
+  - Uses the shared combat rules (`Rules`, a 1:1 port of the web logic):
+    hit/miss, crits, mitigation, EXP and level-ups, gold and loot drops,
+    and a death penalty with return to the city.
+  - Targeting: click a monster, or press Tab for the nearest one.
+  - Attacks: double-click or F starts auto-attack. Keys 1–4 use the
+    archetype's skills (strike, area, buff), with MP costs and cooldowns.
+  - Q / E drink potions.
+- **HUD.**
+  - HP/MP and EXP bars, target frame, skill bar with cooldowns.
+  - Combat log and floating damage numbers.
+  - Minimap with the area name and clock.
+  - Bag (I), and a menu (Esc) with Character Select / Quit.
+- **Saving.** Progress (level, EXP, gold, items, HP/MP) is saved on this PC in
+  the user data folder:
+  - Windows: `%APPDATA%\Godot\app_userdata\Jade Caravan Online\accounts\`
+  - Linux: `~/.local/share/godot/app_userdata/Jade Caravan Online/accounts/`
+
+## What is NOT done yet (honest list)
+
+- **There is no game server.**
+  - The PC client runs as a single-player preview: monsters, combat and saves
+    all run on your PC.
+  - Other players are not visible. Realm selection only chooses which local
+    save file is used.
+  - Real multiplayer needs an authoritative server, and the client would have
+    to connect to it. That is the next big step and is not faked here.
+- **Missing game systems:** NPC dialogue, shops, quests, equipping items, the
+  skill point tree, parties, trade, guilds, chat and sound.
+- **Missing content:** the second (Western) city, Caravanserai of Merv, and
+  the zones above Lv 12. Western characters also start in Dunhuang Gate for now.
+- **Monster models:**
+  - Boars and wolf-like creatures (fox, jackal, wolf) are simple procedural
+    models.
+  - Bandits use the human character model.
+  - Other species in `data/monsters.json` have no 3D model yet, so they are
+    not spawned.
+- **Windows testing:** the Windows build was exported but could only be
+  run-tested on Linux, because there is no Windows machine in the build
+  environment. Both builds use the same project and data.
+
+## Controls
+
+| Key / mouse | Action |
+| --- | --- |
+| WASD / arrows | Move (relative to the camera) |
+| Left click ground | Walk there |
+| Left click monster | Target (click again or double-click to attack) |
+| F | Attack the current target |
+| Tab | Target the nearest monster |
+| 1 – 4 | Skills |
+| Q / E | HP / MP potion |
+| Right mouse drag | Rotate the camera |
+| Mouse wheel | Zoom |
+| I or B | Bag |
+| Esc | Clear target, or open the menu |
+
+Demo account: `demo`. Ask the project owner for the password; it is not
+written in the game, the console or the logs.
+
+## Building
+
+1. Install Godot 4.7 and its export templates.
+2. Open `pc/project.godot`.
+3. Export with *Project → Export* (presets for Windows Desktop and Linux are
+   included), or run:
+
+```
+godot --headless --path pc --export-release "Windows Desktop" build/windows/JadeCaravan.exe
+godot --headless --path pc --export-release "Linux" build/linux/JadeCaravan.x86_64
+```
+
+The exported `.exe` needs the `.pck` file next to it. A GPU with Vulkan
+(Forward+) support is required.
+
+### Rebuilding the assets (optional)
+
+The processed assets in `pc/assets` are committed. To regenerate them:
+
+```
+tools/pc/fetch_assets.sh                 # Quaternius packs -> tools/pc/.cache (not committed)
+python3 tools/pc/fetch_polyhaven.py      # Poly Haven PBR textures + HDRI
+blender -b --factory-startup --python tools/pc/build_characters.py
+blender -b --factory-startup --python tools/pc/build_architecture.py
+blender -b --factory-startup --python tools/pc/build_props.py
+blender -b --factory-startup --python tools/pc/build_creatures.py
+node tools/pc/export_logic.mjs           # game data from src/logic -> pc/data
+```
+
+### Automated test hook
+
+`scripts/dev/autotest.gd` only runs when the `JC_TEST` environment variable
+is set. Credentials come from `JC_TEST_USER` and `JC_TEST_PASS`. Example:
+
+```
+JC_TEST="login,server:0,select:0,enter,shot:w1,quit" JC_SHOTS=/tmp/shots \
+JC_TEST_USER=demo JC_TEST_PASS=... godot --path pc
+```
+
+## Licences
+
+See [CREDITS.md](CREDITS.md).

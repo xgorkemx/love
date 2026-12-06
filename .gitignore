@@ -5,3 +5,4 @@ dist/
 .env
 tools/.cache/
 __pycache__/
+tools/pc/.cache/

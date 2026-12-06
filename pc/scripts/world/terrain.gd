@@ -1,0 +1,333 @@
+class_name Terrain
+extends Node3D
+## Heightfield terrain of the sample region around Dunhuang Gate.
+##
+## Heights are generated once from noise plus hand-placed features (the walled
+## city plateau, roads out of the four gates, the river, dunes in the west,
+## mountains along the north and the edges). The mesh is split into chunks with
+## a near and a far level of detail; collision is one HeightMapShape3D. Surface
+## layers are blended in a shader from two control maps (8 PBR layers).
+
+const SIZE := 1280.0          # metres, square, centred on the city
+const CELL := 2.0
+const N := int(SIZE / CELL) + 1
+const CHUNK := 32             # cells per chunk side (64 m)
+const HALF := SIZE / 2.0
+const CITY_HALF := 138.0
+const CITY_Y := 4.0
+const LAYERS := ["grass", "steppe", "sand", "rock", "gravel", "paving", "dryground", "forest"]
+
+## River polyline (x, z), flowing north to south east of the city.
+const RIVER := [Vector2(300, -660), Vector2(320, -420), Vector2(290, -200), Vector2(330, 0), Vector2(310, 220), Vector2(350, 420), Vector2(330, 660)]
+const RIVER_W := 16.0
+const RIVER_Y := 1.2          # water surface height
+## Roads: polylines (x, z) from the gates.
+const ROADS := [
+	[Vector2(0, -CITY_HALF), Vector2(10, -260), Vector2(-30, -420), Vector2(-20, -620)],
+	[Vector2(0, CITY_HALF), Vector2(0, 260), Vector2(30, 420), Vector2(10, 640)],
+	[Vector2(CITY_HALF, 0), Vector2(250, 10), Vector2(330, 2), Vector2(450, -30), Vector2(640, -20)],
+	[Vector2(-CITY_HALF, 0), Vector2(-260, 20), Vector2(-420, -10), Vector2(-640, 0)],
+]
+const ROAD_W := 7.0
+
+var heights := PackedFloat32Array()
+var control_a: Image
+var control_b: Image
+var material: ShaderMaterial
+var _noise := FastNoiseLite.new()
+var _ridge := FastNoiseLite.new()
+var _detail := FastNoiseLite.new()
+
+
+func build() -> void:
+	var t0 := Time.get_ticks_msec()
+	_noise.seed = 7
+	_noise.frequency = 0.0022
+	_noise.fractal_octaves = 4
+	_ridge.seed = 11
+	_ridge.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	_ridge.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	_ridge.frequency = 0.004
+	_ridge.fractal_octaves = 4
+	_detail.seed = 3
+	_detail.frequency = 0.03
+	_bake()
+	print("terrain bake ", Time.get_ticks_msec() - t0, " ms")
+	_build_material()
+	_build_meshes()
+	_build_collision()
+	print("terrain total ", Time.get_ticks_msec() - t0, " ms")
+
+
+# ------------------------------------------------------------------ height field
+static func _seg_dist(p: Vector2, a: Vector2, b: Vector2) -> float:
+	var ab := b - a
+	var t := clampf((p - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
+	return p.distance_to(a + ab * t)
+
+
+static func line_dist(p: Vector2, pts: Array) -> float:
+	var d := INF
+	for i in pts.size() - 1:
+		d = minf(d, _seg_dist(p, pts[i], pts[i + 1]))
+	return d
+
+
+func _raw_height(x: float, z: float) -> Dictionary:
+	var p := Vector2(x, z)
+	var h := 6.0 + _noise.get_noise_2d(x, z) * 16.0 + _detail.get_noise_2d(x, z) * 0.6
+	# northern mountains and the rim of the region
+	var north := smoothstep(-200.0, -560.0, z)
+	var edge := smoothstep(HALF - 140.0, HALF - 10.0, maxf(absf(x), absf(z)))
+	var mount := maxf(north * 0.9, edge)
+	var r := (_ridge.get_noise_2d(x, z) * 0.5 + 0.5)
+	h += mount * (40.0 + r * 120.0)
+	# dunes west of the city
+	var desert := smoothstep(-200.0, -330.0, x) * (1.0 - north)
+	h += desert * (sin(x * 0.045 + sin(z * 0.02) * 2.0) * 3.5 + _noise.get_noise_2d(x * 2.0, z * 2.0) * 5.0 + 4.0)
+	# gentle meadows east
+	var meadow := smoothstep(180.0, 260.0, x) * (1.0 - north)
+	h = lerpf(h, 4.0 + _noise.get_noise_2d(x * 1.5, z * 1.5) * 9.0, meadow * 0.6)
+	# the city plateau
+	var cd := maxf(absf(x), absf(z))
+	var city := 1.0 - smoothstep(CITY_HALF + 2.0, CITY_HALF + 70.0, cd)
+	h = lerpf(h, CITY_Y, city)
+	# river valley
+	var rd := line_dist(p, RIVER)
+	var bank := 1.0 - smoothstep(RIVER_W * 0.5, RIVER_W * 0.5 + 40.0, rd)
+	h = lerpf(h, minf(h, RIVER_Y + 2.5), bank)
+	var bed := 1.0 - smoothstep(RIVER_W * 0.35, RIVER_W * 0.55, rd)
+	h = lerpf(h, RIVER_Y - 2.2, bed)
+	# roads: flatten towards a smoothed height
+	var road := INF
+	for r2: Array in ROADS:
+		road = minf(road, line_dist(p, r2))
+	var rw := 1.0 - smoothstep(ROAD_W * 0.5, ROAD_W * 0.5 + 6.0, road)
+	rw *= smoothstep(RIVER_W * 0.5 + 12.0, RIVER_W * 0.5 + 22.0, rd)   # bridges span the river
+	if rw > 0.0:
+		var smooth := 6.0 + _noise.get_noise_2d(x, z) * 16.0
+		smooth = lerpf(smooth, CITY_Y, city)
+		smooth = lerpf(smooth, maxf(smooth, RIVER_Y + 1.5), bank)
+		h = lerpf(h, maxf(smooth, RIVER_Y + 1.2), rw * 0.85)
+	return {"h": h, "north": north, "edge": edge, "desert": desert, "meadow": meadow, "city": city, "road": rw, "bank": bank, "rd": rd}
+
+
+func _bake() -> void:
+	heights.resize(N * N)
+	control_a = Image.create(N, N, false, Image.FORMAT_RGBA8)
+	control_b = Image.create(N, N, false, Image.FORMAT_RGBA8)
+	var info := []
+	info.resize(N * N)
+	for j in N:
+		var z := -HALF + j * CELL
+		for i in N:
+			var x := -HALF + i * CELL
+			var r := _raw_height(x, z)
+			heights[j * N + i] = r.h
+			info[j * N + i] = r
+	for j in N:
+		var z := -HALF + j * CELL
+		for i in N:
+			var x := -HALF + i * CELL
+			var r: Dictionary = info[j * N + i]
+			var hx := heights[j * N + mini(i + 1, N - 1)] - heights[j * N + maxi(i - 1, 0)]
+			var hz := heights[mini(j + 1, N - 1) * N + i] - heights[maxi(j - 1, 0) * N + i]
+			var slope := Vector2(hx, hz).length() / (2.0 * CELL)
+			var h: float = r.h
+			var n2 := _detail.get_noise_2d(x * 0.4, z * 0.4)
+			# layer weights
+			var w := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+			w[0] = 1.0                                             # grass
+			w[1] = clampf(0.5 + n2 * 1.2, 0.0, 1.0) * (1.0 - r.meadow * 0.7)   # dry steppe grass
+			w[6] = clampf(-n2 * 1.5 - 0.2, 0.0, 1.0) * (1.0 - r.meadow)
+			w[2] = smoothstep(0.2, 0.7, r.desert) * 3.0
+			w[7] = smoothstep(0.3, 0.8, r.north) * clampf(1.0 - (h - 60.0) / 40.0, 0.0, 1.0) * 1.5
+			w[2] += smoothstep(RIVER_W * 0.6, RIVER_W * 0.3, r.rd) * 2.0
+			w[3] = smoothstep(0.55, 1.0, slope) * 6.0 + smoothstep(70.0, 120.0, h) * 3.0
+			w[4] = r.road * 4.0 * (1.0 - r.city)
+			w[5] = smoothstep(0.5, 0.95, r.city) * 8.0
+			var tot := 0.0
+			for k in 8:
+				tot += w[k]
+			for k in 8:
+				w[k] /= tot
+			control_a.set_pixel(i, j, Color(w[0], w[1], w[2], w[3]))
+			control_b.set_pixel(i, j, Color(w[4], w[5], w[6], w[7]))
+
+
+func height_at(x: float, z: float) -> float:
+	var fx := clampf((x + HALF) / CELL, 0.0, N - 1.001)
+	var fz := clampf((z + HALF) / CELL, 0.0, N - 1.001)
+	var i := int(fx)
+	var j := int(fz)
+	var u := fx - i
+	var v := fz - j
+	var a := heights[j * N + i]
+	var b := heights[j * N + i + 1]
+	var c := heights[(j + 1) * N + i]
+	var d := heights[(j + 1) * N + i + 1]
+	return lerpf(lerpf(a, b, u), lerpf(c, d, u), v)
+
+
+func normal_at(x: float, z: float) -> Vector3:
+	var e := CELL
+	return Vector3(height_at(x - e, z) - height_at(x + e, z), 2.0 * e, height_at(x, z - e) - height_at(x, z + e)).normalized()
+
+
+func layer_at(x: float, z: float) -> int:
+	var i := clampi(roundi((x + HALF) / CELL), 0, N - 1)
+	var j := clampi(roundi((z + HALF) / CELL), 0, N - 1)
+	var a := control_a.get_pixel(i, j)
+	var b := control_b.get_pixel(i, j)
+	var w := [a.r, a.g, a.b, a.a, b.r, b.g, b.b, b.a]
+	var best := 0
+	for k in 8:
+		if w[k] > w[best]:
+			best = k
+	return best
+
+
+# ------------------------------------------------------------------ rendering
+static func _layer_image(path: String, size: int) -> Image:
+	var tex: Texture2D = load(path)
+	var img := tex.get_image()
+	if img.is_compressed():
+		img.decompress()
+	img.clear_mipmaps()
+	img.convert(Image.FORMAT_RGBA8)
+	if img.get_width() != size:
+		img.resize(size, size, Image.INTERPOLATE_BILINEAR)
+	img.generate_mipmaps()
+	return img
+
+
+func _build_material() -> void:
+	var sz := 1024
+	var arrays := {}
+	for kind in ["diff", "nor", "arm"]:
+		var imgs: Array[Image] = []
+		for id in LAYERS:
+			imgs.append(_layer_image("res://assets/materials/%s/%s.jpg" % [id, kind], sz))
+		var arr := Texture2DArray.new()
+		arr.create_from_images(imgs)
+		arrays[kind] = arr
+	material = ShaderMaterial.new()
+	material.shader = load("res://shaders/terrain.gdshader")
+	material.set_shader_parameter("albedo_layers", arrays.diff)
+	material.set_shader_parameter("normal_layers", arrays.nor)
+	material.set_shader_parameter("arm_layers", arrays.arm)
+	material.set_shader_parameter("control_a", ImageTexture.create_from_image(control_a))
+	material.set_shader_parameter("control_b", ImageTexture.create_from_image(control_b))
+	material.set_shader_parameter("terrain_size", SIZE)
+	material.set_shader_parameter("layer_scale", PackedFloat32Array([0.16, 0.14, 0.1, 0.05, 0.22, 0.2, 0.12, 0.15]))
+
+
+func _chunk_mesh(ci: int, cj: int, step: int) -> ArrayMesh:
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var idx := PackedInt32Array()
+	var i0 := ci * CHUNK
+	var j0 := cj * CHUNK
+	var n := CHUNK / step + 1
+	for b in n:
+		for a in n:
+			var i := mini(i0 + a * step, N - 1)
+			var j := mini(j0 + b * step, N - 1)
+			var x := -HALF + i * CELL
+			var z := -HALF + j * CELL
+			verts.append(Vector3(x, heights[j * N + i], z))
+			norms.append(_grid_normal(i, j))
+	for b in n - 1:
+		for a in n - 1:
+			var k := b * n + a
+			idx.append_array([k, k + 1, k + n, k + 1, k + n + 1, k + n])
+	# skirts hide cracks between neighbouring LODs
+	var border := []
+	for a in n:
+		border.append(a)
+	for b in range(1, n):
+		border.append(b * n + n - 1)
+	for a in range(n - 2, -1, -1):
+		border.append((n - 1) * n + a)
+	for b in range(n - 2, 0, -1):
+		border.append(b * n)
+	border.append(0)
+	var base := verts.size()
+	for k in border.size():
+		var v := verts[border[k]]
+		verts.append(v - Vector3(0, 3.0, 0))
+		norms.append(norms[border[k]])
+	for k in border.size() - 1:
+		var a1: int = border[k]
+		var a2: int = border[k + 1]
+		var b1 := base + k
+		var b2 := base + k + 1
+		idx.append_array([a1, b1, a2, a2, b1, b2])
+	var arrs := []
+	arrs.resize(Mesh.ARRAY_MAX)
+	arrs[Mesh.ARRAY_VERTEX] = verts
+	arrs[Mesh.ARRAY_NORMAL] = norms
+	arrs[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrs)
+	return m
+
+
+func _grid_normal(i: int, j: int) -> Vector3:
+	var hl := heights[j * N + maxi(i - 1, 0)]
+	var hr := heights[j * N + mini(i + 1, N - 1)]
+	var hu := heights[maxi(j - 1, 0) * N + i]
+	var hd := heights[mini(j + 1, N - 1) * N + i]
+	return Vector3(hl - hr, 2.0 * CELL, hu - hd).normalized()
+
+
+func _build_meshes() -> void:
+	var chunks := (N - 1) / CHUNK
+	for cj in chunks:
+		for ci in chunks:
+			var center := Vector3(-HALF + (ci + 0.5) * CHUNK * CELL, 0, -HALF + (cj + 0.5) * CHUNK * CELL)
+			for lod in [[1, 0.0, 230.0], [4, 230.0, 0.0]]:
+				var mi := MeshInstance3D.new()
+				mi.mesh = _chunk_mesh(ci, cj, lod[0])
+				mi.material_override = material
+				mi.visibility_range_begin = lod[1]
+				mi.visibility_range_end = lod[2]
+				mi.visibility_range_begin_margin = 10.0 if lod[1] > 0 else 0.0
+				mi.visibility_range_end_margin = 10.0 if lod[2] > 0 else 0.0
+				mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if lod[0] > 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				add_child(mi)
+				# visibility ranges are measured from the instance origin: use the chunk centre
+				mi.position = Vector3.ZERO
+				mi.set_meta("center", center)
+	# move each instance's origin to its chunk centre so ranges work per chunk
+	for mi: MeshInstance3D in get_children():
+		var c: Vector3 = mi.get_meta("center")
+		c.y = height_at(c.x, c.z)
+		mi.mesh = _offset_mesh(mi.mesh, -c)
+		mi.position = c
+
+
+static func _offset_mesh(m: ArrayMesh, off: Vector3) -> ArrayMesh:
+	var arrs := m.surface_get_arrays(0)
+	var v: PackedVector3Array = arrs[Mesh.ARRAY_VERTEX]
+	for k in v.size():
+		v[k] += off
+	arrs[Mesh.ARRAY_VERTEX] = v
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrs)
+	return out
+
+
+func _build_collision() -> void:
+	var body := StaticBody3D.new()
+	body.name = "TerrainBody"
+	var cs := CollisionShape3D.new()
+	var hs := HeightMapShape3D.new()
+	hs.map_width = N
+	hs.map_depth = N
+	hs.map_data = heights
+	cs.shape = hs
+	cs.scale = Vector3(CELL, 1.0, CELL)
+	body.add_child(cs)
+	add_child(body)

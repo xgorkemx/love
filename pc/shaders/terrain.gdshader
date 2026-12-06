@@ -1,0 +1,70 @@
+shader_type spatial;
+// Splat terrain: 8 PBR layers in texture arrays, weights from two control maps.
+// Anti-tiling: two UV scales blended by distance and a low-frequency tint.
+
+uniform sampler2DArray albedo_layers : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray normal_layers : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray arm_layers : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D control_a : filter_linear;
+uniform sampler2D control_b : filter_linear;
+uniform float terrain_size = 1280.0;
+uniform float layer_scale[8];
+
+varying vec3 wpos;
+varying vec3 wnorm;
+
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wnorm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	TANGENT = normalize(cross(NORMAL, vec3(0.0, 0.0, 1.0)));
+	BINORMAL = normalize(cross(TANGENT, NORMAL));
+}
+
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vnoise(vec2 p) {
+	vec2 i = floor(p), f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+
+void fragment() {
+	vec2 cuv = (wpos.xz + terrain_size * 0.5) / terrain_size;
+	vec4 wa = texture(control_a, cuv);
+	vec4 wb = texture(control_b, cuv);
+	float w[8] = float[8](wa.r, wa.g, wa.b, wa.a, wb.r, wb.g, wb.b, wb.a);
+	// break up the straight weight transitions with noise
+	float bn = vnoise(wpos.xz * 0.35) * 0.6 + vnoise(wpos.xz * 1.7) * 0.4;
+	float total = 0.0;
+	for (int k = 0; k < 8; k++) {
+		w[k] = max(0.0, w[k] + (bn - 0.5) * 0.35 * w[k]);
+		w[k] = pow(w[k], 1.6);
+		total += w[k];
+	}
+	float dist = length(wpos - CAMERA_POSITION_WORLD);
+	float far_mix = smoothstep(25.0, 90.0, dist);
+	vec3 alb = vec3(0.0);
+	vec3 nrm = vec3(0.0);
+	vec3 arm = vec3(0.0);
+	for (int k = 0; k < 8; k++) {
+		float wk = w[k] / total;
+		if (wk < 0.02) continue;
+		float s = layer_scale[k];
+		vec2 uv = wpos.xz * s;
+		vec3 a1 = texture(albedo_layers, vec3(uv, float(k))).rgb;
+		vec3 a2 = texture(albedo_layers, vec3(uv * 0.23 + 0.37, float(k))).rgb;
+		vec3 n1 = texture(normal_layers, vec3(uv, float(k))).rgb;
+		vec3 r1 = texture(arm_layers, vec3(uv, float(k))).rgb;
+		alb += mix(a1, mix(a1, a2, 0.5), far_mix) * wk;
+		nrm += n1 * wk;
+		arm += r1 * wk;
+	}
+	float tint = vnoise(wpos.xz * 0.012) * 0.5 + vnoise(wpos.xz * 0.05) * 0.5;
+	alb *= mix(0.74, 0.96, tint);
+	ALBEDO = alb;
+	NORMAL_MAP = nrm;
+	NORMAL_MAP_DEPTH = 1.0;
+	AO = arm.r;
+	AO_LIGHT_AFFECT = 0.4;
+	ROUGHNESS = clamp(arm.g, 0.35, 1.0);
+	METALLIC = 0.0;
+}

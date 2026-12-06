@@ -1,0 +1,160 @@
+{
+ "source": "https://polyhaven.com",
+ "license": "CC0 1.0 (public domain)",
+ "materials": {
+  "grass": {
+   "slug": "leafy_grass",
+   "url": "https://polyhaven.com/a/leafy_grass",
+   "authors": [
+    "Charlotte Baglioni"
+   ]
+  },
+  "steppe": {
+   "slug": "sparse_grass",
+   "url": "https://polyhaven.com/a/sparse_grass",
+   "authors": [
+    "Amal Kumar"
+   ]
+  },
+  "dryground": {
+   "slug": "dry_ground_01",
+   "url": "https://polyhaven.com/a/dry_ground_01",
+   "authors": [
+    "Rob Tuytel"
+   ]
+  },
+  "sand": {
+   "slug": "coast_sand_01",
+   "url": "https://polyhaven.com/a/coast_sand_01",
+   "authors": [
+    "Rob Tuytel"
+   ]
+  },
+  "rock": {
+   "slug": "cliff_side",
+   "url": "https://polyhaven.com/a/cliff_side",
+   "authors": [
+    "James Ray Cock",
+    "Jenelle van Heerden",
+    "Dario Barresi"
+   ]
+  },
+  "gravel": {
+   "slug": "gravel_road",
+   "url": "https://polyhaven.com/a/gravel_road",
+   "authors": [
+    "Amal Kumar"
+   ]
+  },
+  "forest": {
+   "slug": "forest_ground_04",
+   "url": "https://polyhaven.com/a/forest_ground_04",
+   "authors": [
+    "Rob Tuytel",
+    "Rico Cilliers"
+   ]
+  },
+  "mud": {
+   "slug": "brown_mud_dry",
+   "url": "https://polyhaven.com/a/brown_mud_dry",
+   "authors": [
+    "Rob Tuytel"
+   ]
+  },
+  "wallstone": {
+   "slug": "japanese_stone_wall",
+   "url": "https://polyhaven.com/a/japanese_stone_wall",
+   "authors": [
+    "Rico Cilliers",
+    "Charlotte Baglioni",
+    "Dario Barresi"
+   ]
+  },
+  "sandstone": {
+   "slug": "large_sandstone_blocks_01",
+   "url": "https://polyhaven.com/a/large_sandstone_blocks_01",
+   "authors": [
+    "Rob Tuytel"
+   ]
+  },
+  "plaster": {
+   "slug": "plastered_wall_02",
+   "url": "https://polyhaven.com/a/plastered_wall_02",
+   "authors": [
+    "Charlotte Baglioni"
+   ]
+  },
+  "rammed": {
+   "slug": "rough_plaster_03",
+   "url": "https://polyhaven.com/a/rough_plaster_03",
+   "authors": [
+    "Rob Tuytel"
+   ]
+  },
+  "paving": {
+   "slug": "monastery_stone_floor",
+   "url": "https://polyhaven.com/a/monastery_stone_floor",
+   "authors": [
+    "Amal Kumar"
+   ]
+  },
+  "granite": {
+   "slug": "granite_tile",
+   "url": "https://polyhaven.com/a/granite_tile",
+   "authors": [
+    "Charlotte Baglioni"
+   ]
+  },
+  "rooftiles": {
+   "slug": "clay_roof_tiles",
+   "url": "https://polyhaven.com/a/clay_roof_tiles",
+   "authors": [
+    "Amal Kumar"
+   ]
+  },
+  "roofgrey": {
+   "slug": "grey_roof_tiles",
+   "url": "https://polyhaven.com/a/grey_roof_tiles",
+   "authors": [
+    "Rob Tuytel"
+   ]
+  },
+  "lacquer": {
+   "slug": "lacquered_cherry_wood",
+   "url": "https://polyhaven.com/a/lacquered_cherry_wood",
+   "authors": [
+    "Jenelle van Heerden",
+    "Rico Cilliers"
+   ]
+  },
+  "darkwood": {
+   "slug": "dark_wood",
+   "url": "https://polyhaven.com/a/dark_wood",
+   "authors": [
+    "Dario Barresi",
+    "Dimitrios Savva",
+    "Rico Cilliers"
+   ]
+  },
+  "planks": {
+   "slug": "old_wood_floor",
+   "url": "https://polyhaven.com/a/old_wood_floor",
+   "authors": [
+    "Guillaume Monsergent"
+   ]
+  },
+  "castle": {
+   "slug": "castle_wall_slates",
+   "url": "https://polyhaven.com/a/castle_wall_slates",
+   "authors": [
+    "Rob Tuytel"
+   ]
+  }
+ },
+ "hdri": {
+  "day": {
+   "slug": "kloofendal_48d_partly_cloudy_puresky",
+   "url": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky"
+  }
+ }
+}
