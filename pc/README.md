@@ -28,7 +28,7 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
   - The walled city has four gate towers, the governor's hall, pagodas,
     paifang arches, merchant streets, market stalls and lanterns that light up
     at dusk.
-  - A river with an animated water shader and a timber bridge.
+  - A river and lakes with an animated water shader, and a timber bridge.
   - Trees, bushes, rocks and grass.
   - A 24-minute day/night cycle.
   - Named NPCs: guards, the governor, a merchant, a smith and townsfolk.
@@ -55,7 +55,19 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
 - **HUD.**
   - HP/MP and EXP bars, target frame, skill bar with cooldowns.
   - Combat log and floating damage numbers.
-  - Minimap with the area name and clock.
+  - Round minimap in the top-right corner. It shows the area name, the X / Y
+    coordinates, a compass ring, monster and NPC dots and the player arrow,
+    and it can be zoomed with + / −.
+- **World map (M).**
+  - An illustrated, hand-drawn style map generated from the real terrain:
+    - flat comic colours with contour lines and hill shading;
+    - ink mountains with snow caps, pine forests, river-side trees and dunes;
+    - dashed roads, the bridge and the walled city with its pagoda;
+    - a compass rose, a scale bar, a title plate and parchment edges.
+  - The player's live position is shown as an arrow pointing the way they
+    face.
+  - Region and hunting-zone labels show the monster levels.
+  - Mouse wheel zooms, dragging pans, and "Centre on me" recentres the map.
   - A menu (Esc) with Character Select / Quit.
 - **Inventory (I or B).**
   - Three bag pages of 4 × 8 slots (96 in total) and the gold total.
@@ -113,6 +125,7 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
 | Right mouse drag | Rotate the camera |
 | Mouse wheel | Zoom |
 | I or B | Inventory |
+| M | World map |
 | Esc | Clear target, or open the menu |
 
 Demo account: `demo`. Ask the project owner for the password; it is not

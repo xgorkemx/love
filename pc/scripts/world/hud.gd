@@ -21,9 +21,10 @@ var _skill_cd: Array[Label] = []
 var _log: VBoxContainer
 var _float_root: Control
 var _floats: Array = []
-var _minimap: Control
+var _minimap: RoundMinimap
+var map_art: WorldMapArt
+var _world_map: WorldMapWindow
 var _clock: Label
-var _area: Label
 var _menu: PanelContainer
 var _inv: InventoryWindow
 var _buffs: Label
@@ -57,7 +58,7 @@ func setup(p: Player, w: Node3D) -> void:
 	_on_target(null)
 	log_msg("Welcome to %s, %s." % [Game.server.get("name", "the realm"), p.c.name], UI.GOLD)
 	log_msg("Single-player preview: the world runs on this PC; there is no game server yet.", UI.MUTED)
-	log_msg("Left-click: move / target • double-click or F: attack • 1-4 skills • Tab: next target • Q/E potions • right-drag: camera • I: bag", UI.MUTED)
+	log_msg("Left-click: move / target • double-click or F: attack • 1-4 skills • Tab: next target • Q/E potions • right-drag: camera • I: inventory • M: map", UI.MUTED)
 
 
 func _bar(col: Color, w: float, h: float) -> ProgressBar:
@@ -191,53 +192,36 @@ func log_msg(text: String, col := UI.TEXT) -> void:
 
 
 func _build_minimap() -> void:
-	var v := UI.vbox(4)
-	_area = UI.label("", 14, UI.GOLD, true)
-	_area.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(_area)
-	_minimap = Control.new()
-	_minimap.custom_minimum_size = Vector2(200, 200)
-	_minimap.clip_contents = true
-	_minimap.draw.connect(_draw_minimap)
+	# the illustrated map is rendered once and shared by the minimap and the M map
+	map_art = WorldMapArt.new()
+	add_child(map_art)
+	var zones := []
+	for z in world.SPAWNS:
+		var d: Dictionary = Game.data.monsters[z[0]]
+		zones.append(["%s  Lv %d-%d" % [d.name, d.levels[0], d.levels[1]], z[1]])
+	map_art.build(world.terrain, zones)
+	var v := UI.vbox(2)
+	_minimap = RoundMinimap.new()
+	_minimap.setup(map_art, player, world)
 	v.add_child(_minimap)
 	_clock = UI.label("", 12, UI.MUTED)
 	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(_clock)
-	var p := UI.panel(v, 0.75)
+	var p := UI.panel(v, 0.6)
 	p.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	p.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	p.position += Vector2(-16, 14)
 	root.add_child(p)
+	_world_map = WorldMapWindow.new()
+	root.add_child(_world_map)
+	_world_map.setup(map_art, player, world)
 
 
-func _draw_minimap() -> void:
-	var sz := _minimap.size
-	var scale := 0.55               # px per metre (≈ 360 m across)
-	var me := player.global_position
-	var ctr := sz / 2.0
-	_minimap.draw_rect(Rect2(Vector2.ZERO, sz), Color(0.16, 0.18, 0.12))
-	var mm: Texture2D = world.minimap_tex
-	if mm:
-		# the map image covers the whole terrain (Terrain.SIZE), north up
-		var px := scale * Terrain.SIZE
-		var origin := ctr - Vector2(me.x + Terrain.HALF, me.z + Terrain.HALF) * scale
-		_minimap.draw_texture_rect(mm, Rect2(origin, Vector2(px, px)), false)
-	for m: Monster in get_tree().get_nodes_in_group("monsters"):
-		if m.is_dead():
-			continue
-		var d := Vector2(m.global_position.x - me.x, m.global_position.z - me.z) * scale
-		if d.length() < sz.x * 0.5:
-			var col := Color(1.0, 0.3, 0.25) if m.def.get("aggressive", false) else Color(1.0, 0.85, 0.3)
-			_minimap.draw_circle(ctr + d, 2.5 if m != player.target else 4.0, col)
-	for n in world.npcs:
-		var d := Vector2(n.global_position.x - me.x, n.global_position.z - me.z) * scale
-		if d.length() < sz.x * 0.5:
-			_minimap.draw_circle(ctr + d, 2.5, Color(0.4, 0.9, 1.0))
-	# player arrow
-	var f := Vector2(sin(player.rotation.y), cos(player.rotation.y))
-	var r := Vector2(f.y, -f.x)
-	_minimap.draw_colored_polygon(PackedVector2Array([ctr + f * 8, ctr - f * 5 + r * 5, ctr - f * 3, ctr - f * 5 - r * 5]), Color.WHITE)
-	_minimap.draw_rect(Rect2(Vector2.ZERO, sz), UI.GOLD_DIM, false, 1.0)
+func toggle_world_map() -> void:
+	if _world_map.visible:
+		_world_map.visible = false
+	else:
+		_world_map.open()
 
 
 func _build_menu() -> void:
@@ -273,7 +257,13 @@ func toggle_inventory() -> void:
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo:
-		if e.keycode == KEY_ESCAPE and _inv.visible:
+		if e.keycode == KEY_M:
+			toggle_world_map()
+			get_viewport().set_input_as_handled()
+		elif e.keycode == KEY_ESCAPE and _world_map.visible:
+			_world_map.visible = false
+			get_viewport().set_input_as_handled()
+		elif e.keycode == KEY_ESCAPE and _inv.visible:
 			_inv.visible = false
 			get_viewport().set_input_as_handled()
 		elif e.keycode == KEY_ESCAPE and not player.target:
@@ -345,8 +335,6 @@ func _process(dt: float) -> void:
 		f.label.visible = true
 		f.label.position = cam.unproject_position(wp) - f.label.size / 2.0
 		f.label.modulate.a = 1.0 - maxf(0.0, f.t - 0.6) / 0.5
-	_minimap.queue_redraw()
-	_area.text = world.area_name(player.global_position)
 	_clock.text = world.clock_text()
 
 

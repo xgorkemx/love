@@ -34,7 +34,6 @@ var env: Environment
 var sun: DirectionalLight3D
 var moon: DirectionalLight3D
 var sky_mat: PanoramaSkyMaterial
-var minimap_tex: ImageTexture
 var npcs: Array[Node3D] = []
 var time_of_day := 9.5             # hours
 var _ready_done := false
@@ -59,7 +58,6 @@ func _ready() -> void:
 	nature = Nature.new()
 	add_child(nature)
 	nature.build(terrain)
-	_build_minimap()
 	_spawn_npcs()
 	player = Player.new()
 	add_child(player)
@@ -199,21 +197,15 @@ func _build_water() -> void:
 	mat.shader = load("res://shaders/water.gdshader")
 	mat.set_shader_parameter("normal_a", _water_normal(5, 0.02))
 	mat.set_shader_parameter("normal_b", _water_normal(9, 0.035))
-	# one strip mesh per river segment, wider than the channel (the terrain hides the rest)
+	# one plane at water level over the whole region: fills the river and every
+	# basin below it (the lakes the map shows); the terrain hides the rest
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var pts: Array = Terrain.RIVER
-	var w := Terrain.RIVER_W * 1.6
-	for i in pts.size() - 1:
-		var a: Vector2 = pts[i]
-		var b: Vector2 = pts[i + 1]
-		var dir := (b - a).normalized()
-		var side := Vector2(-dir.y, dir.x) * w
-		var ext := dir * w                      # overlap segments at the bends
-		var q := [a - ext - side, a - ext + side, b + ext + side, b + ext - side]
-		for k in [0, 1, 2, 0, 2, 3]:
-			st.set_normal(Vector3.UP)
-			st.add_vertex(Vector3(q[k].x, Terrain.RIVER_Y, q[k].y))
+	var H := Terrain.HALF
+	var q := [Vector2(-H, -H), Vector2(H, -H), Vector2(H, H), Vector2(-H, H)]
+	for k in [0, 1, 2, 0, 2, 3]:
+		st.set_normal(Vector3.UP)
+		st.add_vertex(Vector3(q[k].x, Terrain.RIVER_Y, q[k].y))
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
 	mi.material_override = mat
@@ -277,47 +269,6 @@ func _box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material, collide: b
 	return mi
 
 
-# ------------------------------------------------------------------ minimap
-func _build_minimap() -> void:
-	var cols := [Color(0.36, 0.45, 0.22), Color(0.55, 0.52, 0.32), Color(0.78, 0.68, 0.46), Color(0.45, 0.43, 0.4),
-		Color(0.62, 0.56, 0.45), Color(0.6, 0.58, 0.54), Color(0.5, 0.42, 0.3), Color(0.22, 0.32, 0.18)]
-	var S := 320
-	var img := Image.create(S, S, false, Image.FORMAT_RGB8)
-	for j in S:
-		for i in S:
-			var x := (i + 0.5) / S * Terrain.SIZE - Terrain.HALF
-			var z := (j + 0.5) / S * Terrain.SIZE - Terrain.HALF
-			var gi := clampi(int((x + Terrain.HALF) / Terrain.CELL), 0, Terrain.N - 1)
-			var gj := clampi(int((z + Terrain.HALF) / Terrain.CELL), 0, Terrain.N - 1)
-			var a := terrain.control_a.get_pixel(gi, gj)
-			var b := terrain.control_b.get_pixel(gi, gj)
-			var w := [a.r, a.g, a.b, a.a, b.r, b.g, b.b, b.a]
-			var c := Color(0, 0, 0)
-			var tot := 0.0
-			for k in 8:
-				c += cols[k] * w[k]
-				tot += w[k]
-			c = c / maxf(tot, 0.001)
-			var h := terrain.height_at(x, z)
-			if h < Terrain.RIVER_Y:
-				c = Color(0.2, 0.36, 0.42)
-			else:
-				var nrm := terrain.normal_at(x, z)
-				c = c * (0.75 + 0.35 * clampf(nrm.x * -0.7 + nrm.z * -0.7 + 0.6, 0.0, 1.0))
-			img.set_pixel(i, j, c)
-	# city walls
-	var wl := Terrain.CITY_HALF - 8.0
-	for k in S:
-		var p := (k + 0.5) / S * Terrain.SIZE - Terrain.HALF
-		if absf(p) <= wl:
-			for q in [-wl, wl]:
-				var u := int((q + Terrain.HALF) / Terrain.SIZE * S)
-				var v := int((p + Terrain.HALF) / Terrain.SIZE * S)
-				img.set_pixel(u, v, Color(0.85, 0.7, 0.45))
-				img.set_pixel(v, u, Color(0.85, 0.7, 0.45))
-	minimap_tex = ImageTexture.create_from_image(img)
-
-
 # ------------------------------------------------------------------ actors
 func _spawn_npcs() -> void:
 	var counters := {}
@@ -370,7 +321,7 @@ func _spawn_monsters() -> void:
 		var def: Dictionary = Game.data.monsters[key]
 		for i in int(z[3]):
 			var p: Vector2 = z[1] + Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * float(z[2])
-			if Terrain.line_dist(p, Terrain.RIVER) < Terrain.RIVER_W:
+			if Terrain.line_dist(p, Terrain.RIVER) < Terrain.RIVER_W or terrain.height_at(p.x, p.y) < Terrain.RIVER_Y + 0.4:
 				continue
 			var m := Monster.new()
 			add_child(m)
@@ -441,6 +392,10 @@ func debug_skill(i := 0) -> void:
 func debug_night() -> void:
 	time_of_day = 21.5
 	_apply_time()
+
+
+func debug_map() -> void:
+	hud.toggle_world_map()
 
 
 func debug_inventory() -> void:
