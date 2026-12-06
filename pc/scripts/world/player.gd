@@ -26,6 +26,7 @@ var buffs := {}                  # stat -> {value, left}
 var _attack_cd := 0.0
 var _move_to := Vector3.INF
 var _auto_attack := false
+var pending_npc: Node3D = null    # NPC clicked on: the HUD opens it when we arrive
 var _pending_skill := {}
 var _combat_timer := 0.0
 var _regen_acc := 0.0
@@ -178,6 +179,12 @@ func _click(screen: Vector2, double: bool) -> void:
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	if hit.is_empty():
 		return
+	if hit.collider is Node and hit.collider.has_meta("npc"):
+		var npc: Node3D = hit.collider.get_meta("npc")
+		pending_npc = npc
+		_move_to = npc.global_position + (global_position - npc.global_position).normalized() * 1.6
+		_auto_attack = false
+		return
 	if hit.collider is Monster:
 		var m: Monster = hit.collider
 		if target == m or double:
@@ -203,6 +210,27 @@ func start_attack() -> void:
 		target_nearest()
 	if target:
 		_auto_attack = true
+
+
+## Buy one item from a shop. Gold rules live in Economy; the item goes into
+## the bag. With `wear` it is equipped at once if the level and class allow.
+func buy_item(shop: String, k: String, wear := false) -> Dictionary:
+	var r := Economy.buy(c, shop, k)
+	if not r.ok:
+		message.emit(r.msg, UI.RED)
+		return r
+	message.emit(r.msg, UI.GOLD)
+	if wear and r.idx >= 0:
+		var why := Items.equip_from(c, r.idx)
+		if why == "":
+			message.emit("Equipped %s." % Items.item(k).name, UI.GREEN)
+			equipment_changed()
+		else:
+			message.emit("%s It stays in your bag." % why, UI.MUTED)
+			r.wear_error = why
+	changed.emit()
+	save()
+	return r
 
 
 func set_target(m: Monster) -> void:
@@ -242,6 +270,8 @@ func _physics_process(dt: float) -> void:
 	input = input.limit_length(1.0)
 	if typing():
 		input = Vector2.ZERO
+	if input.length() > 0.05:
+		pending_npc = null
 	var vel := Vector3.ZERO
 	var speed: float = WALK_SPEED * (1.0 + float(stats.speedBonus))
 	if input.length() > 0.05:
@@ -488,7 +518,7 @@ func take_hit(from: Node3D, att: Dictionary) -> void:
 	if _dead:
 		return
 	_combat_timer = 6.0
-	var r := Rules.roll_damage(att, {"def": stats.def, "parry": stats.parry, "level": stats.level})
+	var r := Rules.roll_damage(att, {"def": stats.def, "mdef": stats.mdef, "parry": stats.parry, "level": stats.level})
 	if r.miss:
 		floating.emit(head_pos(), "Dodge", Color(0.7, 0.85, 1.0))
 		return
@@ -532,7 +562,7 @@ func on_monster_died(m: Monster) -> void:
 	var gain := Rules.exp_for_kill(float(m.def.exp), m.level, stats.level)
 	var ups := Game.grant_exp(c, gain)
 	var loot := Rules.roll_loot(m.key)
-	c.gold = int(c.get("gold", 0)) + int(loot.gold)
+	Economy.earn(c, int(loot.gold))
 	message.emit("%s defeated: +%d EXP, +%d gold" % [m.def.name, gain, loot.gold], UI.GOLD)
 	for k: String in loot.items:
 		if add_item(k, loot.items[k]):

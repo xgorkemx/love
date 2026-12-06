@@ -11,6 +11,8 @@ var _tframe: PanelContainer
 var _t_name: Label
 var _t_hp: ProgressBar
 var skill_bar: SkillBar
+var shop: ShopWindow
+var _prompt: Label
 var chat: ChatWindow
 var _float_root: Control
 var _floats: Array = []
@@ -43,6 +45,7 @@ func setup(p: Player, w: Node3D) -> void:
 	_build_minimap()
 	_build_menu()
 	_build_inventory()
+	_build_shop()
 	p.changed.connect(_refresh)
 	p.message.connect(log_msg)
 	p.floating.connect(_spawn_float)
@@ -53,7 +56,7 @@ func setup(p: Player, w: Node3D) -> void:
 	_on_target(null)
 	chat.post("system", "Welcome to %s, %s." % [Game.server.get("name", "the realm"), p.c.name], UI.GOLD)
 	chat.post("system", "Single-player preview: the world runs on this PC; there is no game server yet.", UI.MUTED)
-	chat.post("system", "Left-click: move / target • double-click, F or 5: attack • 1-4 skills • Tab: next target • Q/E potions • right-drag: camera • I: inventory • M: map • Enter: chat", UI.MUTED)
+	chat.post("system", "Left-click: move / target • double-click, F or 5: attack • 1-4 skills • Tab: next target • Q/E potions • right-drag: camera • I: inventory • M: map • G: talk to merchant • Enter: chat", UI.MUTED)
 
 
 func _bar(col: Color, w: float, h: float) -> ProgressBar:
@@ -212,6 +215,8 @@ func toggle_inventory() -> void:
 	_inv.visible = not _inv.visible
 	if _inv.visible:
 		_inv.refresh()
+	if shop and shop.visible:
+		shop._details()
 		_inv.reset_size()
 		var vp := root.get_viewport_rect().size
 		_inv.position = ((vp - _inv.size) / 2.0).floor()
@@ -222,6 +227,48 @@ func _input(e: InputEvent) -> void:
 	# clicking anywhere outside the chat box ends typing
 	if e is InputEventMouseButton and e.pressed and chat.is_typing() and not chat.get_global_rect().has_point(e.position):
 		get_viewport().gui_release_focus()
+
+
+func _build_shop() -> void:
+	shop = ShopWindow.new()
+	root.add_child(shop)
+	shop.setup(player)
+	_prompt = UI.label("", 16, UI.GOLD, true)
+	_prompt.add_theme_constant_override("outline_size", 5)
+	_prompt.add_theme_color_override("font_outline_color", Color.BLACK)
+	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_prompt.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_prompt.offset_left = -300
+	_prompt.offset_right = 300
+	_prompt.offset_top = -130
+	_prompt.offset_bottom = -104
+	_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_prompt)
+
+
+const TALK_RANGE := 4.0
+
+
+## The nearest NPC with a shop within talking range, or null.
+func shop_npc_in_range() -> Node3D:
+	var best: Node3D = null
+	var bd := TALK_RANGE
+	for n in world.npcs:
+		if n.has_meta("shop"):
+			var d: float = n.global_position.distance_to(player.global_position)
+			if d <= bd:
+				best = n
+				bd = d
+	return best
+
+
+func open_shop(n: Node3D) -> void:
+	player.pending_npc = null
+	shop.open(n)
+	shop.reset_size()
+	var vp := root.get_viewport_rect().size
+	shop.position = ((vp - shop.size) / 2.0).floor()
+	shop.position.y = maxf(8.0, shop.position.y - 40.0)
 
 
 func toggle_menu() -> void:
@@ -235,6 +282,16 @@ func _unhandled_input(e: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif e.keycode >= KEY_5 and e.keycode <= KEY_9 or e.keycode == KEY_0:
 			skill_bar.activate(9 if e.keycode == KEY_0 else e.keycode - KEY_1)
+			get_viewport().set_input_as_handled()
+		elif e.keycode == KEY_G:
+			var n := shop_npc_in_range()
+			if n and not shop.visible:
+				open_shop(n)
+			elif shop.visible:
+				shop.close()
+			get_viewport().set_input_as_handled()
+		elif e.keycode == KEY_ESCAPE and shop.visible:
+			shop.close()
 			get_viewport().set_input_as_handled()
 		elif e.keycode == KEY_M:
 			toggle_world_map()
@@ -299,6 +356,11 @@ func _process(dt: float) -> void:
 		f.label.position = cam.unproject_position(wp) - f.label.size / 2.0
 		f.label.modulate.a = 1.0 - maxf(0.0, f.t - 0.6) / 0.5
 	_clock.text = world.clock_text()
+	# merchant interaction: prompt in range, open when we walked up after a click
+	var near := shop_npc_in_range()
+	_prompt.text = "[G] Talk to %s — Armor Shop" % near.get_meta("npc_name") if near and not shop.visible else ""
+	if player.pending_npc and player.pending_npc == near:
+		open_shop(near)
 
 
 func _spawn_float(pos: Vector3, text: String, col: Color) -> void:

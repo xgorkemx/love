@@ -21,6 +21,7 @@ static func derive_stats(c: Dictionary, buffs := {}) -> Dictionary:
 		"critChance": minf(0.5, 0.05 + DEX * 0.002 + eq.crit + buffs.get("crit", 0.0)),
 		"atk": roundi((atk_base + L * 3 + eq.atk) * (1.0 + buffs.get("atk", 0.0))),
 		"def": roundi((VIT * 1.6 + L * 2 + eq.def) * (1.0 + buffs.get("def", 0.0))),
+		"mdef": roundi(INT * 1.2 + L * 1.5 + eq.mdef),
 		"speedBonus": eq.speed,
 	}
 
@@ -38,7 +39,7 @@ static func monster_stats(key: String, level: int) -> Dictionary:
 		"def": roundi(d.def + d.defPerLv * L), "hit": 10 + level * 3, "parry": 6 + level * 2}
 
 
-## att = {atk, hit, level, critChance}, def = {def, parry, level} -> {miss, crit, amount}
+## att = {atk, hit, level, critChance, magic?}, def = {def, mdef?, parry, level} -> {miss, crit, amount}
 static func roll_damage(att: Dictionary, def: Dictionary, mult := 1.0) -> Dictionary:
 	var lv_diff: int = int(att.get("level", 1)) - int(def.get("level", 1))
 	var hit_chance := clampf(0.88 + (att.hit - def.parry) * 0.004 + lv_diff * 0.01, 0.55, 0.99)
@@ -46,7 +47,9 @@ static func roll_damage(att: Dictionary, def: Dictionary, mult := 1.0) -> Dictio
 		return {"miss": true, "crit": false, "amount": 0}
 	var crit: bool = randf() < att.get("critChance", 0.08)
 	var raw: float = att.atk * mult * (0.9 + randf() * 0.2)
-	var mitigated: float = raw * (100.0 / (100.0 + def.def * 1.6)) * (1.0 + clampi(lv_diff, -10, 10) * 0.02)
+	# magical attacks are reduced by magical defence, everything else by DEF
+	var armour: float = float(def.get("mdef", def.def)) if att.get("magic", false) else float(def.def)
+	var mitigated: float = raw * (100.0 / (100.0 + armour * 1.6)) * (1.0 + clampi(lv_diff, -10, 10) * 0.02)
 	return {"miss": false, "crit": crit, "amount": maxi(1, roundi(mitigated * (1.75 if crit else 1.0)))}
 
 

@@ -92,6 +92,7 @@ func _plaza() -> void:
 	npc_spots.append([Vector3(6, 0, -52), 0.0, "governor"])
 	npc_spots.append([Vector3(-18, 0, 18), PI * 0.75, "merchant"])
 	npc_spots.append([Vector3(18, 0, -18), -PI * 0.25, "blacksmith"])
+	npc_spots.append([Vector3(7, 0, 15), atan2(-7.0, 9.0), "armorer"])
 	npc_spots.append([Vector3(-6, 0, 22), 0.3, "townsfolk"])
 	npc_spots.append([Vector3(9, 0, 40), PI, "townsfolk"])
 

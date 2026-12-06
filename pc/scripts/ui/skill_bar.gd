@@ -272,7 +272,7 @@ func refresh() -> void:
 	var nx := maxi(1, int(st.expNext))
 	var pct := 100.0 * ex / nx
 	_lv_l.text = "Lv. %d" % st.level
-	_gold_l.text = _thousands(int(player.c.get("gold", 0)))
+	_gold_l.text = Economy.fmt(Economy.balance(player.c))
 	_pct_l.text = "EXP %.1f%%" % pct
 	_exp_l.text = "%.2f%%   (%d / %d)" % [pct, ex, nx]
 	_exp_bar.tooltip_text = "Experience %d / %d" % [ex, nx]

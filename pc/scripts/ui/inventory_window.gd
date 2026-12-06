@@ -325,9 +325,9 @@ func refresh() -> void:
 		_bag_slots[i].refresh()
 	for k in _eq_slots:
 		_eq_slots[k].refresh()
-	_gold.text = _thousands(int(player.c.get("gold", 0)))
+	_gold.text = Economy.fmt(Economy.balance(player.c))
 	var s := player.stats
-	_stats.text = "Lv %d %s\nATK %d   DEF %d\nHP %d   MP %d" % [s.level, Game.ARCHETYPES[player.c.archetype].name, s.atk, s.def, s.maxHP, s.maxMP]
+	_stats.text = "Lv %d %s\nATK %d   P.DEF %d   M.DEF %d\nHP %d   MP %d" % [s.level, Game.ARCHETYPES[player.c.archetype].name, s.atk, s.def, s.mdef, s.maxHP, s.maxMP]
 
 
 static func _thousands(n: int) -> String:

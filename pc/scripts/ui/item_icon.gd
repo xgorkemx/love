@@ -34,6 +34,8 @@ static func shape_for(k: String) -> String:
 static func tint_for(k: String) -> Color:
 	var it: Dictionary = Items.item(k)
 	var tier := int(k.get_slice("_", k.get_slice_count("_") - 1)) if k.get_slice_count("_") > 1 else 1
+	if it.has("tint"):
+		return Color(it.tint)
 	match it.get("kind", ""):
 		"equip":
 			var metals := [Color(0.62, 0.6, 0.56), Color(0.72, 0.74, 0.78), Color(0.55, 0.7, 0.9), Color(0.75, 0.55, 0.9), Color(0.95, 0.75, 0.35), Color(1.0, 0.5, 0.3)]

@@ -22,6 +22,7 @@ const NPC_LOOKS := {
 	"governor": {"archetype": "eastern", "outfit": 0, "weapon": "", "offhand": "", "names": ["Governor Shen Yao"]},
 	"merchant": {"archetype": "eastern", "outfit": 2, "weapon": "", "offhand": "", "names": ["Merchant Bai Lin"]},
 	"blacksmith": {"archetype": "western", "outfit": 2, "weapon": "longsword", "offhand": "", "names": ["Smith Hadrik"]},
+	"armorer": {"archetype": "western", "outfit": 1, "weapon": "", "offhand": "shield_kite", "names": ["Armorer Gao Jin"], "shop": "armorer"},
 	"townsfolk": {"archetype": "eastern", "outfit": 0, "weapon": "", "offhand": "", "names": ["Tea Seller", "Caravan Porter", "Pilgrim"]},
 }
 
@@ -309,6 +310,12 @@ func _spawn_npcs() -> void:
 		cs.position.y = 0.9
 		body.add_child(cs)
 		n.add_child(body)
+		if look.has("shop"):
+			n.set_meta("shop", look.shop)
+			n.set_meta("npc_name", lbl.text)
+			body.set_meta("npc", n)
+			lbl.text += "\n[Armor Shop]"
+			lbl.modulate = Color(1.0, 0.85, 0.45)
 		npcs.append(n)
 
 

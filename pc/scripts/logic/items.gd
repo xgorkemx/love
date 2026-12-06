@@ -63,11 +63,12 @@ static func default_equipment(arch: String, level: int) -> Dictionary:
 
 
 static func equip_bonus(c: Dictionary) -> Dictionary:
-	var b := {"atk": 0, "def": 0, "hp": 0, "mp": 0, "crit": 0.0, "speed": 0.0}
+	var b := {"atk": 0, "def": 0, "mdef": 0, "hp": 0, "mp": 0, "crit": 0.0, "speed": 0.0}
 	for s in c.get("equip", {}):
 		var it := item(String(c.equip[s]))
 		for k in it.get("stats", {}):
 			b[k] = b.get(k, 0) + it.stats[k]
+	b.def += b.get("pdef", 0)          # shop armour: physical defence adds to DEF
 	return b
 
 
@@ -201,6 +202,8 @@ static func stat_lines(it: Dictionary) -> PackedStringArray:
 	var s: Dictionary = it.get("stats", {})
 	if s.get("atk", 0): out.append("Attack +%d" % s.atk)
 	if s.get("def", 0): out.append("Defence +%d" % s.def)
+	if s.get("pdef", 0): out.append("Physical Def +%d" % s.pdef)
+	if s.get("mdef", 0): out.append("Magical Def +%d" % s.mdef)
 	if s.get("hp", 0): out.append("Max HP +%d" % s.hp)
 	if s.get("mp", 0): out.append("Max MP +%d" % s.mp)
 	if s.get("crit", 0): out.append("Critical +%d%%" % roundi(s.crit * 100))
@@ -226,5 +229,7 @@ static func tooltip(c: Dictionary, k: String, n := 1) -> String:
 			lines.append("Requires level %d." % int(it.level))
 	if it.get("desc", "") != "":
 		lines.append(it.desc)
+	if it.has("price"):
+		lines.append("Price: %d gold" % int(it.price))
 	lines.append("Sell value: %d gold" % int(it.get("value", 1)))
 	return "\n".join(lines)

@@ -83,6 +83,39 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
     other players' messages are shown or faked. While you type, WASD and the
     hotkeys are ignored.
   - Target frame and floating damage numbers.
+- **Gold economy** (`scripts/logic/economy.gd`). Every balance read and every
+  purchase goes through `Economy`.
+  - `const TEST_MODE := true` (test build):
+    - the balance shown everywhere is 999,999,999;
+    - purchases cost nothing;
+    - the character's real gold (`c.gold`) is never reduced by purchases, but
+      loot gold is still added to it.
+  - `TEST_MODE := false`:
+    - purchases deduct the price from the real gold;
+    - a purchase is refused if the character cannot afford it.
+
+  Switching the flag back is all that is needed to return to the normal
+  economy. Prices always come from the shop catalogue, never from the UI.
+- **Armor merchant** (Armorer Gao Jin, next to the starting square in
+  Dunhuang Gate).
+  - Open the shop by walking up to him and pressing **G**, or by clicking him:
+    the hero walks over and the shop opens on arrival.
+  - Tabs ARMOR / PROTECTOR / GARMENT each keep their own filter and
+    selection.
+  - Each tab has three sets (Lv 1–8, 9–16, 17–24) × Head, Shoulder, Chest,
+    Legs, Hands, Foot: 54 items in all (`scripts/logic/armor_shop.gd`).
+  - Window layout:
+    - left: the part filter;
+    - middle: the list, with icon, name, level, physical defence, magical
+      defence and price;
+    - right: the details, with Buy and Buy & Wear.
+  - Items go into the bag and can be worn from the inventory.
+  - Pieces above your level can be bought but not worn: equipping is refused
+    with a message and the piece stays in the bag.
+  - Physical defence adds to DEF. Magical defence is a new stat (M.DEF in the
+    inventory) that reduces magical hits; current monsters only deal physical
+    damage.
+  - Worn armor changes stats only; the 3D model does not change its look yet.
   - Round minimap in the top-right corner. It shows the area name, the X / Y
     coordinates, a compass ring, monster and NPC dots and the player arrow,
     and it can be zoomed with + / −.
@@ -151,6 +184,7 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
 | Tab | Target the nearest monster |
 | 1 – 4 | Skills |
 | 5 | Attack (same as F) |
+| G | Talk to a merchant in range (open the shop) |
 | Enter | Open the chat / send a message (Esc cancels) |
 | Q / E | HP / MP potion |
 | Right mouse drag | Rotate the camera |
