@@ -189,12 +189,12 @@ func _build_menu() -> void:
 	var box := Control.new()
 	box.name = "Menu"
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.size = Vector2(190, BAR_H)
+	box.size = Vector2(244, BAR_H)
 	add_child(box)
 	var tab := _txt("MENU", 12, UI.GOLD, true)
-	tab.position = Vector2(70, 2)
+	tab.position = Vector2(97, 2)
 	box.add_child(tab)
-	var defs := [["Inv", "Inventory (I)", "toggle_inventory"], ["Map", "World map (M)", "toggle_world_map"], ["Sys", "System menu (Esc)", "toggle_menu"]]
+	var defs := [["Inv", "Inventory (I)", "toggle_inventory"], ["Map", "World map (M)", "toggle_world_map"], ["Mall", "Item Mall (F10)", "toggle_item_mall"], ["Sys", "System menu (Esc)", "toggle_menu"]]
 	for i in defs.size():
 		var b := Button.new()
 		b.text = defs[i][0]
@@ -239,7 +239,7 @@ func _layout() -> void:
 	_plate.size = Vector2(w, BAR_H)
 	(_plate.material as ShaderMaterial).set_shader_parameter("px", _plate.size)
 	get_node("Info").position = Vector2(4, 0)
-	get_node("Menu").position = Vector2(w - 194, 0)
+	get_node("Menu").position = Vector2(w - 248, 0)
 	var total := KEYS.size() * SLOT + (KEYS.size() - 1) * GAP + 12.0
 	var x0 := roundf((w - total) / 2.0)
 	for i in _slots.size():

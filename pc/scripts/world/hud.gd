@@ -12,6 +12,7 @@ var _t_name: Label
 var _t_hp: ProgressBar
 var skill_bar: SkillBar
 var shop: ShopWindow
+var mall: ItemMallWindow
 var _prompt: Label
 var chat: ChatWindow
 var _float_root: Control
@@ -46,6 +47,7 @@ func setup(p: Player, w: Node3D) -> void:
 	_build_menu()
 	_build_inventory()
 	_build_shop()
+	_build_mall()
 	p.changed.connect(_refresh)
 	p.message.connect(log_msg)
 	p.floating.connect(_spawn_float)
@@ -229,6 +231,20 @@ func _input(e: InputEvent) -> void:
 		get_viewport().gui_release_focus()
 
 
+func _build_mall() -> void:
+	mall = ItemMallWindow.new()
+	root.add_child(mall)
+	mall.setup(player)
+	player.look_changed.connect(func():
+		status.set_appearance(player.c)
+		_inv._rebuild_avatar())
+
+
+## F10 / the Mall button: asks first, then opens the Item Mall.
+func toggle_item_mall() -> void:
+	mall.toggle()
+
+
 func _build_shop() -> void:
 	shop = ShopWindow.new()
 	root.add_child(shop)
@@ -291,6 +307,12 @@ func _unhandled_input(e: InputEvent) -> void:
 				open_shop(n)
 			elif shop.visible:
 				shop.close()
+			get_viewport().set_input_as_handled()
+		elif e.keycode == KEY_F10:
+			toggle_item_mall()
+			get_viewport().set_input_as_handled()
+		elif e.keycode == KEY_ESCAPE and mall.is_open():
+			mall.hide_all()
 			get_viewport().set_input_as_handled()
 		elif e.keycode == KEY_ESCAPE and shop.visible:
 			shop.close()

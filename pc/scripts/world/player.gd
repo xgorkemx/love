@@ -7,6 +7,7 @@ extends CharacterBody3D
 
 signal message(text: String, color: Color)
 signal changed
+signal look_changed
 signal floating(pos: Vector3, text: String, color: Color)
 signal target_changed(t: Node3D)
 
@@ -230,6 +231,21 @@ func buy_item(shop: String, k: String, wear := false) -> Dictionary:
 			r.wear_error = why
 	changed.emit()
 	save()
+	return r
+
+
+## Buy an Item Mall entry (ItemMall). A look purchase changes the model at once.
+func buy_from_mall(id: String) -> Dictionary:
+	var r := ItemMall.buy(c, id)
+	message.emit(r.msg, UI.GOLD if r.ok else UI.RED)
+	if r.ok:
+		if r.get("look", false):
+			for k in ["outfit", "hair", "hairColor"]:
+				avatar.appearance[k] = c[k]
+			avatar.apply_appearance()
+			look_changed.emit()
+		changed.emit()
+		save()
 	return r
 
 
