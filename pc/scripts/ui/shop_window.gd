@@ -1,155 +1,191 @@
 class_name ShopWindow
 extends PanelContainer
-## NPC armor shop window. Laid out like a classic MMO merchant window:
-## category tabs on top (ARMOR / PROTECTOR / GARMENT, each keeping its own
-## part filter and selection), the part list on the left, the item list in the
-## middle (icon, name, level, physical / magical defence, price) and the
-## selected item's details with Buy / Buy & Wear on the right.
-## All rules (price, gold, bag space, level) are applied by Economy / Items
-## through Player.buy_item; this window only shows and asks.
+## Compact NPC armour shop (after the user's reference): merchant title,
+## three independent tabs (Armor / Protector / Garment), a 4 x 4 grid of item
+## pictures (the real 3D look of each piece), page arrows, a buy-back row and
+## the gold line. Hovering shows the item's details next to it.
+##
+## Click selects, double- or right-click buys. While the shop is open, bag
+## items are sold by right-clicking them in the inventory or by dragging them
+## onto this window. Prices, gold and bag rules live in Economy.
 
-const W := 960.0
-const H := 580.0
+const COLS := 4
+const ROWS := 4
+const PER_PAGE := COLS * ROWS
+const CELL := 54
 
 var player: Player
 var shop := ArmorShop.SHOP
 var npc: Node3D
 var _cat := "armor"
-var _state := {}                 # per tab: {part, sel}
+var _state := {}                  # per tab: {page, sel}
 var _tab_btns := {}
-var _part_btns := {}
-var _list: VBoxContainer
+var _cells: Array = []            # of _Cell
+var _bb_cells: Array = []         # buy-back cells
 var _title: Label
+var _page_l: Label
 var _gold: Label
-var _mode: Label
-var _d_icon: ItemIcon
-var _d_name: Label
-var _d_body: RichTextLabel
+var _hint: Label
 var _buy: Button
-var _buy_wear: Button
-var _status: Label
+
+
+## One grid cell (shop item or buy-back entry).
+class _Cell extends Panel:
+	var win: ShopWindow
+	var icon: ItemIcon
+	var key := ""
+	var bb := -1                  # buy-back index, or -1
+	var lock: ColorRect
+
+	func _init(w: ShopWindow, buyback: bool) -> void:
+		win = w
+		custom_minimum_size = Vector2(ShopWindow.CELL, ShopWindow.CELL) * (0.8 if buyback else 1.0)
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		icon = ItemIcon.new()
+		icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		icon.offset_left = 3
+		icon.offset_top = 3
+		icon.offset_right = -3
+		icon.offset_bottom = -3
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(icon)
+		lock = ColorRect.new()
+		lock.color = Color(0.6, 0.05, 0.03, 0.28)
+		lock.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lock.visible = false
+		add_child(lock)
+		tooltip_text = " "
+
+	func set_entry(k: String, n := 1, selected := false, locked := false) -> void:
+		key = k
+		icon.set_item(k, n)
+		lock.visible = locked
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.05, 0.05, 0.06, 0.95)
+		sb.border_color = Color(0.95, 0.8, 0.4) if selected else Color(0.32, 0.28, 0.22)
+		sb.set_border_width_all(2 if selected else 1)
+		sb.set_corner_radius_all(2)
+		add_theme_stylebox_override("panel", sb)
+
+	func _gui_input(e: InputEvent) -> void:
+		if not (e is InputEventMouseButton and e.pressed) or key == "":
+			return
+		if bb >= 0:
+			if e.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+				win._buy_back(bb)
+		elif e.button_index == MOUSE_BUTTON_RIGHT or (e.button_index == MOUSE_BUTTON_LEFT and e.double_click):
+			win.select(key)
+			win._do_buy(false)
+		elif e.button_index == MOUSE_BUTTON_LEFT:
+			win.select(key)
+		accept_event()
+
+	func _make_custom_tooltip(_t: String) -> Object:
+		return win.detail_panel(key, bb)
+
+	func _can_drop_data(_p: Vector2, d: Variant) -> bool:
+		return win._can_drop_data(_p, d)
+
+	func _drop_data(_p: Vector2, d: Variant) -> void:
+		win._drop_data(_p, d)
 
 
 func setup(p: Player) -> void:
 	player = p
 	for c in ArmorShop.CATEGORY_ORDER:
-		_state[c] = {"part": "", "sel": ""}
-	custom_minimum_size = Vector2(W, H)
-	add_theme_stylebox_override("panel", UI.panel_box(0.96))
+		_state[c] = {"page": 0, "sel": ""}
+	var sb := UI.panel_box(0.96)
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 10
+	add_theme_stylebox_override("panel", sb)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
-	var v := UI.vbox(8)
+	var v := UI.vbox(6)
 	add_child(v)
-	# title bar
-	var top := UI.hbox(8)
-	_title = UI.label("Armor Shop", 20, UI.GOLD, true)
+	# title
+	var top := UI.hbox(6)
+	_title = UI.label("Armorer", 15, UI.PAPER, true)
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(_title)
-	top.add_child(UI.button("✕", close, 36))
+	var x := UI.button("✕", close, 26)
+	x.custom_minimum_size = Vector2(26, 24)
+	x.add_theme_font_size_override("font_size", 12)
+	top.add_child(x)
 	v.add_child(top)
-	# category tabs
-	var tabs := UI.hbox(4)
+	# tabs
+	var tabs := UI.hbox(2)
 	for c in ArmorShop.CATEGORY_ORDER:
 		var b := Button.new()
-		b.text = ArmorShop.CATEGORIES[c].label
+		b.text = String(ArmorShop.CATEGORIES[c].label).capitalize()
 		b.toggle_mode = true
 		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(150, 34)
+		b.custom_minimum_size = Vector2(76, 24)
+		b.add_theme_font_size_override("font_size", 12)
 		b.pressed.connect(set_category.bind(c))
 		tabs.add_child(b)
 		_tab_btns[c] = b
 	v.add_child(tabs)
-	v.add_child(UI.divider())
-	# three columns
-	var cols := UI.hbox(10)
-	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	v.add_child(cols)
-	# left: parts
-	var left := UI.vbox(4)
-	left.custom_minimum_size = Vector2(140, 0)
-	left.add_child(UI.label("Category", 14, UI.MUTED, true))
-	for part in [""] + ArmorShop.PARTS:
-		var b := Button.new()
-		b.text = "All parts" if part == "" else ArmorShop.PART_LABEL[part]
-		b.toggle_mode = true
-		b.focus_mode = Control.FOCUS_NONE
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.custom_minimum_size = Vector2(140, 30)
-		b.pressed.connect(set_part.bind(part))
-		left.add_child(b)
-		_part_btns[part] = b
-	cols.add_child(left)
-	# middle: list with a header row
-	var mid := UI.vbox(2)
-	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	mid.add_child(_row_header())
-	var sc := ScrollContainer.new()
-	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_list = UI.vbox(2)
-	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sc.add_child(_list)
-	mid.add_child(sc)
-	cols.add_child(mid)
-	# right: details
-	var right := UI.vbox(8)
-	right.custom_minimum_size = Vector2(240, 0)
-	var head := UI.hbox(8)
-	_d_icon = ItemIcon.new()
-	_d_icon.custom_minimum_size = Vector2(64, 64)
-	head.add_child(_d_icon)
-	_d_name = UI.wrap("", 16, UI.PAPER)
-	_d_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(_d_name)
-	right.add_child(head)
-	_d_body = RichTextLabel.new()
-	_d_body.bbcode_enabled = true
-	_d_body.fit_content = true
-	_d_body.custom_minimum_size = Vector2(240, 220)
-	_d_body.add_theme_font_size_override("normal_font_size", 14)
-	right.add_child(_d_body)
-	_buy = UI.button("Buy", func(): _do_buy(false), 240)
-	_buy_wear = UI.button("Buy & Wear", func(): _do_buy(true), 240)
-	right.add_child(_buy)
-	right.add_child(_buy_wear)
-	_status = UI.wrap("", 13, UI.MUTED)
-	_status.custom_minimum_size = Vector2(240, 0)
-	right.add_child(_status)
-	cols.add_child(right)
-	# bottom: gold
-	v.add_child(UI.divider())
-	var bot := UI.hbox(10)
-	bot.add_child(UI.label("Gold", 15, UI.MUTED, true))
-	_gold = UI.label("", 17, UI.GOLD, true)
+	# grid
+	var grid := GridContainer.new()
+	grid.columns = COLS
+	grid.add_theme_constant_override("h_separation", 3)
+	grid.add_theme_constant_override("v_separation", 3)
+	for i in PER_PAGE:
+		var cell := _Cell.new(self, false)
+		grid.add_child(cell)
+		_cells.append(cell)
+	var gwrap := CenterContainer.new()
+	gwrap.add_child(grid)
+	v.add_child(gwrap)
+	# pages
+	var pg := UI.hbox(6)
+	pg.alignment = BoxContainer.ALIGNMENT_CENTER
+	var prev := UI.button("◀", func(): _turn(-1), 28)
+	var next := UI.button("▶", func(): _turn(1), 28)
+	for b in [prev, next]:
+		b.custom_minimum_size = Vector2(28, 22)
+		b.add_theme_font_size_override("font_size", 11)
+	_page_l = UI.label("1", 13, UI.PAPER)
+	pg.add_child(prev)
+	pg.add_child(_page_l)
+	pg.add_child(next)
+	v.add_child(pg)
+	# buy back
+	var bbr := UI.hbox(3)
+	var bl := UI.label("Buy back", 12, UI.MUTED)
+	bl.custom_minimum_size.x = 58
+	bbr.add_child(bl)
+	for i in Economy.BUYBACK_SIZE:
+		var cell := _Cell.new(self, true)
+		cell.bb = i
+		bbr.add_child(cell)
+		_bb_cells.append(cell)
+	v.add_child(bbr)
+	# gold + buy
+	var bot := UI.hbox(6)
+	_gold = UI.label("", 13, UI.GOLD, true)
+	_gold.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bot.add_child(_gold)
-	var sp := Control.new()
-	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bot.add_child(sp)
-	_mode = UI.label("", 13, UI.GREEN)
-	bot.add_child(_mode)
+	_buy = UI.button("Buy", func(): _do_buy(false), 70)
+	_buy.custom_minimum_size = Vector2(70, 26)
+	_buy.add_theme_font_size_override("font_size", 12)
+	bot.add_child(_buy)
 	v.add_child(bot)
-
-
-func _row_header() -> Control:
-	var h := UI.hbox(6)
-	for col in [["", 40], ["Item", 0], ["Lv", 40], ["P.Def", 54], ["M.Def", 54], ["Price", 90]]:
-		var l := UI.label(col[0], 13, UI.MUTED, true)
-		if col[1] == 0:
-			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		else:
-			l.custom_minimum_size.x = col[1]
-			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if col[0] != "" else HORIZONTAL_ALIGNMENT_LEFT
-		h.add_child(l)
-	return h
+	_hint = UI.wrap("", 11, UI.MUTED)
+	_hint.custom_minimum_size.x = COLS * (CELL + 3)
+	v.add_child(_hint)
 
 
 # ------------------------------------------------------------------ open / close
 func open(n: Node3D) -> void:
 	npc = n
 	shop = String(n.get_meta("shop", ArmorShop.SHOP))
-	_title.text = "%s — Armor Shop" % n.get_meta("npc_name", "Armorer")
+	_title.text = String(n.get_meta("npc_name", "Armorer"))
 	visible = true
-	_status.text = ""
 	set_category(_cat)
 
 
@@ -158,133 +194,151 @@ func close() -> void:
 	npc = null
 
 
-# ------------------------------------------------------------------ tabs
+# ------------------------------------------------------------------ tabs / pages
 func set_category(c: String) -> void:
 	_cat = c
 	for k in _tab_btns:
 		_tab_btns[k].button_pressed = k == c
-	set_part(_state[c].part)
+	refresh()
 
 
-func set_part(part: String) -> void:
-	_state[_cat].part = part
-	for k in _part_btns:
-		_part_btns[k].button_pressed = k == part
-	_fill()
+## Kept for callers/tests of the earlier layout: the grid always shows all parts.
+func set_part(_part: String) -> void:
+	refresh()
 
 
 func select(k: String) -> void:
 	_state[_cat].sel = k
-	_fill()
+	var keys := ArmorShop.list(_cat)
+	var i := keys.find(k)
+	if i >= 0:
+		_state[_cat].page = i / PER_PAGE
+	refresh()
 
 
-func _fill() -> void:
-	for ch in _list.get_children():
-		_list.remove_child(ch)
-		ch.queue_free()
-	var keys := ArmorShop.list(_cat, _state[_cat].part)
-	var band := -1
-	for k in keys:
-		var it := Items.item(k)
-		if int(it.band) != band:
-			band = int(it.band)
-			var b: Array = ArmorShop.BANDS[band]
-			_list.add_child(UI.label("Lv %d – %d  ·  %s set" % [b[0], b[1], it.set], 14, UI.GOLD, true))
-		_list.add_child(_row(k, it))
-	if _state[_cat].sel == "" or not keys.has(_state[_cat].sel):
-		_state[_cat].sel = keys[0] if keys.size() > 0 else ""
-		if keys.size() > 0:
-			(_list.get_child(1) as Button).button_pressed = true
-	_details()
+func _pages() -> int:
+	return ceili(ArmorShop.list(_cat).size() / float(PER_PAGE))
 
 
-func _row(k: String, it: Dictionary) -> Button:
-	var b := Button.new()
-	b.toggle_mode = true
-	b.button_pressed = k == _state[_cat].sel
-	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(0, 40)
-	b.tooltip_text = Items.tooltip(player.c, k)
-	b.pressed.connect(select.bind(k))
-	var h := UI.hbox(6)
-	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	h.offset_left = 4
-	h.offset_right = -6
-	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var ic := ItemIcon.new()
-	ic.set_item(k, 1)
-	ic.custom_minimum_size = Vector2(36, 36)
-	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	h.add_child(ic)
-	var lvl_ok := int(player.c.get("level", 1)) >= int(it.level)
-	var cells := [[it.name, 0, Items.rarity_color(it)], [str(it.level), 40, UI.PAPER if lvl_ok else UI.RED],
-		[str(it.stats.pdef), 54, UI.PAPER], [str(it.stats.mdef), 54, UI.BLUE], [Economy.fmt(int(it.price)), 90, UI.GOLD]]
-	for c in cells:
-		var l := UI.label(c[0], 14, c[2])
-		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		if c[1] == 0:
-			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			l.clip_text = true
-		else:
-			l.custom_minimum_size.x = c[1]
-			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		h.add_child(l)
-	b.add_child(h)
-	return b
+func _turn(d: int) -> void:
+	_state[_cat].page = clampi(_state[_cat].page + d, 0, _pages() - 1)
+	refresh()
 
 
-func _details() -> void:
-	var k: String = _state[_cat].sel
-	_gold.text = Economy.fmt(Economy.balance(player.c))
-	_mode.text = "TEST MODE: unlimited gold, purchases are free" if Economy.TEST_MODE else ""
-	if k == "":
-		_d_icon.set_item("", 0)
-		_d_name.text = ""
-		_d_body.text = ""
-		_buy.disabled = true
-		_buy_wear.disabled = true
+func refresh() -> void:
+	if not player:
 		return
-	var it := Items.item(k)
-	_d_icon.set_item(k, 1)
-	_d_name.text = it.name
-	_d_name.modulate = Items.rarity_color(it)
+	var keys := ArmorShop.list(_cat)
+	var page: int = _state[_cat].page
 	var lvl := int(player.c.get("level", 1))
-	var lines := PackedStringArray()
-	lines.append("[color=#a99a80]%s · %s · %s[/color]" % [ArmorShop.CATEGORIES[it.category].label.capitalize(), ArmorShop.PART_LABEL[it.slot], String(it.rarity).capitalize()])
-	lines.append("[color=#%s]Required level: %d%s[/color]" % ["efe3c8" if lvl >= int(it.level) else "c8503c", it.level, "" if lvl >= int(it.level) else "  (you are %d: you can buy it but not wear it yet)" % lvl])
-	lines.append("Physical Defense: [color=#efe3c8]%d[/color]" % it.stats.pdef)
-	lines.append("Magical Defense: [color=#6fa8dc]%d[/color]" % it.stats.mdef)
-	for s in Items.stat_lines(it):
-		if not s.begins_with("Physical") and not s.begins_with("Magical"):
-			lines.append("[color=#6fc48a]%s[/color]" % s)
-	lines.append("Class: all")
-	var eq_k = player.c.equip.get(it.slot)
-	if eq_k:
-		var cur := Items.item(eq_k)
-		var cs: Dictionary = cur.get("stats", {})
-		lines.append("[color=#a99a80]Worn now: %s (P.Def %d, M.Def %d)[/color]" % [cur.name, int(cs.get("pdef", cs.get("def", 0))), int(cs.get("mdef", 0))])
-	lines.append("")
-	lines.append("Price: [color=#d8b46a]%s gold[/color]" % Economy.fmt(int(it.price)))
-	_d_body.text = "\n".join(lines)
-	var afford := Economy.can_afford(player.c, int(it.price))
-	_buy.disabled = not afford
-	_buy_wear.disabled = not afford or lvl < int(it.level)
-	_buy_wear.tooltip_text = "" if lvl >= int(it.level) else "Requires level %d to wear." % int(it.level)
+	for i in PER_PAGE:
+		var idx := page * PER_PAGE + i
+		var cell: _Cell = _cells[i]
+		if idx < keys.size():
+			var k: String = keys[idx]
+			cell.set_entry(k, 1, k == _state[_cat].sel, lvl < int(Items.item(k).level))
+		else:
+			cell.set_entry("")
+	_page_l.text = "%d / %d" % [page + 1, _pages()]
+	var bb: Array = player.c.get("buyback", [])
+	for i in _bb_cells.size():
+		var cell: _Cell = _bb_cells[i]
+		if i < bb.size():
+			cell.set_entry(bb[i].key, int(bb[i].n))
+		else:
+			cell.set_entry("")
+	_gold.text = "%s Gold%s" % [Economy.fmt(Economy.balance(player.c)), "  (test)" if Economy.TEST_MODE else ""]
+	_buy.disabled = _state[_cat].sel == ""
+	if _hint.text == "" or not _hint.has_meta("result"):
+		_hint.text = "Double-click to buy. Sell: right-click a bag item or drag it here."
 
 
+## Older name, used by the HUD on every change.
+func _details() -> void:
+	refresh()
+
+
+# ------------------------------------------------------------------ details popup
+func detail_panel(k: String, bb := -1) -> Control:
+	if k == "":
+		return null
+	var it := Items.item(k)
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", UI.panel_box(0.97))
+	var v := UI.vbox(2)
+	p.add_child(v)
+	var name_l := UI.label(it.name, 15, Items.rarity_color(it), true)
+	v.add_child(name_l)
+	var lvl := int(player.c.get("level", 1))
+	if it.has("category"):
+		var lines := [
+			["Sort of item", String(ArmorShop.CATEGORIES[it.category].label).capitalize(), UI.TEXT],
+			["Mounting part", ArmorShop.PART_LABEL.get(it.slot, it.slot), UI.TEXT],
+			["Set", "%s (Lv %d–%d)" % [it.set, ArmorShop.BANDS[it.band][0], ArmorShop.BANDS[it.band][1]], UI.TEXT],
+			["Phy. def.", str(it.stats.pdef), UI.PAPER],
+			["Mag. def.", str(it.stats.mdef), UI.BLUE],
+		]
+		for s in Items.stat_lines(it):
+			if not s.begins_with("Physical") and not s.begins_with("Magical"):
+				lines.append(["Bonus", s, UI.GREEN])
+		lines.append(["Required level", str(it.level), UI.TEXT if lvl >= int(it.level) else UI.RED])
+		lines.append(["Class", "all", UI.TEXT])
+		for l in lines:
+			var h := UI.hbox(8)
+			var a := UI.label(l[0], 12, UI.MUTED)
+			a.custom_minimum_size.x = 100
+			h.add_child(a)
+			h.add_child(UI.label(l[1], 12, l[2]))
+			v.add_child(h)
+	else:
+		for s in Items.tooltip(player.c, k).split("\n").slice(1):
+			v.add_child(UI.label(s, 12, UI.TEXT))
+	if bb >= 0:
+		var e: Dictionary = player.c.get("buyback", [])[bb]
+		v.add_child(UI.label("Buy back for %s gold" % Economy.fmt(int(e.price)), 13, UI.GOLD))
+	elif it.has("category"):
+		v.add_child(UI.label("Price: %s gold" % Economy.fmt(int(it.price)), 13, UI.GOLD))
+		if lvl < int(it.level):
+			v.add_child(UI.label("You can buy it, but not wear it yet.", 11, UI.RED))
+	return p
+
+
+# ------------------------------------------------------------------ actions
 func _do_buy(wear: bool) -> void:
 	var k: String = _state[_cat].sel
 	if k == "":
 		return
 	var r := player.buy_item(shop, k, wear)
-	_status.text = r.msg + ("\n" + r.wear_error if r.has("wear_error") else "")
-	_status.modulate = UI.GREEN if r.ok else UI.RED
-	_details()
+	_result(r)
+
+
+func _buy_back(i: int) -> void:
+	_result(player.buy_back(i))
+
+
+func sell(idx: int) -> void:
+	_result(player.sell_bag_slot(idx))
+
+
+func _result(r: Dictionary) -> void:
+	_hint.text = r.msg + ("\n" + r.wear_error if r.has("wear_error") else "")
+	_hint.set_meta("result", true)
+	_hint.modulate = Color(0.75, 1.0, 0.75) if r.ok else Color(1.0, 0.6, 0.55)
+	refresh()
+
+
+## Bag items dragged from the inventory onto the shop are sold.
+func _can_drop_data(_p: Vector2, d: Variant) -> bool:
+	return d is Dictionary and d.has("from") and d.from is Object and d.from.get("kind") == "bag"
+
+
+func _drop_data(_p: Vector2, d: Variant) -> void:
+	sell(int(d.from.index))
+	var inv := d.from.get("win") as InventoryWindow
+	if inv:
+		inv.refresh()
 
 
 func _process(_dt: float) -> void:
-	# close when the player walks away from the merchant
 	if visible and npc and player.global_position.distance_to(npc.global_position) > 7.0:
 		close()

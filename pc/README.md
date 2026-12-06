@@ -104,18 +104,34 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
     selection.
   - Each tab has three sets (Lv 1–8, 9–16, 17–24) × Head, Shoulder, Chest,
     Legs, Hands, Foot: 54 items in all (`scripts/logic/armor_shop.gd`).
-  - Window layout:
-    - left: the part filter;
-    - middle: the list, with icon, name, level, physical defence, magical
-      defence and price;
-    - right: the details, with Buy and Buy & Wear.
+  - Compact merchant window (`scripts/ui/shop_window.gd`): tabs, a 4 × 4
+    item grid with page arrows, a buy-back row, the gold line and a Buy
+    button. Hovering an item shows its details (level, Phy/Mag Def, extra
+    stats, price). The bag opens next to the shop.
+    - Click selects, double-click or right-click buys.
+    - Every item icon is a real 3D render of that piece
+      (`scripts/ui/armor_icons.gd`, rendered once and cached).
   - Items go into the bag and can be worn from the inventory.
   - Pieces above your level can be bought but not worn: equipping is refused
     with a message and the piece stays in the bag.
   - Physical defence adds to DEF. Magical defence is a new stat (M.DEF in the
     inventory) that reduces magical hits; current monsters only deal physical
     damage.
-  - Worn armor changes stats only; the 3D model does not change its look yet.
+  - **Selling:** while the shop is open, right-click a bag item or drag it
+    onto the shop. The whole stack is sold for the item's value
+    (`Economy.sell_price`); the gold always goes to the real wallet, even in
+    `TEST_MODE`. Worn items must be taken off first. The last 5 sales stay
+    in the buy-back row and can be bought back at the price they were sold
+    for, paid from the real wallet (also in `TEST_MODE`, so selling and
+    buying back cannot create gold).
+  - **Worn armor changes the character's look** (`scripts/character/armor_visual.gd`):
+    each piece is built as shells fitted to the body's own vertices and bound
+    to its bones, so it moves with every animation. Each category and level
+    band has its own look (steel plate, lacquered leather, silk garment) and
+    a head piece hides the hair.
+  - The armorer is a redesigned Quaternius warrior (`tools/pc/build_armorer.py`,
+    Blender): bronze-and-steel recolour, a smith's hammer instead of the
+    sword, and idle / hammering animations.
   - Round minimap in the top-right corner. It shows the area name, the X / Y
     coordinates, a compass ring, monster and NPC dots and the player arrow,
     and it can be zoomed with + / −.

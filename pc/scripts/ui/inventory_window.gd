@@ -24,6 +24,7 @@ var _gold: Label
 var _stats: Label
 var _viewport: SubViewport
 var _preview: Avatar
+var selling := false        # set while a merchant window is open
 var _pivot: Node3D
 var _turn := 0.0
 var _spin := 0.0
@@ -364,6 +365,10 @@ func _move(from: Slot, to: Slot) -> void:
 
 func _activate(s: Slot) -> void:
 	if s.entry() == null:
+		return
+	if s.kind == "bag" and selling:
+		player.sell_bag_slot(s.index)          # a shop is open: right-click sells
+		refresh()
 		return
 	if s.kind == "bag":
 		player.use_bag_slot(s.index)

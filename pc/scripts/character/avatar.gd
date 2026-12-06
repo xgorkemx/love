@@ -100,8 +100,21 @@ func setup(app: Dictionary) -> Avatar:
 	right_hand = _attach("hand_r")
 	left_hand = _attach("hand_l")
 	apply_appearance()
+	if app.has("equip"):
+		set_equipment(app.equip)
 	play_base(&"Idle")
 	return self
+
+
+## Show the worn shop armour (see ArmorVisual). A helmet or hood hides the hair.
+func set_equipment(equip: Dictionary) -> void:
+	appearance.equip = equip.duplicate()
+	apply_appearance()
+	if ArmorVisual.apply(self, equip):
+		for mi: MeshInstance3D in skeleton.find_children("*", "MeshInstance3D", true, false):
+			var n := String(mi.name)
+			if n.begins_with("Hair_") and n != "Hair_Beard" or n == "East_StrawHat":
+				mi.visible = false
 
 
 func _attach(bone: String) -> BoneAttachment3D:

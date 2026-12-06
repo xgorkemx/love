@@ -233,6 +233,25 @@ func buy_item(shop: String, k: String, wear := false) -> Dictionary:
 	return r
 
 
+## Sell bag slot `i` to the merchant (only while a shop is open).
+func sell_bag_slot(i: int) -> Dictionary:
+	var r := Economy.sell(c, i)
+	message.emit(r.msg, UI.GOLD if r.ok else UI.RED)
+	if r.ok:
+		changed.emit()
+		save()
+	return r
+
+
+func buy_back(i: int) -> Dictionary:
+	var r := Economy.buy_back(c, i)
+	message.emit(r.msg, UI.GOLD if r.ok else UI.RED)
+	if r.ok:
+		changed.emit()
+		save()
+	return r
+
+
 func set_target(m: Monster) -> void:
 	if target == m:
 		return
@@ -628,6 +647,7 @@ func use_bag_slot(i: int) -> void:
 
 
 func equipment_changed() -> void:
+	avatar.set_equipment(c.equip)          # worn armour is shown on the model
 	_recalc()
 	hp = mini(hp, stats.maxHP)
 	mp = mini(mp, stats.maxMP)
