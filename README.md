@@ -49,7 +49,7 @@ Character position is saved in `localStorage` until the Phase 5 server replaces 
 
 ## Graphics — Poly Haven PBR
 
-The open world uses CC0 materials and a sky HDRI from [Poly Haven](https://polyhaven.com), stored as compact WebP files
+The open world uses CC0 materials and a sky HDRI from [Poly Haven](https://polyhaven.com), stored as compact WebP files (the HDRI as a log-encoded PNG)
 in `public/assets/polyhaven/` (~14 MB). Each source asset is listed in `credits.json`. They are fetched and converted by:
 
 ```bash

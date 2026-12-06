@@ -90,15 +90,48 @@ def material(mid, slug, force):
     print(f'  {mid:<11} <- {slug}')
 
 
+def read_hdr(path):
+    """Minimal Radiance .hdr reader (new-style RLE scanlines) -> float32 array (H, W, 3)."""
+    import numpy as np
+    data = open(path, 'rb').read()
+    pos = data.index(b'\n\n') + 2
+    end = data.index(b'\n', pos)
+    _, h, _, w = data[pos:end].split()
+    h, w = int(h), int(w)
+    pos = end + 1
+    out = np.zeros((h, w, 4), dtype=np.uint8)
+    for y in range(h):
+        assert data[pos] == 2 and data[pos + 1] == 2, 'only RLE HDR files are supported'
+        pos += 4
+        for c in range(4):
+            x = 0
+            while x < w:
+                n = data[pos]; pos += 1
+                if n > 128:
+                    n -= 128
+                    out[y, x:x + n, c] = data[pos]; pos += 1
+                else:
+                    out[y, x:x + n, c] = np.frombuffer(data, np.uint8, n, pos); pos += n
+                x += n
+    e = out[..., 3].astype(np.float32)
+    f = np.where(e > 0, np.ldexp(1.0, (e - 136).astype(np.int32)), 0).astype(np.float32)
+    return out[..., :3].astype(np.float32) * f[..., None]
+
+
+HDR_MAX = 4.0   # values are clamped here; the shader clamps the sun further
+
+
 def hdri(force):
-    out = os.path.join(OUT, f'{HDRI[0]}.hdr')
+    """Store the HDRI as a log-encoded PNG (served everywhere; decoded to float in pbr.js)."""
+    import numpy as np
+    out = os.path.join(OUT, f'{HDRI[0]}.png')
     if not force and os.path.exists(out):
         return
     f = files(HDRI[1])
-    path = get(f['hdri']['1k']['hdr']['url'])
-    with open(path, 'rb') as a, open(out, 'wb') as b:
-        b.write(a.read())
-    print(f'  {HDRI[0]:<11} <- {HDRI[1]} (HDRI)')
+    rgb = np.clip(read_hdr(get(f['hdri']['1k']['hdr']['url'])), 0, HDR_MAX)
+    enc = np.log2(1 + rgb) / np.log2(1 + HDR_MAX)
+    Image.fromarray((enc * 255 + 0.5).astype(np.uint8), 'RGB').save(out, optimize=True)
+    print(f'  {HDRI[0]:<11} <- {HDRI[1]} (HDRI, log PNG)')
 
 
 def main():
@@ -115,6 +148,7 @@ def main():
         'materials': {m: f'https://polyhaven.com/a/{s}' for m, s in TERRAIN + SURFACES},
         'tileMetres': SCALES,
         'hdri': {HDRI[0]: f'https://polyhaven.com/a/{HDRI[1]}'},
+        'hdriEncoding': {'file': f'{HDRI[0]}.png', 'max': HDR_MAX, 'decode': 'v = 2^(c * log2(1 + max)) - 1'},
     }
     with open(os.path.join(OUT, 'credits.json'), 'w') as fh:
         json.dump(credits, fh, indent=2)

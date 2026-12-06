@@ -57,5 +57,10 @@
   },
   "hdri": {
     "sky": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky"
+  },
+  "hdriEncoding": {
+    "file": "sky.png",
+    "max": 4.0,
+    "decode": "v = 2^(c * log2(1 + max)) - 1"
   }
 }

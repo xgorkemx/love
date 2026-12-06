@@ -9,7 +9,6 @@
 //   gets correctly scaled stone, wood, plaster and roof tiles without UVs.
 // If anything fails to load the world keeps its procedural materials.
 import * as THREE from 'three';
-import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 
 const BASE = new URL('assets/polyhaven/', document.baseURI).href;
 export const TERRAIN_LAYERS = ['grass', 'steppe', 'sand', 'rock', 'snow', 'mud', 'forest', 'redsoil'];
@@ -21,10 +20,10 @@ async function bitmap(url) {
   return createImageBitmap(await res.blob(), { imageOrientation: 'flipY', colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
 }
 
-function pixels(bmp, size, ctx) {
-  ctx.clearRect(0, 0, size, size);
-  ctx.drawImage(bmp, 0, 0, size, size);
-  return ctx.getImageData(0, 0, size, size).data;
+function pixels(bmp, size, ctx, w = size, h = size) {
+  ctx.clearRect(0, 0, w, h);
+  ctx.drawImage(bmp, 0, 0, w, h);
+  return ctx.getImageData(0, 0, w, h).data;
 }
 
 const srgbToLinear = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -98,11 +97,23 @@ export async function loadPolyHaven({ size = 1024, anisotropy = 8, onProgress = 
       sets[id] = { map: tex(m.diff, true, anisotropy), normal: tex(m.nor, false, anisotropy), arm: tex(m.arm, false, anisotropy), scale: m.scale, mean };
     }
 
-    // ---- sky HDRI for image-based lighting (sun clamped so it does not double the real sun)
-    const hdr = await new HDRLoader().setDataType(THREE.FloatType).loadAsync(BASE + 'sky.hdr');
-    const hd = hdr.image.data;
-    for (let i = 0; i < hd.length; i += 4) { const m = Math.max(hd[i], hd[i + 1], hd[i + 2]); if (m > 2.5) { const k = 2.5 / m; hd[i] *= k; hd[i + 1] *= k; hd[i + 2] *= k; } }
+    // ---- sky HDRI for image-based lighting: stored as a log-encoded PNG
+    // (see tools/fetch_polyhaven.py); decoded to float, sun clamped so it does not double the real sun
+    const enc = credits.hdriEncoding || { file: 'sky.png', max: 4 };
+    const sky = await bitmap(BASE + enc.file);
+    const sw = sky.width, shh = sky.height;
+    const sc = new OffscreenCanvas(sw, shh).getContext('2d', { willReadFrequently: true });
+    const sp = pixels(sky, 0, sc, sw, shh);
+    const hd = new Float32Array(sw * shh * 4), K = Math.log2(1 + enc.max);
+    for (let i = 0; i < sw * shh; i++) {
+      let r = 2 ** (sp[i * 4] / 255 * K) - 1, g = 2 ** (sp[i * 4 + 1] / 255 * K) - 1, b = 2 ** (sp[i * 4 + 2] / 255 * K) - 1;
+      const m = Math.max(r, g, b); if (m > 2.5) { const k = 2.5 / m; r *= k; g *= k; b *= k; }
+      hd[i * 4] = r; hd[i * 4 + 1] = g; hd[i * 4 + 2] = b; hd[i * 4 + 3] = 1;
+    }
+    const hdr = new THREE.DataTexture(hd, sw, shh, THREE.RGBAFormat, THREE.FloatType);
     hdr.mapping = THREE.EquirectangularReflectionMapping;
+    hdr.colorSpace = THREE.LinearSRGBColorSpace;
+    hdr.magFilter = hdr.minFilter = THREE.LinearFilter;
     hdr.needsUpdate = true;
     tick();
     return { terrain, sets, hdr, credits };
