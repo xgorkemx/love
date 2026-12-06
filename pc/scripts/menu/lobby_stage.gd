@@ -58,6 +58,7 @@ func _build_environment() -> void:
 	e.adjustment_enabled = true
 	e.adjustment_saturation = 1.08
 	e.adjustment_contrast = 1.05
+	Gfx.apply_env(e)
 	we.environment = e
 	add_child(we)
 	sun = DirectionalLight3D.new()

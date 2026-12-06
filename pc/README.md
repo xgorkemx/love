@@ -53,6 +53,16 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
   - Trees, bushes, rocks and grass.
   - A 24-minute day/night cycle.
   - Named NPCs: guards, the governor, a merchant, a smith and townsfolk.
+    - Two guards stand upright just inside each gate, either side of the
+      passage, facing into the city.
+    - The merchant, the smith and the townsfolk stand in front of shop doors;
+      the governor stands at the steps of his hall.
+    - Every market stall has a seller (decoration only: no name, no click,
+      but solid). Each of the 32 sellers wears its own outfit: one of the
+      Blender-made garment sets of the body, recoloured with its own palette,
+      with its own hair, skin and headwear (`World._vendor_look`).
+  - The flanking towers at the gates join the gatehouse and the wall
+    without gaps.
 - **Movement and camera.**
   - Move with WASD or the arrow keys, or click on the ground.
   - MMO camera: right-drag to orbit, mouse wheel to zoom. It does not pass
@@ -117,8 +127,11 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
 
   Switching the flag back is all that is needed to return to the normal
   economy. Prices always come from the shop catalogue, never from the UI.
-- **Armor merchant** (Armorer Gao Jin, next to the starting square in
-  Dunhuang Gate).
+- **Armor merchant** (Armorer Gao Jin, standing in front of his clothing shop
+  on the east side of the plaza in Dunhuang Gate). The shop is a
+  project-original Blender model (`tailor_shop` in
+  `tools/pc/build_architecture.py`): an open front with a counter, robes on
+  stands, shelves of silk bolts, hanging garments and a signboard.
   - Open the shop by walking up to him and pressing **G**, or by clicking him:
     the hero walks over and the shop opens on arrival.
   - Tabs ARMOR / PROTECTOR / GARMENT each keep their own filter and
@@ -155,8 +168,8 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
   - Gate guards wear the Lamellar set, the governor a Moon-Silk robe and
     bandits leather; other NPCs use the six looks.
   - The armorer is a redesigned Quaternius warrior (`tools/pc/build_armorer.py`,
-    Blender): bronze-and-steel recolour, a smith's hammer instead of the
-    sword, and idle / hammering animations.
+    Blender): bronze-and-steel recolour and a smith's hammer instead of the
+    sword. He stands upright (idle only).
   - Round minimap in the top-right corner. It shows the area name, the X / Y
     coordinates, a compass ring, monster and NPC dots and the player arrow,
     and it can be zoomed with + / −.
@@ -228,6 +241,22 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
   the user data folder:
   - Windows: `%APPDATA%\Godot\app_userdata\Jade Caravan Online\accounts\`
   - Linux: `~/.local/share/godot/app_userdata/Jade Caravan Online/accounts/`
+
+- **Graphics quality** (system menu, Esc → Graphics: Low / Medium / High),
+  saved in `user://settings.cfg`. The first start picks Low on an integrated
+  or software GPU, High on a discrete one (`scripts/logic/gfx.gd`).
+  - Low: 72 % render scale with FSR upscaling and FXAA, no SSAO or glow,
+    1024 px hard sun shadows out to 70 m, shorter grass / tree distance,
+    NPCs drawn within 45 m, lantern lights off (the lanterns still glow),
+    60 FPS cap.
+  - Medium: 90 % scale, FXAA, glow, soft 2048 px shadows to 140 m, NPCs
+    within 70 m.
+  - High: the full picture (4x MSAA, SSAO, 4096 px shadows to 220 m).
+  - Far NPCs are hidden and their animation stops at every level. In the
+    software-renderer test the same city view took 2.3 s per frame on High
+    and 0.52 s on Low (about 4.5 times faster).
+- Wearing an Item Mall costume no longer hides the weapon and shield in the
+  hands.
 
 ## What is NOT done yet (honest list)
 

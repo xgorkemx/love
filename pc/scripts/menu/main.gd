@@ -17,6 +17,7 @@ var _dragging := false
 
 
 func _ready() -> void:
+	Gfx.apply_viewport(get_viewport())
 	stage = LobbyStage.new()
 	add_child(stage)
 	ui = CanvasLayer.new()

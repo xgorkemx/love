@@ -691,14 +691,13 @@ def dress_ninja_m(k, M):
             wraps(k, 'w', [M['stripes']], k.FO + 0.06, k.CA - 0.04, 0.02),
             arm_wraps(k, 'aw', [M['stripes']], k.LA + 0.06, k.Wx, 0.018),
             band(k, 'sash', k.P + 0.03, k.P + 0.13, [M['silk2'], M['silk2']], 0.032),
-            shoes(k, 'tabi', [M['cloth2'], M['cloth2']], 0.01),
-            box(k, 'knot', (0.08, front_y(k, k.P + 0.08, 0.08) - 0.035, k.P + 0.08), (0.03, 0.012, 0.025), M['silk2'], 'pelvis')]
+            shoes(k, 'tabi', [M['cloth2'], M['cloth2']], 0.01)]
 
 
 def dress_ninja_f(k, M):
     return [top(k, 't', [M['cloth'], M['cloth2']], 'none', z_bot=k.P - 0.02, off=0.012),
             pants(k, 'shorts', [M['cloth'], M['cloth']], z_bot=k.Cr + 0.02, off=0.011),
-            skirt3(k, 'skirt', k.P + 0.02, k.TH - 0.2, 0.19, 0.26, [M['cloth2'], M['silk2']], split=True),
+            skirt3(k, 'skirt', k.P + 0.02, k.TH - 0.2, 0.19, 0.26, [M['cloth2'], M['silk2']]),
             wraps(k, 'w', [M['stripes']], k.FO + 0.06, k.TH - 0.08, 0.016),
             arm_wraps(k, 'guard', [M['leather']], k.LA + 0.02, k.Wx, 0.016),
             band(k, 'sash', k.P + 0.03, k.P + 0.11, [M['silk2'], M['silk2']], 0.03),

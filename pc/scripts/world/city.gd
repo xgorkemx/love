@@ -8,6 +8,8 @@ extends Node3D
 var terrain: Terrain
 var lights: Array[OmniLight3D] = []
 var npc_spots: Array = []         # [pos, yaw, role]
+var shop_fronts: Array = []       # [pos, yaw]: in front of a shop, facing the street
+var stall_spots: Array = []       # [pos, yaw]: behind a market stall's counter
 var _taken: Array[Rect2] = []     # occupied ground (x, z) for the fill pass
 var _rng := RandomNumberGenerator.new()
 const H := Terrain.CITY_HALF - 8.0  # wall line
@@ -73,15 +75,19 @@ func _walls() -> void:
 	for sx in [-1, 1]:
 		for sz in [-1, 1]:
 			place("wall_tower", sx * H, sz * H, 0)
-	for s in [-1, 1]:                    # flanking towers at the gates
-		place("wall_tower", s * 22.0, -H - 1.0, 0)
-		place("wall_tower", s * 22.0, H + 1.0, 0)
-		place("wall_tower", H + 1.0, s * 22.0, 0)
-		place("wall_tower", -H - 1.0, s * 22.0, 0)
-	for p in [Vector3(0, 0, -H + 14), Vector3(0, 0, H - 14), Vector3(H - 14, 0, 0), Vector3(-H + 14, 0, 0)]:
+	# flanking towers at the gates, flush against the gatehouse (it is 30 m
+	# wide, a tower body 10 m: centre 15 + 5, overlapped 0.4 m) so wall, tower and gate join
+	for s in [-1, 1]:
+		place("wall_tower", s * 19.6, -H - 1.0, 0)
+		place("wall_tower", s * 19.6, H + 1.0, 0)
+		place("wall_tower", H + 1.0, s * 19.6, 0)
+		place("wall_tower", -H - 1.0, s * 19.6, 0)
+	# two guards at each gate: just inside, either side of the passage, facing
+	# into the city
+	for p in [Vector3(0, 0, -H + 10.5), Vector3(0, 0, H - 10.5), Vector3(H - 10.5, 0, 0), Vector3(-H + 10.5, 0, 0)]:
 		for s in [-1, 1]:
-			var off := Vector3(s * 7.0, 0, 0) if absf(p.z) > 1 else Vector3(0, 0, s * 7.0)
-			npc_spots.append([p + off, atan2(-p.x, -p.z) + PI, "guard"])
+			var off := Vector3(s * 4.6, 0, 0) if absf(p.z) > 1 else Vector3(0, 0, s * 4.6)
+			npc_spots.append([p + off, atan2(-p.x, -p.z), "guard"])
 
 
 func _avenues() -> void:
@@ -118,8 +124,11 @@ func _plaza() -> void:
 	place("paifang", 30, 0, PI / 2)
 	place("paifang", -30, 0, -PI / 2)
 	build_at("hall", 0, -78, 0)
-	place("well", 22, 22)
+	place("well", -22, 22)
 	place("well", -22, -22)
+	# the armourer's clothing shop on the plaza, its open front to the avenue
+	place("tailor_shop", 28, 24, -PI / 2)
+	npc_spots.append([Vector3(21.0, 0, 24), -PI / 2, "armorer"])
 	for x in [-24.0, -12.0, 12.0, 24.0]:
 		place("banner", x, -33.0, 0.0)
 		place("banner", x, 33.0, PI)
@@ -129,12 +138,7 @@ func _plaza() -> void:
 	_reserve(Rect2(-H, -14, H * 2, 28))
 	_reserve(Rect2(40, -19, 66, 38))         # market stalls on the east-west avenue
 	_reserve(Rect2(-106, -19, 66, 38))
-	npc_spots.append([Vector3(6, 0, -52), 0.0, "governor"])
-	npc_spots.append([Vector3(-18, 0, 18), PI * 0.75, "merchant"])
-	npc_spots.append([Vector3(18, 0, -18), -PI * 0.25, "blacksmith"])
-	npc_spots.append([Vector3(7, 0, 15), atan2(-7.0, 9.0), "armorer"])
-	npc_spots.append([Vector3(-6, 0, 22), 0.3, "townsfolk"])
-	npc_spots.append([Vector3(9, 0, 40), PI, "townsfolk"])
+	npc_spots.append([Vector3(4.5, 0, -63.5), 0.0, "governor"])     # at the hall's steps
 
 
 ## The canal: stone embankments with parapets on both banks, open only where
@@ -179,8 +183,6 @@ func _landmarks() -> void:
 	build_at("pavilion", -32, 102, 0.0)
 	build_at("pavilion", 96, 98, 0.0)
 	build_at("pagoda", 98, 50, 0.0)
-	npc_spots.append([Vector3(-84, 0, 10), 0.0, "townsfolk"])
-	npc_spots.append([Vector3(62, 0, 16), PI, "townsfolk"])
 
 
 func _districts() -> void:
@@ -190,15 +192,17 @@ func _districts() -> void:
 			var r := Rect2(s * 26.0 - 8.0, t - 17.0, 16.0, 34.0)
 			if _free(r):
 				build_at("shop_row", s * 26.0, t, -PI / 2 * s, "", 0.5)
+				_shop_fronts(Vector3(s * 26.0, 0, t), -PI / 2 * s)
 		for t in [-104.0, -68.0, 46.0, 104.0]:
 			var r := Rect2(t - 17.0, s * 26.0 - 8.0, 34.0, 16.0)
 			if _free(r):
 				build_at("shop_row", t, s * 26.0, 0.0 if s < 0 else PI, "", 0.5)
+				_shop_fronts(Vector3(t, 0, s * 26.0), 0.0 if s < 0 else PI)
 	# market stalls along the east-west avenue
 	for k in range(3, 7):
 		for s in [-1, 1]:
-			place("market_stall", k * 16.0 * s, 16.5, PI)
-			place("market_stall", k * 16.0 * s, -16.5, 0)
+			_stall(k * 16.0 * s, 16.5, PI)
+			_stall(k * 16.0 * s, -16.5, 0)
 	# banners along the avenues
 	for k in range(-7, 8):
 		if absi(k) < 3:
@@ -221,10 +225,44 @@ func _districts() -> void:
 			if _free(r) and absf(c.x) > 16.0 and absf(c.y) > 16.0 and _rng.randf() < 0.45:
 				var roll := _rng.randf()
 				var kind := "crates" if roll < 0.55 else ("market_stall" if roll < 0.85 else "well")
-				place(kind, c.x, c.y, _rng.randi_range(0, 3) * PI / 2)
+				if kind == "market_stall":
+					_stall(c.x, c.y, _rng.randi_range(0, 3) * PI / 2)
+				else:
+					place(kind, c.x, c.y, _rng.randi_range(0, 3) * PI / 2)
 				_reserve(r)
 			x += 7.5
 		z += 7.5
+	_shopkeepers()
+
+
+## The merchant, the smith and the townsfolk stand in front of shops: first
+## one per row (the rows nearest the plaza first), then the other shop doors.
+func _shopkeepers() -> void:
+	var rows := {}
+	for f in shop_fronts:
+		var key: String = f[2]
+		if not rows.has(key) or f[0].length() < rows[key][0].length():
+			rows[key] = f
+	var best: Array = rows.values()
+	best.sort_custom(func(a, b): return a[0].length() < b[0].length())
+	var rest := shop_fronts.filter(func(f): return not best.has(f))
+	rest.sort_custom(func(a, b): return a[0].length() < b[0].length())
+	best.append_array(rest)
+	var roles := ["merchant", "blacksmith", "townsfolk", "townsfolk", "townsfolk", "townsfolk"]
+	for i in mini(roles.size(), best.size()):
+		npc_spots.append([best[i][0], best[i][1], roles[i]])
+
+
+## Spots in front of the three shops of a shop row at `pos` turned by `yaw`.
+func _shop_fronts(pos: Vector3, yaw: float) -> void:
+	for lx in [-10.5, -0.5, 10.0]:
+		shop_fronts.append([pos + Vector3(lx, 0, 6.6).rotated(Vector3.UP, yaw), yaw, "%d|%d" % [roundi(pos.x), roundi(pos.z)]])
+
+
+## A market stall with a spot for its (purely decorative) seller behind it.
+func _stall(x: float, z: float, yaw: float) -> void:
+	place("market_stall", x, z, yaw)
+	stall_spots.append([Vector3(x, 0, z) + Vector3(0, 0, -1.55).rotated(Vector3.UP, yaw), yaw])
 
 
 ## Fill the quarters with blocks of attached houses: three houses to a block

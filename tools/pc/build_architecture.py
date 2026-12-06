@@ -16,7 +16,10 @@ OUT = os.path.join(HERE, '..', '..', 'pc', 'assets', 'architecture')
 FLAT = {'gold': ((0.78, 0.58, 0.22), 0.35, 1.0), 'red': ((0.55, 0.08, 0.05), 0.45, 0.0),
         'jade': ((0.2, 0.5, 0.38), 0.3, 0.0), 'paper': ((1.0, 0.55, 0.22), 0.6, 0.0),
         'black': ((0.05, 0.045, 0.04), 0.6, 0.0), 'cloth': ((0.72, 0.12, 0.08), 0.85, 0.0),
-        'clothb': ((0.85, 0.78, 0.6), 0.85, 0.0)}
+        'clothb': ((0.85, 0.78, 0.6), 0.85, 0.0),
+        'silkblue': ((0.12, 0.22, 0.62), 0.45, 0.0), 'silkviolet': ((0.42, 0.12, 0.5), 0.45, 0.0),
+        'silkgreen': ((0.1, 0.42, 0.3), 0.45, 0.0), 'silkgold': ((0.85, 0.62, 0.2), 0.4, 0.2),
+        'silkwhite': ((0.92, 0.9, 0.84), 0.5, 0.0)}
 
 
 class B:
@@ -810,10 +813,91 @@ def crates(b):
 def courtyard_wall(b):
     _wall_run(b, -6, 0, 6, 0, 3.0)
 
+
+def tailor_shop(b):
+    """The armourer's clothing shop: an open-fronted two-storey tailor's house with
+    a counter, robes on stands, bolts of silk on shelves and hanging garments, a
+    painted signboard and a jade-tiled double roof. Front (shop side) on -y."""
+    W, D, H = 11.0, 8.0, 3.8
+    b.box(0, 0, -0.6, W + 0.8, D + 0.8, 0.9, 'granite')
+    # back and side walls (the front stands open between red posts)
+    b.box(0, D / 2 - 0.15, 0.3, W, 0.3, H, 'plaster')
+    for sx in (-1, 1):
+        b.box(sx * (W / 2 - 0.15), 0, 0.3, 0.3, D, H, 'plaster')
+    b.box(0, 0, 0.29, W - 0.3, D - 0.3, 0.02, 'planks')
+    for i in range(5):                                   # lacquered front posts
+        x = -W / 2 + 0.2 + i * (W - 0.4) / 4
+        b.cyl(x, -D / 2 + 0.2, 0.3, 0.17, 0.15, H, 'lacquer', 10)
+    b.box(0, -D / 2 + 0.2, 0.3 + H - 0.45, W, 0.35, 0.45, 'darkwood')
+    # upper storey with a lattice front and a balcony
+    z2 = 0.3 + H
+    b.box(0, 0.4, z2, W - 0.6, D - 1.2, 3.0, 'plaster', top=False)
+    lattice_wall(b, -W / 2 + 0.6, W / 2 - 0.6, -D / 2 + 0.74, z2, 2.6)
+    b.box(0, -D / 2 + 0.3, z2 - 0.1, W - 0.4, 1.1, 0.15, 'darkwood')
+    for i in range(11):
+        b.box(-W / 2 + 0.5 + i * (W - 1.0) / 10, -D / 2 - 0.15, z2, 0.1, 0.1, 0.9, 'lacquer')
+    b.box(0, -D / 2 - 0.15, z2 + 0.9, W - 0.8, 0.12, 0.1, 'lacquer')
+    roof(b, W + 0.4, D + 0.4, z2 - 0.15, 0.6, 'roofjade', over=1.0, lift=0.3, ornaments=False)
+    roof(b, W - 0.6, D - 1.2, z2 + 3.05, 2.3, 'roofjade', over=1.1, lift=0.5, ridge_m='roofgrey')
+    # counter across the front, a bolt of silk and folded cloth on it
+    b.box(-1.6, -D / 2 + 1.6, 0.3, 4.6, 0.8, 1.0, 'darkwood')
+    b.box(-1.6, -D / 2 + 1.6, 1.3, 4.8, 0.9, 0.08, 'lacquer')
+    for i, m in enumerate(('silkblue', 'silkgold', 'silkviolet')):
+        b.box(-3.0 + i * 0.9, -D / 2 + 1.6, 1.38, 0.6, 0.45, 0.12 + 0.04 * i, m)
+    with b.at(0.4, -D / 2 + 1.6, 1.55, rz=math.pi / 2):
+        b.cyl(0, 0, -0.2, 0.15, 0.15, 0.9, 'silkgreen', 10)
+    # shelves of silk bolts along the back wall
+    for sh in range(3):
+        zz = 0.6 + sh * 0.95
+        b.box(0, D / 2 - 0.6, zz, W - 1.2, 0.6, 0.06, 'darkwood')
+        for i in range(9):
+            m = ('silkblue', 'silkviolet', 'silkgreen', 'silkgold', 'silkwhite', 'cloth')[(i + sh * 2) % 6]
+            b.box(-W / 2 + 1.2 + i * (W - 2.4) / 8, D / 2 - 0.6, zz + 0.06, 0.5, 0.5, 0.36, m)
+    # robes on stands (simple dress forms) inside the open front
+    for x, m, t in ((2.6, 'silkviolet', 'silkgold'), (4.0, 'silkblue', 'silkwhite')):
+        with b.at(x, -D / 2 + 1.9, 0.3):
+            b.cyl(0, 0, 0, 0.25, 0.25, 0.05, 'darkwood', 10)
+            b.cyl(0, 0, 0.05, 0.03, 0.03, 0.4, 'darkwood', 6)
+            b.cyl(0, 0, 0.45, 0.42, 0.2, 0.9, m, 12)        # skirt
+            b.cyl(0, 0, 1.35, 0.2, 0.24, 0.35, m, 12)       # waist to chest
+            b.cyl(0, 0, 1.33, 0.22, 0.22, 0.08, t, 12)      # sash
+            b.cyl(0, 0, 1.7, 0.24, 0.1, 0.12, m, 12)        # shoulders
+            b.cyl(0, 0, 1.82, 0.03, 0.03, 0.15, 'darkwood', 6)
+            for sx in (-1, 1):                               # sleeves
+                with b.at(sx * 0.26, 0, 1.68, rz=0):
+                    b.cyl(0, 0, -0.55, 0.12, 0.07, 0.55, m, 8)
+    # garments hanging from a rail under the eaves (both sides of the door)
+    b.box(0, -D / 2 - 0.4, 3.35, W - 0.6, 0.06, 0.06, 'darkwood')
+    for i, m in enumerate(('silkblue', 'silkgold', 'cloth', 'silkgreen', 'silkviolet', 'silkwhite')):
+        x = -W / 2 + 0.9 + i * (W - 1.8) / 5
+        if abs(x) < 1.2:
+            continue
+        b.face([(x - 0.35, -D / 2 - 0.4, 3.3), (x + 0.35, -D / 2 - 0.4, 3.3), (x + 0.42, -D / 2 - 0.4, 2.25), (x - 0.42, -D / 2 - 0.4, 2.25)], m)
+        b.face([(x + 0.35, -D / 2 - 0.4, 3.3), (x - 0.35, -D / 2 - 0.4, 3.3), (x - 0.42, -D / 2 - 0.4, 2.25), (x + 0.42, -D / 2 - 0.4, 2.25)], m)
+        b.face([(x - 0.35, -D / 2 - 0.42, 3.22), (x - 0.65, -D / 2 - 0.42, 2.85), (x - 0.5, -D / 2 - 0.42, 2.78), (x - 0.3, -D / 2 - 0.42, 3.0)], m)
+        b.face([(x + 0.3, -D / 2 - 0.42, 3.0), (x + 0.5, -D / 2 - 0.42, 2.78), (x + 0.65, -D / 2 - 0.42, 2.85), (x + 0.35, -D / 2 - 0.42, 3.22)], m)
+    # signboard over the entrance: a gold-edged board with a robe emblem
+    b.box(0, -D / 2 - 0.05, z2 + 2.75, 3.4, 0.12, 0.9, 'black')
+    b.box(0, -D / 2 - 0.1, z2 + 2.7, 3.6, 0.1, 1.0, 'gold')
+    b.box(0, -D / 2 - 0.13, z2 + 2.78, 3.3, 0.06, 0.84, 'black')
+    b.face([(-0.25, -D / 2 - 0.17, z2 + 3.45), (0.25, -D / 2 - 0.17, z2 + 3.45), (0.4, -D / 2 - 0.17, z2 + 2.85), (-0.4, -D / 2 - 0.17, z2 + 2.85)], 'silkgold')
+    b.face([(-0.25, -D / 2 - 0.17, z2 + 3.4), (-0.6, -D / 2 - 0.17, z2 + 3.1), (-0.5, -D / 2 - 0.17, z2 + 3.0), (-0.22, -D / 2 - 0.17, z2 + 3.2)], 'silkgold')
+    b.face([(0.22, -D / 2 - 0.17, z2 + 3.2), (0.5, -D / 2 - 0.17, z2 + 3.0), (0.6, -D / 2 - 0.17, z2 + 3.1), (0.25, -D / 2 - 0.17, z2 + 3.4)], 'silkgold')
+    # lanterns and a cloth awning
+    for lx in (-W / 2 + 0.6, W / 2 - 0.6):
+        b.cyl(lx, -D / 2 - 0.25, 2.5, 0.26, 0.26, 0.55, 'paper', 10)
+    b.collider(0, D / 2 - 0.15, -0.6, W, 0.6, H + 4.0)
+    for sx in (-1, 1):
+        b.collider(sx * (W / 2 - 0.15), 0, -0.6, 0.6, D, H + 4.0)
+    b.collider(-1.6, -D / 2 + 1.6, -0.6, 4.8, 0.9, 1.9)
+    b.collider(0, 0, -0.6, W + 0.8, D + 0.8, 0.9)
+    b.collider(0, 1.0, z2, W, D - 2.0, 5.0)
+
+
 BUILD = {f.__name__: f for f in (hall, pagoda, gate_tower, city_wall, wall_tower, house, house_tall, paifang,
                                   lantern_post, market_stall, well, stage_dais, palace, inn, caravanserai,
                                   temple, temple_jade, pavilion, drum_tower, shop_row, canal_wall, canal_bridge,
-                                  banner, crates, courtyard_wall)}
+                                  banner, crates, courtyard_wall, tailor_shop)}
 
 
 def to_object(b, name):

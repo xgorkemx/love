@@ -17,6 +17,8 @@ const SPAWNS := [
 	["wolf", Vector2(150, -310), 50.0, 6],
 ]
 
+const VENDOR_LAYER := 16           # market sellers: solid, but not clickable
+const VENDOR_HATS := ["desert", "pirate", "winter", "pharaoh"]   # Item Mall hats a seller may wear
 const NPC_LOOKS := {
 	"guard": {"archetype": "eastern", "outfit": 1, "weapon": "jian", "offhand": "shield_round", "names": ["Gate Guard"],
 		"equip": {"head": "shop_armor_head_2", "shoulders": "shop_armor_shoulders_2", "chest": "shop_armor_chest_2",
@@ -43,6 +45,7 @@ var npcs: Array[Node3D] = []
 var time_of_day := 9.5             # hours
 var _ready_done := false
 var _debug_cam: Camera3D
+var _lod_t := 0.0
 
 
 func _ready() -> void:
@@ -73,6 +76,7 @@ func _ready() -> void:
 	hud = Hud.new()
 	add_child(hud)
 	hud.setup(player, self)
+	apply_gfx()
 	print("world ready in ", Time.get_ticks_msec() - t0, " ms")
 	_apply_time()
 	await get_tree().process_frame
@@ -129,6 +133,30 @@ func _process(dt: float) -> void:
 		return
 	time_of_day = fmod(time_of_day + dt * 24.0 / (DAY_MINUTES * 60.0), 24.0)
 	_apply_time()
+	_lod_t -= dt
+	if _lod_t <= 0.0:
+		_lod_t = 0.4
+		_npc_lod()
+
+
+## Apply the graphics level (Gfx) to the whole world; called at start and when
+## the player changes it in the system menu.
+func apply_gfx() -> void:
+	Gfx.apply_viewport(get_viewport())
+	Gfx.apply_env(env)
+	Gfx.apply_sun(sun)
+	var vs := Gfx.veg_scale()
+	for mmi: MultiMeshInstance3D in nature.find_children("*", "MultiMeshInstance3D", true, false):
+		if not mmi.has_meta("vis"):
+			mmi.set_meta("vis", mmi.visibility_range_end)
+		var base: float = mmi.get_meta("vis")
+		mmi.visibility_range_end = base * (vs if base < 500.0 else maxf(vs, 0.6))
+	var lr := Gfx.lantern_range()
+	for l in city.lights:
+		l.visible = lr > 0.0
+		l.distance_fade_begin = maxf(lr, 1.0)
+		l.distance_fade_length = 25.0
+	_npc_lod()
 
 
 func _apply_time() -> void:
@@ -297,7 +325,8 @@ func _spawn_npcs() -> void:
 				"hair": k % 4, "hairColor": (k * 3) % 5, "skin": k % 4, "outfit": look.outfit if look.outfit >= 0 else (k / 2) % 3, "hat": role == "townsfolk" and k % 4 == 0,
 				"equip": look.get("equip", {})})
 			av.set_weapons(Props.weapon(look.weapon), Props.weapon(look.offhand))
-			av.play_base(&"Sword_Idle" if role == "guard" else (&"Idle_FoldArms" if role == "blacksmith" else &"Idle"))
+			av.play_base(&"Idle_FoldArms" if role == "blacksmith" else &"Idle")     # all stand upright
+			av.anim.seek(fmod(k * 0.73, 2.0), true)
 		var names: Array = look.names
 		var lbl := Label3D.new()
 		lbl.text = names[k % names.size()]
@@ -325,6 +354,88 @@ func _spawn_npcs() -> void:
 			lbl.text += "\n[Armor Shop]"
 			lbl.modulate = Color(1.0, 0.85, 0.45)
 		npcs.append(n)
+	_spawn_vendors()
+
+
+## The market stalls' sellers: decoration only (no name, no click, not solid to
+## the mouse ray), each one dressed differently (see _vendor_look).
+func _spawn_vendors() -> void:
+	var i := 0
+	for spot in city.stall_spots:
+		var n := Node3D.new()
+		var pos: Vector3 = spot[0]
+		pos.y = terrain.height_at(pos.x, pos.z)
+		n.position = pos
+		n.rotation.y = spot[1]
+		add_child(n)
+		var av := Avatar.new()
+		n.add_child(av)
+		av.setup(_vendor_look(i))
+		av.play_base(&"Idle")
+		av.anim.seek(fmod(i * 0.61, 2.0), true)
+		var body := StaticBody3D.new()
+		body.collision_layer = VENDOR_LAYER          # blocks walking, ignored by clicks
+		body.collision_mask = 0
+		var cs := CollisionShape3D.new()
+		var cap := CapsuleShape3D.new()
+		cap.radius = 0.3
+		cs.shape = cap
+		cs.position.y = 0.9
+		body.add_child(cs)
+		n.add_child(body)
+		npcs.append(n)
+		i += 1
+
+
+## A one-off look for market seller `i`: one of the garment sets of the body
+## (Blender-made parts, tools/pc/build_characters.py) recoloured with its own
+## colours (golden-ratio hues, so no two sellers share a palette), with its own
+## hair, hair colour, skin and headwear.
+static func _vendor_look(i: int) -> Dictionary:
+	var g := "female" if i % 2 == 1 else "male"
+	var base: Dictionary = Avatar.looks_for(g)[(i / 2) % 3]
+	var h := fmod(0.08 + i * 0.618034, 1.0)
+	# dyed cloth: muted colours, never neon
+	var sat := 0.22 + 0.3 * float((i * 7) % 5) / 4.0
+	var val := 0.38 + 0.4 * float((i * 3) % 4) / 3.0
+	var main := Color.from_hsv(h, sat, val)
+	var trim := Color.from_hsv(fmod(h + 0.45 + 0.1 * (i % 3), 1.0), 0.35, 0.78)
+	var third := Color.from_hsv(fmod(h + 0.2, 1.0), 0.3, 0.3 + 0.08 * (i % 4))
+	var parts := {}
+	for p: String in base.parts:
+		var cols: Array = base.parts[p]
+		if p in ["L_Tattoo", "L_Ornament", "L_Topknot"]:
+			parts[p] = cols
+		elif p in ["L_Boots", "L_Shoes", "L_Belt", "L_Strap", "L_Trousers", "L_WideTrousers"]:
+			parts[p] = [third, third.darkened(0.25)]
+		elif cols.size() == 1:
+			parts[p] = [trim]
+		else:
+			parts[p] = [main, trim]
+	if g == "male" and (i / 2) % 3 == 2 and i % 4 == 0:       # monks wear a shirt at the stall
+		parts["L_Shirt"] = [main.lightened(0.2), trim]
+	var app := {"gender": g, "archetype": "eastern", "outfit": (i / 2) % 3, "parts": parts,
+		"hair": (i * 3 + i / 5) % 4, "hairColor": (i * 5 + 2) % Avatar.HAIR_COLORS.size(), "skin": (i + i / 4) % 4,
+		"hat": i % 5 == 1}
+	if i % 5 == 3:                                    # some wear a headdress / bandana / turban
+		var hats: Array = ItemMall.items_for(g, "hat").filter(func(it): return String(it.id).get_slice("_", 2) in VENDOR_HATS)
+		app[ItemMall.SLOT_KEY["hat"]] = String(hats[(i / 5) % hats.size()].id)
+	return app
+
+
+## Show only the NPCs near the camera (they are skinned and animated: the far
+## ones cost frames for nothing). Range from the graphics level.
+func _npc_lod() -> void:
+	if not player:
+		return
+	var r2 := Gfx.npc_range() * Gfx.npc_range()
+	var at := player.global_position
+	for n in npcs:
+		var near := n.global_position.distance_squared_to(at) < r2
+		if n.visible != near:
+			n.visible = near
+			for ap: AnimationPlayer in n.find_children("*", "AnimationPlayer", true, false):
+				ap.active = near
 
 
 ## NPC with its own model and animations (e.g. the armourer): scaled to
@@ -346,16 +457,7 @@ func _npc_model(n: Node3D, look: Dictionary) -> void:
 	if ap.has_animation(&"Idle"):
 		ap.get_animation(&"Idle").loop_mode = Animation.LOOP_LINEAR
 		ap.play(&"Idle")
-	var work := [&"Punch", &"PickUp"].filter(func(a): return ap.has_animation(a))
-	if work.is_empty():
-		return
-	var t := Timer.new()
-	t.wait_time = 6.5
-	t.autostart = true
-	n.add_child(t)
-	t.timeout.connect(func():
-		ap.play(work.pick_random(), 0.2)
-		ap.queue(&"Idle"))
+	# (stands upright in front of the shop: no hammer work any more)
 
 
 func _spawn_monsters() -> void:

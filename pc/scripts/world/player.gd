@@ -56,7 +56,7 @@ func setup(t: Terrain, pos: Vector3, yaw: float) -> void:
 	sync_pets.call_deferred()
 	add_to_group("player")
 	collision_layer = 2
-	collision_mask = 1
+	collision_mask = 1 | 16            # world + market sellers (World.VENDOR_LAYER)
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.35

@@ -196,6 +196,14 @@ func _build_menu() -> void:
 	var v := UI.vbox(8)
 	v.add_child(UI.label("Menu", 20, UI.GOLD, true))
 	v.add_child(UI.button("Resume", func(): _menu.visible = false, 220))
+	var gfx := UI.button("Graphics: " + Gfx.level_name(), func(): pass, 220)
+	gfx.pressed.connect(func():
+		Gfx.set_level((Gfx.level() + 1) % 3)
+		gfx.text = "Graphics: " + Gfx.level_name()
+		world.apply_gfx()
+		log_msg("Graphics quality: %s." % Gfx.level_name(), UI.GOLD))
+	gfx.tooltip_text = "Low: for older or laptop PCs (lower resolution, short shadows and draw distance).\nMedium: balanced.\nHigh: full quality."
+	v.add_child(gfx)
 	v.add_child(UI.button("Character Select", func(): world.leave_to_menu(), 220))
 	v.add_child(UI.button("Quit Game", func(): world.quit_game(), 220))
 	_menu = UI.panel(v, 0.92)

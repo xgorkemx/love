@@ -193,7 +193,8 @@ func apply_appearance() -> void:
 	var lk := look_of(appearance)
 	var dress := costume_of(appearance)
 	# a worn Item Mall dress replaces the outfit and covers the armour
-	var looks: Dictionary = lk.parts if dress.is_empty() else {}
+	# (an appearance may bring its own garment colours: "parts", e.g. NPCs)
+	var looks: Dictionary = appearance.get("parts", lk.parts) if dress.is_empty() else {}
 	var hairs: Array = HAIRS[gender]
 	var hair_name: String = hairs[clampi(int(appearance.get("hair", 0)), 0, hairs.size() - 1)]
 	var hair_col: Color = HAIR_COLORS[clampi(int(appearance.get("hairColor", 0)), 0, HAIR_COLORS.size() - 1)]
@@ -228,6 +229,8 @@ func apply_appearance() -> void:
 		for r: String in ArmorVisual.covers(slot, worn[slot][0]):
 			covered[r] = true
 	for mi: MeshInstance3D in skeleton.find_children("*", "MeshInstance3D", true, false):
+		if right_hand.is_ancestor_of(mi) or left_hand.is_ancestor_of(mi):
+			continue                          # held weapons are not body parts
 		var n := String(mi.name)
 		var show := false
 		var armour := ""
