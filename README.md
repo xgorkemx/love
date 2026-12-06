@@ -1,11 +1,12 @@
 # Jade Caravan Online — Client Prototype
 
 An original Silk-Road fantasy MMORPG client, built with Three.js. It covers the flow from game
-launch to character selection and, since **Phase 1**, a walkable open world.
+launch to character selection, a walkable open world (Phase 1) and monster combat with
+levelling and loot (Phase 2).
 
 ```
 GAME START → PUBLISHER SPLASH → LOADING → MAIN MENU / LOGIN → SERVER SELECTION
-           → CHARACTER SELECTION ⇄ CHARACTER CREATION → OPEN WORLD (Phase 1)
+           → CHARACTER SELECTION ⇄ CHARACTER CREATION → OPEN WORLD (Phase 1) → COMBAT / EXP / LOOT (Phase 2)
 ```
 
 ### Roadmap
@@ -13,7 +14,7 @@ GAME START → PUBLISHER SPLASH → LOADING → MAIN MENU / LOGIN → SERVER SEL
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Character → world, movement, camera, terrain collision, basic HUD | **Done** |
-| 2 | Monsters, targeting, combat, HP/MP, XP/levelling, loot | Not started |
+| 2 | Monsters, targeting, combat, HP/MP, XP/levelling, loot | **Done** (local; becomes server-authoritative in Phase 5) |
 | 3 | Inventory, equipment, skills, NPCs, shops, quests | Not started |
 | 4 | More towns, world map travel, dungeons, bosses, weather, day/night | Not started |
 | 5 | Authoritative Node/TypeScript WebSocket server, database, chat, parties, guilds, trading, persistence | Not started |
@@ -49,10 +50,15 @@ Test account: **demo / caravan123** (also `merchant / silkroute`).
 | Player | The selected character spawns, or resumes where it last stood. Camera-relative WASD, click-to-move with a ground marker, run/walk (`Shift` hold, `R` toggle), jump with gravity, terrain following, slope limit, deep-water blocking, world bounds, and collision against buildings, walls, stalls, trees and props. Gait speed, lean and jump pose are driven by velocity. Footstep sounds change with the surface (sand/grass/stone). |
 | Camera | Third-person orbit: right-drag or `Q`/`E` to rotate, wheel to zoom (2.5–26 m), `PgUp`/`PgDn` to pitch, smooth follow, stays above terrain and pulls in front of buildings. |
 | HUD | Player frame with portrait crest, level and HP/MP from derived stats; EXP bar; 10 hotbar slots (empty until Phase 3); minimap built from the real terrain with view cone, zoom, coordinates, region name and clock; zone banners; chat with tabs, `/help` `/loc` `/stuck` `/clear`; menu bar; character window (`C`); world map (`M`); controls help (`H`); system menu (`Esc`: settings, back to character select, log out, exit); FPS, draw-call and triangle readout. Inventory, Skills and Quests say which phase they arrive in. |
+| Monsters (Phase 2) | 40 procedurally rigged monsters with gait, attack, hit and death motion: Steppe Boars (Lv 1–4, passive) in the Jade Meadows, Sand Jackals (Lv 3–6, aggressive) and Giant Scorpions (Lv 7–11, aggressive) in the Singing Dunes, and the elite **Old Tusk** (Lv 12). AI: idle, wander, aggro radius, chase, attack, leash and reset, stun, separation, corpse fade, respawn timers. |
+| Combat (Phase 2) | Click a monster (or `Tab`/`F`) to target it. The character walks into range, faces the target and auto-attacks with a sword swing; Wind Archers shoot homing arrows. One class skill on `1` costs MP and has a cooldown: Rising Dragon Cut, Shield Bash (stuns) or Piercing Shot. Hit, miss, parry and crits are rolled from stats and the level gap. Monsters hit back and the screen flashes red. Shown in the HUD: floating damage, heal and EXP numbers; target frame (level, HP, elite/aggressive tag); health plates over monsters you are fighting; target ring; hit sparks; skill shockwave. |
+| Progression (Phase 2) | EXP per kill scales with the level gap, so grey monsters give almost nothing. Level-ups recompute stats, fully heal and show a light pillar and banner. Out-of-combat HP/MP regeneration; HP/MP potions on `9`/`0` with a shared cooldown. Death plays a fall animation, costs 3 % of the level's EXP and offers resurrection at the town gate. |
+| Loot (Phase 2) | Kills drop a glowing bag with gold and items from each monster's drop table (pelts, stingers, chitin, hides, tusks, potions, rare Jade Shards, Old Tusk's Ivory). Pick it up by clicking the bag or pressing `G`. The `I` bag window lists items and gold, and potions can be used from it. Level, EXP, HP/MP, gold and bag are saved with the character. |
 | Settings | Graphics Low/Medium/High/Ultra (shadows, bloom, particles, render scale), fullscreen/windowed, resolution, volumes and mutes, mouse sensitivity. Saved in localStorage. |
 
 Shortcuts: `Alt+Enter` fullscreen · `↑/↓` switch character · `Enter` start/confirm · `Esc` back/close.
-In the world: `WASD` move · click ground to walk there · `Space` jump · `Shift`/`R` walk/run ·
+In the world: `WASD` move · click ground to walk there · click monster / `F` attack · `Tab` next target ·
+`1` skill · `9`/`0` potions · `G` loot · `I` bag · `Space` jump · `Shift`/`R` walk/run ·
 right-drag/`Q`/`E` camera · wheel zoom · `Enter` chat · `C` character · `M` map · `H` help · `Esc` system menu.
 
 ## Structure
@@ -88,7 +94,13 @@ src/
     followCamera.js     third-person orbit camera
     hud.js              HUD, windows, chat
     minimap.js          minimap + world map rendered from the terrain
-    stats.js            derived stats (HP/MP/attack/defence/EXP curve)
+    stats.js            derived stats (HP/MP/attack/defence/crit)
+    monsterModels.js    rigged procedural jackal, scorpion, boar (+ elite)
+    monsters.js         spawning, AI state machine, picking, respawn
+    combat.js           targeting, auto-attack, skill, arrows, potions, EXP, death, loot bags, FX
+  logic/
+    combat.js           pure rules (no DOM/THREE): monster & item tables, damage/hit/crit,
+                        EXP curve, loot rolls, death penalty — to be shared with the Phase 5 server
 styles/  main.css · login.css · character-selection.css · hud.css
 public/assets/  manifest.json + models/ textures/ audio/ fonts/ images/
 ```
@@ -108,6 +120,7 @@ If a listed file is missing or invalid, the client falls back to the procedural 
 
 - The render loop runs only while a 3D screen is visible and pauses when the tab is hidden.
   Replaced character models are disposed, while shared textures are cached.
+- Monsters are drawn within 95 m (the fog hides anything further) and run AI within 130 m.
 - The world is ~490 draw calls and ~230k triangles at High. Vegetation, rocks and grass are instanced.
   The Low quality preset turns off shadows and bloom and reduces grass and particles.
 - The name, factions, places, characters and artwork are original and only inspired by the genre.

@@ -99,6 +99,8 @@ export class CharacterModel {
     this.lean = 0;          // forward lean (running)
     this.airborne = 0;      // 0..1 jump pose blend
     this.onStep = null;     // callback(footSide) when a foot plants
+    this.action = null;     // one-shot overlay: { name, t, dur }
+    this.deadBlend = 0; this.dead = false;
     this._lastStepSign = 1;
     this._build();
   }
@@ -469,6 +471,15 @@ export class CharacterModel {
 
   setAnimation(name) { this.anim = name === 'walk' ? 'walk' : 'idle'; }
 
+  /** One-shot combat overlays: 'attack' | 'skill' | 'hit'. Returns the duration in seconds. */
+  playAction(name, speed = 1) {
+    const dur = ({ attack: 0.55, skill: 0.8, hit: 0.3 }[name] || 0.5) / speed;
+    if (name === 'hit' && this.action && this.action.name !== 'hit') return dur; // never interrupt a swing
+    this.action = { name, t: 0, dur };
+    return dur;
+  }
+  setDead(d) { this.dead = d; if (d) this.action = null; }
+
   // ---------------------------------------------------------- animation
   update(dt) {
     this.time += dt;
@@ -555,6 +566,46 @@ export class CharacterModel {
     // running lean and jump tuck (world gameplay)
     R.spine.rotation.x += this.lean * 0.22;
     R.head.rotation.x -= this.lean * 0.12;
+    // combat overlays
+    const isArcher = this.app.archetype === 'archer';
+    if (this.action) {
+      const a = this.action; a.t += dt;
+      const k = Math.min(1, a.t / a.dur);
+      const env = Math.sin(Math.PI * Math.min(1, k * 1.15)); // in-out envelope
+      const AR = R.arm.R, AL = R.arm.L;
+      if (a.name === 'hit') {
+        R.spine.rotation.x -= env * 0.28; R.head.rotation.x -= env * 0.2;
+      } else if (isArcher) {
+        // raise bow, draw string back, release near the end
+        const draw = k < 0.7 ? k / 0.7 : 1 - (k - 0.7) / 0.3;
+        AL.shoulder.rotation.x = AL.shoulder.rotation.x * (1 - env) + env * -1.5;
+        AL.shoulder.rotation.z = AL.shoulder.rotation.z * (1 - env) + env * AL.s * 0.05;
+        AL.elbow.rotation.x *= 1 - env;
+        AR.shoulder.rotation.x = AR.shoulder.rotation.x * (1 - env) + env * -1.45;
+        AR.elbow.rotation.x = AR.elbow.rotation.x * (1 - env) + env * -(0.6 + draw * 1.6);
+        R.spine.rotation.y += env * 0.5; R.head.rotation.y -= env * 0.45;
+        if (a.name === 'skill') R.spine.rotation.x -= env * 0.15;
+      } else {
+        // overhead wind-up then a diagonal cut
+        const big = a.name === 'skill' ? 1.25 : 1;
+        const wind = k < 0.4 ? k / 0.4 : 1, cut = k < 0.4 ? 0 : Math.min(1, (k - 0.4) / 0.25);
+        const sx = -2.5 * big * wind + cut * 2.3 * big;
+        AR.shoulder.rotation.x = AR.shoulder.rotation.x * (1 - env) + env * sx;
+        AR.shoulder.rotation.z = AR.shoulder.rotation.z * (1 - env) + env * AR.s * (0.5 - cut * 0.45);
+        AR.elbow.rotation.x = AR.elbow.rotation.x * (1 - env) + env * (-0.7 + cut * 0.6);
+        R.spine.rotation.y += env * (0.35 - cut * 0.8) * big;
+        R.spine.rotation.x += env * cut * 0.18;
+        for (const side of ['L', 'R']) R.leg[side].hip.rotation.x += env * (side === 'L' ? -0.25 : 0.2); // lunge stance
+      }
+      if (k >= 1) this.action = null;
+    }
+    this.deadBlend = damp(this.deadBlend, this.dead ? 1 : 0, this.dead ? 4 : 6, dt);
+    if (this.deadBlend > 0.001) {
+      const d = this.deadBlend;
+      R.hips.rotation.x = R.hips.rotation.x * (1 - d) - d * 1.45;
+      R.hips.position.y = R.hips.position.y * (1 - d) + d * 0.2;
+      for (const side of ['L', 'R']) { R.leg[side].hip.rotation.x *= 1 - d; R.leg[side].knee.rotation.x = R.leg[side].knee.rotation.x * (1 - d) + d * 0.3; R.arm[side].shoulder.rotation.x = R.arm[side].shoulder.rotation.x * (1 - d) - d * 0.4; }
+    }
     if (this.airborne > 0.001) {
       const a = this.airborne;
       for (const side of ['L', 'R']) {

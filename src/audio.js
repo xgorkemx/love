@@ -214,6 +214,21 @@ const SFX = {
   stepStone: (a, t) => { a.noise(t, 0.05, { gain: 0.05, type: 'bandpass', freq: 1500 + Math.random() * 400, q: 1.6, attack: 0.002, reverb: 0.08 }); a.osc('sine', 120 + Math.random() * 20, t, 0.06, { gain: 0.05, reverb: 0.05 }); },
   jump: (a, t) => a.noise(t, 0.18, { gain: 0.05, type: 'bandpass', freq: 700, freqTo: 1600, q: 0.8, attack: 0.01, reverb: 0.05 }),
   map: (a, t) => a.noise(t, 0.3, { gain: 0.07, freq: 2400, freqTo: 1100, q: 0.6, attack: 0.03 }),
+  // combat
+  target: (a, t) => a.osc('sine', 1300, t, 0.07, { gain: 0.04, glideTo: 1700, reverb: 0.05 }),
+  swing: (a, t) => a.noise(t, 0.22, { gain: 0.09, type: 'bandpass', freq: 600, freqTo: 2600, q: 1.4, attack: 0.03, reverb: 0.05 }),
+  bow: (a, t) => { a.osc('triangle', 220, t, 0.12, { gain: 0.08, glideTo: 90, reverb: 0.05 }); a.noise(t, 0.25, { gain: 0.05, freq: 3000, freqTo: 1200, q: 0.8, attack: 0.005, reverb: 0.05 }); },
+  hit: (a, t) => { a.noise(t, 0.12, { gain: 0.16, type: 'lowpass', freq: 1400, freqTo: 300, q: 0.8, attack: 0.002, reverb: 0.08 }); a.osc('sine', 110, t, 0.12, { gain: 0.14, glideTo: 60, reverb: 0.05 }); },
+  crit: (a, t) => { a.noise(t, 0.16, { gain: 0.2, type: 'lowpass', freq: 2200, freqTo: 300, q: 0.8, attack: 0.002, reverb: 0.12 }); a.osc('sine', 140, t, 0.18, { gain: 0.18, glideTo: 50, reverb: 0.05 }); a.bell(880, t + 0.01, { gain: 0.05, decay: 0.6 }); },
+  miss: (a, t) => a.noise(t, 0.18, { gain: 0.05, type: 'bandpass', freq: 1800, freqTo: 900, q: 1, attack: 0.02, reverb: 0.05 }),
+  hurt: (a, t) => { a.noise(t, 0.14, { gain: 0.14, type: 'lowpass', freq: 900, freqTo: 200, q: 1, attack: 0.002, reverb: 0.06 }); a.osc('sawtooth', 160, t, 0.12, { gain: 0.05, glideTo: 90, reverb: 0.05 }); },
+  kill: (a, t) => { a.osc('sine', 220, t, 0.4, { gain: 0.1, glideTo: 70, reverb: 0.2 }); a.noise(t, 0.35, { gain: 0.06, type: 'lowpass', freq: 600, freqTo: 120, q: 0.7, attack: 0.01, reverb: 0.2 }); },
+  coins: (a, t) => [0, 0.06, 0.11, 0.17].forEach((d, i) => a.bell(1300 + i * 150 + Math.random() * 100, t + d, { gain: 0.035, decay: 0.5, reverb: 0.15 })),
+  pickup: (a, t) => { a.noise(t, 0.12, { gain: 0.06, freq: 1200, freqTo: 600, q: 0.8, attack: 0.01 }); a.pluck(NOTE(76), t + 0.05, { gain: 0.07, decay: 0.6, dest: a.sfxBus }); },
+  potion: (a, t) => { for (let i = 0; i < 5; i++) a.osc('sine', 500 + Math.random() * 500, t + i * 0.05, 0.06, { gain: 0.04, glideTo: 900, reverb: 0.1 }); a.bell(NOTE(84), t + 0.25, { gain: 0.04, decay: 1 }); },
+  skill: (a, t) => { a.noise(t, 0.4, { gain: 0.12, type: 'bandpass', freq: 400, freqTo: 3000, q: 1.2, attack: 0.05, reverb: 0.25 }); a.bell(NOTE(81), t + 0.05, { gain: 0.06, decay: 1.2 }); },
+  levelUp: (a, t) => { [69, 73, 76, 81, 85, 88].forEach((n, i) => a.bell(NOTE(n), t + i * 0.09, { gain: 0.08, decay: 2.5 })); a.osc('sine', NOTE(45), t, 1.5, { gain: 0.08, reverb: 0.4 }); },
+  death: (a, t) => { [64, 60, 57, 52].forEach((n, i) => a.pluck(NOTE(n), t + i * 0.28, { gain: 0.12, decay: 2.2, dest: a.sfxBus })); a.osc('sine', 80, t, 1.2, { gain: 0.1, glideTo: 40, reverb: 0.3 }); },
   enterWorld: (a, t) => { a.bell(NOTE(69), t, { gain: 0.09, decay: 3 }); a.bell(NOTE(76), t + 0.2, { gain: 0.07, decay: 3 }); a.bell(NOTE(81), t + 0.4, { gain: 0.06, decay: 4 }); },
 };
 

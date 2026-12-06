@@ -303,6 +303,15 @@
         </div>
       </div>
 
+      <!-- target frame -->
+      <div class="hud-target hud-box" id="hud-target" hidden>
+        <div class="tg-head"><span class="tg-level" id="tg-level">1</span><span class="tg-name" id="tg-name">—</span><span class="tg-tag" id="tg-tag"></span></div>
+        <div class="hud-bar hp"><div class="fill" id="tg-hp-fill"></div><span id="tg-hp-text">0 / 0</span></div>
+      </div>
+
+      <div class="fx-layer" id="fx-layer"></div>
+      <div class="damage-vignette" id="damage-vignette"></div>
+
       <!-- minimap -->
       <div class="hud-minimap">
         <div class="hud-region" id="hud-region">—</div>
@@ -324,6 +333,7 @@
 
       <!-- hotbar + exp -->
       <div class="hud-bottom">
+        <div class="hud-gold" id="hud-gold" title="Gold">● <span id="hud-gold-text">0</span></div>
         <div class="hud-hotbar" id="hud-hotbar"></div>
         <div class="hud-exp" title="Experience"><div class="fill" id="hud-exp-fill"></div><span id="hud-exp-text">EXP 0%</span></div>
       </div>
@@ -331,7 +341,7 @@
       <!-- menu -->
       <div class="hud-menu" id="hud-menu">
         <button class="menu-btn" data-panel="character" title="Character (C)">👤<kbd>C</kbd></button>
-        <button class="menu-btn" data-panel="inventory" title="Inventory (I)">🎒<kbd>I</kbd></button>
+        <button class="menu-btn" data-panel="bag" title="Bag (I)">🎒<kbd>I</kbd></button>
         <button class="menu-btn" data-panel="skills" title="Skills (K)">✦<kbd>K</kbd></button>
         <button class="menu-btn" data-panel="quests" title="Quests (J)">📜<kbd>J</kbd></button>
         <button class="menu-btn" data-panel="map" title="World Map (M)">🗺<kbd>M</kbd></button>
@@ -348,6 +358,19 @@
         <div class="panel-title">Character</div>
         <div id="win-character-body"></div>
       </div>
+      <div class="hud-window panel" id="win-bag" hidden>
+        <button class="win-close" aria-label="Close">×</button>
+        <div class="panel-title">Bag</div>
+        <div id="win-bag-body"></div>
+        <p class="win-note">Equipment, selling and storage arrive with the full inventory in Phase 3.</p>
+      </div>
+      <div class="death-overlay" id="death-overlay" hidden>
+        <div class="death-inner">
+          <div class="death-title">You Have Fallen</div>
+          <div class="death-sub" id="death-sub"></div>
+          <button class="btn btn-primary" id="btn-resurrect"><span class="btn-label">Resurrect at Dunhuang Gate</span></button>
+        </div>
+      </div>
       <div class="hud-window panel" id="win-help" hidden>
         <button class="win-close" aria-label="Close">×</button>
         <div class="panel-title">Controls</div>
@@ -358,9 +381,15 @@
           <tr><td>Mouse wheel</td><td>Zoom camera</td></tr>
           <tr><td><kbd>Shift</kbd> / <kbd>R</kbd></td><td>Hold to walk / toggle run</td></tr>
           <tr><td><kbd>Space</kbd></td><td>Jump</td></tr>
+          <tr><td>Left click monster · <kbd>F</kbd></td><td>Target and attack</td></tr>
+          <tr><td><kbd>Tab</kbd></td><td>Cycle nearby targets</td></tr>
+          <tr><td><kbd>1</kbd></td><td>Class skill (costs MP)</td></tr>
+          <tr><td><kbd>9</kbd> / <kbd>0</kbd></td><td>HP / MP potion</td></tr>
+          <tr><td><kbd>G</kbd> · click bag</td><td>Pick up loot</td></tr>
+          <tr><td><kbd>I</kbd></td><td>Bag</td></tr>
           <tr><td><kbd>Enter</kbd></td><td>Chat</td></tr>
           <tr><td><kbd>C</kbd> <kbd>M</kbd> <kbd>H</kbd></td><td>Character · World map · This help</td></tr>
-          <tr><td><kbd>Esc</kbd></td><td>Close windows / system menu</td></tr>
+          <tr><td><kbd>Esc</kbd></td><td>Clear target / close windows / system menu</td></tr>
         </table>
       </div>
       <div class="hud-window panel wide" id="win-map" hidden>

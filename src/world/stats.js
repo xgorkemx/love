@@ -1,9 +1,9 @@
 // Derived character stats. Phase 1 only reads them (no combat yet), but the
 // formulas live here so later phases (combat, levelling) share one source.
 import { ARCHETYPES } from '../characters.js';
+import { MAX_LEVEL, expToNext } from '../logic/combat.js';
 
-export const MAX_LEVEL = 100;
-export const expToNext = (level) => Math.round(100 * Math.pow(level, 1.85));
+export { MAX_LEVEL, expToNext };
 
 export function deriveStats(c) {
   const a = ARCHETYPES[c.archetype];
@@ -20,5 +20,8 @@ export function deriveStats(c) {
     phyAtk: Math.round(STR * 2.2 + L * 3), magAtk: Math.round(INT * 2.2 + L * 3),
     phyDef: Math.round(VIT * 1.6 + L * 2), magDef: Math.round(INT * 1.4 + L * 2),
     hit: Math.round(DEX * 2 + L), parry: Math.round(DEX * 1.5 + L),
+    critChance: Math.min(0.35, 0.05 + DEX * 0.002),
+    atk: c.archetype === 'archer' ? Math.round(DEX * 1.4 + STR * 0.9 + L * 3) : Math.round(STR * 2.2 + L * 3),
+    def: Math.round(VIT * 1.6 + L * 2),
   };
 }

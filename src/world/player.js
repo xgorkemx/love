@@ -20,6 +20,9 @@ export class PlayerController {
     this.moveTarget = null;     // click-to-move destination
     this.enabled = true;
     this.distance = 0;          // metres travelled (stats)
+    this.radius = RADIUS;
+    this.dead = false;
+    this.inputMoving = false;   // true while movement keys are held (cancels auto-attack)
     this._tmp = new THREE.Vector3();
     this.marker = this._makeMarker();
     env.scene.add(this.marker);
@@ -45,10 +48,17 @@ export class PlayerController {
   }
 
   /** Click-to-move destination (already projected on the ground). */
-  setMoveTarget(p) {
+  setMoveTarget(p, { silent = false } = {}) {
     this.moveTarget = p ? p.clone() : null;
-    this.marker.visible = !!p;
+    this.marker.visible = !!p && !silent;
     if (p) this.marker.position.set(p.x, p.y + 0.06, p.z);
+  }
+
+  /** Turn to face a point (used while attacking). */
+  faceTowards(p, dt) {
+    const target = Math.atan2(p.x - this.pos.x, p.z - this.pos.z);
+    let diff = target - this.yaw; diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    this.yaw += diff * (1 - Math.exp(-16 * dt));
   }
 
   surfaceSound() {
@@ -67,12 +77,13 @@ export class PlayerController {
       if (k.has('KeyD') || k.has('ArrowRight')) ix -= 1;
     }
     const wish = this._tmp.set(0, 0, 0);
+    this.inputMoving = !!(ix || iz);
     if (ix || iz) {
       this.setMoveTarget(null); // keyboard cancels click-to-move
       const s = Math.sin(camYaw), c = Math.cos(camYaw);
       // forward = camera look direction projected on ground
       wish.set(s * iz + c * ix, 0, c * iz - s * ix).normalize();
-    } else if (this.moveTarget) {
+    } else if (this.moveTarget && !this.dead) {
       wish.set(this.moveTarget.x - this.pos.x, 0, this.moveTarget.z - this.pos.z);
       const d = wish.length();
       if (d < 0.35) this.setMoveTarget(null), wish.set(0, 0, 0);
@@ -115,7 +126,7 @@ export class PlayerController {
 
     // vertical: jump + gravity + ground snap
     const ground = hf.sample(this.pos.x, this.pos.z);
-    if (this.enabled && k.has('Space') && this.grounded) { this.vy = JUMP_V; this.grounded = false; this.audio.play('jump'); }
+    if (this.enabled && !this.dead && k.has('Space') && this.grounded) { this.vy = JUMP_V; this.grounded = false; this.audio.play('jump'); }
     if (!this.grounded) {
       this.vy -= GRAVITY * dt;
       this.pos.y += this.vy * dt;
