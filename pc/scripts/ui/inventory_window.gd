@@ -12,6 +12,8 @@ const LAYOUT := [
 	["head", 0, 0], ["chest", 0, 1], ["legs", 0, 2], ["earring", 0, 3], ["ring", 0, 4],
 	["shoulders", 1, 0], ["hands", 1, 1], ["feet", 1, 2], ["necklace", 1, 3], ["ring2", 1, 4],
 ]
+## Item Mall Avatar slots under the character: [tab, ghost pictogram]
+const AVATAR_LAYOUT := [["hat", "head"], ["dress", "chest"], ["attachment", "necklace"]]
 const SLOT_PX := 54
 const EQ_PX := 58
 
@@ -19,6 +21,7 @@ var player: Player
 var page := 0
 var _bag_slots: Array[Slot] = []
 var _eq_slots := {}
+var _av_slots := {}
 var _tabs: Array[Button] = []
 var _gold: Label
 var _stats: Label
@@ -34,9 +37,9 @@ var _spin := 0.0
 class Slot:
 	extends Panel
 	var win: InventoryWindow
-	var kind := "bag"            # "bag" or "equip"
+	var kind := "bag"            # "bag", "equip" or "avatar"
 	var index := 0               # bag index
-	var eq := ""                 # equipment slot name
+	var eq := ""                 # equipment slot name (Avatar tab for "avatar")
 	var icon: ItemIcon
 
 	func _init(w: InventoryWindow, k: String, px: int) -> void:
@@ -57,6 +60,9 @@ class Slot:
 	func entry():
 		if kind == "bag":
 			return win.player.c.inv[index]
+		if kind == "avatar":
+			var id := ItemMall.worn_id(win.player.c, eq)
+			return {"key": ItemMall.bag_key(id), "n": 1} if id != "" else null
 		var k = win.player.c.equip.get(eq)
 		return {"key": k, "n": 1} if k else null
 
@@ -90,6 +96,8 @@ class Slot:
 		if e == null:
 			if kind == "equip":
 				return UI.panel(UI.label(Items.EQUIP_SLOTS[eq].label + " (empty)", 13, UI.MUTED), 0.95)
+			if kind == "avatar":
+				return UI.panel(UI.label("Avatar %s (empty)" % ItemMall.SUB_LABEL[eq], 13, UI.MUTED), 0.95)
 			return null
 		var it := Items.item(e.key)
 		var v := UI.vbox(2)
@@ -103,7 +111,11 @@ class Slot:
 		var e = entry()
 		tooltip_text = " "          # enables _make_custom_tooltip
 		if e == null:
-			if kind == "equip":
+			if kind == "avatar":
+				for l in AVATAR_LAYOUT:
+					if l[0] == eq:
+						icon.set_ghost(l[1])
+			elif kind == "equip":
 				icon.set_ghost(Items.EQUIP_SLOTS[eq].accepts if eq != "weapon" else ("bow" if win.player.c.archetype == "archer" else "sword"))
 			else:
 				icon.set_item("")
@@ -185,7 +197,7 @@ func _build_bag() -> Control:
 func _build_paperdoll() -> Control:
 	var area := Control.new()
 	var W := 2 * EQ_PX + 230 + 24
-	var H := 2 * EQ_PX + 5 * (EQ_PX + 10) + 70
+	var H := 2 * EQ_PX + 5 * (EQ_PX + 10) + 70 + EQ_PX + 26
 	area.custom_minimum_size = Vector2(W, H)
 	var bg := Panel.new()
 	bg.add_theme_stylebox_override("panel", _well_box())
@@ -195,7 +207,7 @@ func _build_paperdoll() -> Control:
 	var svc := SubViewportContainer.new()
 	svc.stretch = true
 	svc.position = Vector2(EQ_PX + 16, EQ_PX + 22)
-	svc.size = Vector2(W - 2 * EQ_PX - 32, H - EQ_PX - 80)
+	svc.size = Vector2(W - 2 * EQ_PX - 32, H - EQ_PX - 80 - EQ_PX - 26)
 	svc.mouse_filter = Control.MOUSE_FILTER_PASS
 	svc.gui_input.connect(_preview_input)
 	area.add_child(svc)
@@ -216,6 +228,18 @@ func _build_paperdoll() -> Control:
 			2: s.position = Vector2(8 if int(l[2]) == 0 else W - EQ_PX - 8, 8)
 		area.add_child(s)
 		_eq_slots[l[0]] = s
+	# Item Mall Avatar slots (Hat, Dress, Attachment) along the bottom
+	var av_y := H - EQ_PX - 12
+	var av_l := UI.label("Avatar", 13, UI.GOLD)
+	av_l.position = Vector2(12, av_y + EQ_PX / 2.0 - 10)
+	area.add_child(av_l)
+	for i in AVATAR_LAYOUT.size():
+		var s := Slot.new(self, "avatar", EQ_PX)
+		s.eq = AVATAR_LAYOUT[i][0]
+		s.name = "Avatar_" + s.eq
+		s.position = Vector2(W / 2.0 - 1.5 * EQ_PX - 10 + i * (EQ_PX + 10), av_y)
+		area.add_child(s)
+		_av_slots[s.eq] = s
 	# stats line and turn buttons
 	_stats = UI.label("", 12, UI.TEXT)
 	_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -233,7 +257,7 @@ func _build_paperdoll() -> Control:
 		b.button_down.connect(func(): _turn = dir; if dir == 0.0: _spin = 0.0)
 		b.button_up.connect(func(): _turn = 0.0)
 		turn.add_child(b)
-	turn.position = Vector2(W / 2.0 - 75, H - 44)
+	turn.position = Vector2(W / 2.0 - 75, H - EQ_PX - 26 - 44)
 	area.add_child(turn)
 	return area
 
@@ -326,6 +350,8 @@ func refresh() -> void:
 		_bag_slots[i].refresh()
 	for k in _eq_slots:
 		_eq_slots[k].refresh()
+	for k in _av_slots:
+		_av_slots[k].refresh()
 	_gold.text = Economy.fmt(Economy.balance(player.c))
 	var s := player.stats
 	_stats.text = "Lv %d %s\nATK %d   P.DEF %d   M.DEF %d\nHP %d   MP %d" % [s.level, Game.ARCHETYPES[player.c.archetype].name, s.atk, s.def, s.mdef, s.maxHP, s.maxMP]
@@ -343,6 +369,9 @@ static func _thousands(n: int) -> String:
 func _move(from: Slot, to: Slot) -> void:
 	var c := player.c
 	var why := ""
+	if from.kind == "avatar" or to.kind == "avatar":
+		_move_avatar(from, to)
+		return
 	if from.kind == "bag" and to.kind == "bag":
 		Items.move(c, from.index, to.index)
 	elif from.kind == "bag" and to.kind == "equip":
@@ -363,8 +392,41 @@ func _move(from: Slot, to: Slot) -> void:
 	_after_change(from.kind == "equip" or to.kind == "equip")
 
 
+## Drag and drop with the Avatar slots: a bag item onto its own tab wears it,
+## a worn item onto an empty bag slot takes it off there.
+func _move_avatar(from: Slot, to: Slot) -> void:
+	var c := player.c
+	if from.kind == "bag" and to.kind == "avatar":
+		var it := Items.item(from.entry().key)
+		if it.get("kind", "") != "avatar" or it.sub != to.eq:
+			player.message.emit("That does not go there.", UI.RED)
+			return
+		player.wear_costume(it.mall_id)
+	elif from.kind == "avatar" and to.kind == "bag":
+		var e = to.entry()
+		if e != null:
+			var it := Items.item(e.key)
+			if it.get("kind", "") == "avatar" and it.sub == from.eq:
+				player.wear_costume(it.mall_id)          # swap with the worn one
+			else:
+				player.message.emit("Drop it on an empty slot.", UI.RED)
+				return
+		else:
+			player.wear_costume("", from.eq, to.index)
+	else:
+		player.message.emit("That does not go there.", UI.RED)
+		return
+	_rebuild_avatar()
+	refresh()
+
+
 func _activate(s: Slot) -> void:
 	if s.entry() == null:
+		return
+	if s.kind == "avatar":
+		player.wear_costume("", s.eq)
+		_rebuild_avatar()
+		refresh()
 		return
 	if s.kind == "bag" and selling:
 		player.sell_bag_slot(s.index)          # a shop is open: right-click sells

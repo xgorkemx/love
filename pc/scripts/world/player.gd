@@ -51,6 +51,7 @@ func setup(t: Terrain, pos: Vector3, yaw: float) -> void:
 	terrain = t
 	c = Game.current
 	Items.ensure(c)
+	ItemMall.ensure(c)
 	add_to_group("player")
 	collision_layer = 2
 	collision_mask = 1
@@ -234,7 +235,7 @@ func buy_item(shop: String, k: String, wear := false) -> Dictionary:
 	return r
 
 
-## Buy an Item Mall costume (ItemMall); it is worn at once.
+## Buy an Item Mall costume (ItemMall); it goes into the bag.
 func buy_from_mall(id: String) -> Dictionary:
 	var r := ItemMall.buy(c, id)
 	_after_mall(r)
@@ -242,8 +243,8 @@ func buy_from_mall(id: String) -> Dictionary:
 
 
 ## Wear an owned Avatar item, or take off tab `sub`'s with "" (sub "": all).
-func wear_costume(id: String, sub := "dress") -> Dictionary:
-	var r := ItemMall.wear(c, id, sub)
+func wear_costume(id: String, sub := "dress", to := -1) -> Dictionary:
+	var r := ItemMall.wear(c, id, sub, to)
 	_after_mall(r)
 	return r
 
@@ -666,6 +667,9 @@ func use_bag_slot(i: int) -> void:
 			_pot_cd = float(it.get("cooldown", 1.5))
 			avatar.play_once(&"Consume", 0.1, 1.5)
 			message.emit("Used %s" % it.name, UI.GREEN)
+		"avatar":
+			wear_costume(it.mall_id)
+			return
 		"equip":
 			var why := Items.equip_from(c, i)
 			message.emit(why if why != "" else "Equipped %s." % it.name, UI.RED if why != "" else UI.GREEN)

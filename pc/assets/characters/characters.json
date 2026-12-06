@@ -91,8 +91,8 @@
    "X_m_hat_winter",
    "X_m_hat_wizard"
   ],
-  "bytes": 10009536,
-  "verts": 134786
+  "bytes": 10067616,
+  "verts": 135606
  },
  "female": {
   "file": "body_female.bin",
@@ -185,7 +185,7 @@
    "X_f_hat_winter",
    "X_f_hat_wizard"
   ],
-  "bytes": 11133972,
-  "verts": 148125
+  "bytes": 11171484,
+  "verts": 148541
  }
 }

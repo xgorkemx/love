@@ -28,6 +28,8 @@ const TIERS := [[1, 1], [2, 8], [3, 20], [4, 35], [5, 48], [6, 56]]   # [tier, l
 
 
 static func item(k: String) -> Dictionary:
+	if k.begins_with(ItemMall.BAG_PREFIX):
+		return ItemMall.bag_item(k)
 	return Game.data.items.ITEMS.get(k, {})
 
 
@@ -77,7 +79,7 @@ static func can_use_class(it: Dictionary, arch: String) -> bool:
 
 
 static func max_stack(k: String) -> int:
-	return 1 if item(k).get("kind", "") == "equip" else int(Game.data.items.STACK)
+	return 1 if item(k).get("kind", "") in ["equip", "avatar"] else int(Game.data.items.STACK)
 
 
 static func count(c: Dictionary, k: String) -> int:
@@ -231,5 +233,8 @@ static func tooltip(c: Dictionary, k: String, n := 1) -> String:
 		lines.append(it.desc)
 	if it.has("price"):
 		lines.append("Price: %d gold" % int(it.price))
-	lines.append("Sell value: %d gold" % int(it.get("value", 1)))
+	if it.get("nosell", false):
+		lines.append("Cannot be sold.")
+	else:
+		lines.append("Sell value: %d gold" % int(it.get("value", 1)))
 	return "\n".join(lines)

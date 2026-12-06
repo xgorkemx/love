@@ -25,6 +25,8 @@ static func shape_for(k: String) -> String:
 			return "potion_mp" if it.get("heal", {}).has("mp") and not it.get("heal", {}).has("hp") else "potion_hp"
 		"trophy":
 			return "trophy"
+		"avatar":
+			return {"hat": "head", "dress": "chest", "attachment": "necklace"}.get(it.get("sub", ""), "chest")
 	var n := k.to_lower()
 	if n.contains("tusk") or n.contains("fang") or n.contains("claw") or n.contains("horn"):
 		return "tusk"
@@ -53,8 +55,9 @@ func set_item(k: String, n := 1) -> void:
 		shape = ""
 		count = 0
 	else:
-		if Items.item(k).has("category"):
-			_tex = ArmorIcons.icon(k)
+		var it: Dictionary = Items.item(k)
+		if it.has("category") or it.get("kind", "") == "avatar":
+			_tex = ArmorIcons.icon(_icon_key(k))
 			if not _tex:
 				var ai := ArmorIcons.instance()
 				if not ai.icon_ready.is_connected(_on_icon):
@@ -66,8 +69,17 @@ func set_item(k: String, n := 1) -> void:
 	queue_redraw()
 
 
+## The ArmorIcons key of item `k`: shop armour by its key, Item Mall items as
+## "avatar:<gender>:<id>".
+static func _icon_key(k: String) -> String:
+	var it: Dictionary = Items.item(k)
+	if it.get("kind", "") == "avatar":
+		return "avatar:%s:%s" % [it.gender, it.mall_id]
+	return k
+
+
 func _on_icon(k: String) -> void:
-	if k == key and is_inside_tree():
+	if key != "" and k == _icon_key(key) and is_inside_tree():
 		_tex = ArmorIcons.icon(k)
 		queue_redraw()
 

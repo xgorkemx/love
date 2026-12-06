@@ -79,8 +79,8 @@ static func sell(c: Dictionary, idx: int) -> Dictionary:
 		return {"ok": false, "msg": "Nothing to sell."}
 	var e: Dictionary = c.inv[idx]
 	var it := Items.item(e.key)
-	if it.is_empty():
-		return {"ok": false, "msg": "This cannot be sold."}
+	if it.is_empty() or it.get("nosell", false):
+		return {"ok": false, "msg": "%s cannot be sold." % it.get("name", "This")}
 	var n := int(e.n)
 	var total := sell_price(e.key) * n
 	c.inv[idx] = null

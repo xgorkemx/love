@@ -354,6 +354,8 @@ func _refresh() -> void:
 	status.set_mp(player.mp, s.maxMP)
 	status.set_exp(int(player.c.exp), s.expNext)
 	skill_bar.refresh()
+	if _inv and _inv.visible:
+		_inv.refresh()
 	var bl := []
 	for k in player.buffs:
 		bl.append("%s +%d%% (%ds)" % [k.to_upper(), roundi(player.buffs[k].value * 100), ceili(player.buffs[k].left)])

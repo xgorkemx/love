@@ -133,6 +133,51 @@ def poly(k, name, pts, mat, bone, thick=0.006):
     return o
 
 
+def high_collar(k, name, mats, z0, h, pad=0.05, amax=1.85, spread=0.55, lean=0.06, corner=0.6, z_size=None):
+    """A tall standing collar around the back of the neck: a curved sheet,
+    lower in the middle, rising to pointed outer corners, flaring gently
+    outward and leaning back. mats[0] outside, mats[1] inside."""
+    import bmesh
+    rx, ry, cy = at(k, z0 + 0.02 if z_size is None else z_size, pad)
+    bm = bmesh.new()
+    cols, rows = 24, 8
+    grid = []
+    for j in range(rows + 1):
+        v = j / rows
+        row = []
+        for i in range(cols + 1):
+            a = (i / cols * 2 - 1) * amax
+            e = abs(a) / amax
+            r = 1 + spread * v * (0.35 + 0.65 * e)
+            hz = h * (0.62 + corner * e ** 2.2)
+            x = math.sin(a) * rx * r
+            y = cy + math.cos(a) * ry * r + lean * v
+            row.append(bm.verts.new((x, y, z0 + v * hz)))
+        grid.append(row)
+    for j in range(rows):
+        for i in range(cols):
+            bm.faces.new([grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]])
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    o = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(o)
+    for m in mats:
+        me.materials.append(m)
+    for p in me.polygons:
+        p.use_smooth = True
+    so = o.modifiers.new('s', 'SOLIDIFY')
+    so.thickness = 0.007
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.modifier_apply(modifier='s')
+    if len(mats) > 1:
+        for p in me.polygons:
+            c = p.center
+            out = Vector((c.x, c.y - cy, 0))
+            p.material_index = 0 if out.length < 1e-6 or p.normal.dot(out.normalized()) > 0 else 1
+    rigid(o, k.arm, 'spine_03')
+    return o
+
+
 def feather(k, name, base, d, L, w, mat, bone, flat=0.006, twist=0.0):
     d = Vector(d).normalized()
     e = Euler(track(d))
@@ -215,18 +260,33 @@ def toe_curls(k, name, mat):
 
 
 def skirt3(k, name, z_top, z_bot, r_top, r_bot, mats, split=False, band=0.035, stiff=0.85):
-    """skirt2 whose lower part follows the pelvis more than the legs, so the
-    wide hem does not tear apart between the thighs."""
+    """skirt2 skinned smoothly: the waist follows the pelvis, lower down a
+    growing share follows the thighs, blended left/right across the middle (so
+    the front and back centre never tear apart between the legs), and the hem
+    is held mostly by the pelvis."""
+    if z_bot > k.CA - 0.12:
+        # knee length and shorter: the hem follows the thighs more, so knees
+        # and boot tops stay inside when walking
+        stiff = min(stiff, 0.45)
+        r_bot += 0.02
     o = skirt2(k, name, z_top, z_bot, r_top, r_bot, mats, split=split, band=band)
-    vg = {g.name: g for g in o.vertex_groups}
-    pel = vg.get('pelvis') or o.vertex_groups.new(name='pelvis')
+    groups = {}
+    for b in ('pelvis', 'thigh_l', 'thigh_r'):
+        groups[b] = o.vertex_groups.get(b) or o.vertex_groups.new(name=b)
+    side = 1.0 if k.b['thigh_l'].x > 0 else -1.0
+    keep_ids = {g.index for g in groups.values()}
     for v in o.data.vertices:
         t = min(1.0, max(0.0, (z_top - v.co.z) / (z_top - z_bot)))
-        b = stiff * min(1.0, t * 1.6)
-        for g in v.groups:
-            if o.vertex_groups[g.group].name != 'pelvis':
-                g.weight *= (1 - b)
-        pel.add([v.index], b, 'ADD')
+        pel = stiff * min(1.0, t * 1.6)
+        legs = (1 - pel) * smoothstep(0.0, 0.3, t)
+        pel = 1 - legs
+        s = smoothstep(-0.09, 0.09, v.co.x * side)
+        for g in list(v.groups):
+            if g.group not in keep_ids:
+                o.vertex_groups[g.group].remove([v.index])
+        groups['pelvis'].add([v.index], pel, 'REPLACE')
+        groups['thigh_l'].add([v.index], legs * s, 'REPLACE')
+        groups['thigh_r'].add([v.index], legs * (1 - s), 'REPLACE')
     return o
 
 
@@ -706,7 +766,7 @@ def dress_vampire_m(k, M):
     fy = front_y(k, k.S3)
     jabot = [ball(k, 'jabot', (0, fy - 0.03, k.S3 + 0.07 - i * 0.035), 0.03 - i * 0.004, M['cloth2'], 'spine_03', sc=(1, 0.45, 0.8)) for i in range(3)]
     return [top(k, 'shirt', [M['cloth2'], M['cloth2']], 'long', off=0.011), vest, coat, tails, pants(k, 'p', [M['cloth'], M['cloth']]),
-            boots(k, 'boots', [M['leather2'], M['leather2']], k.CA + 0.04, 0.012, 0.02), collar_fan(k, 'collar', M['silk'], 0.11, 1.35)] + jabot
+            boots(k, 'boots', [M['leather2'], M['leather2']], k.CA + 0.04, 0.012, 0.02), high_collar(k, 'collar', [M['silk'], M['silk2']], k.Nc - 0.04, 0.11, pad=0.03, amax=1.6, spread=0.35, lean=0.03, corner=0.35)] + jabot
 
 
 def dress_vampire_f(k, M):
@@ -717,7 +777,7 @@ def dress_vampire_f(k, M):
     outer = skirt3(k, 'outer', k.P + 0.04, k.FO - 0.03, 0.2, 0.4, [M['silk'], M['trim']], split=True)
     fy = front_y(k, k.S3 - 0.05)
     laces = [box(k, 'lace', (0, fy - 0.016, k.S3 - 0.02 - i * 0.04), (0.025, 0.002, 0.003), M['silk2'], 'spine_03', rot=(0, (-1) ** i * 0.5, 0)) for i in range(5)]
-    return [corset, sleeves, inner, outer, collar_fan(k, 'collar', M['veil'], 0.13, 1.45), shoes(k, 'shoes', [M['leather2'], M['leather2']])] + laces
+    return [corset, sleeves, inner, outer, high_collar(k, 'collar', [M['veil']], k.Nc - 0.04, 0.13, pad=0.025, amax=1.7, spread=0.5, lean=0.04, corner=0.4), shoes(k, 'shoes', [M['leather2'], M['leather2']])] + laces
 
 
 def dress_wizard_m(k, M):
@@ -810,7 +870,7 @@ def dress_pharaoh_m(k, M):
 
 def dress_pharaoh_f(k, M):
     sheath = garment(k, 'sheath', lambda c, r: (r == 'Torso' and c.z < k.S3 + 0.06) or r == 'Hips', lambda p, r: 0.011, [M['cloth2'], M['trim']], trim=1, cuts=Z(k.S3 + 0.06))
-    sk = skirt3(k, 'skirt', k.P - 0.02, k.FO + 0.0, 0.19, 0.22, [M['cloth2'], M['trim']], split=True, band=0.025)
+    sk = skirt3(k, 'skirt', k.P - 0.02, k.FO + 0.0, 0.19, 0.26, [M['cloth2'], M['trim']], split=True, band=0.025)
     panel = box(k, 'panel', (0, front_y(k, k.P) - 0.04, k.P - 0.25), (0.04, 0.006, 0.25), M['stripes'], 'pelvis')
     return [sheath, sk, panel, band(k, 'belt', k.P + 0.04, k.P + 0.09, [M['metal'], M['metal']], 0.024), usekh(k, 'usekh', M['stripes'], 0.19),
             shoes(k, 'sandals', [M['metal'], M['metal']], 0.006)] + arm_ring(k, 'band', k.UA + 0.07, 0.011, M['metal'], 0.01) + \
@@ -864,11 +924,38 @@ def att_wedding_m(k, M):
 
 def att_wedding_f(k, M):
     by = back_y(k, k.P + 0.05, 0.1)
-    train = cloak(k.arm, k.body, 'train', M['veil'], k.P + 0.06, k.FO - 0.05, 0.2, y0=by + 0.08, trail=0.55, flare=0.9)
+    train = cloak(k.arm, k.body, 'train', M['veil'], k.P + 0.06, k.FO - 0.05, 0.17, y0=by + 0.08, trail=0.55, flare=1.0)
+    # a satin hem and edges frame the sheer tulle
+    train.data.materials.append(M['silk'])
+    zs = [v.co.z for v in train.data.vertices]
+    z_lo = min(zs)
+    for p in train.data.polygons:
+        c = p.center
+        w = max(abs(v.co.x) for v in train.data.vertices if abs(v.co.z - c.z) < 0.04)
+        if c.z < z_lo + 0.05 or abs(c.x) > w - 0.03:
+            p.material_index = 1
+    # one sheer layer (cloth is drawn two-sided), held by the hips
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(train.data)
+    bm.normal_update()
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.normal.y < 0.2], context='FACES')
+    bm.to_mesh(train.data)
+    bm.free()
+    train.vertex_groups.clear()
+    pg = train.vertex_groups.new(name='pelvis')
+    pg.add(list(range(len(train.data.vertices))), 1.0, 'REPLACE')
     bow = [ball(k, 'loop', (s * 0.08, by + 0.05, k.P + 0.06), 0.07, M['silk'], 'pelvis', sc=(1, 0.35, 0.6), rot=(0, s * 0.35, 0)) for s in (1, -1)]
     bow.append(ball(k, 'knot', (0, by + 0.06, k.P + 0.06), 0.03, M['silk'], 'pelvis'))
     bow += [box(k, 'ribbon', (s * 0.04, by + 0.06, k.P - 0.08), (0.025, 0.004, 0.12), M['silk'], 'pelvis', rot=(0.15, s * 0.3, 0)) for s in (1, -1)]
-    return [train] + bow
+    lace = []
+    t = 0.88
+    top_z, bot_z, y0 = k.P + 0.06, k.FO - 0.05, by + 0.08
+    for i in range(11):
+        sx = (i / 10) * 1.7 - 0.85
+        w = 0.17 * (0.75 + 1.0 * t)
+        lace.append(ball(k, 'flower', (sx * w, y0 + 0.06 * t + 0.55 * t * t + 0.03 * (1 - sx * sx) + 0.012, top_z + (bot_z - top_z) * t), 0.018, M['silk'], 'pelvis', sc=(1, 0.35, 1)))
+    return [train] + bow + lace
 
 
 def att_desert_m(k, M):
@@ -919,14 +1006,12 @@ def att_carnival_f(k, M):
 
 def att_vampire_m(k, M):
     tb = back_y(k, k.UAz + 0.02, 0.14)
-    cape = cloak(k.arm, k.body, 'cape', M['silk'], k.UAz + 0.03, k.FO + 0.02, 0.22 * k.w, y0=tb + 0.015, trail=0.12, flare=0.8)
+    cape = cloak(k.arm, k.body, 'cape', M['silk'], k.UAz + 0.03, k.FO + 0.02, 0.22 * k.w, y0=tb + 0.015, trail=0.2, flare=0.8)
     cape.data.materials.append(M['silk2'])
     for p in cape.data.polygons:
         if p.normal.y < 0:
             p.material_index = 1
-    rx, ry, cy = at(k, k.Nc - 0.02, 0.05)
-    col = tube(k, 'collar', k.Nc - 0.04, k.Hd + 0.07, cy + 0.01, rx, ry, M['silk2'], bone='spine_03', flare=1.55)
-    col = keep(col, lambda p: p.y > cy - ry * 0.1)
+    col = high_collar(k, 'collar', [M['silk'], M['silk2']], k.Nc - 0.03, 0.2, pad=0.045, amax=1.75, spread=0.5, lean=0.05, corner=0.5, z_size=k.Nc + 0.04)
     return [cape, col]
 
 
@@ -1023,14 +1108,9 @@ def att_royal_m(k, M):
 def att_royal_f(k, M):
     tb = back_y(k, k.UAz + 0.02, 0.14)
     cape = cloak(k.arm, k.body, 'cape', M['silk'], k.UAz + 0.03, k.P - 0.05, 0.2 * k.w, y0=tb + 0.015, flare=0.5)
-    ruffc = collar_fan(k, 'ruff', M['veil'], 0.17, 1.75, z0=k.Nc - 0.03)
-    rim = []
-    rx, ry, cy = at(k, k.Nc - 0.03, 0.02)
-    for i in range(13):
-        a = -1.25 + i / 12 * 2.5 + math.pi
-        rim.append(ball(k, 'pearl', (math.sin(a) * rx * 1.72, cy - math.cos(a) * ry * 1.72, k.Nc + 0.135), 0.009, M['cloth2'], 'spine_03'))
+    ruffc = high_collar(k, 'ruff', [M['veil']], k.Nc - 0.03, 0.15, pad=0.04, amax=1.9, spread=0.6, lean=0.04, corner=0.25, z_size=k.Nc + 0.03)
     brooch = ball(k, 'brooch', (0, front_y(k, k.Nc - 0.05) - 0.03, k.Nc - 0.05), 0.022, M['gem'], 'spine_03', sc=(1, 0.5, 1))
-    return [cape, ruffc, brooch] + rim
+    return [cape, ruffc, brooch]
 
 
 def att_winter_m(k, M):

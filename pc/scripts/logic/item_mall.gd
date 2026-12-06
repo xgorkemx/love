@@ -7,8 +7,11 @@ class_name ItemMall
 ## winter festival, pharaoh). The models are made in Blender
 ## (tools/pc/mall_models.py): item `id` is the mesh X_<id> on that body.
 ## Everything is bought with Silk (Economy.spend_silk: free in TEST_MODE,
-## otherwise from c.silk), kept in c.avatars and worn one per tab
-## (c.avatar_hat, c.avatar, c.avatar_att). A dress replaces the outfit and
+## otherwise from c.silk) and recorded in c.avatars. A bought item goes into
+## the bag as "mall_<id>" (one slot, not sellable); wearing it (double-click in
+## the bag, drag onto an Avatar slot, or Wear in the mall) moves it from the
+## bag to its tab (c.avatar_hat, c.avatar, c.avatar_att), taking it off puts it
+## back into the bag. A dress replaces the outfit and
 ## covers the armour visually, a hat covers the helmet (and the hair unless it
 ## is a tiara-like piece), an attachment is added on top. Stats never change.
 ## Items are for one body only: the mall lists male items on the left and
@@ -149,7 +152,7 @@ const ITEMS := {
 			{"id": "f_att_ninja", "name": "Crimson Scarf", "price": 300, "tag": "N",
 				"colors": {"M_Silk": "b4171d"}},
 			{"id": "f_att_wedding", "name": "Bridal Train", "price": 450, "tag": "N",
-				"colors": {"M_Veil": "ffffff88", "M_Silk": "f6f2ea"}},
+				"colors": {"M_Veil": "ffffff80", "M_Silk": "f6f2ea"}},
 			{"id": "f_att_desert", "name": "Coin Hip Scarf", "price": 350, "tag": "H",
 				"colors": {"M_Silk": "c81c7a", "M_Trim": "f0c048", "M_Metal": "f0c048"}},
 			{"id": "f_att_carnival", "name": "Samba Feather Fan", "price": 600, "tag": "N",
@@ -223,7 +226,54 @@ static func entries(gender: String, sub := "", query := "") -> Array:
 	return out
 
 
-## Buy item `id`; it is worn at once. Returns {ok, msg}.
+const BAG_PREFIX := "mall_"
+
+
+## The bag key of item `id`.
+static func bag_key(id: String) -> String:
+	return BAG_PREFIX + id
+
+
+## The item id of a bag key, or "" when it is not an Item Mall item.
+static func id_of(k: String) -> String:
+	return k.substr(BAG_PREFIX.length()) if k.begins_with(BAG_PREFIX) else ""
+
+
+## The bag entry definition of a "mall_<id>" key (Items.item uses it), or {}.
+static func bag_item(k: String) -> Dictionary:
+	var a := item("", id_of(k))
+	if a.is_empty():
+		return {}
+	return {"name": a.name, "kind": "avatar", "mall_id": a.id, "sub": a.sub, "gender": a.gender,
+		"rarity": "legendary", "nosell": true, "value": 0,
+		"desc": "Item Mall %s (%s). Double-click to wear." % [SUB_LABEL[a.sub], a.gender.capitalize()]}
+
+
+## The bag index holding item `id`, or -1.
+static func bag_index(c: Dictionary, id: String) -> int:
+	var inv: Array = c.get("inv", [])
+	for i in inv.size():
+		if inv[i] != null and inv[i].key == bag_key(id):
+			return i
+	return -1
+
+
+## Older saves kept bought items only in c.avatars: every owned item that is
+## neither worn nor in the bag is put into the bag (when there is room).
+static func ensure(c: Dictionary) -> void:
+	var worn := []
+	for sub: String in SUBS:
+		worn.append(worn_id(c, sub))
+	for id in c.get("avatars", []):
+		if String(id) in worn or bag_index(c, id) >= 0:
+			continue
+		var i: int = c.inv.find(null)
+		if i < 0:
+			return
+		c.inv[i] = {"key": bag_key(id), "n": 1}
+
+
+## Buy item `id`; it goes into the bag. Returns {ok, msg}.
 static func buy(c: Dictionary, id: String) -> Dictionary:
 	var a := item(c.get("gender", "male"), id)
 	if a.is_empty():
@@ -233,30 +283,55 @@ static func buy(c: Dictionary, id: String) -> Dictionary:
 		return {"ok": false, "msg": "This item is not sold here."}
 	if owns(c, id):
 		return {"ok": false, "msg": "You already own %s." % a.name}
+	var slot: int = c.inv.find(null)
+	if slot < 0:
+		return {"ok": false, "msg": "Your inventory is full. Free a slot first."}
 	var why := Economy.spend_silk(c, int(a.price))
 	if why != "":
 		return {"ok": false, "msg": why}
 	if typeof(c.get("avatars")) != TYPE_ARRAY:
 		c.avatars = []
 	c.avatars.append(id)
-	c[SLOT_KEY[a.sub]] = id
+	c.inv[slot] = {"key": bag_key(id), "n": 1}
 	if typeof(c.get("mall_log")) != TYPE_ARRAY:
 		c.mall_log = []
 	c.mall_log.push_front({"id": id, "name": a.name, "price": int(a.price), "time": int(Time.get_unix_time_from_system())})
 	while c.mall_log.size() > 30:
 		c.mall_log.pop_back()
-	return {"ok": true, "msg": "Bought %s for %s Silk%s. You are wearing it." % [a.name, Economy.fmt(int(a.price)), " (test mode: free)" if Economy.TEST_MODE else ""]}
+	return {"ok": true, "msg": "Bought %s for %s Silk%s. It is in your inventory." % [a.name, Economy.fmt(int(a.price)), " (test mode: free)" if Economy.TEST_MODE else ""]}
 
 
-## Wear an owned item, or take off the one worn in tab `sub` with id ""
-## (sub "" takes off everything).
-static func wear(c: Dictionary, id: String, sub := "dress") -> Dictionary:
+## Wear item `id` from the bag (the one worn in its tab goes back into that bag
+## slot), or take off the one worn in tab `sub` with id "" (sub "": all) into
+## the bag (into bag slot `to` when given and free).
+static func wear(c: Dictionary, id: String, sub := "dress", to := -1) -> Dictionary:
 	if id == "":
-		for s: String in (SUBS if sub == "" else [sub]):
+		var subs: Array = SUBS if sub == "" else [sub]
+		var n := 0
+		for s: String in subs:
+			if worn_id(c, s) != "":
+				n += 1
+		if n == 0:
+			return {"ok": false, "msg": "Nothing to take off."}
+		if c.inv.count(null) < n:
+			return {"ok": false, "msg": "Your inventory is full. Free a slot first."}
+		for s: String in subs:
+			var w := worn_id(c, s)
+			if w == "":
+				continue
+			var i: int = to if to >= 0 and to < c.inv.size() and c.inv[to] == null else c.inv.find(null)
+			c.inv[i] = {"key": bag_key(w), "n": 1}
 			c.erase(SLOT_KEY[s])
 		return {"ok": true, "msg": "Avatar items taken off." if sub == "" else "%s taken off." % SUB_LABEL[sub]}
 	var a := item(c.get("gender", "male"), id)
 	if a.is_empty() or not owns(c, id):
 		return {"ok": false, "msg": "You do not own this item."}
+	if worn_id(c, a.sub) == id:
+		return {"ok": true, "msg": "You are wearing %s." % a.name}
+	var i := bag_index(c, id)
+	if i < 0:
+		return {"ok": false, "msg": "%s is not in your inventory." % a.name}
+	var prev := worn_id(c, a.sub)
+	c.inv[i] = {"key": bag_key(prev), "n": 1} if prev != "" else null
 	c[SLOT_KEY[a.sub]] = id
 	return {"ok": true, "msg": "You are wearing %s." % a.name}
