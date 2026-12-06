@@ -20,6 +20,7 @@ var _view := "main"               # main | hat | dress | attachment | pet | buyi
 var _sel := ""                    # selected item id
 var _cat_btns := {}
 var _sub_box: VBoxContainer       # the Avatar tabs, shown while one is open
+var _sub_boxes := {}              # category -> its tabs box (Avatar, Pet)
 var _sub_btns := {}
 var _search: LineEdit
 var _list: VBoxContainer
@@ -171,31 +172,35 @@ func _build_mall() -> void:
 	_cat_btns["main"] = _cat_button("MAIN PAGE", "", "main")
 	left.add_child(_cat_btns["main"])
 	for cat: String in ItemMall.CATEGORIES:
-		_cat_btns[cat] = _cat_button(ItemMall.CATEGORY_LABEL[cat], ItemMall.CATEGORY_ICON[cat], ItemMall.SUBS[0] if cat == "avatar" else cat)
+		var subs: Array = ItemMall.SUBS if cat == "avatar" else ItemMall.PET_SUBS
+		_cat_btns[cat] = _cat_button(ItemMall.CATEGORY_LABEL[cat], ItemMall.CATEGORY_ICON[cat], subs[0])
 		_cat_btns[cat].name = "Cat_" + cat
 		left.add_child(_cat_btns[cat])
+		var box := UI.vbox(2)
+		box.visible = false
+		for sub: String in subs:
+			var b := Button.new()
+			b.name = "Sub_" + sub
+			b.text = _sub_label(sub)
+			b.flat = true
+			b.focus_mode = Control.FOCUS_NONE
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			b.custom_minimum_size = Vector2(190, 34)
+			b.add_theme_font_size_override("font_size", 18)
+			b.add_theme_constant_override("h_separation", 0)
+			var st := StyleBoxEmpty.new()
+			st.content_margin_left = 58
+			for k in ["normal", "hover", "pressed", "focus"]:
+				b.add_theme_stylebox_override(k, st)
+			b.pressed.connect(func():
+				_search.text = ""
+				_show(sub))
+			_sub_btns[sub] = b
+			box.add_child(b)
+		_sub_boxes[cat] = box
 		if cat == "avatar":
-			_sub_box = UI.vbox(2)
-			for sub: String in ItemMall.SUBS:
-				var b := Button.new()
-				b.name = "Sub_" + sub
-				b.text = ItemMall.SUB_LABEL[sub]
-				b.flat = true
-				b.focus_mode = Control.FOCUS_NONE
-				b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-				b.custom_minimum_size = Vector2(190, 34)
-				b.add_theme_font_size_override("font_size", 18)
-				b.add_theme_constant_override("h_separation", 0)
-				var st := StyleBoxEmpty.new()
-				st.content_margin_left = 58
-				for k in ["normal", "hover", "pressed", "focus"]:
-					b.add_theme_stylebox_override(k, st)
-				b.pressed.connect(func():
-					_search.text = ""
-					_show(sub))
-				_sub_btns[sub] = b
-				_sub_box.add_child(b)
-			left.add_child(_sub_box)
+			_sub_box = box
+		left.add_child(box)
 	row.add_child(left)
 	# middle: search + cards
 	var mid := UI.vbox(8)
@@ -253,7 +258,11 @@ func _build_mall() -> void:
 
 
 static func _browse_views() -> Array:
-	return ["main", "pet"] + ItemMall.SUBS
+	return ["main"] + ItemMall.SUBS + ItemMall.PET_SUBS
+
+
+static func _sub_label(sub: String) -> String:
+	return ItemMall.SUB_LABEL.get(sub, ItemMall.PET_SUB_LABEL.get(sub, sub))
 
 
 func _cat_button(text: String, icon: String, view: String) -> Button:
@@ -360,11 +369,12 @@ func _process(dt: float) -> void:
 func _show(view: String) -> void:
 	_view = view
 	for k: String in _cat_btns:
-		_cat_btns[k].button_pressed = k == view or (k == "avatar" and view in ItemMall.SUBS)
-	_sub_box.visible = view in ItemMall.SUBS
+		_cat_btns[k].button_pressed = k == view or (k == "avatar" and view in ItemMall.SUBS) or (k == "pet" and view in ItemMall.PET_SUBS)
+	_sub_boxes["avatar"].visible = view in ItemMall.SUBS
+	_sub_boxes["pet"].visible = view in ItemMall.PET_SUBS
 	for k: String in _sub_btns:
 		var col: Color = UI.GOLD if k == view else UI.PAPER
-		_sub_btns[k].text = ("▸ " if k == view else "") + ItemMall.SUB_LABEL[k]
+		_sub_btns[k].text = ("▸ " if k == view else "") + _sub_label(k)
 		for st in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
 			_sub_btns[k].add_theme_color_override(st, col)
 	_refresh_cards()
@@ -389,9 +399,9 @@ func _refresh_cards() -> void:
 			if _view == "main":
 				_list.add_child(_section("Pet"))
 				_list.add_child(UI.wrap("Pets are coming soon: their models will be added to the Item Mall.", 14, UI.MUTED))
-		"pet":
-			_list.add_child(_section("Pet"))
-			_list.add_child(UI.wrap("No pets yet. Pets are coming soon: their models will be added to the Item Mall.", 15, UI.MUTED))
+		"growth_pet", "ability_pet", "vehicle":
+			_list.add_child(_section(_sub_label(_view)))
+			_list.add_child(UI.wrap("No items yet.", 15, UI.MUTED))
 		"obtained":
 			_list.add_child(_section("Obtained list"))
 			var own := ItemMall.entries(player.c.get("gender", "male")).filter(func(a): return ItemMall.owns(player.c, a.id))

@@ -19,6 +19,9 @@ const CATEGORY_LABEL := {"avatar": "Avatar", "pet": "Pet"}
 const CATEGORY_ICON := {"avatar": "👘", "pet": "🐾"}
 const SUBS := ["hat", "dress", "attachment"]
 const SUB_LABEL := {"hat": "Hat", "dress": "Dress", "attachment": "Attachment"}
+## Pet tabs: shown under Pet, empty until the pet models arrive.
+const PET_SUBS := ["growth_pet", "ability_pet", "vehicle"]
+const PET_SUB_LABEL := {"growth_pet": "Growth Pet", "ability_pet": "Ability Pet", "vehicle": "Vehicle"}
 const SLOT_KEY := {"hat": "avatar_hat", "dress": "avatar", "attachment": "avatar_att"}
 const GENDERS := ["male", "female"]
 const ALL := ["Torso", "UpperArms", "LowerArms", "Hips", "Thighs", "Calves", "Feet"]
