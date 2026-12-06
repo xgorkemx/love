@@ -245,6 +245,13 @@ func set_exp(cur: int, max_v: int) -> void:
 	_exp_bar.tooltip_text = "EXP %d / %d  (%.2f%%)" % [cur, max_v, 100.0 * cur / maxf(1.0, max_v)]
 
 
+## Show or hide the thin EXP strip (hidden when the action bar carries the
+## full-width EXP bar).
+func show_exp(v: bool) -> void:
+	_exp_bar.visible = v
+	buffs_label.position.y = 102 if v else 92
+
+
 ## Jump the animated bars to their targets (used when the HUD first appears).
 func snap() -> void:
 	for t in [_hp, _mp, _exp]:

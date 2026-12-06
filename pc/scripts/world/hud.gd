@@ -1,20 +1,17 @@
 class_name Hud
 extends CanvasLayer
-## In-game interface: character frame (HP/MP), EXP bar, target frame, skill bar
-## with cooldowns, combat log, floating damage numbers, minimap and a small
+## In-game interface: character frame (HP/MP), target frame, bottom action bar
+## (hotkey slots, cooldowns, full-width EXP bar), chat window, floating damage numbers, minimap and a small
 ## menu (inventory / back to character select / quit).
 
 var player: Player
 var world: Node3D
 var status: CharacterStatus
-var _exp: ProgressBar
-var _exp_t: Label
 var _tframe: PanelContainer
 var _t_name: Label
 var _t_hp: ProgressBar
-var _skill_btns: Array[Button] = []
-var _skill_cd: Array[Label] = []
-var _log: VBoxContainer
+var skill_bar: SkillBar
+var chat: ChatWindow
 var _float_root: Control
 var _floats: Array = []
 var _minimap: RoundMinimap
@@ -52,10 +49,11 @@ func setup(p: Player, w: Node3D) -> void:
 	p.target_changed.connect(_on_target)
 	_refresh()
 	status.snap()
+	skill_bar.snap()
 	_on_target(null)
-	log_msg("Welcome to %s, %s." % [Game.server.get("name", "the realm"), p.c.name], UI.GOLD)
-	log_msg("Single-player preview: the world runs on this PC; there is no game server yet.", UI.MUTED)
-	log_msg("Left-click: move / target • double-click or F: attack • 1-4 skills • Tab: next target • Q/E potions • right-drag: camera • I: inventory • M: map", UI.MUTED)
+	chat.post("system", "Welcome to %s, %s." % [Game.server.get("name", "the realm"), p.c.name], UI.GOLD)
+	chat.post("system", "Single-player preview: the world runs on this PC; there is no game server yet.", UI.MUTED)
+	chat.post("system", "Left-click: move / target • double-click, F or 5: attack • 1-4 skills • Tab: next target • Q/E potions • right-drag: camera • I: inventory • M: map • Enter: chat", UI.MUTED)
 
 
 func _bar(col: Color, w: float, h: float) -> ProgressBar:
@@ -92,6 +90,7 @@ func _build_char_frame() -> void:
 	root.add_child(status)
 	status.set_appearance(player.c)
 	_buffs = status.buffs_label
+	status.show_exp(false)          # EXP lives in the full-width bar under the action bar
 
 
 func _build_target_frame() -> void:
@@ -108,75 +107,51 @@ func _build_target_frame() -> void:
 
 
 func _build_skillbar() -> void:
-	var v := UI.vbox(6)
-	var h := UI.hbox(6)
-	for i in 4:
-		var s: Dictionary = player.skills[i] if i < player.skills.size() else {}
-		var b := Button.new()
-		b.custom_minimum_size = Vector2(64, 64)
-		b.focus_mode = Control.FOCUS_NONE
-		b.text = "%d\n%s" % [i + 1, _abbr(s.get("name", ""))]
-		b.add_theme_font_size_override("font_size", 12)
-		b.tooltip_text = "%s (Lv %d)\n%s\nMP %d • cooldown %d s" % [s.name, s.level, s.desc, s.mp, s.cooldown] if s else ""
-		b.pressed.connect(player.use_skill.bind(i))
-		var cd := UI.label("", 20, UI.PAPER, true)
-		cd.set_anchors_preset(Control.PRESET_FULL_RECT)
-		cd.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		cd.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		cd.add_theme_constant_override("outline_size", 5)
-		cd.add_theme_color_override("font_outline_color", Color.BLACK)
-		cd.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		b.add_child(cd)
-		h.add_child(b)
-		_skill_btns.append(b)
-		_skill_cd.append(cd)
-	for k in [["Q", "hpPotion"], ["E", "mpPotion"]]:
-		var b := Button.new()
-		b.custom_minimum_size = Vector2(64, 64)
-		b.focus_mode = Control.FOCUS_NONE
-		b.add_theme_font_size_override("font_size", 12)
-		b.pressed.connect(player.use_potion.bind(k[1]))
-		b.set_meta("item", k[1])
-		b.set_meta("key", k[0])
-		h.add_child(b)
-		_skill_btns.append(b)
-	v.add_child(h)
-	_exp = _bar(Color("c9a24a"), 6 * 64 + 5 * 6, 10)
-	_exp_t = _over(_exp)
-	_exp_t.add_theme_font_size_override("font_size", 10)
-	v.add_child(_exp)
-	var p := UI.panel(v, 0.7)
-	p.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	p.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	p.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	p.position.y -= 14
-	root.add_child(p)
-
-
-static func _abbr(n: String) -> String:
-	var parts := n.split(" ")
-	return n if parts.size() == 1 else "\n".join(parts.slice(0, 2))
+	skill_bar = SkillBar.new()
+	root.add_child(skill_bar)
+	skill_bar.setup(player, self)
 
 
 func _build_log() -> void:
-	_log = UI.vbox(2)
-	_log.custom_minimum_size = Vector2(440, 0)
-	var p := UI.panel(_log, 0.5)
-	p.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	p.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	p.position += Vector2(16, -16)
-	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(p)
+	chat = ChatWindow.new()
+	root.add_child(chat)
+	chat.player_name = player.c.name
+	chat.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	chat.position = Vector2(10, root.get_viewport_rect().size.y - SkillBar.BAR_H - SkillBar.EXP_H - 14 - ChatWindow.H)
+	root.resized.connect(func(): chat.position.y = root.size.y - SkillBar.BAR_H - SkillBar.EXP_H - 14 - ChatWindow.H)
+	chat.command.connect(_chat_command)
 
 
+## System and combat lines from the game go to the chat box. Damage, loot and
+## EXP lines land in the Combat tab, everything else in System.
 func log_msg(text: String, col := UI.TEXT) -> void:
-	var l := UI.wrap(text, 13, col)
-	l.custom_minimum_size.x = 430
-	_log.add_child(l)
-	while _log.get_child_count() > 8:
-		var o := _log.get_child(0)
-		_log.remove_child(o)
-		o.queue_free()
+	var t := text.to_lower()
+	var combat := false
+	for w in ["damage", "hit", "miss", "exp", "defeat", "loot", "crit", "dodge", "you were", "attack", "slain", "kill", "obtained", "picked"]:
+		if t.contains(w):
+			combat = true
+			break
+	chat.post("combat" if combat else "system", text, col)
+
+
+func _chat_command(t: String) -> void:
+	var parts := t.substr(1).split(" ", false)
+	var cmd := parts[0].to_lower() if parts.size() > 0 else ""
+	match cmd:
+		"help", "?":
+			chat.post("system", "Commands: /help  /clear  /pos  /time  /who", UI.GOLD)
+			chat.post("system", "Enter opens the chat, Enter sends, Esc cancels. Tabs filter the lines.", UI.MUTED)
+		"clear":
+			chat.clear()
+		"pos", "loc":
+			var p := player.global_position
+			chat.post("system", "%s   X %d   Y %d" % [world.area_name(p), roundi(p.x), roundi(-p.z)], UI.GOLD)
+		"time":
+			chat.post("system", "Game time: %s" % world.clock_text(), UI.GOLD)
+		"who":
+			chat.post("system", "Online here: %s (single-player preview: there is no game server yet, so no other players)." % player.c.name, UI.MUTED)
+		_:
+			chat.post("system", "Unknown command /%s. Type /help." % cmd, UI.RED)
 
 
 func _build_minimap() -> void:
@@ -243,9 +218,25 @@ func toggle_inventory() -> void:
 		_inv.position.y = maxf(8.0, _inv.position.y - 30.0)
 
 
+func _input(e: InputEvent) -> void:
+	# clicking anywhere outside the chat box ends typing
+	if e is InputEventMouseButton and e.pressed and chat.is_typing() and not chat.get_global_rect().has_point(e.position):
+		get_viewport().gui_release_focus()
+
+
+func toggle_menu() -> void:
+	_menu.visible = not _menu.visible
+
+
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo:
-		if e.keycode == KEY_M:
+		if e.keycode == KEY_ENTER or e.keycode == KEY_KP_ENTER:
+			chat.focus_input()
+			get_viewport().set_input_as_handled()
+		elif e.keycode >= KEY_5 and e.keycode <= KEY_9 or e.keycode == KEY_0:
+			skill_bar.activate(9 if e.keycode == KEY_0 else e.keycode - KEY_1)
+			get_viewport().set_input_as_handled()
+		elif e.keycode == KEY_M:
 			toggle_world_map()
 			get_viewport().set_input_as_handled()
 		elif e.keycode == KEY_ESCAPE and _world_map.visible:
@@ -273,30 +264,16 @@ func _refresh() -> void:
 	status.set_hp(player.hp, s.maxHP)
 	status.set_mp(player.mp, s.maxMP)
 	status.set_exp(int(player.c.exp), s.expNext)
-	_exp.max_value = maxi(1, s.expNext)
-	_exp.value = int(player.c.exp)
-	_exp_t.text = "EXP %d / %d  (%.1f%%)" % [int(player.c.exp), s.expNext, 100.0 * int(player.c.exp) / maxf(1.0, s.expNext)]
+	skill_bar.refresh()
 	var bl := []
 	for k in player.buffs:
 		bl.append("%s +%d%% (%ds)" % [k.to_upper(), roundi(player.buffs[k].value * 100), ceili(player.buffs[k].left)])
 	_buffs.text = "  ".join(bl)
-	for b in _skill_btns:
-		if b.has_meta("item"):
-			var n := player.count_item(b.get_meta("item"))
-			b.text = "%s\n%s\n×%d" % [b.get_meta("key"), "HP" if b.get_meta("item") == "hpPotion" else "MP", n]
 	if _inv.visible:
 		_inv.refresh()
 
 
 func _process(dt: float) -> void:
-	# skill cooldowns / availability
-	for i in _skill_cd.size():
-		if i >= player.skills.size():
-			continue
-		var s: Dictionary = player.skills[i]
-		var left: float = player.cooldowns.get(s.key, 0.0)
-		_skill_cd[i].text = str(ceili(left)) if left > 0.0 else ""
-		_skill_btns[i].modulate = Color(1, 1, 1) if player.skill_ready(i) == "" else Color(0.55, 0.55, 0.55)
 	if player.buffs.size() > 0:
 		_refresh()
 	# target frame

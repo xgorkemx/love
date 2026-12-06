@@ -56,15 +56,33 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
   - Character status frame in the top-left corner:
     - a round, live 3D portrait of your character in a forged metal ring;
     - the name, and the level ("Lv. 43");
-    - HP and MP bars with current / maximum numbers, and a thin EXP bar.
+    - HP and MP bars with current / maximum numbers.
 
     The bars ease to new values. A pale trail shows what was just lost, HP
     pulses when it drops below 25%, and the ring flashes on level-up. All of
     it is drawn with shaders in `shaders/ui`, with no external textures.
     `scripts/ui/character_status.gd` provides `set_character_name`,
     `set_level`, `set_hp`, `set_mp`, `set_exp` and `set_appearance`.
-  - Target frame, skill bar with cooldowns and the EXP bar.
-  - Combat log and floating damage numbers.
+  - Bottom action bar across the whole screen (`scripts/ui/skill_bar.gd`):
+    - left: gold, level and EXP percentage;
+    - centre: twelve hotkey slots 1–0, Q and E. Slots 1–4 hold the class
+      skills, 5 is attack, Q / E are HP / MP potions with their counts, and
+      6–0 are empty for now. Icons are drawn procedurally
+      (`scripts/ui/skill_icon.gd`). A radial shader sweep shows cooldowns;
+      slots dim when locked by level, MP or an empty potion stack;
+    - right: MENU with round buttons for inventory, world map and the system
+      menu;
+    - underneath: a thin full-width EXP bar with the percentage and numbers.
+  - Chat window in the bottom-left corner (`scripts/ui/chat_window.gd`):
+    - tabs All / Local / System / Combat;
+    - Enter opens the input line, Enter sends, Esc cancels;
+    - commands /help, /clear, /pos, /time, /who;
+    - game messages go to System or Combat (damage, EXP, loot).
+
+    There is no server yet, so only your own lines appear under Local. No
+    other players' messages are shown or faked. While you type, WASD and the
+    hotkeys are ignored.
+  - Target frame and floating damage numbers.
   - Round minimap in the top-right corner. It shows the area name, the X / Y
     coordinates, a compass ring, monster and NPC dots and the player arrow,
     and it can be zoomed with + / −.
@@ -108,7 +126,8 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
   - Real multiplayer needs an authoritative server, and the client would have
     to connect to it. That is the next big step and is not faked here.
 - **Missing game systems:** NPC dialogue, shops, quests, equipping items, the
-  skill point tree, parties, trade, guilds, chat and sound.
+  skill point tree, parties, trade, guilds, chat between players (the chat box is local
+  until there is a server) and sound.
 - **Missing content:** the second (Western) city, Caravanserai of Merv, and
   the zones above Lv 12. Western characters also start in Dunhuang Gate for now.
 - **Monster models:**
@@ -131,6 +150,8 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
 | F | Attack the current target |
 | Tab | Target the nearest monster |
 | 1 – 4 | Skills |
+| 5 | Attack (same as F) |
+| Enter | Open the chat / send a message (Esc cancels) |
 | Q / E | HP / MP potion |
 | Right mouse drag | Rotate the camera |
 | Mouse wheel | Zoom |

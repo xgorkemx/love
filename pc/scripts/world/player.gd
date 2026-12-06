@@ -189,6 +189,22 @@ func _click(screen: Vector2, double: bool) -> void:
 	_pending_skill = {}
 
 
+## True while a text field (the chat box) has keyboard focus: movement keys
+## then type letters instead of walking.
+func typing() -> bool:
+	return get_viewport().gui_get_focus_owner() is LineEdit
+
+
+## Attack the current target, or pick the nearest one first.
+func start_attack() -> void:
+	if _dead:
+		return
+	if not target or target.is_dead():
+		target_nearest()
+	if target:
+		_auto_attack = true
+
+
 func set_target(m: Monster) -> void:
 	if target == m:
 		return
@@ -224,6 +240,8 @@ func _physics_process(dt: float) -> void:
 	input += Vector2(float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)),
 		float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W)))
 	input = input.limit_length(1.0)
+	if typing():
+		input = Vector2.ZERO
 	var vel := Vector3.ZERO
 	var speed: float = WALK_SPEED * (1.0 + float(stats.speedBonus))
 	if input.length() > 0.05:
