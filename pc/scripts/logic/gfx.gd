@@ -125,18 +125,22 @@ static func apply_env(env: Environment) -> void:
 	env.ssil_enabled = u
 	env.volumetric_fog_enabled = u
 	if u:
-		env.sdfgi_use_occlusion = true
+		# SDFGI tuned for the open heightfield world: with small cells, occlusion
+		# and strong bounce feedback the probes leaked into bright blotches on
+		# the ground. Coarser, flatter cells and larger biases keep the bounce
+		# light even (checked side by side on the city square at 16:30).
+		env.sdfgi_use_occlusion = false
 		env.sdfgi_cascades = 4
-		env.sdfgi_min_cell_size = 0.5
-		env.sdfgi_energy = 1.35
-		env.sdfgi_bounce_feedback = 0.45
+		env.sdfgi_min_cell_size = 1.0
+		env.sdfgi_y_scale = Environment.SDFGI_Y_SCALE_50_PERCENT
+		env.sdfgi_probe_bias = 2.0
+		env.sdfgi_normal_bias = 2.0
+		env.sdfgi_energy = 0.7
+		env.sdfgi_bounce_feedback = 0.2
 		env.ssil_radius = 2.5
 		env.ssil_intensity = 0.35
 		env.ssao_intensity = 2.2
 		env.ssao_detail = 0.6
-		# GI occludes the sky light that High spreads everywhere: keep the overall
-		# brightness of High
-		env.tonemap_exposure = float(base.tonemap_exposure) * 1.25
 		env.volumetric_fog_density = 0.0011
 		env.volumetric_fog_albedo = Color(0.85, 0.82, 0.76)
 		env.volumetric_fog_anisotropy = 0.65          # forward scatter: sun shafts

@@ -336,7 +336,8 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
   - **Ultra** (never chosen automatically; for strong graphics cards), on
     top of High:
     - lighting: SDFGI real-time global illumination (bounced sunlight in
-      streets and under roofs), SSIL indirect light, volumetric fog with
+      streets and under roofs; tuned so it no longer leaves bright blotches
+      on the ground), SSIL indirect light, volumetric fog with
       sun shafts (the lanterns light the haze at night);
     - glow: HDR bloom with a threshold, so only what is brighter than white
       blooms (skill effects, infusion orbs, lanterns, enhanced weapons),
@@ -656,9 +657,16 @@ chat lines go to everyone.
   - Bandits use the human character model.
   - Other species in `data/monsters.json` have no 3D model yet, so they are
     not spawned.
-- **Windows testing:** the Windows build was exported but could only be
-  run-tested on Linux, because there is no Windows machine in the build
-  environment. Both builds use the same project and data.
+- **Windows testing:** the Windows build is exported from the same project
+  and data as the Linux build that all tests run on. Running it under Wine
+  was tried, but Wine itself cannot start in the build container (its
+  wineserver fails on a socket call before any program runs, even
+  `wine cmd /c echo`), so the .exe has still not been started on Windows by
+  us. Please report anything that behaves differently on Windows.
+- **Timing-sensitive skill tests:** on a slow software-rendered test machine
+  2–3 of the 61 skill checks that measure fractions of a second (the buff's
+  light pillar, Ice Aegis, recasting during cooldown) can miss their window;
+  they passed on the earlier, faster test machine.
 
 ## Controls
 
