@@ -72,8 +72,8 @@ func _build() -> void:
 	logo.set_anchors_preset(Control.PRESET_CENTER)
 	logo.offset_left = -330
 	logo.offset_right = 330
-	logo.offset_top = -250
-	logo.offset_bottom = -90
+	logo.offset_top = -270
+	logo.offset_bottom = -110
 	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(logo)
 	# the sign-in box under it
@@ -243,7 +243,28 @@ func enter_realm(s: Dictionary) -> void:
 		Game.menu_start = "netlogin"
 	else:
 		Game.select_server(s)
-	get_tree().change_scene_to_file(MAIN_SCENE)
+	# a "connecting" curtain while the character screen loads
+	var cur := ColorRect.new()
+	cur.name = "Curtain"
+	cur.color = Color(0, 0, 0, 0.0)
+	cur.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cur.mouse_filter = Control.MOUSE_FILTER_STOP
+	var l := UI.label("Connecting to %s…" % s.name, 26, Color(0.95, 0.85, 0.6), true)
+	l.set_anchors_preset(Control.PRESET_CENTER)
+	l.offset_left = -300
+	l.offset_right = 300
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cur.add_child(l)
+	add_child(cur)
+	await cur.create_tween().tween_property(cur, "color:a", 0.85, 0.35).finished
+	ResourceLoader.load_threaded_request(MAIN_SCENE)
+	while ResourceLoader.load_threaded_get_status(MAIN_SCENE) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		await get_tree().process_frame
+	var packed = ResourceLoader.load_threaded_get(MAIN_SCENE)
+	if packed is PackedScene:
+		get_tree().change_scene_to_packed(packed)
+	else:
+		get_tree().change_scene_to_file(MAIN_SCENE)
 
 
 func do_exit() -> void:
