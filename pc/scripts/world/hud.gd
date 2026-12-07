@@ -253,13 +253,24 @@ func _build_menu() -> void:
 	v.add_child(UI.label("Menu", 20, UI.GOLD, true))
 	v.add_child(UI.button("Resume", func(): _menu.visible = false, 220))
 	var gfx := UI.button("Graphics: " + Gfx.level_name(), func(): pass, 220)
+	var dof := UI.button("", func(): pass, 220)
+	var dof_text := func(): dof.text = "Depth of field: " + ("On" if Gfx.dof() else "Off")
+	dof_text.call()
+	dof.disabled = not Gfx.ultra()
+	dof.tooltip_text = "Ultra only: softly blurs distant scenery."
 	gfx.pressed.connect(func():
-		Gfx.set_level((Gfx.level() + 1) % 3)
+		Gfx.set_level((Gfx.level() + 1) % Gfx.LEVELS.size())
 		gfx.text = "Graphics: " + Gfx.level_name()
+		dof.disabled = not Gfx.ultra()
 		world.apply_gfx()
 		log_msg("Graphics quality: %s." % Gfx.level_name(), UI.GOLD))
-	gfx.tooltip_text = "Low: for older or laptop PCs (lower resolution, short shadows and draw distance).\nMedium: balanced.\nHigh: full quality."
+	dof.pressed.connect(func():
+		Gfx.set_dof(not Gfx.dof())
+		dof_text.call()
+		world.apply_gfx())
+	gfx.tooltip_text = "Low: for older or laptop PCs (lower resolution, short shadows and draw distance).\nMedium: balanced.\nHigh: full quality.\nUltra: for strong graphics cards - global illumination, volumetric fog and sun shafts,\nHDR bloom, auto exposure, TAA, long soft shadows, colour grading, rich materials."
 	v.add_child(gfx)
+	v.add_child(dof)
 	v.add_child(UI.button("Character Select", func(): world.leave_to_menu(), 220))
 	v.add_child(UI.button("Quit Game", func(): world.quit_game(), 220))
 	_menu = UI.panel(v, 0.92)

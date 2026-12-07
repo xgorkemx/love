@@ -60,6 +60,7 @@ func _build_environment() -> void:
 	e.adjustment_contrast = 1.05
 	Gfx.apply_env(e)
 	we.environment = e
+	we.camera_attributes = Gfx.camera_attributes()
 	add_child(we)
 	sun = DirectionalLight3D.new()
 	sun.light_color = Color(1.0, 0.86, 0.68)

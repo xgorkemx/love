@@ -40,6 +40,8 @@ var nature: Nature
 var player: Player
 var hud: Hud
 var env: Environment
+var we: WorldEnvironment
+var _gfx_ultra := Gfx.ultra()
 var sun: DirectionalLight3D
 var moon: DirectionalLight3D
 var sky_mat: PanoramaSkyMaterial
@@ -91,7 +93,7 @@ func is_ready() -> bool:
 
 # ------------------------------------------------------------------ environment
 func _build_environment() -> void:
-	var we := WorldEnvironment.new()
+	we = WorldEnvironment.new()
 	env = Environment.new()
 	var sky := Sky.new()
 	sky_mat = PanoramaSkyMaterial.new()
@@ -147,6 +149,10 @@ func apply_gfx() -> void:
 	Gfx.apply_viewport(get_viewport())
 	Gfx.apply_env(env)
 	Gfx.apply_sun(sun)
+	we.camera_attributes = Gfx.camera_attributes()
+	if _gfx_ultra != Gfx.ultra():
+		_gfx_ultra = Gfx.ultra()
+		get_tree().call_group("avatars", "refresh_materials")
 	var vs := Gfx.veg_scale()
 	for mmi: MultiMeshInstance3D in nature.find_children("*", "MultiMeshInstance3D", true, false):
 		if not mmi.has_meta("vis"):

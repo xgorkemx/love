@@ -50,9 +50,13 @@ static func apply(node: Node3D, plus: int) -> void:
 			var base: Material = mi.mesh.surface_get_material(s)
 			if base == null:
 				continue
-			var m := base.duplicate() as Material
+			var ub := Gfx.dress(base)          # Ultra: PBR metal / leather, rim light
+			if gm == null:
+				mi.set_surface_override_material(s, ub if ub != base else null)
+				continue
+			var m := ub.duplicate() as Material
 			m.next_pass = gm
-			mi.set_surface_override_material(s, m if gm else null)
+			mi.set_surface_override_material(s, m)
 	if plus < 9:
 		return
 	var box := AABB()

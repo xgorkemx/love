@@ -141,6 +141,7 @@ static func texture(file: String) -> Texture2D:
 
 func setup(app: Dictionary) -> Avatar:
 	appearance = app.duplicate()
+	add_to_group("avatars")
 	var gender: String = app.get("gender", "male")
 	if model:
 		model.queue_free()
@@ -274,6 +275,16 @@ func apply_appearance() -> void:
 				m = _tinted(base, skin)
 			elif n == "East_StrawHat":
 				m = _tinted(base, Color.WHITE)
+			# Ultra: rim light, metal clearcoat, skin subsurface scattering
+			if n != "Eyes":
+				var kind := ""
+				if mname.contains("Superhero") or mname.contains("Regular"):
+					kind = "skin"
+				elif n.begins_with("Hair_") or n == "Brows" or n == "L_Topknot":
+					kind = "hair"
+				m = Gfx.dress(m if m else base, kind)
+				if m == base:
+					m = null
 			mi.set_surface_override_material(s, m)
 
 
@@ -342,9 +353,20 @@ func set_weapons(main: PackedScene, off: PackedScene = null, main_plus := 0, off
 		var n: Node3D = (e[0] as PackedScene).instantiate()
 		n.transform = mount(held_kind(e[0]))
 		(e[1] as Node3D).add_child(n)
-		if e[2] > 0:
+		n.set_meta("plus", e[2])
+		if e[2] > 0 or Gfx.ultra():
 			WeaponGlow.apply(n, e[2])
 	_apply_infusion()
+
+
+## Rebuild the body and weapon materials after the graphics level changed
+## (Ultra uses richer materials, see Gfx.dress).
+func refresh_materials() -> void:
+	apply_appearance()
+	for h in [right_hand, left_hand]:
+		for n in h.get_children():
+			if n.has_meta("plus"):
+				WeaponGlow.apply(n, int(n.get_meta("plus")))
 
 
 var _infuse_el := ""

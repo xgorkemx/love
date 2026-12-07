@@ -323,7 +323,7 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
   - Windows: `%APPDATA%\Godot\app_userdata\Jade Caravan Online\accounts\`
   - Linux: `~/.local/share/godot/app_userdata/Jade Caravan Online/accounts/`
 
-- **Graphics quality** (system menu, Esc → Graphics: Low / Medium / High),
+- **Graphics quality** (system menu, Esc → Graphics: Low / Medium / High / Ultra),
   saved in `user://settings.cfg`. The first start picks Low on an integrated
   or software GPU, High on a discrete one (`scripts/logic/gfx.gd`).
   - Low: 72 % render scale with FSR upscaling and FXAA, no SSAO or glow,
@@ -333,6 +333,25 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
   - Medium: 90 % scale, FXAA, glow, soft 2048 px shadows to 140 m, NPCs
     within 70 m.
   - High: the full picture (4x MSAA, SSAO, 4096 px shadows to 220 m).
+  - **Ultra** (never chosen automatically; for strong graphics cards), on
+    top of High:
+    - lighting: SDFGI real-time global illumination (bounced sunlight in
+      streets and under roofs), SSIL indirect light, volumetric fog with
+      sun shafts (the lanterns light the haze at night);
+    - glow: HDR bloom with a threshold, so only what is brighter than white
+      blooms (skill effects, infusion orbs, lanterns, enhanced weapons),
+      wide soft glow levels; auto exposure (the eye adapts between the
+      bright desert and dark places);
+    - image: TAA on top of 4x MSAA, 8192 px sun shadows out to 420 m with
+      soft contact-hardening (PCSS) edges, a colour-grading LUT (warm
+      highlights, slightly cool shadows, soft S-curve), optional depth of
+      field (Esc → Depth of field, off by default, Ultra only);
+    - materials: characters and weapons get rim light, metal armour and
+      blades clearcoat and a sharper metallic sheen, leather a softer
+      sheen, skin subsurface scattering (`Gfx.dress`). Changing the level
+      rebuilds the materials of every character on the spot.
+    - Leaving Ultra restores the scene's own High look exactly (the base
+      values are remembered per environment).
   - Far NPCs are hidden and their animation stops at every level. In the
     software-renderer test the same city view took 2.3 s per frame on High
     and 0.52 s on Low (about 4.5 times faster).
