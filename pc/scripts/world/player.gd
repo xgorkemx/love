@@ -534,11 +534,17 @@ func _cast(id: String) -> void:
 		_face(t.global_position, 1.0)
 	var weapon: bool = SkillData.mastery(s.m).get("kind", "") == "weapon"
 	var sp := ATTACK_CD / attack_interval() if weapon else 1.0
+	var cast := float(SkillData.value(id, "cast", lv, 0.0))
+	if SkillCombat.is_self_cast(s):
+		await _buff_opening(s)
+		casting = ""
+		if not _dead:
+			SkillCombat.execute(self, id, lv, t)
+		return
 	var anim := StringName(s.get("anim", "Spell_Simple_Shoot"))
 	if c.archetype == "archer" and String(anim).begins_with("Sword"):
 		anim = &"Spell_Simple_Shoot"
 	avatar.play_once(anim, 0.1, 1.2 * sp)
-	var cast := float(SkillData.value(id, "cast", lv, 0.0))
 	if cast > 0.0:
 		SkillFx.ring(get_parent(), global_position, SkillFx.col(String(s.el)), 1.2, cast)
 	await get_tree().create_timer(cast + 0.3 / sp).timeout
@@ -549,6 +555,23 @@ func _cast(id: String) -> void:
 		return
 	SkillCombat.execute(self, id, lv, t)
 	_attack_cd = maxf(_attack_cd, 0.5)
+
+
+## The opening of a buff: hands rise and gather power over a spinning rune
+## circle, then the power is released (SkillCombat.execute adds the flash).
+func _buff_opening(s: Dictionary) -> void:
+	var col := SkillCombat.buff_colour(s)
+	avatar.play_once(&"Spell_Simple_Enter", 0.1, 1.0)
+	SkillFx.buff_charge(self, col, 0.75)
+	await get_tree().create_timer(0.45).timeout
+	if _dead:
+		return
+	avatar.play_once(&"Spell_Simple_Idle", 0.1, 1.6)
+	await get_tree().create_timer(0.3).timeout
+	if _dead:
+		return
+	avatar.play_once(&"Spell_Simple_Shoot", 0.05, 1.4)
+	await get_tree().create_timer(0.12).timeout
 
 
 ## Skill Window actions: every rule is in SkillBook; the player applies the

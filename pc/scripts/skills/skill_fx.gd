@@ -557,3 +557,222 @@ static func weapon_aura(hand: Node3D, el: String) -> Node3D:
 	light.shadow_enabled = false
 	root.add_child(light)
 	return root
+
+
+# ------------------------------------------------------------------ buff opening
+static var _rune_tex: ImageTexture
+
+## A procedural rune circle: two rings, a band of rune ticks and a hexagram.
+static func rune_tex() -> ImageTexture:
+	if _rune_tex:
+		return _rune_tex
+	var n := 256
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var tri := func(x: float, y: float, rot: float) -> float:
+		# distance to the edges of an equilateral triangle of circumradius 0.62
+		var d := 1e9
+		for i in 3:
+			var a := rot + TAU * i / 3.0
+			var b := rot + TAU * (i + 1) / 3.0
+			var p1 := Vector2(cos(a), sin(a)) * 0.62
+			var p2 := Vector2(cos(b), sin(b)) * 0.62
+			var q := Vector2(x, y)
+			var t := clampf((q - p1).dot(p2 - p1) / (p2 - p1).length_squared(), 0.0, 1.0)
+			d = minf(d, q.distance_to(p1 + (p2 - p1) * t))
+		return d
+	for py in n:
+		for px in n:
+			var x := (px + 0.5) / n * 2.0 - 1.0
+			var y := (py + 0.5) / n * 2.0 - 1.0
+			var r := sqrt(x * x + y * y)
+			var ang := atan2(y, x)
+			var a := 0.0
+			a = maxf(a, 1.0 - absf(r - 0.95) / 0.025)
+			a = maxf(a, 1.0 - absf(r - 0.70) / 0.015)
+			if r > 0.75 and r < 0.89:
+				var seg := floori((ang + PI) / TAU * 36.0)
+				var f := fposmod((ang + PI) / TAU * 36.0, 1.0)
+				var h := (seg * 7919) % 5
+				var top := 0.77 + 0.03 * h
+				if f > 0.2 and f < 0.8 and r < top + 0.05:
+					a = maxf(a, 0.75)
+				if h == 2 and absf(f - 0.5) < 0.08:
+					a = maxf(a, 0.9)
+			if r < 0.66:
+				var d := minf(tri.call(x, y, -PI / 2.0), tri.call(x, y, PI / 2.0))
+				a = maxf(a, 1.0 - d / 0.018)
+				a = maxf(a, 1.0 - absf(r - 0.2) / 0.015)
+			img.set_pixel(px, py, Color(1, 1, 1, clampf(a, 0.0, 1.0)))
+	_rune_tex = ImageTexture.create_from_image(img)
+	return _rune_tex
+
+
+static func _add_mat(tex: Texture2D, c: Color, energy := 2.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.albedo_texture = tex
+	m.albedo_color = Color(c.r * energy, c.g * energy, c.b * energy, 1.0)
+	return m
+
+
+## Buff opening, part 1 (while the caster raises their hands): a rune
+## circle unfolds and spins under the caster's feet and motes of the
+## element's colour are drawn into their body. Follows `who`.
+static func buff_charge(who: Node3D, c: Color, dur: float) -> void:
+	var root := Node3D.new()
+	root.name = "BuffCharge"
+	who.add_child(root)
+	# rune circle
+	var q := QuadMesh.new()
+	q.size = Vector2(3.2, 3.2)
+	q.orientation = PlaneMesh.FACE_Y
+	var mat := _add_mat(rune_tex(), c, 2.2)
+	var circle := MeshInstance3D.new()
+	circle.mesh = q
+	circle.material_override = mat
+	circle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	circle.position.y = 0.08
+	circle.scale = Vector3.ONE * 0.1
+	root.add_child(circle)
+	var tw := circle.create_tween().set_parallel()
+	tw.tween_property(circle, "scale", Vector3.ONE, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(circle, "rotation:y", PI * 1.5, dur + 0.7)
+	tw.chain().tween_property(mat, "albedo_color:a", 0.0, 0.45)
+	# converging motes
+	var p := CPUParticles3D.new()
+	p.amount = 48
+	p.lifetime = 0.55
+	p.local_coords = true
+	p.position.y = 1.0
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE_SURFACE
+	p.emission_sphere_radius = 1.5
+	p.gravity = Vector3.ZERO
+	p.radial_accel_min = -9.0
+	p.radial_accel_max = -6.0
+	p.initial_velocity_min = 0.0
+	p.initial_velocity_max = 0.2
+	var sq := QuadMesh.new()
+	sq.size = Vector2(0.09, 0.09)
+	sq.material = particle_mat()
+	p.mesh = sq
+	var g := Gradient.new()
+	g.set_color(0, Color(c, 0.0))
+	g.add_point(0.4, Color(c.lerp(Color.WHITE, 0.4), 1.0))
+	g.set_color(g.get_point_count() - 1, Color(Color.WHITE, 1.0))
+	p.color_ramp = g
+	root.add_child(p)
+	# a glow building up in the chest
+	var orb := MeshInstance3D.new()
+	var oq := QuadMesh.new()
+	oq.size = Vector2(1.0, 1.0)
+	var om := particle_mat(BaseMaterial3D.BILLBOARD_ENABLED)
+	om.vertex_color_use_as_albedo = false
+	om.albedo_color = Color(c.lerp(Color.WHITE, 0.3), 0.9)
+	oq.material = om
+	orb.mesh = oq
+	orb.position.y = 1.15
+	orb.scale = Vector3.ONE * 0.05
+	root.add_child(orb)
+	var tw2 := orb.create_tween()
+	tw2.tween_property(orb, "scale", Vector3.ONE * 1.1, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	root.get_tree().create_timer(dur).timeout.connect(func() -> void:
+		if is_instance_valid(p):
+			p.emitting = false
+		if is_instance_valid(orb):
+			orb.queue_free())
+	root.get_tree().create_timer(dur + 1.3).timeout.connect(func() -> void:
+		if is_instance_valid(root):
+			root.queue_free())
+
+
+## Buff opening, part 2 (the moment the buff takes hold): a flash, a pillar
+## of light that bursts up and narrows away, a spiral of sparks climbing
+## around the caster and a shock ring on the ground.
+static func buff_release(who: Node3D, c: Color) -> void:
+	var root := Node3D.new()
+	root.name = "BuffRelease"
+	who.add_child(root)
+	# pillar of light
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.55
+	cyl.bottom_radius = 0.75
+	cyl.height = 4.0
+	cyl.radial_segments = 24
+	cyl.cap_top = false
+	cyl.cap_bottom = false
+	var pm := _fade_mat(Color(c.lerp(Color.WHITE, 0.25), 0.75), 2.2)
+	var pillar := MeshInstance3D.new()
+	pillar.mesh = cyl
+	pillar.material_override = pm
+	pillar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pillar.position.y = 2.0
+	pillar.scale = Vector3(1.0, 0.05, 1.0)
+	root.add_child(pillar)
+	var tw := pillar.create_tween()
+	tw.tween_property(pillar, "scale", Vector3(1.0, 1.0, 1.0), 0.14).set_ease(Tween.EASE_OUT)
+	tw.set_parallel()
+	tw.chain().tween_property(pillar, "scale", Vector3(0.05, 1.3, 0.05), 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(pm, "albedo_color:a", 0.0, 0.55)
+	# flash
+	var fq := QuadMesh.new()
+	fq.size = Vector2(1, 1)
+	var fm := particle_mat(BaseMaterial3D.BILLBOARD_ENABLED)
+	fm.vertex_color_use_as_albedo = false
+	fm.albedo_color = Color(c.lerp(Color.WHITE, 0.5), 1.0)
+	fq.material = fm
+	var flash := MeshInstance3D.new()
+	flash.mesh = fq
+	flash.position.y = 1.15
+	flash.scale = Vector3.ONE * 0.6
+	root.add_child(flash)
+	var tf := flash.create_tween().set_parallel()
+	tf.tween_property(flash, "scale", Vector3.ONE * 3.6, 0.35).set_ease(Tween.EASE_OUT)
+	tf.tween_property(fm, "albedo_color:a", 0.0, 0.35)
+	# climbing spiral of sparks
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.explosiveness = 0.55
+	p.amount = 70
+	p.lifetime = 1.0
+	p.local_coords = true
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	p.emission_ring_axis = Vector3.UP
+	p.emission_ring_radius = 0.85
+	p.emission_ring_inner_radius = 0.6
+	p.emission_ring_height = 0.1
+	p.direction = Vector3.UP
+	p.spread = 8.0
+	p.gravity = Vector3.ZERO
+	p.initial_velocity_min = 2.2
+	p.initial_velocity_max = 3.6
+	p.tangential_accel_min = 9.0
+	p.tangential_accel_max = 12.0
+	p.radial_accel_min = -1.5
+	p.radial_accel_max = -0.5
+	p.damping_min = 0.5
+	p.damping_max = 1.0
+	var sq := QuadMesh.new()
+	sq.size = Vector2(0.11, 0.11)
+	sq.material = particle_mat()
+	p.mesh = sq
+	var g := Gradient.new()
+	g.set_color(0, Color(Color.WHITE, 1.0))
+	g.add_point(0.3, Color(c.lerp(Color.WHITE, 0.3), 1.0))
+	g.set_color(g.get_point_count() - 1, Color(c, 0.0))
+	p.color_ramp = g
+	p.emitting = true
+	root.add_child(p)
+	var light := OmniLight3D.new()
+	light.light_color = c
+	light.light_energy = 3.0
+	light.omni_range = 5.0
+	light.position.y = 1.2
+	root.add_child(light)
+	light.create_tween().tween_property(light, "light_energy", 0.0, 0.8)
+	ring(who.get_parent(), who.global_position, c, 2.6, 0.55)
+	root.get_tree().create_timer(1.5).timeout.connect(func() -> void:
+		if is_instance_valid(root):
+			root.queue_free())

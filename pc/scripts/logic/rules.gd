@@ -25,7 +25,7 @@ static func derive_stats(c: Dictionary, buffs := {}, mods := {}) -> Dictionary:
 		"critChance": minf(0.5, 0.05 + DEX * 0.002 + eq.crit + buffs.get("crit", 0.0)),
 		"atk": roundi((atk_base + L * 3 + eq.atk) * (1.0 + buffs.get("atk", 0.0) + pm.call("atk"))),
 		"def": roundi((VIT * 1.6 + L * 2 + eq.def) * (1.0 + buffs.get("def", 0.0) + pm.call("def"))),
-		"mdef": roundi(INT * 1.2 + L * 1.5 + eq.mdef),
+		"mdef": roundi((INT * 1.2 + L * 1.5 + eq.mdef) * (1.0 + pm.call("mdef"))),
 		"speedBonus": eq.speed + pm.call("speed"),
 	}
 	if mods.is_empty():
@@ -33,8 +33,9 @@ static func derive_stats(c: Dictionary, buffs := {}, mods := {}) -> Dictionary:
 	# skill system: magical attack, attack speed and the other modifiers
 	st.critChance = minf(0.6, st.critChance + pm.call("crit"))
 	st.matk = roundi((INT * 2.3 + L * 3 + eq.atk * 0.6) * (1.0 + pm.call("matk")))
+	st.hit = roundi(st.hit * (1.0 + pm.call("hit")))
 	for k in mods:
-		if not k in ["atk", "def", "crit", "speed", "matk"]:
+		if not k in ["atk", "def", "mdef", "hit", "crit", "speed", "matk"]:
 			st[k] = mods[k]
 	return st
 

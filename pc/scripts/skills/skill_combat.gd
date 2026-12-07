@@ -91,6 +91,27 @@ static func infusion_part(st: Dictionary, c: Dictionary, inf: Dictionary) -> Dic
 	return _part("elem", el, pct, float(st.matk) * pct / 100.0 * (1.0 + (float(st.get("mag_dmg", 0)) + float(st.get(el + "_dmg", 0))) / 100.0) * mastery_factor(c, id))
 
 
+## The colour of a self-cast skill's opening effects.
+static func buff_colour(s: Dictionary) -> Color:
+	var el := String(s.get("el", "phys"))
+	if el != "phys":
+		return SkillFx.col(el)
+	return Color(SkillData.mastery(String(s.m)).color).lightened(0.25)
+
+
+## Buffs, weapon infusions and shields open with a casting animation.
+static func is_self_cast(s: Dictionary) -> bool:
+	return s.get("kind", "") == "buff" or String(s.get("act", "")) in ["infuse", "shield"]
+
+
+## Blazing Fury: fire damage added to a melee hit ({} = none / ranged).
+static func melee_fire_part(st: Dictionary, c: Dictionary) -> Dictionary:
+	var pct := float(st.get("melee_fire", 0))
+	if pct <= 0.0 or c.get("archetype", "") == "archer":
+		return {}
+	return _part("elem", "fire", pct, float(st.matk) * pct / 100.0 * (1.0 + (float(st.get("mag_dmg", 0)) + float(st.get("fire_dmg", 0))) / 100.0))
+
+
 static func _v(id: String, k: String, lv: int) -> float:
 	return float(SkillData.value(id, k, lv, 0.0))
 
@@ -189,6 +210,9 @@ static func basic_attack(p: Node3D, m: Node3D) -> void:
 	if not inf.is_empty():
 		pts.append(infusion_part(st, p.c, inf))
 		sts = statuses(st, p.c, inf.skill, int(inf.lv), true)
+	var mf := melee_fire_part(st, p.c)
+	if not mf.is_empty():
+		pts.append(mf)
 	resolve(p, m, pts, 0.0, sts)
 
 
@@ -226,6 +250,10 @@ static func execute(p: Node3D, id: String, lv: int, target: Node3D) -> void:
 	if weapon_skill and not inf.is_empty() and String(s.get("act", "")) in ["strike", "shot"]:
 		pts.append(infusion_part(st, c, inf))
 		sts = sts + statuses(st, c, inf.skill, int(inf.lv), true)
+	if String(s.get("act", "")) == "strike":
+		var mfp := melee_fire_part(st, c)
+		if not mfp.is_empty():
+			pts.append(mfp)
 	match String(s.get("act", "")):
 		"strike":
 			var hits := int(SkillData.value(id, "hits", lv, 1))
@@ -349,20 +377,19 @@ static func execute(p: Node3D, id: String, lv: int, target: Node3D) -> void:
 			_chain(p, target, id, lv, pts, crit, sts, int(SkillData.value(id, "chain", lv, 2)))
 		"infuse":
 			p.effects.add({"type": "infuse", "dur": float(SkillData.value(id, "dur", lv, 30.0)), "skill": id, "lv": lv, "el": el, "icon": id, "name": s.name})
-			SkillFx.burst(world, p.global_position + Vector3(0, 1.0, 0), SkillFx.col(el), 1.2)
+			SkillFx.buff_release(p, SkillFx.col(el))
 		"shield":
 			var hp := roundi(float(st.maxHP) * float(SkillData.value(id, "absorb", lv)) / 100.0)
 			p.effects.add({"type": "shield", "dur": float(SkillData.value(id, "dur", lv, 20.0)), "hp": hp, "max": hp, "skill": id, "icon": id, "name": s.name})
 			SkillFx.shards(world, p.global_position, 1.3, 8)
-			SkillFx.burst(world, p.global_position + Vector3(0, 1.0, 0), SkillFx.col("ice"), 1.3)
+			SkillFx.buff_release(p, SkillFx.col("ice"))
 		_:
 			if s.kind == "buff":
 				var mods := {}
 				for k in s.get("mods", []):
 					mods[k] = SkillData.value(id, k, lv)
 				p.effects.add({"type": "buff", "dur": float(SkillData.value(id, "dur", lv, 30.0)), "skill": id, "mods": mods, "icon": id, "name": s.name})
-				SkillFx.burst(world, p.global_position + Vector3(0, 1.0, 0), SkillFx.col(el) if el != "phys" else Color(1.0, 0.3, 0.25), 1.5)
-				SkillFx.ring(world, p.global_position, SkillFx.col(el), 2.0)
+				SkillFx.buff_release(p, buff_colour(s))
 	p.on_effects_changed()
 
 
@@ -427,14 +454,15 @@ static func describe(st: Dictionary, c: Dictionary, id: String, lv: int) -> Arra
 		if SkillData.has_value(id, k) and float(SkillData.value(id, k, lv)) > 0.0:
 			var info: Array = SkillData.STAT_INFO[k]
 			add.call(k, info[0], info[1] % SkillData.value(id, k, lv), float(SkillData.value(id, k, lv)), info[2])
-	if SkillData.has_value(id, "range"):
+	var buff: bool = s.kind == "buff"
+	if SkillData.has_value(id, "range") and not buff:
 		var r := skill_range(c, st, id, lv)
 		add.call("range", "Range", "%.1f m%s" % [r, " (weapon)" if SkillData.value(id, "range", lv) is String else ""], r, true)
 	if SkillData.has_value(id, "radius"):
 		var r := radius_of(st, id, lv)
 		add.call("radius", "Area radius", "%.1f m" % r, r, true)
 	for k in ["targets", "hits", "arrows", "speed", "pierce", "waves", "interval"]:
-		if SkillData.has_value(id, k):
+		if SkillData.has_value(id, k) and not buff:
 			var info: Array = SkillData.STAT_INFO[k]
 			add.call(k, info[0], info[1] % SkillData.value(id, k, lv), float(SkillData.value(id, k, lv)), info[2])
 	if String(s.get("act", "")) == "meteor":
@@ -449,7 +477,7 @@ static func describe(st: Dictionary, c: Dictionary, id: String, lv: int) -> Arra
 	if String(s.get("act", "")) == "infuse":
 		var ip := infusion_part(st, c, {"skill": id, "lv": lv})
 		add.call("infuse", "%s damage per attack" % SkillData.ELEMENT_NAMES[s.el], "%d ~ %d  (%d%%)" % [ip.min, ip.max, ip.pct], (ip.min + ip.max) / 2.0, true)
-	if SkillData.has_value(id, "crit"):
+	if SkillData.has_value(id, "crit") and not buff:
 		add.call("crit", "Critical chance", "+%d%%" % int(SkillData.value(id, "crit", lv)), float(SkillData.value(id, "crit", lv)), true)
 	if SkillData.has_value(id, "chain"):
 		add.call("chain", "Chain targets", "%d" % int(SkillData.value(id, "chain", lv)), float(SkillData.value(id, "chain", lv)), true)

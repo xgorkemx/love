@@ -383,6 +383,27 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
   - **Chain lightning:** jumps between enemies.
   - **Stun:** the monster cannot move or attack.
   - **Bleed, shields, buffs and elemental infusion.**
+  - **Buffs** (each lasts 60 s and goes away when it runs out):
+
+    | Buff | Mastery | What it does |
+    | --- | --- | --- |
+    | Killing Intent | Shadowblade | Attack power and critical chance |
+    | Arcane Surge | Arcanum | Magical attack |
+    | Hawk's Focus | Phantom Marksman | Bow range (+2 to +6 m) and hit rate |
+    | Blazing Fury | Inferno | Fire damage on every melee hit, plus more fire damage. Phantom Ranger cannot learn it. |
+    | Frost Armour | Frostborn | Defence and magic defence |
+    | Galvanize | Stormcaller | Movement speed |
+    | Storm Tempo | Stormcaller | Attack speed |
+
+  - **Opening animation:** buffs, weapon infusions and Ice Aegis play an
+    animation when you cast them. It takes about 0.9 s:
+    1. The character raises their hands.
+    2. A rune circle opens and spins under their feet.
+    3. Sparks in the skill's colour are drawn into the body.
+    4. The power is released as a flash, a pillar of light, a rising spiral
+       of sparks and a shock ring.
+    5. The buff's icon pops in above the portrait. It blinks during the
+       last 5 seconds.
   - Monsters resist elements depending on their type.
   - Higher-level monsters resist status effects.
   - After a freeze or stun, a monster cannot be frozen or stunned again for
@@ -516,10 +537,10 @@ JC_TEST_USER=demo JC_TEST_PASS=... godot --path pc
 
 The skill system has two automated tests:
 
-- `tools/pc/tests/skill_test.gd`: 56 checks covering the 27 acceptance
+- `tools/pc/tests/skill_test.gd`: 61 checks covering the 27 acceptance
   points. It covers rules, the window, the tooltip, the hotbar, meteor,
   burn, slow, freeze, stun, chain lightning, buffs and saving.
-- `tools/pc/tests/ranger_test.gd`: 10 checks for the archer build.
+- `tools/pc/tests/ranger_test.gd`: 12 checks for the archer build.
 
 Both tests use the `hudtest` account and overwrite its character. Back up
 that save first and restore it afterwards. Example:

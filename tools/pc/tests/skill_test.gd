@@ -272,8 +272,8 @@ func _go() -> void:
 		for i in spread[m]:
 			p.raise_mastery(m)
 	var plan := ["ar_runic_cleave", "ar_sword_attunement", "ar_arcane_slash", "ar_wellspring", "ar_astral_wave", "ar_rune_circle",
-		"in_ember_brand", "in_flame_bolt", "in_pyre_burst", "in_cinder_ward", "in_searing_soul", "in_meteor",
-		"fr_rime_edge", "fr_frost_shard", "fr_frost_strike", "fr_frost_nova", "fr_deep_freeze", "fr_glacial_hide", "fr_ice_aegis",
+		"in_ember_brand", "in_flame_bolt", "in_pyre_burst", "in_cinder_ward", "in_searing_soul", "in_blazing_fury", "in_meteor",
+		"fr_rime_edge", "fr_frost_shard", "fr_frost_strike", "fr_frost_nova", "fr_deep_freeze", "fr_glacial_hide", "fr_ice_aegis", "fr_frost_armor",
 		"st_thunderclap", "st_arc_chain", "st_grounding", "st_galvanize", "st_paralysis", "st_thunderstorm"]
 	for id in plan:
 		for i in 5:
@@ -504,16 +504,31 @@ func _go() -> void:
 	p.mp = p.stats.maxMP
 	var spd0: float = p.stats.speedBonus
 	await cast_now(p, "st_galvanize")
-	await secs(0.6)
+	await secs(0.2)
+	check(24, "buff opens with an animation: rune circle while charging", p.get_node_or_null("BuffCharge") != null and p.casting == "st_galvanize")
+	await secs(0.75)
+	check(24, "buff opening releases a pillar of light", p.get_node_or_null("BuffRelease") != null)
+	await secs(0.3)
 	check(24, "Galvanize buff raises movement speed", p.stats.speedBonus > spd0, "%.2f -> %.2f" % [spd0, p.stats.speedBonus])
 	await cast_now(p, "fr_ice_aegis")
-	await secs(0.6)
+	await secs(1.2)
 	var hp_now: int = p.hp
 	p.take_hit(pack[2], {"atk": 200, "hit": 999, "level": 1, "critChance": 0.0})
 	check(24, "Ice Aegis absorbs damage", p.hp == hp_now and p.effects.find("shield").hp < p.effects.find("shield").max)
 	await cast_now(p, "in_ember_brand")
-	await secs(0.6)
+	await secs(1.2)
 	check(24, "weapon infusion active", p.effects.has("infuse"))
+	var d0: int = p.stats.def
+	var md0: int = p.stats.mdef
+	await cast_now(p, "fr_frost_armor")
+	await secs(1.2)
+	check(24, "Frost Armour buff raises defence and magic defence", p.stats.def > d0 and p.stats.mdef > md0, "def %d -> %d, mdef %d -> %d" % [d0, p.stats.def, md0, p.stats.mdef])
+	var fd0: float = float(p.stats.get("fire_dmg", 0))
+	check(24, "no melee fire before Blazing Fury", SC.melee_fire_part(p.stats, c).is_empty())
+	await cast_now(p, "in_blazing_fury")
+	await secs(1.2)
+	var mfp: Dictionary = SC.melee_fire_part(p.stats, c)
+	check(24, "Blazing Fury adds fire damage to melee hits and more fire damage", not mfp.is_empty() and mfp.el == "fire" and float(p.stats.get("fire_dmg", 0)) > fd0, "%s, fire_dmg %.0f -> %.0f" % [mfp, fd0, float(p.stats.get("fire_dmg", 0))])
 	# 27 basic attack and movement still work
 	var hb: int = pack[3].hp
 	p.set_target(pack[3])

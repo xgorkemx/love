@@ -463,7 +463,23 @@ func _show_effects(box: HBoxContainer, fx: StatusEffects, big: bool) -> void:
 		if i >= list.size():
 			continue
 		var e: Dictionary = list[i]
-		(cell.get_node("I") as TextureRect).texture = SkillData.icon(String(e.icon))
+		var ic: TextureRect = cell.get_node("I")
+		ic.texture = SkillData.icon(String(e.icon))
+		# a new effect pops in: big and bright, settling into place
+		var key := "%s:%s" % [e.type, e.get("skill", e.get("icon", ""))]
+		var now := Time.get_ticks_msec()
+		if cell.get_meta("k", "") != key:
+			cell.set_meta("k", key)
+			cell.set_meta("pop", now + 450)
+			ic.pivot_offset = ic.size / 2.0
+			ic.scale = Vector2.ONE * 2.6
+			ic.modulate = Color(3.0, 3.0, 3.0, 0.0)
+			var tw := ic.create_tween().set_parallel()
+			tw.tween_property(ic, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tw.tween_property(ic, "modulate", Color.WHITE, 0.4)
+		elif now > int(cell.get_meta("pop", 0)):
+			# blinking in the last five seconds
+			ic.modulate.a = 0.35 + 0.65 * absf(cos(now / 160.0)) if e.left < 5.0 else 1.0
 		(cell.get_node("T") as Label).text = "%d" % ceili(e.left) if e.left < 100 else "%dm" % ceili(e.left / 60.0)
 		var extra := ""
 		if e.type == "shield":

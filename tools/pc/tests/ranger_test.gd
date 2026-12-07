@@ -121,6 +121,7 @@ func _go() -> void:
 	check(6, "archer defaults to Phantom Ranger", c.build == "phantom_ranger", c.build)
 	check(7, "Ranger: meteor incompatible", SB.compatible(c, "in_meteor") != "", SB.compatible(c, "in_meteor"))
 	check(7, "Ranger: Frost Nova incompatible (needs the excluded Frost Strike)", SB.compatible(c, "fr_frost_nova").contains("Frost Strike"), SB.compatible(c, "fr_frost_nova"))
+	check(7, "Ranger: Blazing Fury (melee fire buff) incompatible", SB.compatible(c, "in_blazing_fury") != "")
 	check(7, "Ranger: Arcanum not available", SB.mastery_compatible(c, "arcanum") != "")
 	change_scene_to_file("res://scenes/world.tscn")
 	await wait(4)
@@ -134,13 +135,19 @@ func _go() -> void:
 		for i in spread[m]:
 			p.raise_mastery(m)
 	var plan := ["pm_true_shot", "pm_eagle_eye", "pm_twin_arrows", "pm_piercing_bolt", "pm_trinity_volley", "pm_ember_arrow",
-		"pm_deadeye", "pm_rime_arrow", "pm_thunder_arrow", "pm_horizon_shot", "in_flame_bolt", "fr_frost_shard", "st_thunderclap", "st_arc_chain"]
+		"pm_deadeye", "pm_rime_arrow", "pm_thunder_arrow", "pm_horizon_shot", "pm_hawk_focus", "in_flame_bolt", "fr_frost_shard", "st_thunderclap", "st_arc_chain"]
 	for id in plan:
 		for i in 6:
 			p.learn_skill(id)
 	check(24, "Ranger kit learned", SB.knows(c, "pm_thunder_arrow") and SB.knows(c, "pm_horizon_shot"), str(c.skills))
 	var crit_no: float = load("res://scripts/logic/rules.gd").derive_stats(c, {}, {"matk": 0}).critChance
 	check(24, "Eagle Eye adds range and crit", float(p.stats.get("range", 0)) > 0 and p.stats.critChance > crit_no, "range +%s, crit %.3f vs %.3f" % [p.stats.get("range"), p.stats.critChance, crit_no])
+	var rng0: float = p.attack_range()
+	var hit0: int = p.stats.hit
+	p.cooldowns.clear()
+	await cast_now(p, "pm_hawk_focus")
+	await secs(1.3)
+	check(24, "Hawk's Focus buff: longer bow range and higher hit rate", p.attack_range() > rng0 and p.stats.hit > hit0, "range %.1f -> %.1f, hit %d -> %d" % [rng0, p.attack_range(), hit0, p.stats.hit])
 	await clear_monsters(w)
 	var base: Vector3 = p.global_position + Vector3(0, 0, 9)
 	var pack := spawn_pack(w, base, 5, "boar", 8, 2.0)

@@ -30,6 +30,7 @@ original backgrounds by `tools/pc/build_skill_icons.py`.
 | `pm_true_shot.png` | target-arrows |
 | `pm_eagle_eye.png` | hunter-eyes |
 | `pm_twin_arrows.png` | arrow-flights |
+| `pm_hawk_focus.png` | eye-target |
 | `pm_piercing_bolt.png` | barbed-arrow |
 | `pm_trinity_volley.png` | striking-arrows |
 | `pm_ember_arrow.png` | flaming-arrow |
@@ -46,12 +47,14 @@ original backgrounds by `tools/pc/build_skill_icons.py`.
 | `in_searing_soul.png` | burning-passion |
 | `in_hellfire_edge.png` | flame-claws |
 | `in_meteor.png` | burning-meteor |
+| `in_blazing_fury.png` | fire-punch |
 | `in_meteor_plus.png` | meteor-impact |
 | `fr_rime_edge.png` | ice-spear |
 | `fr_frost_shard.png` | ice-bolt |
 | `fr_glacial_hide.png` | ice-cube |
 | `fr_frost_strike.png` | frozen-orb |
 | `fr_ice_aegis.png` | ice-shield |
+| `fr_frost_armor.png` | frozen-body |
 | `fr_permafrost.png` | cold-heart |
 | `fr_frost_nova.png` | snowflake-2 |
 | `fr_deep_freeze.png` | ice-golem |
