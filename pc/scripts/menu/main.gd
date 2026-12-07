@@ -50,7 +50,7 @@ func _ready() -> void:
 		go(start if start != "" else "title")
 
 
-## `JadeCaravan.exe --headless --server [--port=24600]`: run the dedicated
+## `Launcher.exe --headless --server [--port=24600]`: run the dedicated
 ## multiplayer server instead of the game (no window, no menus).
 func _server_mode() -> bool:
 	var args := OS.get_cmdline_args() + OS.get_cmdline_user_args()
@@ -257,7 +257,7 @@ func _servers() -> void:
 	addr.text_changed.connect(func(t: String): Settings.set_value("net", "address", t.strip_edges()))
 	net.add_child(addr)
 	v.add_child(net)
-	var nh := UI.wrap("Friends who enter the same server see each other and can party (P) and trade. Start one with: JadeCaravan.exe --headless --server  (UDP %d)." % NetProto.PORT, 12, UI.MUTED)
+	var nh := UI.wrap("Friends who enter the same server see each other and can party (P) and trade. Start one with: Launcher.exe --headless --server  (UDP %d)." % NetProto.PORT, 12, UI.MUTED)
 	nh.custom_minimum_size.x = 600
 	v.add_child(nh)
 	var h := UI.hbox()

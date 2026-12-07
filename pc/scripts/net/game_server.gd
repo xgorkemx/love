@@ -1,6 +1,6 @@
 class_name GameServer
 extends Node
-## The dedicated game server: `JadeCaravan.exe --headless --server`.
+## The dedicated game server: `Launcher.exe --headless --server`.
 ##
 ## It owns the game: accounts and characters (AccountDB, saved on the server),
 ## the world with its monsters (the same Monster AI the single-player game

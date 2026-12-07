@@ -177,7 +177,7 @@ func refresh() -> void:
 		_title.text = "Party"
 		_body.add_child(_wrap("You are playing alone. Parties, shared exp and loot, and trades work between players on the same game server.", 14, UI.TEXT))
 		_body.add_child(_wrap("To play together: leave to the character screen, choose Change Realm, enter the server address and sign in to your account on that server (the server keeps those characters).", 13, UI.MUTED))
-		_body.add_child(_wrap("A friend starts a server with  JadeCaravan.exe --headless --server  (UDP %d must be reachable)." % NetProto.PORT, 12, UI.MUTED))
+		_body.add_child(_wrap("A friend starts a server with  Launcher.exe --headless --server  (UDP %d must be reachable)." % NetProto.PORT, 12, UI.MUTED))
 		return
 	var members: Array = net.party.members
 	_title.text = "Party (%d/%d)" % [maxi(1, members.size()), NetProto.PARTY_MAX]

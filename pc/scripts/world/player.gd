@@ -1,6 +1,6 @@
 class_name Player
 extends CharacterBody3D
-## The local player's character: WASD or click-to-move, MMO orbit camera,
+## The local player's character: click-to-move (no movement keys), MMO orbit camera,
 ## targeting, auto-attack and the skill system (SkillBook / SkillCombat), using
 ## the shared combat rules. Progress (level, exp, gold, items, hp/mp) is written back to
 ## the character save. Single-player preview: there is no server authority.
@@ -27,8 +27,6 @@ var target: Monster
 var cooldowns := {}              # skill id -> seconds left
 var effects := StatusEffects.new()   # buffs, ice shield, weapon infusion
 var casting := ""                # skill being cast ("" = none)
-var _s_held := -1.0              # how long S has been held (-1 = up)
-const S_TAP := 0.22              # shorter than this: S opens the Skill Window
 var _attack_cd := 0.0
 var _move_to := Vector3.INF
 var _auto_attack := false
@@ -227,7 +225,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			if target: _auto_attack = true
 		elif e.keycode == KEY_ESCAPE:
 			set_target(null)
-		elif Keys.is_action(e, "skills") and Keys.key("skills") != Keys.key("back"):
+		elif Keys.is_action(e, "skills"):
 			skill_window_toggle.emit()
 
 
@@ -388,20 +386,8 @@ func _physics_process(dt: float) -> void:
 		move_and_slide()
 		_update_camera(dt)
 		return
-	var input := Vector2(Input.get_axis(&"ui_left", &"ui_right"), Input.get_axis(&"ui_up", &"ui_down"))
-	# S: a tap opens the Skill Window, holding it walks backwards
-	# (when "skills" and "back" share a key, the default S)
-	var shared := Keys.key("skills") == Keys.key("back")
-	var s_down := Keys.held("back") and not typing()
-	if s_down:
-		_s_held = maxf(_s_held, 0.0) + dt
-	elif _s_held >= 0.0:
-		if _s_held < S_TAP and shared:
-			skill_window_toggle.emit()
-		_s_held = -1.0
-	var back := s_down and (_s_held >= S_TAP or not shared)
-	input += Vector2(float(Keys.held("right")) - float(Keys.held("left")),
-		float(back) - float(Keys.held("forward")))
+	# walking is by mouse only (click the ground / a target): no movement keys
+	var input := Vector2.ZERO
 	input = input.limit_length(1.0)
 	if typing():
 		input = Vector2.ZERO
@@ -755,6 +741,8 @@ func gain_exp(gain: int, what: String) -> void:
 		CharacterStats.on_level_up(c)
 	skills_changed.emit()
 	message.emit("%s: +%d EXP, +%d SP" % [what, gain, sp_gain], UI.GOLD)
+	if sp_gain > 0:
+		floating.emit(global_position + Vector3(0, 2.3, 0), "+%d SP" % sp_gain, Color(0.6, 0.85, 1.0))
 	_recalc()
 	if ups > 0:
 		hp = stats.maxHP

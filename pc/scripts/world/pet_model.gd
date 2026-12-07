@@ -15,7 +15,7 @@ const DEFS := {
 	"penguin": {"file": "res://assets/pets/penguin.glb", "scale": 1.3, "yaw": 0.0, "lift": 0.0,
 		"idle": "continuous_spin", "move": "skating", "act": "skating", "h": 0.55, "lock": ["skating"]},
 	"dog": {"file": "res://assets/pets/dog.glb", "scale": 0.9, "yaw": 0.0, "lift": 0.0,
-		"idle": "sitting", "move": "standing", "act": "shake", "h": 0.78},
+		"idle": "sitting", "move": "run", "stand": "standing", "act": "shake", "h": 0.78, "gait": true},
 }
 
 var def: Dictionary
@@ -35,6 +35,8 @@ func setup(kind: String) -> void:
 	anim = model.find_child("AnimationPlayer", true, false)
 	if anim:
 		_fix_clips(anim, model, def.get("lock", []))
+		if def.get("gait", false):
+			_make_run(anim, model)
 	play("idle")
 
 
@@ -92,3 +94,87 @@ static func _fix_clips(ap: AnimationPlayer, root: Node, lock: Array) -> void:
 				for k in a.track_get_key_count(t):
 					var p: Vector3 = a.track_get_key_value(t, k)
 					a.track_set_key_value(t, k, Vector3(p0.x, p.y, p0.z))
+
+
+## Four-legged models with no running clip (the dog): build a trot from the
+## standing pose. Diagonal legs move together (left front with right hind);
+## each leg swings about the body's side axis, the lower joint folds while the
+## leg comes forward, the body rocks a little and the tail wags.
+const GAIT_PERIOD := 0.46
+static func _make_run(ap: AnimationPlayer, root: Node) -> void:
+	var sk: Skeleton3D = null
+	for s in root.find_children("*", "Skeleton3D", true, false):
+		sk = s
+		break
+	if not sk or not ap.has_animation("standing") or ap.has_animation("run"):
+		return
+	var base: Animation = ap.get_animation("standing")
+	var run: Animation = base.duplicate(true)
+	run.length = GAIT_PERIOD
+	run.loop_mode = Animation.LOOP_LINEAR
+	var side := Vector3.RIGHT          # the model faces +Z, up is +Y
+	# bone prefix -> [phase, swing (deg), fold joint, fold (deg)]
+	var legs := {
+		"L_shoulder_jnt": [0.0, 26.0, "L_elbow_jnt", -38.0],
+		"R_hip_jnt": [0.0, 24.0, "R_ankle_jnt", 34.0],
+		"R_shoulder_jnt": [0.5, 26.0, "R_elbow_jnt", -38.0],
+		"L_hip_jnt": [0.5, 24.0, "L_ankle_jnt", 34.0],
+	}
+	var keys := 12
+	for leg in legs:
+		var cfg: Array = legs[leg]
+		_wave(run, sk, base, leg, side, keys, func(t: float) -> float:
+			return deg_to_rad(cfg[1]) * sin(TAU * (t + cfg[0])))
+		_wave(run, sk, base, cfg[2], side, keys, func(t: float) -> float:
+			return deg_to_rad(cfg[3]) * maxf(0.0, cos(TAU * (t + cfg[0]))))
+	_wave(run, sk, base, "spine_1_jnt", side, keys, func(t: float) -> float:
+		return deg_to_rad(3.0) * sin(TAU * t * 2.0))
+	_wave(run, sk, base, "neck_base_jnt", side, keys, func(t: float) -> float:
+		return deg_to_rad(-4.0) * sin(TAU * t * 2.0))
+	_wave(run, sk, base, "tail_1_jnt", Vector3.UP, keys, func(t: float) -> float:
+		return deg_to_rad(18.0) * sin(TAU * t))
+	var lib := ap.get_animation_library(ap.find_animation_library(base))
+	lib.add_animation("run", run)
+
+
+## Replace (or add) the rotation track of the bone whose name starts with
+## `prefix`: the standing pose turned by f(t) about `axis` (skeleton space).
+static func _wave(run: Animation, sk: Skeleton3D, base: Animation, prefix: String, axis: Vector3, keys: int, f: Callable) -> void:
+	var bone := -1
+	for i in sk.get_bone_count():
+		if sk.get_bone_name(i).begins_with(prefix):
+			bone = i
+			break
+	if bone < 0:
+		return
+	var bname := sk.get_bone_name(bone)
+	var track := -1
+	for t in run.get_track_count():
+		if run.track_get_type(t) == Animation.TYPE_ROTATION_3D and String(run.track_get_path(t).get_concatenated_subnames()) == bname:
+			track = t
+			break
+	var q0 := sk.get_bone_rest(bone).basis.get_rotation_quaternion()
+	if track >= 0:
+		if run.track_get_key_count(track) > 0:
+			q0 = run.track_get_key_value(track, 0)
+		while run.track_get_key_count(track) > 0:
+			run.track_remove_key(track, 0)
+	else:
+		var prefix_path := ""
+		for t in run.get_track_count():
+			prefix_path = String(run.track_get_path(t)).get_slice(":", 0)
+			break
+		track = run.add_track(Animation.TYPE_ROTATION_3D)
+		run.track_set_path(track, NodePath(prefix_path + ":" + bname))
+	# the axis in the bone's own frame (its global rest orientation)
+	var g := sk.get_bone_global_rest(bone).basis.orthonormalized()
+	var local_axis := (g.inverse() * axis).normalized()
+	for k in keys + 1:
+		var t := float(k) / keys
+		run.rotation_track_insert_key(track, t * run.length, q0 * Quaternion(local_axis, f.call(t)))
+	# drop any position/scale keys past the new length
+	for tr in run.get_track_count():
+		for k in range(run.track_get_key_count(tr) - 1, -1, -1):
+			if run.track_get_key_time(tr, k) > run.length + 0.001:
+				run.track_remove_key(tr, k)
+

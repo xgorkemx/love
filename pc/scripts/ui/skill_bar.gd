@@ -22,7 +22,7 @@ var _plate: ColorRect
 var _exp_bar: ColorRect
 var _exp_l: Label
 var _lv_l: Label
-var _gold_l: Label
+var _gold_l: Label             # the skill point readout
 var _pct_l: Label
 var _slots: Array = []           # of _Slot
 var _page_l: Label
@@ -136,10 +136,12 @@ func _build_info() -> void:
 	inner.size = Vector2(180, BAR_H - 20)
 	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(inner)
-	var g1 := _txt("Gold", 13, UI.MUTED)
+	# skill points (earned from every kill and level, spent in the Skill
+	# window, S); gold is in the inventory (I)
+	var g1 := _txt("Skill Points", 13, UI.MUTED)
 	g1.position = Vector2(20, 12)
 	box.add_child(g1)
-	_gold_l = _txt("0", 13, UI.PAPER)
+	_gold_l = _txt("0", 13, Color(0.6, 0.85, 1.0))
 	_gold_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_gold_l.position = Vector2(70, 12)
 	_gold_l.size = Vector2(114, 18)
@@ -430,7 +432,7 @@ func refresh() -> void:
 	var nx := maxi(1, int(st.expNext))
 	var pct := 100.0 * ex / nx
 	_lv_l.text = "Lv. %d" % st.level
-	_gold_l.text = Economy.fmt(Economy.balance(player.c))
+	_gold_l.text = Economy.fmt(int(player.c.get("sp", 0)))
 	_pct_l.text = "EXP %.1f%%" % pct
 	_exp_l.text = "%.2f%%   (%d / %d)" % [pct, ex, nx]
 	_exp_bar.tooltip_text = "Experience %d / %d" % [ex, nx]

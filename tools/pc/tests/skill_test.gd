@@ -100,6 +100,7 @@ func clear_monsters(w) -> void:
 func _go() -> void:
 	DirAccess.make_dir_recursive_absolute(out)
 	SB = load("res://scripts/skills/skill_book.gd")
+	SB.free_skills = true          # these tests use unlimited points where they do not check them
 	SD = load("res://scripts/skills/skill_data.gd")
 	SC = load("res://scripts/skills/skill_combat.gd")
 	EC = load("res://scripts/logic/economy.gd")
@@ -241,7 +242,7 @@ func _go() -> void:
 	var p = w.player
 	var hud = w.hud
 	await wait(20)
-	# 1/2: S opens and closes the window (tap); holding S walks
+	# 1/2: S opens and closes the window; it never walks
 	await tap(KEY_S)
 	await wait(4)
 	check(1, "S opens the Skill Window", hud.skill_window.visible)
@@ -254,7 +255,9 @@ func _go() -> void:
 	await secs(0.8)
 	key(KEY_S, false)
 	await wait(4)
-	check(27, "holding S still walks backwards (window stays shut)", p.global_position.distance_to(z0) > 1.0 and not hud.skill_window.visible, "moved %.2f m" % p.global_position.distance_to(z0))
+	check(27, "S never walks (no movement keys); pressing it opens the window", p.global_position.distance_to(z0) < 0.05 and hud.skill_window.visible, "moved %.2f m" % p.global_position.distance_to(z0))
+	await tap(KEY_S)
+	await wait(4)
 	# 3 six tabs
 	hud.toggle_skills()
 	await wait(5)
@@ -540,7 +543,7 @@ func _go() -> void:
 	var pos1: Vector3 = p.global_position
 	p._move_to = pos1 + Vector3(6, 0, 0)
 	await secs(1.5)
-	check(27, "click-to-move still walks", p.global_position.distance_to(pos1) > 3.0)
+	check(27, "click-to-move still walks", p.global_position.distance_to(pos1) > 3.0, "%.2f m, casting '%s', target %s" % [p.global_position.distance_to(pos1), p.casting, p.target])
 	# thunderstorm + blizzard visuals
 	p.cooldowns.clear()
 	p.mp = p.stats.maxMP

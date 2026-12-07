@@ -100,6 +100,7 @@ func clear_monsters(w) -> void:
 func _go() -> void:
 	DirAccess.make_dir_recursive_absolute(out)
 	SB = load("res://scripts/skills/skill_book.gd")
+	SB.free_skills = true          # these tests use unlimited points where they do not check them
 	SD = load("res://scripts/skills/skill_data.gd")
 	SC = load("res://scripts/skills/skill_combat.gd")
 	MON = load("res://scripts/world/monster.gd")

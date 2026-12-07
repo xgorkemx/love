@@ -10,20 +10,23 @@ class_name SkillBook
 ## Every rule (points, requirements, prerequisites, build compatibility) is
 ## checked here; the UI only calls these functions and shows their answers.
 ##
-## TEST_MODE follows Economy.TEST_MODE: the spendable balance is unlimited and
-## learning costs nothing (the saved c.sp is untouched); every requirement
-## still applies. Turning it off returns to the real balance.
+## Skill points are always real: every kill and level earns them (c.sp) and
+## learning spends them, also in the development build's test mode (which
+## only makes gold free). Tests may set free_skills for unlimited points
+## (the saved c.sp is untouched then); every requirement still applies.
 
 const TEST_SP := 999_999_999
 const HOTBAR_SLOTS := 12
 const HOTBAR_PAGES := 2
 
-## Tests switch test mode off to check the real point rules.
+## Tests: free_skills = unlimited points while Economy.TEST_MODE is on;
+## force_normal switches that off again.
+static var free_skills := false
 static var force_normal := false
 
 
 static func test_mode() -> bool:
-	return Economy.TEST_MODE and not force_normal
+	return Economy.TEST_MODE and free_skills and not force_normal
 
 
 # ------------------------------------------------------------------ points

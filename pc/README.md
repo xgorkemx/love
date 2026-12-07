@@ -64,7 +64,7 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
   - The flanking towers at the gates join the gatehouse and the wall
     without gaps.
 - **Movement and camera.**
-  - Move with WASD or the arrow keys, or click on the ground.
+  - Move by clicking on the ground (there are no movement keys).
   - MMO camera: right-drag to orbit, mouse wheel to zoom. It does not pass
     through walls.
 - **Monsters.** 58 monsters in 9 spawn zones:
@@ -111,7 +111,7 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
     - game messages go to System or Combat (damage, EXP, loot).
 
     There is no server yet, so only your own lines appear under Local. No
-    other players' messages are shown or faked. While you type, WASD and the
+    other players' messages are shown or faked. While you type, the
     hotkeys are ignored.
   - Target frame and floating damage numbers.
 - **Gold economy** (`scripts/logic/economy.gd`). Every balance read and every
@@ -264,7 +264,9 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
         pickup pets collect the gold and items that drop near you.
       - Growth Pet: Loyal Shiba. This attack pet runs to the monster you are
         fighting and bites it (damage from your attack; the monster keeps
-        attacking you).
+        attacking you). The model has no running clip, so the game builds
+        a trot from its standing pose (diagonal legs together, folding
+        joints, a wagging tail).
       - Vehicle is empty for now.
       - A bought pet's item goes into the inventory and stays there.
         Double-click it (or press Call pet in the mall) to call the pet;
@@ -389,7 +391,13 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
     Nova and Deep Freeze are also locked for it.
   - Changing build resets your skills and masteries and refunds all SP.
 - **Skill points (SP):**
-  - You earn SP from levelling up and from kills.
+  - You earn SP from levelling up and from **every kill** (about 1 SP per
+    30 EXP, at least 1; "+N SP" floats over your head). Your SP are shown
+    bottom-left on the skill bar (where gold used to be; gold is in the
+    inventory, I).
+  - Learning a skill level or raising a mastery spends real SP, also in
+    test mode; with too few points the Skill window says how many are
+    missing.
   - Raising a mastery costs SP. A mastery cannot go above your level, and
     all masteries together cannot go above level × 3.
   - Each skill level needs a character level, a mastery level, enough SP
@@ -462,10 +470,11 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
   - The bar, both pages and the running cooldowns are saved with the
     character.
 - **TEST_MODE:** `Economy.TEST_MODE`, currently on.
-  - Gold and SP show as 999,999,999 and nothing is deducted, so you can try
-    every item and skill.
+  - Gold shows as 999,999,999 and nothing is deducted, so you can try every
+    item. Skill points are always real.
   - Set it to `false` for normal play.
   - Chat commands while it is on: `/level N` sets the level, `/sp` shows SP.
+  - Tests may set `SkillBook.free_skills` for unlimited SP.
 
 ## Character window and STR / INT (C)
 
@@ -538,6 +547,10 @@ the top bar to move it) before the menus:
   the multiplayer server's own sign-in when a server address is set). Wrong
   details, a full realm or one under maintenance are shown in a message box.
   The game now starts full screen by default (Settings → window mode).
+- **Enter World** (character selection) fades to a loading screen: the
+  game's picture, the logo, the character and realm, a loading bar with
+  what is being built (land, rivers, city, oases, townsfolk) and a tip. It
+  fades away when the world is ready.
 - **✕** (or Esc) closes the launcher.
 - **Discord / Facebook / Home** open their links in the web browser.
 - **⚙ Settings**: graphics quality, game window mode, resolution, VSync,
@@ -553,8 +566,7 @@ without a rebuild, and `announcements_url` may point to a JSON file on the web
 
 The launcher is skipped for the dedicated server (`--server`), the
 self-tests (`JC_TEST`, `JC_SCREEN`), headless runs and with `--no-launcher`.
-All art in it is drawn by the game (no images): the hero is the game's own
-character model.
+All art in it is drawn by the game (no images).
 
 ## Quests, settings, multiplayer (party and trade)
 
@@ -585,10 +597,10 @@ character model.
 The same exe is also the dedicated server:
 
 ```
-JadeCaravan.exe --headless --server                      (UDP 24600, real economy)
-JadeCaravan.exe --headless --server --port=25000
-JadeCaravan.exe --headless --server --data=D:\jc-data     (where accounts are kept)
-JadeCaravan.exe --headless --server --test-mode          (test economy for everyone)
+Launcher.exe --headless --server                      (UDP 24600, real economy)
+Launcher.exe --headless --server --port=25000
+Launcher.exe --headless --server --data=D:\jc-data     (where accounts are kept)
+Launcher.exe --headless --server --test-mode          (test economy for everyone)
 ```
 
 The host opens / forwards **UDP 24600**. An empty server address on the
@@ -705,14 +717,13 @@ chat lines go to everyone.
 
 | Key / mouse | Action |
 | --- | --- |
-| WASD / arrows | Move (relative to the camera) |
 | Left click ground | Walk there |
 | Left click monster | Target (click again or double-click to attack) |
 | F | Attack the current target |
 | Tab | Target the nearest monster |
 | 1 – 0, Q, E | Skill bar slots (slot 5 is Attack, Q / E are HP / MP potions by default) |
 | ` | Switch skill bar page |
-| S (tap) | Skill window |
+| S | Skill window |
 | C | Character window (STR / INT) |
 | G | Talk to the NPC in range (quests / shop) |
 | L | Quest log |
@@ -736,12 +747,13 @@ written in the game, the console or the logs.
    included), or run:
 
 ```
-godot --headless --path pc --export-release "Windows Desktop" build/windows/JadeCaravan.exe
+godot --headless --path pc --export-release "Windows Desktop" build/windows/JadeCaravan/Launcher.exe
 godot --headless --path pc --export-release "Linux" build/linux/JadeCaravan.x86_64
 ```
 
-The exported `.exe` needs the `.pck` file next to it. A GPU with Vulkan
-(Forward+) support is required.
+The Windows build is the folder `JadeCaravan/`: **`Launcher.exe`** opens
+the launcher and, from its START, the game; `Launcher.pck` (the game data)
+must stay next to it. A GPU with Vulkan (Forward+) support is required.
 
 ### Rebuilding the assets (optional)
 

@@ -127,7 +127,7 @@ func _process(dt: float) -> void:
 		if def.model == "dog":
 			model.model.position.y = absf(sin(_t * 11.0)) * 0.05     # trotting bob
 	else:
-		model.play("idle" if _still > 1.5 or def.model != "dog" else "move")
+		model.play("idle" if _still > 1.5 or def.model != "dog" else "stand")
 		if def.model == "dog":
 			model.model.position.y = 0.0
 

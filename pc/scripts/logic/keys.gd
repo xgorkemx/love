@@ -1,15 +1,11 @@
 class_name Keys
 ## Rebindable keys. Code asks Keys.is_action(event, "inventory") or
-## Keys.held("forward") instead of naming a key; the player changes them in
+## Keys.held("attack") instead of naming a key; the player changes them in
 ## Settings → Controls (saved in user://settings.cfg [keys]).
 ## Hotbar keys 1-0 and Esc / Enter stay fixed.
 
 ## [action, label, default key]
 const ACTIONS := [
-	["forward", "Move forward", KEY_W],
-	["back", "Move back", KEY_S],
-	["left", "Turn / step left", KEY_A],
-	["right", "Turn / step right", KEY_D],
 	["target", "Target nearest enemy", KEY_TAB],
 	["attack", "Attack target", KEY_F],
 	["talk", "Talk / interact", KEY_G],
@@ -18,7 +14,7 @@ const ACTIONS := [
 	["bar_page", "Next hotbar page", KEY_QUOTELEFT],
 	["inventory", "Inventory", KEY_I],
 	["character", "Character", KEY_C],
-	["skills", "Skills (tap)", KEY_S],
+	["skills", "Skills", KEY_S],
 	["quests", "Quest log", KEY_L],
 	["party", "Party", KEY_P],
 	["map", "World map", KEY_M],
@@ -63,7 +59,7 @@ static func bind(action: String, k: int) -> String:
 	return swapped
 
 
-## "back" and "skills" may share S: a tap opens the Skill window, holding walks back.
+## (Walking is by mouse only: click the ground; there are no movement keys.)
 static func _shared(a: String, b: String) -> bool:
 	return (a == "back" and b == "skills") or (a == "skills" and b == "back")
 

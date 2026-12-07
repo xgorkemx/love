@@ -100,7 +100,7 @@ func setup(p: Player, w: Node3D) -> void:
 		chat.post("system", "Single player: your character is saved on this PC. To play together, enter a game server address on the realm screen and sign in there.", UI.MUTED)
 	chat.post("system", "Left-click: move / target • double-click or F: attack • 1-0, Q, E: skill bar (` switches page) • S: skills (hold S to walk back) • Tab: next target • right-drag: camera • I: inventory • M: map • G: talk • L: quests • P: party • Enter: chat", UI.MUTED)
 	if Economy.TEST_MODE:
-		chat.post("system", "Test mode: unlimited gold and skill points. /level <1-24> sets your level, /sp shows your real points.", UI.MUTED)
+		chat.post("system", "Test mode: unlimited gold. Skill points are real: earn them from kills and levels. /level <1-24> sets your level.", UI.MUTED)
 
 
 func _bar(col: Color, w: float, h: float) -> ProgressBar:

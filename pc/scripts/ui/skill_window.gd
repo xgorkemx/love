@@ -278,18 +278,25 @@ func setup(p: Player, tip: SkillTooltip) -> void:
 	v.add_child(_scroll)
 	v.add_child(_detail_bar())
 	v.add_child(_status_strip())
+	# the resize grip sits in an overlay: a PanelContainer stretches its
+	# children over the whole window, so the grip itself must not be one
+	var overlay := Control.new()
+	overlay.name = "Overlay"
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(overlay)
 	var grip := Control.new()
 	grip.name = "Grip"
-	grip.custom_minimum_size = Vector2(16, 16)
 	grip.mouse_default_cursor_shape = Control.CURSOR_FDIAGSIZE
 	grip.gui_input.connect(_grip_input)
 	grip.draw.connect(func():
 		for i in 3:
 			grip.draw_line(Vector2(16, 4 + i * 5), Vector2(4 + i * 5, 16), Color("9c7a3e"), 1.5))
-	grip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	grip.position = Vector2.ZERO
-	add_child(grip)
-	resized.connect(func(): grip.position = size - Vector2(16, 16))
+	grip.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	grip.offset_left = -16
+	grip.offset_top = -16
+	grip.offset_right = 0
+	grip.offset_bottom = 0
+	overlay.add_child(grip)
 	size = Vector2(860, 760)
 	visible = false
 	player.skills_changed.connect(refresh)

@@ -2,7 +2,6 @@ class_name Launcher
 extends Control
 ## The game launcher: a small borderless window shown before the game.
 ##   top:    the Jade Caravan logo (drag the top bar to move the window), ✕ closes
-##   left:   a live 3D hero (the game's own character model and armour)
 ##   right:  announcements (data/launcher.json, or announcements_url if set)
 ##   bottom: Discord / Facebook / Home links, launcher settings (graphics,
 ##           window, sound), copyright, and START, which opens the game.
@@ -29,7 +28,6 @@ var link_buttons := {}                 # key -> Button
 var close_btn: Button
 var _drag := false
 var _drag_from := Vector2i.ZERO
-var _hero: Avatar
 var _t := 0.0
 
 
@@ -86,8 +84,7 @@ func _build() -> void:
 	bg.material = contour_material()
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
-	# the hero lives in the middle band, behind the frames
-	add_child(_hero_view())
+	# gold sparks in the middle band, behind the frames
 	add_child(_embers())
 	# frames: outer double gold border and the two bands
 	add_child(_frame())
@@ -269,69 +266,7 @@ void fragment() {
 	return m
 
 
-## The game's own 3D character, armoured and holding a sword, lit warm.
-func _hero_view() -> Control:
-	var c := SubViewportContainer.new()
-	c.name = "Hero"
-	c.stretch = true
-	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	c.set_anchors_preset(Control.PRESET_LEFT_WIDE)
-	c.offset_left = 40
-	c.offset_right = 900
-	c.offset_top = 150
-	c.offset_bottom = -170
-	var vp := SubViewport.new()
-	vp.transparent_bg = true
-	vp.own_world_3d = true
-	vp.msaa_3d = Viewport.MSAA_4X
-	c.add_child(vp)
-	var root := Node3D.new()
-	vp.add_child(root)
-	var env := WorldEnvironment.new()
-	var e := Environment.new()
-	e.background_mode = Environment.BG_CLEAR_COLOR
-	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(0.55, 0.42, 0.32)
-	e.ambient_light_energy = 0.55
-	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	e.glow_enabled = true
-	env.environment = e
-	root.add_child(env)
-	var key := DirectionalLight3D.new()
-	key.light_color = Color(1.0, 0.86, 0.66)
-	key.light_energy = 1.6
-	key.rotation = Vector3(deg_to_rad(-25), deg_to_rad(35), 0)
-	key.shadow_enabled = true
-	root.add_child(key)
-	var rim := OmniLight3D.new()
-	rim.light_color = Color(1.0, 0.55, 0.2)
-	rim.light_energy = 6.0
-	rim.omni_range = 6.0
-	rim.position = Vector3(-1.2, 2.0, -1.4)
-	root.add_child(rim)
-	var rim2 := OmniLight3D.new()
-	rim2.light_color = Color(1.0, 0.8, 0.45)
-	rim2.light_energy = 3.0
-	rim2.omni_range = 5.0
-	rim2.position = Vector3(1.6, 1.2, -1.0)
-	root.add_child(rim2)
-	var app := {"archetype": "eastern", "gender": "male", "hair": 2, "hairColor": 0, "skin": 1, "outfit": 1, "hat": false}
-	app.equip = Items.default_equipment("eastern", 40)
-	_hero = Avatar.new()
-	root.add_child(_hero)
-	_hero.setup(app)
-	_hero.hold_equipment(app)
-	_hero.refresh_materials()
-	_hero.rotation.y = deg_to_rad(28)
-	_hero.play_base(&"Sword_Idle")
-	var cam := Camera3D.new()
-	cam.fov = 30.0
-	cam.transform = Transform3D(Basis(), Vector3(0.15, 1.0, 4.4)).looking_at(Vector3(0.15, 0.92, 0.0))
-	root.add_child(cam)
-	return c
-
-
-## Gold sparks drifting up over the hero.
+## Gold sparks drifting up.
 func _embers() -> Control:
 	var holder := Control.new()
 	holder.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -466,8 +401,7 @@ func _unhandled_input(e: InputEvent) -> void:
 
 func _process(dt: float) -> void:
 	_t += dt
-	if _hero and is_instance_valid(_hero):
-		_hero.rotation.y = deg_to_rad(28) + sin(_t * 0.35) * 0.12
+	pass
 
 
 # ------------------------------------------------------------------ settings
@@ -583,25 +517,11 @@ class Logo extends Control:
 	func _draw() -> void:
 		var w := size.x
 		var cx := w / 2.0
-		# jade disc (a bi: a ring with a hole) behind the name
 		var f: Font = UI.title_font
 		var name_s := "JADE CARAVAN"
 		var fs := 64
 		var tw := f.get_string_size(name_s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		var r := 46.0
-		var c := Vector2(cx - tw / 2.0 - r - 4, size.y * 0.5 - 8)
-		cx += r / 2.0 + 6
-		draw_circle(c, r + 4, Color(0.55, 0.42, 0.2, 0.9))
-		draw_circle(c, r, Color(0.09, 0.32, 0.24))
-		for i in 6:
-			draw_circle(c + Vector2(-r * 0.25, -r * 0.3), r * (0.9 - i * 0.12), Color(0.2, 0.62, 0.45, 0.06))
-		draw_arc(c, r * 0.82, 0, TAU, 64, Color(0.75, 0.9, 0.75, 0.25), 2.0)
-		for i in 12:
-			var a := TAU * i / 12.0 + _t * 0.05
-			draw_line(c + Vector2.from_angle(a) * r * 0.55, c + Vector2.from_angle(a) * r * 0.78, Color(0.8, 0.95, 0.8, 0.22), 2.0)
-		draw_circle(c, r * 0.36, Color(0.05, 0.03, 0.02))
-		draw_arc(c, r * 0.36, 0, TAU, 48, Color(0.85, 0.68, 0.35), 2.0)
-		# the name beside the disc
+		# the name
 		var p := Vector2(cx - tw / 2.0, size.y * 0.5 + 6)
 		for o in [Vector2(0, 5), Vector2(3, 4), Vector2(-3, 4)]:
 			draw_string(f, p + o, name_s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.12, 0.05, 0.0, 0.9))

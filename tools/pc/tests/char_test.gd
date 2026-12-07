@@ -111,6 +111,7 @@ func fresh_c(arch: String, lv: int) -> Dictionary:
 func _go() -> void:
 	DirAccess.make_dir_recursive_absolute(out)
 	SB = load("res://scripts/skills/skill_book.gd")
+	SB.free_skills = true          # these tests use unlimited points where they do not check them
 	CS = load("res://scripts/logic/character_stats.gd")
 	IT = load("res://scripts/logic/items.gd")
 	var G = root.get_node("Game")
