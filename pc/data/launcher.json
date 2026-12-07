@@ -1,0 +1,14 @@
+{
+	"links": {
+		"discord": "https://discord.com/",
+		"facebook": "https://www.facebook.com/",
+		"home": "https://github.com/xgorkemx/love"
+	},
+	"announcements_url": "",
+	"announcements": [
+		{"date": "2026-12-07", "title": "Server accounts are live", "body": "Characters on a game server are now kept by the server. Sign in to your server account from the realm screen. Your single-player characters stay on this PC."},
+		{"date": "2026-12-07", "title": "Monsters move to the server", "body": "Everyone on a server now sees the same monsters, the same fights and the same drops. Party up (P) to share exp and loot."},
+		{"date": "2026-12-07", "title": "Ultra graphics tuned", "body": "Global illumination on Ultra no longer leaves bright patches on the ground."},
+		{"date": "2026-12-06", "title": "Quests, trade and party", "body": "Take quests from the townsfolk (L), trade with other players and form parties of up to 8."}
+	]
+}

@@ -523,6 +523,31 @@ it. The Char button in the menu at the bottom right also opens it.
 - **Saving:** STR / INT points (`attr`), free points (`stat_points`) and the
   distribution mode (`attr_mode`) are saved with the character.
 
+## Launcher
+
+The game now opens in a small launcher window (960 × 560, borderless; drag
+the top bar to move it) before the menus:
+
+- **START** (or Enter) restores the game window from the settings and opens
+  the sign-in / realm / character screens as before.
+- **✕** (or Esc) closes the launcher.
+- **Discord / Facebook / Home** open their links in the web browser.
+- **⚙ Settings**: graphics quality, game window mode, resolution, VSync,
+  master / music / effect volume (saved in `user://settings.cfg`, the same
+  file the in-game settings use).
+- **Announcements** list the news.
+
+Links and announcements are in `data/launcher.json` (the links there are
+placeholders). A `launcher.json` in the user folder
+(`%APPDATA%/Godot/app_userdata/Jade Caravan Online/` on Windows) overrides it
+without a rebuild, and `announcements_url` may point to a JSON file on the web
+(a list of `{date, title, body}`) to load the news from.
+
+The launcher is skipped for the dedicated server (`--server`), the
+self-tests (`JC_TEST`, `JC_SCREEN`), headless runs and with `--no-launcher`.
+All art in it is drawn by the game (no images): the hero is the game's own
+character model.
+
 ## Quests, settings, multiplayer (party and trade)
 
 ### Quests (L)
