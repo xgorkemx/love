@@ -72,9 +72,18 @@ void fragment() {
 		var b := Button.new()
 		b.text = d[0]
 		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(18, 18)
-		b.add_theme_font_size_override("font_size", 11)
-		b.position = Vector2(0, 16 + R * 2 - 34 + (0 if d[1] < 0 else 21))
+		b.custom_minimum_size = Vector2(16, 16)
+		b.size = Vector2(16, 16)
+		b.add_theme_font_size_override("font_size", 12)
+		for st in ["normal", "hover", "pressed"]:
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = {"normal": Color(0.12, 0.09, 0.06, 0.85), "hover": Color(0.3, 0.22, 0.12, 0.9), "pressed": Color(0.45, 0.33, 0.15, 0.9)}[st]
+			sb.border_color = Color(0.7, 0.53, 0.25)
+			sb.set_border_width_all(1)
+			sb.set_corner_radius_all(8)
+			sb.set_content_margin_all(0)
+			b.add_theme_stylebox_override(st, sb)
+		b.position = Vector2(0, 16 + R * 2 - 30 + (0 if d[1] < 0 else 19))
 		var dir: int = d[1]
 		b.pressed.connect(func(): span = clampf(span * (0.75 if dir < 0 else 1.33), 90.0, 600.0))
 		add_child(b)
