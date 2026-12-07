@@ -103,7 +103,7 @@ func connect_to(addr: String, hello := {}) -> String:
 
 
 func disconnect_now() -> void:
-	Alchemy.use_remote({})
+	_alch().use_remote({})
 	if peer:
 		peer.close()
 	peer = null
@@ -200,7 +200,7 @@ func _handle(m: Dictionary) -> void:
 			roster.emit(m.list)
 			char_created.emit(bool(m.ok), String(m.msg), String(m.id))
 		"enter_ok":
-			Alchemy.use_remote(m.get("alch", {}) if m.get("alch") is Dictionary else {})
+			_alch().use_remote(m.get("alch", {}) if m.get("alch") is Dictionary else {})
 			my_id = int(m.id)
 			in_world = true
 			test_mode = bool(m.get("test", false))
@@ -336,7 +336,7 @@ func enter(id: String) -> void:
 
 
 func leave_world() -> void:
-	Alchemy.use_remote({})
+	_alch().use_remote({})
 	if in_world:
 		send({"t": "leave_world"})
 	in_world = false
@@ -392,3 +392,10 @@ func trade_confirm() -> void:
 
 func trade_cancel() -> void:
 	send({"t": "trade_cancel"})
+
+
+## The alchemy rules (class Alchemy), loaded on first use: naming the class
+## here would compile the item rules, which need the Game autoload, before
+## that autoload exists when a test script loads this file.
+static func _alch() -> GDScript:
+	return load("res://scripts/logic/alchemy.gd")

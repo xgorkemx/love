@@ -153,7 +153,7 @@ const SKILLS := {
 		"v": {"range": [1.0, 5.0], "crit": [1.0, 5.5]}, "mods": ["range", "crit"]},
 	"pm_twin_arrows": {"name": "Twin Arrows", "m": "marksman", "kind": "active", "act": "shot", "row": 1, "col": 0, "lv": 4, "pre": ["pm_true_shot"],
 		"icon": "arrow-flights", "look": "silver", "el": "phys", "anim": "Spell_Simple_Shoot",
-		"desc": "Two arrows at once: at two enemies, or both at one.",
+		"spread": "narrow", "desc": "Two arrows at once: at two enemies, or both at one.",
 		"v": {"mp": [16, 36], "cd": 5.0, "range": "weapon", "speed": 45.0, "arrows": 2, "phys": [85, 140]}},
 	"pm_hawk_focus": {"name": "Hawk's Focus", "m": "marksman", "kind": "buff", "row": 1, "col": 2, "lv": 8, "pre": ["pm_eagle_eye"],
 		"icon": "eye-target", "el": "phys",
@@ -165,7 +165,7 @@ const SKILLS := {
 		"v": {"mp": [20, 44], "cd": 8.0, "range": 22.0, "speed": 40.0, "pierce": [3, 6], "phys": [120, 200]}},
 	"pm_trinity_volley": {"name": "Trinity Volley", "m": "marksman", "kind": "active", "act": "shot", "row": 2, "col": 0, "lv": 9, "pre": ["pm_twin_arrows"],
 		"icon": "striking-arrows", "look": "silver", "el": "phys", "anim": "Spell_Simple_Shoot",
-		"desc": "A fan of three arrows, four and then five as the skill grows, at up to that many enemies.",
+		"spread": "medium", "desc": "A fan of three arrows, four and then five as the skill grows, at up to that many enemies.",
 		"v": {"mp": [24, 52], "cd": 7.0, "range": "weapon", "speed": 45.0, "arrows": [3, 5], "phys": [90, 150]}},
 	"pm_ember_arrow": {"name": "Ember Arrow", "m": "marksman", "kind": "active", "act": "shot", "row": 2, "col": 2, "lv": 10, "pre": ["pm_twin_arrows"],
 		"icon": "flaming-arrow", "look": "red", "el": "fire", "anim": "Spell_Simple_Shoot",
@@ -434,6 +434,20 @@ static func arrow_look(id: String) -> String:
 		return String(s.look)
 	var el := String(s.get("el", "phys"))
 	return "arrow" if el == "phys" else el
+
+
+## How far apart the arrows of a volley fly (metres between neighbours at
+## mid-flight): a skill's "spread" (narrow / medium / wide). Visual only:
+## who is hit is decided by the combat code, not by the fan.
+const SPREADS := {"narrow": 0.8, "medium": 1.3, "wide": 1.9}
+
+
+## Sideways swing (half the fan's width, m) of an `n`-arrow volley of `id`.
+static func volley_bend(id: String, n: int) -> float:
+	if n <= 1:
+		return 0.0
+	var gap := float(SPREADS.get(String(skill(id).get("spread", "medium")), SPREADS.medium))
+	return minf(gap * float(n - 1) * 0.5, 3.2)
 
 
 static func has_value(id: String, key: String) -> bool:

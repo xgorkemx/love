@@ -283,10 +283,11 @@ static func execute(p: Node3D, id: String, lv: int, target: Node3D) -> void:
 			var kind := "arrow" if look == "arrow" else "arrow:" + look
 			# a volley leaves together, fanned out sideways
 			var side: Vector3 = p.global_transform.basis.x.normalized()
+			var half := SkillData.volley_bend(id, n)
 			for i in n:
 				var t: Node3D = tg[i % tg.size()]
 				var fan := 0.0 if n == 1 else (float(i) / float(n - 1) - 0.5) * 2.0
-				_fly_and_hit(p, t, kind, float(SkillData.value(id, "speed", lv, 45.0)), pts, crit, sts, id, lv, side * fan * minf(0.6 * n, 2.4))
+				_fly_and_hit(p, t, kind, float(SkillData.value(id, "speed", lv, 45.0)), pts, crit, sts, id, lv, side * fan * half)
 				if n == 1:
 					break
 				await tree.create_timer(0.02).timeout

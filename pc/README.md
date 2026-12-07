@@ -459,6 +459,26 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
     1.5 s.
   - Status effects show as icons with their remaining time, under your
     portrait and in the target frame.
+- **Bow effects** (`scripts/skills/skill_fx.gd`, visual only; who is hit and
+  for how much is decided by the combat code, on the server when online):
+  - The archer holds the bow in the left hand and draws the string with the
+    right; each bow skill nocks and shoots its own arrow: golden (True Shot,
+    Horizon Shot), fire (Ember Arrow), ice (Rime Arrow), lightning (Thunder
+    Arrow), explosive (Deadeye Shot), silver (Twin Arrows, Trinity Volley).
+  - In flight a coloured arrow leaves a glowing ribbon that faces the camera
+    and fades, sheds its own particles (embers, frost, sparkles, sparks) and
+    carries a small light.
+  - On impact: gold sparkles and a ring; a fire burst with embers; ice
+    shards, a frost ring and mist; lightning bolts; the explosive arrow's
+    blast with a shock ring and flying sparks; each with a flash of light.
+  - Volleys: Twin Arrows (2) and Trinity Volley (3, then 4 and 5 as the skill
+    grows) fan out by the skill's `spread` (narrow / medium / wide,
+    `SkillData.SPREADS`). The number of arrows comes from the skill level
+    the server holds, so a client cannot shoot more.
+  - Performance: puffs and sparks come from a pool and are reused; at most
+    6 effect lights exist at once and only from the Medium graphics level up;
+    far from the camera (over 38 m) there are no lights, past 60 m no trail
+    particles, and a window-less server draws none of them.
 - **Skill window (S):**
   - **Opening:** tap S to open or close it. Holding S still walks backwards.
   - **Tabs:**

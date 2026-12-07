@@ -239,14 +239,181 @@ static func shards(parent: Node, p: Vector3, radius: float, count := 10) -> void
 		tw.tween_callback(m.queue_free)
 
 
-## Trail puffs left behind a moving projectile.
+## Trail puffs left behind a moving projectile (pooled: see _glow_take).
 static func puff(parent: Node, p: Vector3, c: Color, r := 0.18) -> void:
-	var mat := _fade_mat(c, 2.0)
-	var m := _mesh(parent, _sphere(r), mat, p)
+	var m := _glow_take(parent, c, p, r)
+	var mat: StandardMaterial3D = m.material_override
 	var tw := m.create_tween().set_parallel()
-	tw.tween_property(m, "scale", Vector3.ONE * 0.2, 0.35)
+	tw.tween_property(m, "scale", Vector3.ONE * r * 0.2, 0.35)
 	tw.tween_property(mat, "albedo_color:a", 0.0, 0.35)
-	tw.chain().tween_callback(m.queue_free)
+	tw.chain().tween_callback(func(): _glow_give(m))
+
+
+## A small glowing mote flying from `p` by `vel` (m/s) for `life` seconds,
+## shrinking as it goes (embers, sparkles, frost, debris). Pooled.
+static func spark(parent: Node, p: Vector3, c: Color, vel: Vector3, life := 0.4, r := 0.05) -> void:
+	var m := _glow_take(parent, c, p, r)
+	var mat: StandardMaterial3D = m.material_override
+	var tw := m.create_tween().set_parallel()
+	tw.tween_property(m, "global_position", p + vel * life, life).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(m, "scale", Vector3.ONE * r * 0.15, life)
+	tw.tween_property(mat, "albedo_color:a", 0.0, life).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(func(): _glow_give(m))
+
+
+# ------------------------------------------------------------------ pooling, LOD
+## Puffs and sparks are many small, short-lived spheres: they are kept in a
+## pool and reused instead of being made and freed every few frames. Pooled
+## spheres stay hidden under the node they were last used in; when that node
+## goes (a scene change) they go with it and the pool skips them.
+const POOL_MAX := 160
+static var _pool: Array = []
+static var _unit: SphereMesh
+
+
+static func _glow_take(parent: Node, c: Color, p: Vector3, r: float) -> MeshInstance3D:
+	var m: MeshInstance3D = null
+	while not _pool.is_empty() and m == null:
+		var q = _pool.pop_back()
+		if is_instance_valid(q) and q.is_inside_tree():
+			m = q
+	if m == null:
+		if _unit == null:
+			_unit = _sphere(1.0)
+			_unit.radial_segments = 8
+			_unit.rings = 4
+		m = MeshInstance3D.new()
+		m.mesh = _unit
+		m.material_override = _fade_mat(Color.WHITE, 2.0)
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(m)
+	elif m.get_parent() != parent:
+		m.reparent(parent, false)
+	var mat: StandardMaterial3D = m.material_override
+	mat.albedo_color = Color(c.r, c.g, c.b, 1.0)
+	m.visible = true
+	m.global_position = p
+	m.scale = Vector3.ONE * r
+	return m
+
+
+static func _glow_give(m: MeshInstance3D) -> void:
+	if not is_instance_valid(m):
+		return
+	if _pool.size() < POOL_MAX:
+		m.visible = false
+		_pool.append(m)
+	else:
+		m.queue_free()
+
+
+## Level of detail for effects at `p`: 2 full, 1 reduced (no lights), 0 far
+## away or on a window-less server (only what is needed to see the hit).
+static func detail(where: Node, p: Vector3) -> int:
+	if DisplayServer.get_name() == "headless" or not where.is_inside_tree():
+		return 0
+	var cam := where.get_viewport().get_camera_3d()
+	if cam == null:
+		return 1
+	var d := cam.global_position.distance_to(p)
+	if d > 60.0:
+		return 0
+	return 2 if d < 38.0 else 1
+
+
+## Dynamic lights from effects are capped (LIGHT_MAX at once) and only used
+## from the Medium graphics level up.
+const LIGHT_MAX := 6
+static var _lights := 0
+
+
+static func light_ok(where: Node, p: Vector3) -> bool:
+	return _lights < LIGHT_MAX and Gfx.level() >= 1 and detail(where, p) == 2
+
+
+static func make_light(c: Color, energy: float, rng: float) -> OmniLight3D:
+	var l := OmniLight3D.new()
+	l.light_color = c
+	l.light_energy = energy
+	l.omni_range = rng
+	l.shadow_enabled = false
+	_lights += 1
+	l.tree_exited.connect(func(): _lights -= 1)
+	return l
+
+
+## A short flash of light where something lands (within the light budget).
+static func flash(parent: Node, p: Vector3, c: Color, energy := 3.0, rng := 4.0, dur := 0.3) -> void:
+	if not light_ok(parent, p):
+		return
+	var l := make_light(c, energy, rng)
+	parent.add_child(l)
+	l.global_position = p + Vector3(0, 0.3, 0)
+	var tw := l.create_tween()
+	tw.tween_property(l, "light_energy", 0.0, dur).set_ease(Tween.EASE_IN)
+	tw.tween_callback(l.queue_free)
+
+
+## A glowing ribbon left behind a flying arrow: the last TRAIL_LIFE seconds of
+## its path as a strip that faces the camera, wide and bright at the arrow and
+## thinning to nothing behind it. It stays in the world after the arrow lands
+## and fades out.
+class Ribbon:
+	extends MeshInstance3D
+	const LIFE := 0.16
+	var src: Node3D
+	var colour := Color.WHITE
+	var width := 0.12
+	var _pts: Array = []          # [position, age]
+	var _im := ImmediateMesh.new()
+	static var _mat: StandardMaterial3D
+
+	func setup(from: Node3D, c: Color, w: float) -> void:
+		src = from
+		colour = c
+		width = w
+		top_level = true
+		mesh = _im
+		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if _mat == null:
+			_mat = SkillFx.particle_mat(BaseMaterial3D.BILLBOARD_DISABLED)
+			_mat.albedo_texture = null
+		material_override = _mat
+		_pts.append([from.global_position, 0.0])
+
+	func _process(dt: float) -> void:
+		for q in _pts:
+			q[1] += dt
+		while not _pts.is_empty() and _pts[0][1] > LIFE:
+			_pts.pop_front()
+		if is_instance_valid(src) and src.is_inside_tree():
+			_pts.append([src.global_position, 0.0])
+		elif _pts.is_empty():
+			queue_free()
+			return
+		_draw()
+
+	func _draw() -> void:
+		_im.clear_surfaces()
+		if _pts.size() < 2:
+			return
+		var cam := get_viewport().get_camera_3d()
+		var eye: Vector3 = cam.global_position if cam else Vector3(0, 50, 0)
+		_im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+		for i in _pts.size():
+			var p: Vector3 = _pts[i][0]
+			var nxt: Vector3 = _pts[mini(i + 1, _pts.size() - 1)][0]
+			var prv: Vector3 = _pts[maxi(i - 1, 0)][0]
+			var dir := (nxt - prv)
+			var side := dir.cross(eye - p)
+			side = side.normalized() if side.length() > 1e-5 else Vector3.UP
+			var k := 1.0 - clampf(float(_pts[i][1]) / LIFE, 0.0, 1.0)
+			var c := Color(colour.r * 1.3, colour.g * 1.3, colour.b * 1.3, 0.7 * k * k)
+			_im.surface_set_color(c)
+			_im.surface_add_vertex(p + side * width * k)
+			_im.surface_set_color(c)
+			_im.surface_add_vertex(p - side * width * k)
+		_im.surface_end()
 
 
 ## Projectile flying from `from` to node `target` (homing) or to point `to`.
@@ -266,8 +433,11 @@ static func arrow_impact(parent: Node, p: Vector3, look: String) -> void:
 	var c := col(look)
 	match look:
 		"gold":
+			flash(parent, p, c, 3.0, 4.0, 0.3)
 			burst(parent, p, c, 0.9, 0.3)
 			ring(parent, p - Vector3(0, 0.9, 0), c, 1.2, 0.35)
+			for i in 8:
+				spark(parent, p, Color(1.0, 0.95, 0.6), Vector3(randf_range(-2, 2), randf_range(0.5, 2.5), randf_range(-2, 2)), 0.35, 0.035)
 			for i in 6:
 				var a := TAU * i / 6.0
 				var e := _mesh(parent, _sphere(0.06), glow_mat(c, 4.0), p)
@@ -275,18 +445,31 @@ static func arrow_impact(parent: Node, p: Vector3, look: String) -> void:
 				tw.tween_property(e, "global_position", p + Vector3(cos(a), randf_range(0.2, 0.8), sin(a)) * 0.9, 0.3)
 				tw.tween_callback(e.queue_free)
 		"red", "fire":
+			flash(parent, p, Color(1.0, 0.45, 0.1), 4.0, 4.5, 0.4)
 			burst(parent, p, Color(1.0, 0.35, 0.05), 1.1, 0.4)
 			burst(parent, p, Color(1.0, 0.8, 0.3), 0.6, 0.25)
+			for i in 10:
+				spark(parent, p, Color(1.0, randf_range(0.3, 0.7), 0.08), Vector3(randf_range(-1.5, 1.5), randf_range(1.0, 3.0), randf_range(-1.5, 1.5)), randf_range(0.4, 0.7), 0.045)
 		"blue", "ice":
+			flash(parent, p, Color(0.6, 0.85, 1.0), 2.5, 4.0, 0.35)
 			burst(parent, p, c, 0.9, 0.35)
 			shards(parent, p - Vector3(0, 0.9, 0), 0.9, 5)
+			ring(parent, p - Vector3(0, 0.95, 0), Color(0.8, 0.95, 1.0), 1.1, 0.45)
+			for i in 8:
+				spark(parent, p, Color(0.85, 0.95, 1.0), Vector3(randf_range(-1.8, 1.8), randf_range(-0.6, 0.8), randf_range(-1.8, 1.8)), 0.5, 0.04)
 		"storm", "light":
+			flash(parent, p, c, 3.0, 4.0, 0.25)
 			burst(parent, p, c, 0.8, 0.3)
 			for i in 4:
 				bolt(parent, p, p + Vector3(randf_range(-1.6, 1.6), randf_range(-0.6, 0.9), randf_range(-1.6, 1.6)), c, 0.04, 0.22)
 		"blast":
+			flash(parent, p, Color(1.0, 0.6, 0.2), 6.0, 7.0, 0.5)
 			meteor_impact(parent, p - Vector3(0, 0.6, 0), 2.2)
 			burst(parent, p, Color(1.0, 0.9, 0.6), 0.8, 0.2)
+			ring(parent, p, Color(1.0, 0.75, 0.4), 2.6, 0.3)
+			for i in 14:
+				var a := TAU * i / 14.0
+				spark(parent, p, Color(1.0, randf_range(0.4, 0.8), 0.1), Vector3(cos(a) * 4.0, randf_range(1.0, 4.0), sin(a) * 4.0), randf_range(0.35, 0.6), 0.06)
 		"wind":
 			ring(parent, p, c, 1.4, 0.3)
 			burst(parent, p, c, 0.6, 0.25)
@@ -307,6 +490,15 @@ class Proj:
 	var bend := Vector3.ZERO
 	var _base := Vector3.ZERO
 	var _dist0 := 1.0
+	var _lod := 2
+	var _n := 0
+
+	## Ribbon colour and width per arrow look ("" = no ribbon: a plain arrow).
+	const RIBBON := {"gold": 0.11, "red": 0.12, "fire": 0.12, "blue": 0.11, "ice": 0.11, "storm": 0.1, "light": 0.1,
+		"blast": 0.14, "silver": 0.05, "wind": 0.08, "phantom": 0.1}
+	## Light carried by glowing arrows: [energy, range].
+	const GLOW := {"gold": [1.6, 2.6], "red": [2.0, 3.0], "fire": [2.0, 3.0], "blue": [1.5, 2.6], "ice": [1.5, 2.6],
+		"storm": [1.6, 2.6], "light": [1.6, 2.6], "blast": [2.4, 3.2]}
 
 	func start(from: Vector3, t: Node3D, dest: Vector3, k: String, spd: float) -> void:
 		global_position = from
@@ -321,6 +513,15 @@ class Proj:
 			var a := BowDraw.arrow_mesh(trail if trail != "" else "arrow")
 			a.scale = Vector3.ONE * 1.6          # easier to see in flight
 			add_child(a)
+			_lod = SkillFx.detail(self, from)
+			if _lod > 0 and RIBBON.has(trail):
+				var rb := SkillFx.Ribbon.new()
+				get_parent().add_child(rb)
+				rb.setup(self, SkillFx.col(trail), float(RIBBON[trail]) * 0.75)
+			if GLOW.has(trail) and SkillFx.light_ok(self, from):
+				var g: Array = GLOW[trail]
+				var l := SkillFx.make_light(SkillFx.col(trail), float(g[0]) * (1.4 if Gfx.level() >= Gfx.ULTRA else 1.0), float(g[1]))
+				add_child(l)
 		else:
 			var c := SkillFx.col(k)
 			var core := MeshInstance3D.new()
@@ -369,10 +570,40 @@ class Proj:
 		else:
 			_aim()
 		_acc += dt
-		if (trail != "" or not kind.begins_with("arrow")) and _acc > 0.03:
+		if kind.begins_with("arrow"):
+			if trail != "" and _acc > (0.03 if _lod == 2 else 0.06) and _lod > 0:
+				_acc = 0.0
+				_arrow_bits()
+		elif _acc > 0.03:
 			_acc = 0.0
-			var el := trail if trail != "" else kind
-			SkillFx.puff(get_parent(), global_position, SkillFx.col(el), (0.16 if el != "fire" else 0.22) * (0.7 if kind.begins_with("arrow") else 1.0))
+			SkillFx.puff(get_parent(), global_position, SkillFx.col(kind), 0.16 if kind != "fire" else 0.22)
+
+	## What a coloured arrow sheds in flight, by its look.
+	func _arrow_bits() -> void:
+		_n += 1
+		var w := get_parent()
+		var p := global_position
+		var c := SkillFx.col(trail)
+		match trail:
+			"gold":
+				SkillFx.puff(w, p, c, 0.1)
+				SkillFx.spark(w, p, Color(1.0, 0.95, 0.6), Vector3(randf_range(-0.6, 0.6), randf_range(-0.2, 0.6), randf_range(-0.6, 0.6)), 0.35, 0.03)
+			"red", "fire":
+				SkillFx.puff(w, p, Color(1.0, 0.4, 0.08), 0.15)
+				SkillFx.spark(w, p, Color(1.0, randf_range(0.3, 0.7), 0.05), Vector3(randf_range(-0.4, 0.4), randf_range(0.6, 1.4), randf_range(-0.4, 0.4)), 0.5, 0.035)
+			"blue", "ice":
+				SkillFx.puff(w, p, Color(0.75, 0.92, 1.0), 0.12)
+				if _n % 2 == 0:
+					SkillFx.spark(w, p, Color(0.9, 0.97, 1.0), Vector3(randf_range(-0.3, 0.3), randf_range(-1.0, -0.4), randf_range(-0.3, 0.3)), 0.5, 0.03)
+			"storm", "light":
+				SkillFx.puff(w, p, c, 0.09)
+				if _n % 4 == 0:
+					SkillFx.bolt(w, p, p + Vector3(randf_range(-0.5, 0.5), randf_range(-0.4, 0.4), randf_range(-0.5, 0.5)), c, 0.02, 0.1)
+			"blast":
+				SkillFx.puff(w, p, Color(1.0, 0.55, 0.12), 0.16)
+				SkillFx.spark(w, p, Color(1.0, 0.8, 0.3), Vector3(randf_range(-0.8, 0.8), randf_range(-0.3, 0.8), randf_range(-0.8, 0.8)), 0.3, 0.04)
+			_:
+				SkillFx.puff(w, p, c, 0.11)
 
 
 ## The meteor: falls from the sky onto `p` over `fall` seconds. Awaitable.

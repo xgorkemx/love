@@ -429,7 +429,7 @@ func _enter_world(from: int, cid: String) -> void:
 		if is_instance_valid(d) and d.is_in_group("drops"):
 			dl.append([did, d.key, d.amount, d.global_position])
 	send(from, {"t": "enter_ok", "id": from, "char": c, "pos": p.global_position, "yaw": yaw, "players": others,
-		"test": test_mode, "monsters": world.monsters.size(), "drops": dl, "alch": Alchemy.cfg()})
+		"test": test_mode, "monsters": world.monsters.size(), "drops": dl, "alch": _alch().cfg()})
 	send_all({"t": "join", "player": _public(from)}, from)
 	_log("%s (%s) entered the world, %d playing" % [c.name, u, players.size()])
 
@@ -487,14 +487,14 @@ func _alchemy(from: int, m: Dictionary) -> void:
 	var pl: Dictionary = players[from]
 	var rid := int(m.get("rid", 0)) if m.get("rid") is int or m.get("rid") is float else 0
 	var now := Time.get_ticks_msec() / 1000.0
-	var gap := float(Alchemy.cfg().get("request_cooldown", 0.6))
+	var gap := float(_alch().cfg().get("request_cooldown", 0.6))
 	if now < float(pl.get("alch_t", 0.0)) + gap or trade_of.has(from):
 		var why := "Please wait a moment." if not trade_of.has(from) else "Finish the trade first."
 		send(from, {"t": "alch_result", "rid": rid, "res": {"ok": false, "msg": why}})
 		return
 	pl.alch_t = now
-	var req := Alchemy.clean(m.get("r"))
-	var before := Alchemy.piece(pl.char, int(req.get("idx", -1))).duplicate(true)
+	var req: Dictionary = _alch().clean(m.get("r"))
+	var before: Dictionary = _alch().piece(pl.char, int(req.get("idx", -1))).duplicate(true)
 	var res := p.net_alchemy(req)
 	if res.ok:
 		_store(from)                 # saved now: the result survives a disconnect
@@ -855,3 +855,10 @@ func _close_trade(tid: int) -> void:
 	trade_of.erase(tr.a)
 	trade_of.erase(tr.b)
 	trades.erase(tid)
+
+
+## The alchemy rules (class Alchemy), loaded on first use: naming the class
+## here would compile the item rules, which need the Game autoload, before
+## that autoload exists when a test script loads this file.
+static func _alch() -> GDScript:
+	return load("res://scripts/logic/alchemy.gd")
