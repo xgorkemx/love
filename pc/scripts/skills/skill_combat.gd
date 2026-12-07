@@ -173,11 +173,14 @@ static func resolve(p: Node3D, m: Node3D, pts: Array, crit_bonus: float, sts: Ar
 		var raw := randf_range(float(pt.min), float(pt.max))
 		var armour := float(m.stats.def) * (1.0 if pt.kind == "phys" else MAG_ARMOUR)
 		var amt := Rules.mitigate(raw, armour, lv_diff) * (1.0 - mon_resist(m, pt.el))
+		if crit:
+			# STR raises the physical critical multiplier (CharacterStats)
+			amt *= float(st.get("critDmg", CRIT_MULT)) if pt.kind == "phys" else float(st.get("magCritDmg", CRIT_MULT))
 		total += amt
 		if amt > top:
 			top = amt
 			top_el = pt.el
-	var dmg := maxi(1, roundi(total * (CRIT_MULT if crit else 1.0)))
+	var dmg := maxi(1, roundi(total))
 	var colr := Color(1, 1, 1) if top_el == "phys" else SkillFx.col(top_el).lightened(0.3)
 	p.floating.emit(m.head_pos(), ("%d!" if crit else "%d") % dmg, Color(1.0, 0.85, 0.3) if crit else colr)
 	m.take_damage(dmg, p)

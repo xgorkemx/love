@@ -447,6 +447,62 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
   - Set it to `false` for normal play.
   - Chat commands while it is on: `/level N` sets the level, `/sp` shows SP.
 
+## Character window and STR / INT (C)
+
+Press **C** to open the Character window; press C (or Esc) again to close
+it. The Char button in the menu at the bottom right also opens it.
+
+- **One source of truth:** `scripts/logic/character_stats.gd`
+  (`CharacterStats.compute`) works out every player statistic. The window,
+  combat, skills, equipment and buffs all read `player.stats`, which comes
+  from it.
+  - Its inputs are the class attributes, the STR / INT points, worn
+    equipment, passive skills and active buffs.
+  - `Player.stat_mods` merges the passive and buff modifiers, so each bonus
+    is counted only once.
+- **Attribute points:** every level gives +1 STR and +1 INT automatically,
+  plus 3 free points (`POINTS_PER_LEVEL`).
+  - Old characters get the points for the levels they already have.
+  - Points can never go negative, and you cannot spend more than you have.
+- **What STR and INT do.** The per-point values are constants at the top of
+  `character_stats.gd`:
+
+  | Attribute | Raises | Never raises |
+  | --- | --- | --- |
+  | STR | Max HP +5, physical attack +2.2 (archer: +0.9; DEX also counts), physical damage +0.08 %, physical critical damage +0.0015× (base ×1.75, max ×2.5), physical defence +0.5 | Magical attack |
+  | INT | Max MP +10, magical attack +2.3, magical damage +0.08 %, fire / frost / lightning damage +0.05 %, magic defence +1.2 | Physical attack |
+
+  DEX and VIT stay fixed class attributes. They grow by half a point per
+  level and set hit rate, parry, critical chance and base HP.
+- **Spending points:**
+  - Each (+) button adds 1 point; hold Shift to add 5.
+  - **Auto distribution** offers these modes:
+    - Build recommendation: Shadow Reaper and Phantom Ranger 80 % STR,
+      Arcane Destroyer 80 % INT.
+    - Full STR.
+    - Full INT.
+    - Balanced.
+    - Manual.
+  - "Distribute now" spends the free points. An automatic mode also spends
+    new points on every level up. Manual keeps them free.
+  - The build only recommends a split; any STR / INT mix is allowed.
+- **Window layout:**
+  - **Left side:** the character in 3D (drag to turn), name, level, class,
+    build and the 12 worn equipment slots. Equipment changes in the
+    Inventory (I).
+  - **Right side:** experience, gold, free points, STR / INT with (+), and
+    HP / MP bars.
+  - **Statistics:** attack (physical and magical attack ranges, damage
+    bonuses, critical rate and damage, hit rate, attack and casting speed,
+    range), defence (HP, MP, defences, parry), resistances, elemental
+    damage and movement.
+  - Every statistic has a hover explanation.
+  - The STR and INT tooltips list exactly what one more point would change.
+  - Blocking is not shown because the game has no block chance; parry plays
+    the role of evasion.
+- **Saving:** STR / INT points (`attr`), free points (`stat_points`) and the
+  distribution mode (`attr_mode`) are saved with the character.
+
 ## What is NOT done yet (honest list)
 
 - **There is no game server.**
@@ -482,6 +538,7 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
 | 1 – 0, Q, E | Skill bar slots (slot 5 is Attack, Q / E are HP / MP potions by default) |
 | ` | Switch skill bar page |
 | S (tap) | Skill window |
+| C | Character window (STR / INT) |
 | G | Talk to a merchant in range (open the shop) |
 | Enter | Open the chat / send a message (Esc cancels) |
 | Right mouse drag | Rotate the camera |
@@ -549,7 +606,12 @@ that save first and restore it afterwards. Example:
 ARCH=western NOSHOTS=1 godot --headless --path pc -s tools/pc/tests/skill_test.gd
 ```
 
-`ARCH` sets the class for `skill_test.gd`; `ranger_test.gd` always uses the
+`tools/pc/tests/char_test.gd` checks the Character window and STR / INT
+against the 13 acceptance points. It covers all three builds in the rules and
+one class (set with `ARCH`) in the world. It uses the same `hudtest`
+backup / restore.
+
+`ARCH` sets the class for `skill_test.gd` and `char_test.gd`; `ranger_test.gd` always uses the
 archer. `NOSHOTS=1` skips screenshots. To save screenshots, run with a
 renderer instead and set `JC_SHOTS=<folder>`.
 

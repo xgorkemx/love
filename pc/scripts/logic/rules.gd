@@ -2,42 +2,10 @@ class_name Rules
 ## Pure game rules, ported 1:1 from the shared web logic (src/logic/combat.js and
 ## src/world/stats.js) so both clients — and a future server — agree.
 
-## `buffs`: fractions (atk, def, crit) as before. `mods`: the skill system's
-## percent modifiers from passives and buffs (SkillBook / StatusEffects); with
-## none given the result is the same as the shared web rules.
+## Player statistics live in CharacterStats (one source for the Character
+## window, combat, skills and equipment); this stays as the old entry point.
 static func derive_stats(c: Dictionary, buffs := {}, mods := {}) -> Dictionary:
-	var a: Dictionary = Game.ARCHETYPES[c.archetype]
-	var L := clampi(int(c.get("level", 1)), 1, Game.level_cap())
-	var grow := L - 1
-	var STR: int = a.stats.STR + grow
-	var INT: int = a.stats.INT + grow
-	var DEX: int = a.stats.DEX + floori(grow * 0.5)
-	var VIT: int = a.stats.VIT + floori(grow * 0.5)
-	var eq := Items.equip_bonus(c)
-	var max_hp: int = 80 + VIT * 12 + L * 22 + eq.hp
-	var max_mp: int = 40 + INT * 10 + L * 12 + eq.mp
-	var atk_base: float = (DEX * 1.4 + STR * 0.9) if c.archetype == "archer" else STR * 2.2
-	var pm := func(k: String) -> float: return float(mods.get(k, 0)) / 100.0
-	var st := {
-		"level": L, "STR": STR, "INT": INT, "DEX": DEX, "VIT": VIT, "maxHP": max_hp, "maxMP": max_mp,
-		"exp": int(c.get("exp", 0)), "expNext": Game.exp_to_next(L),
-		"hit": roundi(DEX * 2 + L), "parry": roundi(DEX * 1.5 + L),
-		"critChance": minf(0.5, 0.05 + DEX * 0.002 + eq.crit + buffs.get("crit", 0.0)),
-		"atk": roundi((atk_base + L * 3 + eq.atk) * (1.0 + buffs.get("atk", 0.0) + pm.call("atk"))),
-		"def": roundi((VIT * 1.6 + L * 2 + eq.def) * (1.0 + buffs.get("def", 0.0) + pm.call("def"))),
-		"mdef": roundi((INT * 1.2 + L * 1.5 + eq.mdef) * (1.0 + pm.call("mdef"))),
-		"speedBonus": eq.speed + pm.call("speed"),
-	}
-	if mods.is_empty():
-		return st
-	# skill system: magical attack, attack speed and the other modifiers
-	st.critChance = minf(0.6, st.critChance + pm.call("crit"))
-	st.matk = roundi((INT * 2.3 + L * 3 + eq.atk * 0.6) * (1.0 + pm.call("matk")))
-	st.hit = roundi(st.hit * (1.0 + pm.call("hit")))
-	for k in mods:
-		if not k in ["atk", "def", "mdef", "hit", "crit", "speed", "matk"]:
-			st[k] = mods[k]
-	return st
+	return CharacterStats.compute(c, buffs, mods)
 
 
 static func monster_stats(key: String, level: int) -> Dictionary:

@@ -129,6 +129,7 @@ func load_characters() -> void:
 	for c in characters:
 		Items.ensure(c)
 		SkillBook.ensure(c)
+		CharacterStats.ensure(c)
 
 
 func save_characters() -> void:
@@ -169,6 +170,7 @@ func create_character(app: Dictionary, char_name: String) -> Dictionary:
 	c.inv = []
 	Items.ensure(c)
 	SkillBook.ensure(c)
+	CharacterStats.ensure(c)
 	characters.append(c)
 	save_characters()
 	return c

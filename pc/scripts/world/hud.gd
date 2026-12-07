@@ -28,6 +28,7 @@ var _inv: InventoryWindow
 var _buffs: Label
 var root: Control
 var skill_window: SkillWindow
+var char_window: CharacterWindow
 var skill_tip: SkillTooltip
 var _effect_bar: HBoxContainer          # the player's buffs / shield / infusion
 var _target_fx: HBoxContainer           # the target's status effects
@@ -61,6 +62,9 @@ func setup(p: Player, w: Node3D) -> void:
 	p.skill_window_toggle.connect(toggle_skills)
 	p.skills_changed.connect(func(): skill_bar.rebuild_slots())
 	root.add_child(skill_tip)
+	char_window = CharacterWindow.new()
+	root.add_child(char_window)
+	char_window.setup(player)
 	root.add_child(pet_window)
 	pet_window.setup(player)
 	pet_bar.setup(player, pet_window)
@@ -347,6 +351,10 @@ func open_shop(n: Node3D) -> void:
 	shop.position = Vector2(maxf(10.0, _inv.position.x - shop.size.x - 12.0), maxf(60.0, (vp.y - shop.size.y) / 2.0 - 60.0)).floor()
 
 
+func toggle_character() -> void:
+	char_window.toggle()
+
+
 func toggle_skills() -> void:
 	skill_window.toggle()
 
@@ -368,6 +376,12 @@ func _unhandled_input(e: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif e.keycode == KEY_QUOTELEFT:
 			skill_bar.set_page(skill_bar.page() + 1)
+			get_viewport().set_input_as_handled()
+		elif e.keycode == KEY_C:
+			toggle_character()
+			get_viewport().set_input_as_handled()
+		elif e.keycode == KEY_ESCAPE and char_window.visible:
+			char_window.close()
 			get_viewport().set_input_as_handled()
 		elif e.keycode == KEY_ESCAPE and skill_window.visible:
 			skill_window.close()

@@ -311,9 +311,9 @@ func _build_menu() -> void:
 	box.size = Vector2(296, BAR_H)
 	add_child(box)
 	var tab := _txt("MENU", 12, UI.GOLD, true)
-	tab.position = Vector2(124, 2)
+	tab.position = Vector2(126, 2)
 	box.add_child(tab)
-	var defs := [["Skill", "Skills (S)", "toggle_skills"], ["Inv", "Inventory (I)", "toggle_inventory"], ["Map", "World map (M)", "toggle_world_map"], ["Mall", "Item Mall (F10)", "toggle_item_mall"], ["Sys", "System menu (Esc)", "toggle_menu"]]
+	var defs := [["Char", "Character (C)", "toggle_character"], ["Skill", "Skills (S)", "toggle_skills"], ["Inv", "Inventory (I)", "toggle_inventory"], ["Map", "World map (M)", "toggle_world_map"], ["Mall", "Item Mall (F10)", "toggle_item_mall"], ["Sys", "System menu (Esc)", "toggle_menu"]]
 	for i in defs.size():
 		var b := Button.new()
 		b.text = defs[i][0]
@@ -327,7 +327,7 @@ func _build_menu() -> void:
 			sb.set_border_width_all(2)
 			sb.set_corner_radius_all(20)
 			b.add_theme_stylebox_override(st, sb)
-		b.position = Vector2(16 + i * 54, 18)
+		b.position = Vector2(10 + i * 47, 18)
 		b.size = Vector2(42, 42)
 		var method: String = defs[i][2]
 		b.pressed.connect(func(): hud.call(method))

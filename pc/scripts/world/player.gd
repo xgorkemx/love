@@ -76,6 +76,7 @@ func setup(t: Terrain, pos: Vector3, yaw: float) -> void:
 	avatar.setup(c)
 	avatar.hold_equipment(c)
 	SkillBook.ensure(c)
+	CharacterStats.ensure(c)
 	var now := Time.get_unix_time_from_system()
 	for id in c.skill_cd:
 		var left := float(c.skill_cd[id]) - now
@@ -137,13 +138,45 @@ func _idle_anim() -> StringName:
 	return &"Sword_Idle" if fighting and c.archetype != "archer" else &"Idle"
 
 
-func _recalc() -> void:
+## Passive skill and active buff modifiers, each counted once.
+func stat_mods() -> Dictionary:
 	var mods := SkillBook.passive_mods(c)
 	var bm := effects.buff_mods()
 	for k in bm:
 		mods[k] = mods.get(k, 0) + bm[k]
-	mods["matk"] = mods.get("matk", 0)        # always derive the skill stats
-	stats = Rules.derive_stats(c, {}, mods)
+	return mods
+
+
+## All player statistics come from CharacterStats (see character_stats.gd).
+func _recalc() -> void:
+	CharacterStats.ensure(c)
+	stats = CharacterStats.compute(c, {}, stat_mods())
+
+
+## Character window: spend attribute points / choose the automatic mode.
+func add_attribute(which: String, n := 1) -> String:
+	var why := CharacterStats.allocate(c, which, n)
+	if why == "":
+		_after_attr_change()
+	return why
+
+
+func auto_attributes(mode: String) -> Dictionary:
+	CharacterStats.set_mode(c, mode)
+	var r := CharacterStats.auto_distribute(c, mode)
+	_after_attr_change()
+	return r
+
+
+func _after_attr_change() -> void:
+	var old_hp: int = stats.maxHP
+	var old_mp: int = stats.maxMP
+	_recalc()
+	# raising max HP / MP raises the current values by the same amount
+	hp = clampi(hp + int(stats.maxHP) - old_hp, 1, stats.maxHP)
+	mp = clampi(mp + int(stats.maxMP) - old_mp, 0, stats.maxMP)
+	changed.emit()
+	save()
 
 
 ## Buffs, shields or infusions changed: stats and the HUD follow.
@@ -534,7 +567,7 @@ func _cast(id: String) -> void:
 		_face(t.global_position, 1.0)
 	var weapon: bool = SkillData.mastery(s.m).get("kind", "") == "weapon"
 	var sp := ATTACK_CD / attack_interval() if weapon else 1.0
-	var cast := float(SkillData.value(id, "cast", lv, 0.0))
+	var cast := float(SkillData.value(id, "cast", lv, 0.0)) / (1.0 + float(stats.get("cspd", 0)) / 100.0)
 	if SkillCombat.is_self_cast(s):
 		await _buff_opening(s)
 		casting = ""
@@ -672,6 +705,7 @@ func on_monster_died(m: Monster) -> void:
 	SkillBook.earn_sp(c, sp_gain)
 	if ups > 0:
 		sp_gain += SkillBook.on_level_up(c, old_lv, int(c.level))
+		CharacterStats.on_level_up(c)
 	skills_changed.emit()
 	var loot := Rules.roll_loot(m.key)
 	message.emit("%s defeated: +%d EXP, +%d SP" % [m.def.name, gain, sp_gain], UI.GOLD)
