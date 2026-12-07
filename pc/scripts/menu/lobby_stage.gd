@@ -172,7 +172,7 @@ func highlight(i: int) -> void:
 		var tw := create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		tw.tween_property(a, "position:z", 0.6 if k == i else -1.2, 0.5)
 		if k == i:
-			a.play_base(&"Sword_Idle" if a.appearance.archetype != "archer" else &"Idle_FoldArms")
+			a.play_base(&"Idle" if a.appearance.archetype != "archer" else &"Idle_FoldArms")
 			a.play_once(&"Yes")
 		else:
 			a.play_base(&"Idle")

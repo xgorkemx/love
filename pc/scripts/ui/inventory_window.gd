@@ -319,7 +319,7 @@ func _rebuild_avatar() -> void:
 	var eq: Dictionary = player.c.equip
 	_preview.set_weapons(Props.weapon(a.weapon) if eq.has("weapon") or a.weapon == "" else null,
 		Props.weapon(a.offhand) if (a.offhand == "bow" and eq.has("weapon")) or (a.offhand != "bow" and eq.has("shield")) else null)
-	_preview.play_base(&"Sword_Idle" if player.c.archetype != "archer" else &"Idle")
+	_preview.play_base(&"Idle")
 
 
 func _preview_input(e: InputEvent) -> void:

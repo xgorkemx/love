@@ -121,8 +121,11 @@ func _update_camera(dt: float) -> void:
 		camera.global_position.y = gy
 
 
+## Upright idle; the crouched sword stance only while fighting (a few seconds
+## after the last blow, or with an attacking target).
 func _idle_anim() -> StringName:
-	return &"Sword_Idle" if c.archetype != "archer" else &"Idle"
+	var fighting := _combat_timer > 0.0 or _auto_attack or (target and is_instance_valid(target) and not target.is_dead() and target.target == self)
+	return &"Sword_Idle" if fighting and c.archetype != "archer" else &"Idle"
 
 
 func _recalc() -> void:
