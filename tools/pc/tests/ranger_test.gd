@@ -158,10 +158,16 @@ func _go() -> void:
 	check(27, "bow skill (Trinity Volley) damages the target", pack[0].hp < hp0, "%d -> %d" % [hp0, pack[0].hp])
 	p.cooldowns.clear()
 	p.mp = p.stats.maxMP
-	await cast_now(p, "pm_rime_arrow")
-	await secs(0.3)
-	await snap("20_ranger_rime_arrow")
-	await secs(1.7)
+	for attempt in 5:                  # slow chance is 50-90 %: a few arrows
+		p.cooldowns.clear()
+		p.mp = p.stats.maxMP
+		await cast_now(p, "pm_rime_arrow")
+		await secs(0.3)
+		if attempt == 0:
+			await snap("20_ranger_rime_arrow")
+		await secs(1.4)
+		if pack[0].effects.has("slow"):
+			break
 	check(20, "Rime Arrow (frost arrow) slows", pack[0].effects.has("slow") or pack[0].effects.has("freeze"), str(pack[0].effects.list))
 	p.cooldowns.clear()
 	p.mp = p.stats.maxMP

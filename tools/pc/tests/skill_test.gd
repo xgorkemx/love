@@ -385,10 +385,9 @@ func _go() -> void:
 	await snap("05_meteor_fall")
 	# wait for the impact (cast 0.8 s + delay); the frames here are slow
 	var hit_n := 0
-	var t_end := Time.get_ticks_msec() + 8000
 	var shot := false
-	while Time.get_ticks_msec() < t_end:
-		await process_frame
+	for step in 80:                    # up to 8 s of game time (wall clock is slow here)
+		await secs(0.1)
 		hit_n = 0
 		for i in pack.size():
 			if pack[i].hp < hp_before[i] or pack[i].is_dead():

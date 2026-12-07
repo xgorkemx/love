@@ -10,7 +10,7 @@ extends PanelContainer
 
 const NODE := 56.0
 const COL_W := 86.0              # one skill level step (tier) per column
-const ROW_H := 102.0             # one skill line per row
+const ROW_H := 94.0             # one skill line per row
 const LEFT := 92.0               # row header icon on the left
 const LINES := 3
 const TIERS := 5
@@ -290,7 +290,7 @@ func setup(p: Player, tip: SkillTooltip) -> void:
 	grip.position = Vector2.ZERO
 	add_child(grip)
 	resized.connect(func(): grip.position = size - Vector2(16, 16))
-	size = Vector2(860, 690)
+	size = Vector2(860, 760)
 	visible = false
 	player.skills_changed.connect(refresh)
 	player.changed.connect(_light_refresh)
@@ -563,9 +563,9 @@ func set_tab(m: String) -> void:
 		n.set_meta("cell", Vector2i(int(s.row), int(s.col)))     # tier -> column, line -> row
 		_tree.add_child(n)
 		_nodes[id] = n
-		if not heads.has(int(s.col)) or int(s.row) < int(SkillData.skill(heads[int(s.col)]).row):
+		if not heads.has(int(s.col)) or int(s.row) > int(SkillData.skill(heads[int(s.col)]).row):
 			heads[int(s.col)] = id
-	# row headers: the line's first skill, as in a mastery book
+	# row headers: where the line leads (its highest skill), dimmed
 	for line in heads:
 		var hid: String = heads[line]
 		var t := TextureRect.new()
@@ -573,8 +573,8 @@ func set_tab(m: String) -> void:
 		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		t.size = Vector2(NODE - 8, NODE - 8)
 		t.position = Vector2(18, 8 + line * ROW_H + 8)
-		t.modulate = Color(0.8, 0.75, 0.7)
-		t.tooltip_text = "%s line" % SkillData.skill(hid).name
+		t.modulate = Color(0.62, 0.58, 0.55)
+		t.tooltip_text = "Skill line leading to %s" % SkillData.skill(hid).name
 		_tree.add_child(t)
 	_place_nodes()
 	if selected == "" or SkillData.skill(selected).m != m:
