@@ -213,9 +213,33 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
         Double-click it (or press Call pet in the mall) to call the pet;
         double-click again to send it back. One pickup pet and one attack
         pet can be out at the same time, and they come back when you log in.
+        Right-click also calls it.
+- **Pets next to the minimap:** each pet that is out shows a portrait left of
+  the minimap: its picture in a frame (gold for pickup, red for attack), its
+  name, and for a pickup pet a bar of how full its storage is (red when
+  full). Click the portrait to open the pet's window:
+  - **Info:** picture, what the pet does, and Send back.
+  - **Storage** (pickup pets): everything the pet picks up goes here, not
+    into your bag. It has 3 pages of 7 × 4 slots (84). Gold is kept as one
+    stack. Double- or right-click a slot to take it (gold goes to the wallet,
+    items to the bag; what does not fit stays with the pet). Drag to
+    rearrange. Take All and Auto Sort (gold, boss trophies, equipment by
+    grade, materials, potions).
+  - **Pick Filter** (pickup pets), saved with Confirm:
+    - General: pickup On/Off, Gold, boss trophies.
+    - Equipment: grades G1–G6 (dropped from level 1, 8, 20, 35, 45 and 55),
+      and the kind (eastern/western weapons and armour, bows, archer robes,
+      shields, boots, rings).
+    - Materials: hides and pelts, monster parts, ores and gems, insignias.
+    - Others: HP potions, MP potions, other items.
+    - The options come from what monsters drop now (levels 1–60), and all of
+      them start on. A pet leaves a drop it may not take, or one with no room
+      in its storage, on the ground for you.
+  - Like the rest of this preview, the pet's storage is saved locally with the
+    character; there is no server for it yet.
 - **Loot on the ground:** gold and items from a defeated monster fall around
   its body. Walk over them or click them to pick them up, or let a pickup pet
-  collect them. They disappear after two minutes.
+  collect them into its storage. They disappear after two minutes.
   - Each Avatar tab has 10 items for male and 10 for female characters. Male
     items are listed on the left and female items on the right.
   - There are ten themes: ninja, wedding (groom's tuxedo / bridal gown),

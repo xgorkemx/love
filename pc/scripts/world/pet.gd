@@ -2,7 +2,8 @@ class_name Pet
 extends Node3D
 ## A summoned Item Mall pet (ItemMall.PETS) following the player.
 ##  - pickup pets (bee, hummingbird, penguin) go to the nearest drop within
-##    PICK_RANGE of the player, collect it for the player and come back;
+##    PICK_RANGE of the player that the pick filter wants, put it in their own
+##    storage (PetStore) and come back;
 ##  - attack pets (dog) run to the monster the player is fighting and bite it
 ##    (damage from the player's attack, BITE_MULT), aggro stays on the player.
 ## Flying pets hover at FLY height, the others walk on the terrain.
@@ -85,7 +86,7 @@ func _process(dt: float) -> void:
 				goal.y = terrain.height_at(goal.x, goal.z)
 			speed = 9.0
 			if _flat(goal) < 0.5:
-				player.pick_up(_drop, self)
+				player.pet_collect(_drop, self)
 				_drop = null
 	else:
 		var m := _fight_target()
@@ -154,7 +155,7 @@ func _pickup_goal() -> void:
 		if dr.claimed:
 			continue
 		var dp := dr.global_position.distance_to(player.global_position)
-		if dp < bd and player.can_pick(dr):
+		if dp < bd and player.pet_can_take(dr, self):
 			bd = dp
 			best = dr
 	if best:

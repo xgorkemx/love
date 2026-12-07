@@ -14,6 +14,8 @@ var _tex: Texture2D           # rendered 3D look (shop armour), when ready
 
 
 static func shape_for(k: String) -> String:
+	if k == "gold":                       # a pet storage's gold stack
+		return "coins"
 	var it: Dictionary = Items.item(k)
 	match it.get("kind", ""):
 		"equip":
@@ -179,6 +181,14 @@ func _draw() -> void:
 			var h: PackedVector2Array = P.call([[-13, -9], [-6, -13], [0, -10], [7, -13], [13, -8], [11, 0], [14, 9], [6, 13], [0, 10], [-7, 13], [-14, 8], [-11, 0]])
 			draw_colored_polygon(h, Color(0.55, 0.38, 0.24, col.a))
 			draw_polyline(h + PackedVector2Array([h[0]]), Color(0.3, 0.2, 0.12, col.a), 1.2)
+		"coins":
+			for i in 5:
+				var cc := c + Vector2(-5 + (i % 3) * 5, 8 - i * 4.5) * u
+				draw_set_transform(cc, 0, Vector2(1, 0.45))
+				draw_circle(Vector2.ZERO, 9 * u, Color(0.55, 0.38, 0.12))
+				draw_circle(Vector2(0, -2.2 * u), 9 * u, Color(0.98, 0.78, 0.3))
+				draw_arc(Vector2(0, -2.2 * u), 6 * u, 0, TAU, 20, Color(0.8, 0.56, 0.16), 1.4 * u)
+				draw_set_transform(Vector2.ZERO)
 		"trophy":
 			draw_colored_polygon(P.call([[-9, -12], [9, -12], [6, 2], [-6, 2]]), gold)
 			draw_rect(Rect2(c + Vector2(-1.5, 2) * u, Vector2(3, 7) * u), gold)

@@ -18,6 +18,8 @@ var chat: ChatWindow
 var _float_root: Control
 var _floats: Array = []
 var _minimap: RoundMinimap
+var pet_bar: PetBar
+var pet_window: PetWindow
 var map_art: WorldMapArt
 var _world_map: WorldMapWindow
 var _clock: Label
@@ -48,6 +50,9 @@ func setup(p: Player, w: Node3D) -> void:
 	_build_inventory()
 	_build_shop()
 	_build_mall()
+	root.add_child(pet_window)
+	pet_window.setup(player)
+	pet_bar.setup(player, pet_window)
 	p.changed.connect(_refresh)
 	p.message.connect(log_msg)
 	p.floating.connect(_spawn_float)
@@ -176,10 +181,19 @@ func _build_minimap() -> void:
 	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(_clock)
 	var p := UI.panel(v, 0.6)
-	p.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	p.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	p.position += Vector2(-16, 14)
-	root.add_child(p)
+	# summoned pets' portraits sit left of the minimap
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 10)
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	top.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	top.position += Vector2(-16, 14)
+	pet_window = PetWindow.new()
+	pet_window.theme = UI.theme()
+	pet_bar = PetBar.new()
+	top.add_child(pet_bar)
+	top.add_child(p)
+	root.add_child(top)
 	_world_map = WorldMapWindow.new()
 	root.add_child(_world_map)
 	_world_map.setup(map_art, player, world)
@@ -330,6 +344,9 @@ func _unhandled_input(e: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif e.keycode == KEY_ESCAPE and _world_map.visible:
 			_world_map.visible = false
+			get_viewport().set_input_as_handled()
+		elif e.keycode == KEY_ESCAPE and pet_window.visible:
+			pet_window.visible = false
 			get_viewport().set_input_as_handled()
 		elif e.keycode == KEY_ESCAPE and _inv.visible:
 			_inv.visible = false

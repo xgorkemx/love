@@ -10,6 +10,7 @@ signal changed
 signal look_changed
 signal floating(pos: Vector3, text: String, color: Color)
 signal target_changed(t: Node3D)
+signal pets_changed                 # a pet came / left, or its storage changed
 
 const WALK_SPEED := 6.2
 const ATTACK_CD := 1.25
@@ -682,6 +683,31 @@ func pick_up(d: Drop, by: Node3D = null) -> bool:
 	return true
 
 
+## True when pickup pet `pet` wants drop `d` (pick filter) and has room for it.
+func pet_can_take(d: Drop, pet: Node3D) -> bool:
+	var k := PetStore.GOLD if d.key == "" else d.key
+	return PetStore.wanted(c, k) and PetStore.fits(c, pet.id, k, d.amount)
+
+
+## Pickup pet `pet` collects drop `d` into its own storage.
+func pet_collect(d: Drop, pet: Node3D) -> bool:
+	if not is_instance_valid(d) or not d.is_in_group("drops"):
+		return false
+	if not pet_can_take(d, pet):
+		d.claimed = false
+		return false
+	var k := PetStore.GOLD if d.key == "" else d.key
+	PetStore.add(c, pet.id, k, d.amount)
+	if d.key == "":
+		message.emit("%s picked up %s gold" % [pet.def.name, Economy.fmt(d.amount)], UI.GOLD)
+	else:
+		message.emit("%s picked up %s ×%d" % [pet.def.name, Items.item(d.key).get("name", d.key), d.amount], UI.GREEN)
+	d.vanish_to(pet.global_position + Vector3(0, 0.4, 0))
+	pets_changed.emit()
+	save()
+	return true
+
+
 ## True while the player is fighting monster `m` (attacking it or chased by it).
 func in_combat_with(m: Monster) -> bool:
 	return target == m and (_auto_attack or not _pending_skill.is_empty() or _combat_timer > 0.0 or m.target == self)
@@ -712,6 +738,13 @@ func sync_pets() -> void:
 			get_parent().add_child(pt)
 			pt.setup(self, want)
 			pets[kind] = pt
+	pets_changed.emit()
+
+
+## The summoned pet of `kind` ("pickup" / "attack"), or null.
+func pet_of(kind: String) -> Pet:
+	var p: Pet = pets.get(kind)
+	return p if p and is_instance_valid(p) and not p.is_queued_for_deletion() else null
 
 
 func add_item(k: String, n: int) -> bool:
