@@ -53,6 +53,7 @@ func _ready() -> void:
 		var f := FileAccess.open("res://data/%s.json" % n, FileAccess.READ)
 		data[n] = JSON.parse_string(f.get_as_text()) if f else {}
 	ArmorShop.register(data.items.ITEMS)
+	WeaponShop.register(data.items.ITEMS)
 	DirAccess.make_dir_recursive_absolute(SAVE_DIR)
 
 

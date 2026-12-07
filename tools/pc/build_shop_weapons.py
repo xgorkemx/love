@@ -187,7 +187,8 @@ def export(name, objs):
     p = os.path.join(OUT, name + '.glb')
     bpy.ops.export_scene.gltf(filepath=p, export_format='GLB', use_selection=True, export_yup=True)
     co = [v.co for v in o.data.vertices]
-    print('WEAPON', name, len(o.data.polygons), 'tris~', 'size', [round(max(c[i] for c in co) - min(c[i] for c in co), 2) for i in range(3)])
+    o.data.calc_loop_triangles()
+    print('WEAPON', name, len(o.data.loop_triangles), 'tris', 'size', [round(max(c[i] for c in co) - min(c[i] for c in co), 2) for i in range(3)])
 
 
 # ------------------------------------------------------------------ blade helpers
@@ -401,7 +402,7 @@ def tex_mat(name, img, rough, metal, emit_k=0.0):
     return m
 
 
-def relief(name, X, Z, H, col_fn, rough=0.4, metal=0.0, y=0.0, solid=0.0, keep=None, tex=512, emit_k=0.0):
+def relief(name, X, Z, H, col_fn, rough=0.4, metal=0.0, y=0.0, solid=0.0, keep=None, tex=512, emit_k=0.0, decimate=0.35):
     """A sculpted sheet: the vertex grid X, Z (2D arrays) raised toward -Y by H
     (the viewer's side), painted by col_fn(x, z) -> rgb through a planar texture
     over the X-Z box. keep (2D bool) drops quads with a corner outside;
@@ -439,6 +440,11 @@ def relief(name, X, Z, H, col_fn, rough=0.4, metal=0.0, y=0.0, solid=0.0, keep=N
     bpy.context.scene.collection.objects.link(o)
     me.materials.append(m)
     me.polygons.foreach_set('use_smooth', [True] * len(me.polygons))
+    bpy.context.view_layer.objects.active = o
+    if decimate < 1.0:                        # the painting carries the fine detail
+        dm = o.modifiers.new('dec', 'DECIMATE')
+        dm.ratio = decimate
+        bpy.ops.object.modifier_apply(modifier=dm.name)
     if solid:
         mod = o.modifiers.new('solid', 'SOLIDIFY')
         mod.thickness = solid
@@ -596,7 +602,7 @@ def shield_qilin():
         band = (np.abs(r - 0.27) < 0.007)[..., None]
         return np.where(band, np.array([0.95, 0.72, 0.3]), col)
 
-    Rr, A, S = polar(0.003, R, 50, 160)
+    Rr, A, S = polar(0.003, R, 36, 128)
     H = dome(Rr) + 0.006 * ridge(Rr - 0.27, 0.005)
     parts = [relief('disc', Rr * np.cos(A), Rr * np.sin(A), H, disc_col, 0.35, 0.8)]
     for k in range(24):
@@ -615,7 +621,7 @@ def shield_qilin():
             sp = spiral(C.x, C.z, d.length, 1.15, math.atan2(d.z, d.x), -sg, 26, 0.8)
             parts.append(tube('cloud', [(x, 0.004, z) for x, z in sp], [0.0075 - 0.005 * i / 26 for i in range(27)], gold, 7))
     # the beast mask
-    nx, nz = 150, 166
+    nx, nz = 104, 116
     X, Z = np.meshgrid(np.linspace(-0.22, 0.22, nx), np.linspace(-0.255, 0.25, nz))
     shp = qilin_shape(X, Z)
     edge = sstep(0.0, 0.12, shp)
@@ -726,11 +732,11 @@ def shield_vermilion_sun():
         col = np.where((ridge(r - 0.277, 0.006) > 0.4)[..., None], g, col)
         return col
 
-    Rr, A, S = polar(0.003, R, 80, 256)
+    Rr, A, S = polar(0.003, R, 56, 208)
     parts = [relief('face', Rr * np.cos(A), Rr * np.sin(A), face_h(Rr, A), face_col, 0.3, 0.35, 0.0, 0.0, None, 1024)]
     # crown of flame: the outer edge follows the tongues exactly; they curl as they rise
     K, L = 20, 0.13
-    na, nr = 400, 18
+    na, nr = 320, 12
     s_ = np.linspace(0, 1, nr)[:, None] * np.ones((1, na + 1))
     a_ = np.ones((nr, 1)) * np.linspace(0, TAU, na + 1)[None, :]
     p = (a_ * K / TAU) % 1.0
@@ -798,8 +804,8 @@ class Kite:
         return float(-(0.01 + self.bulge * (1 - u * u)) - off)
 
     def face(self, name, col_fn, rough, metal, tex=1024):
-        Z = np.linspace(-self.bottom, self.top, 170)[:, None] * np.ones((1, 91))
-        U = np.ones((170, 1)) * np.linspace(-1, 1, 91)[None, :]
+        Z = np.linspace(-self.bottom, self.top, 110)[:, None] * np.ones((1, 57))
+        U = np.ones((110, 1)) * np.linspace(-1, 1, 57)[None, :]
         X = U * self.hw(Z)
         return relief(name, X, Z, 0.01 + self.bulge * (1 - U * U), col_fn, rough, metal, 0.0, 0.022, None, tex)
 
@@ -909,7 +915,7 @@ def shield_lion():
     yc = k.ys(0, CZ)
     parts.append(place(cyl('enamel', 0.0, 0.012, 0.13, 0.13, enamel, 40), (0, yc - 0.012, CZ), (math.pi / 2, 0, 0)))
     parts.append(ring_xz('medring', 0.132, yc - 0.012, 0.009, gold, 64, 0.0, CZ))
-    X, Z = np.meshgrid(np.linspace(-0.12, 0.12, 140), np.linspace(-0.12, 0.12, 140))
+    X, Z = np.meshgrid(np.linspace(-0.12, 0.12, 96), np.linspace(-0.12, 0.12, 96))
     keep = np.hypot(X, Z) < 0.119
 
     def lion_col(x, z):
@@ -963,7 +969,7 @@ def shield_aegis():
         parts.append(sphere('bead', 0.0065, gold, (p[0], p[1] - 0.006, p[2]), 6))
     # sunburst medallion
     yc = k.ys(0, CZ)
-    X, Z = np.meshgrid(np.linspace(-0.13, 0.13, 130), np.linspace(-0.13, 0.13, 130))
+    X, Z = np.meshgrid(np.linspace(-0.13, 0.13, 90), np.linspace(-0.13, 0.13, 90))
     r = np.hypot(X, Z)
     a = np.arctan2(Z, X)
 

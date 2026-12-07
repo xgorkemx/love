@@ -23,13 +23,13 @@ const GOLD := "gold"
 
 ## Equipment kinds: [filter key, label, key prefix(es)]
 const EQUIP_KINDS := [
-	["eastern_weapon", "Eastern weapons", ["eastern_weapon_"]],
+	["eastern_weapon", "Eastern weapons", ["eastern_weapon_", "smith_blade_"]],
 	["eastern_armor", "Eastern armour", ["eastern_chest_"]],
-	["western_weapon", "Western weapons", ["western_weapon_"]],
+	["western_weapon", "Western weapons", ["western_weapon_", "smith_sword_"]],
 	["western_armor", "Western armour", ["western_chest_"]],
-	["archer_weapon", "Bows", ["archer_weapon_"]],
+	["archer_weapon", "Bows", ["archer_weapon_", "smith_bow_"]],
 	["archer_armor", "Archer robes", ["archer_chest_"]],
-	["shield", "Shields", ["shield_"]],
+	["shield", "Shields", ["shield_", "smith_round_", "smith_kite_"]],
 	["boots", "Boots", ["boots_"]],
 	["ring", "Rings", ["ring_"]],
 ]

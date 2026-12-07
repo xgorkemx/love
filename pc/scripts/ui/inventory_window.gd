@@ -27,6 +27,7 @@ var _gold: Label
 var _stats: Label
 var _viewport: SubViewport
 var _preview: Avatar
+var _shown_sig := ""
 var selling := false        # set while a merchant window is open
 var _pivot: Node3D
 var _turn := 0.0
@@ -65,7 +66,7 @@ class Slot:
 			var id := ItemMall.worn_id(win.player.c, eq)
 			return {"key": ItemMall.bag_key(id), "n": 1} if id != "" else null
 		var k = win.player.c.equip.get(eq)
-		return {"key": k, "n": 1} if k else null
+		return {"key": k, "n": 1, "plus": Items.plus_of(win.player.c, eq)} if k else null
 
 	func _get_drag_data(_pos: Vector2) -> Variant:
 		var e = entry()
@@ -102,8 +103,9 @@ class Slot:
 			return null
 		var it := Items.item(e.key)
 		var v := UI.vbox(2)
-		v.add_child(UI.label(it.name, 15, Items.rarity_color(it), true))
-		for i in Items.tooltip(win.player.c, e.key, int(e.n)).split("\n").slice(1):
+		var plus := int(e.get("plus", 0))
+		v.add_child(UI.label(it.name + (" +%d" % plus if plus > 0 else ""), 15, Items.rarity_color(it), true))
+		for i in Items.tooltip(win.player.c, e.key, int(e.n), plus).split("\n").slice(1):
 			var col := UI.RED if i.begins_with("Requires") or i.begins_with("Your class") else (UI.GREEN if i.contains("+") else UI.TEXT)
 			v.add_child(UI.label(i, 13, col))
 		return UI.panel(v, 0.95)
@@ -316,11 +318,13 @@ func _rebuild_avatar() -> void:
 	_preview = Avatar.new()
 	_pivot.add_child(_preview)
 	_preview.setup(player.c)
-	var a: Dictionary = Game.ARCHETYPES[player.c.archetype]
-	var eq: Dictionary = player.c.equip
-	_preview.set_weapons(Props.weapon(a.weapon) if eq.has("weapon") or a.weapon == "" else null,
-		Props.weapon(a.offhand) if (a.offhand == "bow" and eq.has("weapon")) or (a.offhand != "bow" and eq.has("shield")) else null)
+	_preview.hold_equipment(player.c)
+	_shown_sig = _preview_sig()
 	_preview.play_base(&"Idle")
+
+
+func _preview_sig() -> String:
+	return str(player.c.get("equip", {})) + str(player.c.get("equip_plus", {}))
 
 
 ## The model turns only while the left button, pressed ON the preview, is
@@ -363,6 +367,9 @@ func refresh() -> void:
 	for k in _av_slots:
 		_av_slots[k].refresh()
 	_gold.text = Economy.fmt(Economy.balance(player.c))
+	# equipment changed elsewhere (bought and worn at a shop, ...): redress the preview
+	if _pivot and _preview_sig() != _shown_sig:
+		_rebuild_avatar()
 	var s := player.stats
 	_stats.text = "Lv %d %s\nATK %d   P.DEF %d   M.DEF %d\nHP %d   MP %d" % [s.level, Game.ARCHETYPES[player.c.archetype].name, s.atk, s.def, s.mdef, s.maxHP, s.maxMP]
 

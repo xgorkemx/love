@@ -155,8 +155,10 @@ static func equip_from(c: Dictionary, idx: int, slot := "") -> String:
 	if why != "":
 		return why
 	var prev = c.equip.get(slot)
+	var prev_plus := plus_of(c, slot)
 	c.equip[slot] = e.key
-	c.inv[idx] = {"key": prev, "n": 1} if prev else null
+	_set_plus(c, slot, int(e.get("plus", 0)))
+	c.inv[idx] = _piece(prev, prev_plus) if prev else null
 	return ""
 
 
@@ -169,17 +171,45 @@ static func unequip(c: Dictionary, slot: String, idx := -1) -> String:
 		# swap with an item of the same slot type if possible
 		var other: String = c.inv[idx].key
 		if can_equip(c, other, slot) == "":
+			var p := plus_of(c, slot)
 			c.equip[slot] = other
-			c.inv[idx] = {"key": k, "n": 1}
+			_set_plus(c, slot, int(c.inv[idx].get("plus", 0)))
+			c.inv[idx] = _piece(k, p)
 			return ""
 		idx = -1
 	if idx < 0:
 		idx = c.inv.find(null)
 	if idx < 0:
 		return "Your bag is full."
+	var p := plus_of(c, slot)
 	c.equip.erase(slot)
-	c.inv[idx] = {"key": k, "n": 1}
+	_set_plus(c, slot, 0)
+	c.inv[idx] = _piece(k, p)
 	return ""
+
+
+## Enhancement level (+0 .. +10) of the piece worn in `slot`. A bag entry
+## carries its own as {key, n, plus}; equipping and unequipping move it along.
+## (The alchemy system raises it; WeaponGlow shows it.)
+static func plus_of(c: Dictionary, slot: String) -> int:
+	return int(c.get("equip_plus", {}).get(slot, 0))
+
+
+static func set_plus(c: Dictionary, slot: String, plus: int) -> void:
+	_set_plus(c, slot, clampi(plus, 0, 10))
+
+
+static func _set_plus(c: Dictionary, slot: String, plus: int) -> void:
+	if plus > 0:
+		if not c.has("equip_plus"):
+			c.equip_plus = {}
+		c.equip_plus[slot] = plus
+	elif c.has("equip_plus"):
+		c.equip_plus.erase(slot)
+
+
+static func _piece(k: String, plus: int) -> Dictionary:
+	return {"key": k, "n": 1, "plus": plus} if plus > 0 else {"key": k, "n": 1}
 
 
 ## Move / merge / swap two bag slots.
@@ -217,11 +247,11 @@ static func rarity_color(it: Dictionary) -> Color:
 	return Color(Game.data.items.RARITY.get(it.get("rarity", "common"), "#d8cfbf"))
 
 
-static func tooltip(c: Dictionary, k: String, n := 1) -> String:
+static func tooltip(c: Dictionary, k: String, n := 1, plus := 0) -> String:
 	var it := item(k)
 	if it.is_empty():
 		return ""
-	var lines := PackedStringArray([it.name + ("  ×%d" % n if n > 1 else "")])
+	var lines := PackedStringArray([it.name + (" +%d" % plus if plus > 0 else "") + ("  ×%d" % n if n > 1 else "")])
 	if it.kind == "equip":
 		lines.append("%s · %s · Lv %d" % [String(it.get("rarity", "common")).capitalize(), String(it.slot).capitalize(), int(it.get("level", 1))])
 		lines.append_array(stat_lines(it))

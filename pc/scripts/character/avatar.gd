@@ -302,15 +302,33 @@ static func _tinted(base: StandardMaterial3D, col: Color) -> StandardMaterial3D:
 	return m
 
 
-## Hold weapons: scenes instanced on the hands (or cleared with null).
-func set_weapons(main: PackedScene, off: PackedScene = null) -> void:
+## Hold weapons: scenes instanced on the hands (or cleared with null), each
+## with its enhancement glow (+0 = none).
+func set_weapons(main: PackedScene, off: PackedScene = null, main_plus := 0, off_plus := 0) -> void:
 	for h in [right_hand, left_hand]:
 		for c in h.get_children():
 			c.queue_free()
 	if main:
-		right_hand.add_child(main.instantiate())
+		var n: Node3D = main.instantiate()
+		right_hand.add_child(n)
+		if main_plus > 0:
+			WeaponGlow.apply(n, main_plus)
 	if off:
-		left_hand.add_child(off.instantiate())
+		var n: Node3D = off.instantiate()
+		left_hand.add_child(n)
+		if off_plus > 0:
+			WeaponGlow.apply(n, off_plus)
+
+
+## Hold what character `c` wears (Props.held), glowing by its + levels.
+func hold_equipment(c: Dictionary) -> void:
+	var h := Props.held(c.archetype, c.get("equip", {}))
+	var wp := Items.plus_of(c, "weapon")
+	var sp := Items.plus_of(c, "shield")
+	if c.archetype == "archer":
+		set_weapons(null, h[1], 0, wp)
+	else:
+		set_weapons(h[0], h[1], wp, sp)
 
 
 func play_base(n: StringName, blend := 0.2, speed := 1.0) -> void:

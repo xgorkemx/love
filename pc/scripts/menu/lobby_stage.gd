@@ -192,7 +192,9 @@ func make_avatar(app: Dictionary) -> Avatar:
 	add_child(a)
 	a.setup(app)
 	var arch: Dictionary = Game.ARCHETYPES[app.archetype]
-	if app.archetype == "archer":
+	if app.get("equip") is Dictionary:
+		a.hold_equipment(app)              # an existing character: what it wears
+	elif app.archetype == "archer":
 		a.set_weapons(null, Props.weapon("bow"))
 	else:
 		a.set_weapons(Props.weapon(arch.weapon), Props.weapon(arch.offhand))

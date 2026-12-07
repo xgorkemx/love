@@ -95,6 +95,11 @@ func _pump() -> void:
 		_pump()
 		return
 	var it := Items.item(key)
+	if it.has("model"):
+		await _model_icon(key, String(it.model))
+		_busy = false
+		_pump()
+		return
 	var slot := String(it.get("slot", ""))
 	# "avatar:<gender>:<item id>": a dress is the whole figure, a hat or an
 	# attachment is shown on its own
@@ -156,6 +161,38 @@ func _pump() -> void:
 		icon_ready.emit(key)
 	_busy = false
 	_pump()
+
+
+## A held item (weapon / shield) by its model, tilted across the frame.
+func _model_icon(key: String, model: String) -> void:
+	var ps := Props.weapon(model)
+	if ps == null:
+		return
+	_avatar.visible = false
+	var w: Node3D = ps.instantiate()
+	_stage.add_child(w)
+	var shield := String(Items.item(key).get("slot", "")) == "shield"
+	w.rotation_degrees = Vector3(0, -25, 0) if shield else Vector3(0, -70 if model.contains("bow") else -20, -38 if not model.contains("bow") else -30)
+	await get_tree().process_frame
+	var box := AABB()
+	var first := true
+	for mi: MeshInstance3D in w.find_children("*", "MeshInstance3D", true, false):
+		var b: AABB = mi.global_transform * mi.get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	var radius := maxf(box.size.length() * 0.5, 0.05)
+	var dist := radius / sin(deg_to_rad(_cam.fov * 0.5)) * (0.82 if shield else 0.72)
+	var centre := box.get_center()
+	_cam.look_at_from_position(centre + Vector3(0, 0.05, 1.0).normalized() * dist, centre, Vector3.UP)
+	render_target_update_mode = SubViewport.UPDATE_ONCE
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var img := get_texture().get_image()
+	if img:
+		_cache[key] = ImageTexture.create_from_image(img)
+		icon_ready.emit(key)
+	w.queue_free()
+	_avatar.visible = true
 
 
 ## "pet:<id>": the pet's model, three-quarter view.

@@ -186,12 +186,42 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
     removed), a soot-dark tunic, a leather smith's apron with straps and
     rivets, and a forging hammer and tongs on his belt. The source's idle is
     a fighting stance, so he has his own upright idle (arms down, breathing).
-  - Tabs BLADE / SWORD / BOW / SHIELD (`scripts/logic/weapon_shop.gd`): the
-    game's weapons and shields of grades G1–G3 (Lv 1, 8 and 20), at their
-    prices from `data/items.json`. Grades G4–G6 are only found on monsters.
-    Buying, selling and buy-back work as in the armor shop (same window,
-    `scripts/ui/shop_window.gd`; the shop list is in `scripts/logic/shops.gd`).
-  - Weapon upgrading is not in the game yet; it is planned for this merchant.
+  - Tabs BLADE / SWORD / BOW / SHIELD (`scripts/logic/weapon_shop.gd`): each
+    class has its own weapons at Lv 1, 8 and 20, every one a different
+    project-original Blender model (`tools/pc/build_shop_weapons.py`,
+    `assets/weapons/shop/`). Like the armour shop, the 15 items are generated
+    at start-up and registered into the item table:
+
+    | Class | Lv 1 | Lv 8 | Lv 20 |
+    |---|---|---|---|
+    | Blade Warden (jian) | Bamboo Grove Jian | Azure Cloud Jian | Crimson Phoenix Jian |
+    | Blade Warden (round shield) | Rattan Shield | Horned Qilin Ward | Vermilion Sun Shield |
+    | Iron Knight (longsword) | Militia Arming Sword | Knight-Captain's Sword | Dawnbreaker Claymore |
+    | Iron Knight (kite shield) | Oak Heater | Lion Kite | Aegis of Dawn |
+    | Wind Archer (bow) | Hunter's Shortbow | Crimson Lacquer Recurve | Celestial Dragon Bow |
+
+    - The shields are sculpted: `relief()` in the build script displaces a
+      painted sheet (beast mask, sun rays and flame crown, lion head, sun
+      medallion), then decimates it; the painting keeps the fine detail.
+    - A worn weaponsmith item is the model in the character's hand (and on
+      the inventory preview); other weapons keep the class's default model
+      (`Props.held`, `Avatar.hold_equipment`). Bag and shop icons are
+      rendered from the models.
+    - The older G1–G6 weapons stay in the game as monster drops.
+    - Buying, selling and buy-back work as in the armor shop (same window,
+      `scripts/ui/shop_window.gd`; the shop list is in `scripts/logic/shops.gd`).
+  - **Enhancement glow +1 … +10** (`scripts/character/weapon_glow.gd`,
+    `shaders/enhance_glow.gdshader`). A worn piece's + level is kept in
+    `equip_plus` (slot → level); in the bag it rides on the entry as
+    `{key, n, plus}`, and equipping or unequipping moves it along
+    (`Items.plus_of` / `Items.set_plus`). The tooltip shows "+N" after the
+    name. The held model glows by level:
+    +1 Silver sheen, +2 Bright sheen, +3 Frost edge, +4 Azure aura,
+    +5 Azure pulse, +6 Violet aura, +7 Violet surge, +8 Golden flow,
+    +9 Phoenix flame (with a light), +10 Radiant (rainbow, light and sparks).
+    The glow is an additive pass over the weapon's own materials (rim light,
+    a sweeping band, flowing streaks, a pulse). The alchemy system that raises
+    the level is planned next; + levels do not change stats yet.
   - Round minimap in the top-right corner. It shows the area name, the X / Y
     coordinates, a compass ring, monster and NPC dots and the player arrow,
     and it can be zoomed with + / −.

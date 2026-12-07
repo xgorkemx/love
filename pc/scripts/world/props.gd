@@ -111,3 +111,16 @@ static func place(parent: Node3D, name: String, pos: Vector3, yaw := 0.0, collid
 
 static func weapon(name: String) -> PackedScene:
 	return load("res://assets/weapons/%s.glb" % name) if name != "" else null
+
+
+## The held scenes [right hand, left hand] of an archetype wearing `equip`:
+## a weaponsmith item shows its own model, other weapons the class default;
+## nothing for an empty slot. Archers hold the bow in the left hand.
+static func held(arch: String, equip: Dictionary) -> Array:
+	var a: Dictionary = Game.ARCHETYPES[arch]
+	var wm := String(Items.item(String(equip.get("weapon", ""))).get("model", ""))
+	var sm := String(Items.item(String(equip.get("shield", ""))).get("model", ""))
+	if a.offhand == "bow":
+		return [null, weapon(wm if wm != "" else "bow") if equip.has("weapon") else null]
+	return [weapon(wm if wm != "" else String(a.weapon)) if equip.has("weapon") else null,
+		weapon(sm if sm != "" else String(a.offhand)) if equip.has("shield") else null]

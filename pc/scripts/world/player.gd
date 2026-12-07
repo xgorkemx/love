@@ -70,8 +70,7 @@ func setup(t: Terrain, pos: Vector3, yaw: float) -> void:
 	avatar = Avatar.new()
 	add_child(avatar)
 	avatar.setup(c)
-	var a: Dictionary = Game.ARCHETYPES[c.archetype]
-	avatar.set_weapons(Props.weapon(a.weapon), Props.weapon(a.offhand))
+	avatar.hold_equipment(c)
 	skills = Game.data.skills.SKILL_TREES[c.archetype]
 	_recalc()
 	hp = int(c.get("hp", -1))
@@ -798,6 +797,7 @@ func use_bag_slot(i: int) -> void:
 
 func equipment_changed() -> void:
 	avatar.set_equipment(c.equip)          # worn armour is shown on the model
+	avatar.hold_equipment(c)               # and the weapon / shield in hand
 	_recalc()
 	hp = mini(hp, stats.maxHP)
 	mp = mini(mp, stats.maxMP)

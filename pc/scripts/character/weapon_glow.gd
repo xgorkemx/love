@@ -1,6 +1,6 @@
 class_name WeaponGlow
-## Enhancement glow for weapons and shields, +1 to +10 (preview: not wired
-## into the game yet). apply(node, plus) adds an additive glow pass to every
+## Enhancement glow for weapons and shields, +1 to +10, shown on held items by
+## the piece's + level (Items.plus_of; Avatar.hold_equipment). apply(node, plus) adds an additive glow pass to every
 ## mesh of `node` (the materials are duplicated, so other copies of the same
 ## weapon are not affected); +9 and +10 also get a small light, +10 sparks.
 
