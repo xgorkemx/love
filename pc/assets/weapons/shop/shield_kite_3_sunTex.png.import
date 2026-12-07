@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bw0g6g7c7bo8j"
-path="res://.godot/imported/shield_round_1_rattan.png-c3e8bd80e792804803d07cd9745b818a.ctex"
+uid="uid://bewtlt4r12edx"
+path="res://.godot/imported/shield_kite_3_sunTex.png-a405bd0b52f55490b5fe2d036fa4053a.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "ba484d5273b30e92a9bc09c8067b1400"
+"md5": "b59570ecd98aba6d32f18b7101478b6e"
 }
 
 [deps]
 
-source_file="res://assets/weapons/shop/shield_round_1_rattan.png"
-dest_files=["res://.godot/imported/shield_round_1_rattan.png-c3e8bd80e792804803d07cd9745b818a.ctex"]
+source_file="res://assets/weapons/shop/shield_kite_3_sunTex.png"
+dest_files=["res://.godot/imported/shield_kite_3_sunTex.png-a405bd0b52f55490b5fe2d036fa4053a.ctex"]
 
 [params]
 

@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dcnt7vhf7o0ya"
-path="res://.godot/imported/shield_kite_2_lion.png-dbb3d0c3a0ddfd6192b5c2d6214d44e7.ctex"
+uid="uid://c6lj7jkk0odbj"
+path="res://.godot/imported/shield_kite_2_lionheadTex.png-efd54f99d624693c8ed30a706750b29e.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "f42a1928e29933ce04b19846c57b72c4"
+"md5": "e84b1eb54fbf71a12f77a624f8b71b38"
 }
 
 [deps]
 
-source_file="res://assets/weapons/shop/shield_kite_2_lion.png"
-dest_files=["res://.godot/imported/shield_kite_2_lion.png-dbb3d0c3a0ddfd6192b5c2d6214d44e7.ctex"]
+source_file="res://assets/weapons/shop/shield_kite_2_lionheadTex.png"
+dest_files=["res://.godot/imported/shield_kite_2_lionheadTex.png-efd54f99d624693c8ed30a706750b29e.ctex"]
 
 [params]
 

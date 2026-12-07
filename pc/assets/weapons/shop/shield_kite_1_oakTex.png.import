@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bed3e7g8klmfi"
-path="res://.godot/imported/shield_round_2_tiger.png-cae45fc1d3052b414d07048211818a30.ctex"
+uid="uid://bq3qnqhpr7mrw"
+path="res://.godot/imported/shield_kite_1_oakTex.png-1c5269ae5dd0fdc258c4057465046d47.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "88a5e6cec616586042c0c517c7cdfce0"
+"md5": "d05f2ed742ebfb4dfe588d2c8ee2d50d"
 }
 
 [deps]
 
-source_file="res://assets/weapons/shop/shield_round_2_tiger.png"
-dest_files=["res://.godot/imported/shield_round_2_tiger.png-cae45fc1d3052b414d07048211818a30.ctex"]
+source_file="res://assets/weapons/shop/shield_kite_1_oakTex.png"
+dest_files=["res://.godot/imported/shield_kite_1_oakTex.png-1c5269ae5dd0fdc258c4057465046d47.ctex"]
 
 [params]
 

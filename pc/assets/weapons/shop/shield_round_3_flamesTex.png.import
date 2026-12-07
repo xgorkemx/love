@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cay84pja033p7"
-path="res://.godot/imported/shield_kite_1_oak.png-2510f4390d098343505e88796f23e8a3.ctex"
+uid="uid://n628je538pi8"
+path="res://.godot/imported/shield_round_3_flamesTex.png-4a089f29262e1cf5ccb47e07a9b40802.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "99d51ebd89678023f350ab846237a64d"
+"md5": "db6c62a6e9c92ab25eb3ee9883185e27"
 }
 
 [deps]
 
-source_file="res://assets/weapons/shop/shield_kite_1_oak.png"
-dest_files=["res://.godot/imported/shield_kite_1_oak.png-2510f4390d098343505e88796f23e8a3.ctex"]
+source_file="res://assets/weapons/shop/shield_round_3_flamesTex.png"
+dest_files=["res://.godot/imported/shield_round_3_flamesTex.png-4a089f29262e1cf5ccb47e07a9b40802.ctex"]
 
 [params]
 
