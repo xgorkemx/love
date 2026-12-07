@@ -99,6 +99,12 @@ func _set_status(s: String) -> void:
 	status_changed.emit(s)
 
 
+func _online_status(announce := true) -> void:
+	status = "Online: %s (%d other player%s)" % [host, players.size(), "" if players.size() == 1 else "s"]
+	if announce:
+		status_changed.emit(status)
+
+
 func is_online() -> bool:
 	return connected and my_id != 0
 
@@ -149,7 +155,7 @@ func _handle(m: Dictionary) -> void:
 			players.clear()
 			for p in m.players:
 				players[int(p.id)] = p
-			_set_status("Online: %s (%d other player%s)" % [host, players.size(), "" if players.size() == 1 else "s"])
+			_online_status()
 			players_changed.emit()
 		"error":
 			info.emit(String(m.text))
@@ -157,12 +163,14 @@ func _handle(m: Dictionary) -> void:
 		"join":
 			players[int(m.player.id)] = m.player
 			info.emit("%s came online." % m.player.name)
+			_online_status(false)
 			players_changed.emit()
 		"leave":
 			var id := int(m.id)
 			if players.has(id):
 				info.emit("%s went offline." % players[id].name)
 			players.erase(id)
+			_online_status(false)
 			players_changed.emit()
 		"pos":
 			for e in m.list:
