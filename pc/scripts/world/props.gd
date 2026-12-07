@@ -54,6 +54,8 @@ static func _fix_materials(n: Node) -> void:
 			elif id == "paper":
 				var g := Mats.glow(Color(1.0, 0.55, 0.22), 2.5)
 				mesh.surface_set_material(s, g)
+			elif id == "ember":                         # forge coals, a hot blade
+				mesh.surface_set_material(s, Mats.glow(Color(1.0, 0.36, 0.08), 3.0))
 
 
 static func roof_material(colour: String) -> Material:

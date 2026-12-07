@@ -170,6 +170,28 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
   - The armorer is a redesigned Quaternius warrior (`tools/pc/build_armorer.py`,
     Blender): bronze-and-steel recolour and a smith's hammer instead of the
     sword. He stands upright (idle only).
+- **Weapon merchant** (Weaponsmith Tie Shan, standing in front of his forge
+  across the east-west avenue from the armorer, on the plaza in Dunhuang
+  Gate). Talk to him with **G** or by clicking him, as with the armorer.
+  - The forge is a project-original Blender model (`weapon_shop` in
+    `tools/pc/build_architecture.py`): a stone ground storey with an open
+    timber front, a glowing hearth with a hood and a tall chimney (with a
+    real orange light), bellows, an anvil with a hot blade on it, a quench
+    trough, racks of swords and spears, bows and shields on the walls, a
+    counter with blades, display stands and spear barrels outside and a
+    signboard with crossed blades.
+  - The weaponsmith is a redesigned Quaternius monk
+    (`tools/pc/build_weaponsmith.py`, Blender), so his face and build differ
+    from the armorer's: bald, with a full dark beard (the bead necklace is
+    removed), a soot-dark tunic, a leather smith's apron with straps and
+    rivets, and a forging hammer and tongs on his belt. The source's idle is
+    a fighting stance, so he has his own upright idle (arms down, breathing).
+  - Tabs BLADE / SWORD / BOW / SHIELD (`scripts/logic/weapon_shop.gd`): the
+    game's weapons and shields of grades G1–G3 (Lv 1, 8 and 20), at their
+    prices from `data/items.json`. Grades G4–G6 are only found on monsters.
+    Buying, selling and buy-back work as in the armor shop (same window,
+    `scripts/ui/shop_window.gd`; the shop list is in `scripts/logic/shops.gd`).
+  - Weapon upgrading is not in the game yet; it is planned for this merchant.
   - Round minimap in the top-right corner. It shows the area name, the X / Y
     coordinates, a compass ring, monster and NPC dots and the player arrow,
     and it can be zoomed with + / −.

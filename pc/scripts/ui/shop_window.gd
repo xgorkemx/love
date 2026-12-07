@@ -1,7 +1,7 @@
 class_name ShopWindow
 extends PanelContainer
-## Compact NPC armour shop (after the user's reference): merchant title,
-## three independent tabs (Armor / Protector / Garment), a 4 x 4 grid of item
+## Compact NPC shop (armorer and weaponsmith): merchant title, the shop's own
+## tabs (Armor / Protector / Garment, or Blade / Sword / Bow / Shield), a 4 x 4 grid of item
 ## pictures (the real 3D look of each piece), page arrows, a buy-back row and
 ## the gold line. Hovering shows the item's details next to it.
 ##
@@ -18,7 +18,8 @@ var player: Player
 var shop := ArmorShop.SHOP
 var npc: Node3D
 var _cat := "armor"
-var _state := {}                  # per tab: {page, sel}
+var _state := {}                  # per "shop/tab": {page, sel}
+var _tabs: HBoxContainer
 var _tab_btns := {}
 var _cells: Array = []            # of _Cell
 var _bb_cells: Array = []         # buy-back cells
@@ -93,8 +94,6 @@ class _Cell extends Panel:
 
 func setup(p: Player) -> void:
 	player = p
-	for c in ArmorShop.CATEGORY_ORDER:
-		_state[c] = {"page": 0, "sel": ""}
 	var sb := UI.panel_box(0.96)
 	sb.content_margin_left = 10
 	sb.content_margin_right = 10
@@ -117,18 +116,9 @@ func setup(p: Player) -> void:
 	top.add_child(x)
 	v.add_child(top)
 	# tabs
-	var tabs := UI.hbox(2)
-	for c in ArmorShop.CATEGORY_ORDER:
-		var b := Button.new()
-		b.text = String(ArmorShop.CATEGORIES[c].label).capitalize()
-		b.toggle_mode = true
-		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(76, 24)
-		b.add_theme_font_size_override("font_size", 12)
-		b.pressed.connect(set_category.bind(c))
-		tabs.add_child(b)
-		_tab_btns[c] = b
-	v.add_child(tabs)
+	_tabs = UI.hbox(2)
+	v.add_child(_tabs)
+	_build_tabs()
 	# grid
 	var grid := GridContainer.new()
 	grid.columns = COLS
@@ -183,8 +173,12 @@ func setup(p: Player) -> void:
 # ------------------------------------------------------------------ open / close
 func open(n: Node3D) -> void:
 	npc = n
-	shop = String(n.get_meta("shop", ArmorShop.SHOP))
-	_title.text = String(n.get_meta("npc_name", "Armorer"))
+	var s := String(n.get_meta("shop", ArmorShop.SHOP))
+	if s != shop:
+		shop = s
+		_cat = Shops.order(shop)[0]
+		_build_tabs()
+	_title.text = String(n.get_meta("npc_name", "Merchant"))
 	visible = true
 	set_category(_cat)
 
@@ -195,6 +189,36 @@ func close() -> void:
 
 
 # ------------------------------------------------------------------ tabs / pages
+## One tab button per category of the current shop.
+func _build_tabs() -> void:
+	for ch in _tabs.get_children():
+		_tabs.remove_child(ch)              # out now, so the window's size is right at once
+		ch.queue_free()
+	_tab_btns.clear()
+	var cats := Shops.order(shop)
+	for c in cats:
+		var b := Button.new()
+		b.text = Shops.label(shop, c).capitalize()
+		b.toggle_mode = true
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(76 if cats.size() <= 3 else 56, 24)
+		b.add_theme_font_size_override("font_size", 12 if cats.size() <= 3 else 11)
+		b.pressed.connect(set_category.bind(c))
+		_tabs.add_child(b)
+		_tab_btns[c] = b
+
+
+func _st() -> Dictionary:
+	var k := shop + "/" + _cat
+	if not _state.has(k):
+		_state[k] = {"page": 0, "sel": ""}
+	return _state[k]
+
+
+func _keys() -> Array:
+	return Shops.list(shop, _cat)
+
+
 func set_category(c: String) -> void:
 	_cat = c
 	for k in _tab_btns:
@@ -208,35 +232,35 @@ func set_part(_part: String) -> void:
 
 
 func select(k: String) -> void:
-	_state[_cat].sel = k
-	var keys := ArmorShop.list(_cat)
+	_st().sel = k
+	var keys := _keys()
 	var i := keys.find(k)
 	if i >= 0:
-		_state[_cat].page = i / PER_PAGE
+		_st().page = i / PER_PAGE
 	refresh()
 
 
 func _pages() -> int:
-	return ceili(ArmorShop.list(_cat).size() / float(PER_PAGE))
+	return ceili(_keys().size() / float(PER_PAGE))
 
 
 func _turn(d: int) -> void:
-	_state[_cat].page = clampi(_state[_cat].page + d, 0, _pages() - 1)
+	_st().page = clampi(_st().page + d, 0, _pages() - 1)
 	refresh()
 
 
 func refresh() -> void:
 	if not player:
 		return
-	var keys := ArmorShop.list(_cat)
-	var page: int = _state[_cat].page
+	var keys := _keys()
+	var page: int = _st().page
 	var lvl := int(player.c.get("level", 1))
 	for i in PER_PAGE:
 		var idx := page * PER_PAGE + i
 		var cell: _Cell = _cells[i]
 		if idx < keys.size():
 			var k: String = keys[idx]
-			cell.set_entry(k, 1, k == _state[_cat].sel, lvl < int(Items.item(k).level))
+			cell.set_entry(k, 1, k == _st().sel, lvl < int(Items.item(k).level))
 		else:
 			cell.set_entry("")
 	_page_l.text = "%d / %d" % [page + 1, _pages()]
@@ -248,7 +272,7 @@ func refresh() -> void:
 		else:
 			cell.set_entry("")
 	_gold.text = "%s Gold%s" % [Economy.fmt(Economy.balance(player.c)), "  (test)" if Economy.TEST_MODE else ""]
-	_buy.disabled = _state[_cat].sel == ""
+	_buy.disabled = _st().sel == ""
 	if _hint.text == "" or not _hint.has_meta("result"):
 		_hint.text = "Double-click to buy. Sell: right-click a bag item or drag it here."
 
@@ -296,8 +320,8 @@ func detail_panel(k: String, bb := -1) -> Control:
 	if bb >= 0:
 		var e: Dictionary = player.c.get("buyback", [])[bb]
 		v.add_child(UI.label("Buy back for %s gold" % Economy.fmt(int(e.price)), 13, UI.GOLD))
-	elif it.has("category"):
-		v.add_child(UI.label("Price: %s gold" % Economy.fmt(int(it.price)), 13, UI.GOLD))
+	elif not Shops.entry(shop, k).is_empty():
+		v.add_child(UI.label("Price: %s gold" % Economy.fmt(int(Shops.entry(shop, k).price)), 13, UI.GOLD))
 		if lvl < int(it.level):
 			v.add_child(UI.label("You can buy it, but not wear it yet.", 11, UI.RED))
 	return p
@@ -305,7 +329,7 @@ func detail_panel(k: String, bb := -1) -> Control:
 
 # ------------------------------------------------------------------ actions
 func _do_buy(wear: bool) -> void:
-	var k: String = _state[_cat].sel
+	var k: String = _st().sel
 	if k == "":
 		return
 	var r := player.buy_item(shop, k, wear)

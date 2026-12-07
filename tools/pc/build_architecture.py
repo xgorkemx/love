@@ -19,7 +19,9 @@ FLAT = {'gold': ((0.78, 0.58, 0.22), 0.35, 1.0), 'red': ((0.55, 0.08, 0.05), 0.4
         'clothb': ((0.85, 0.78, 0.6), 0.85, 0.0),
         'silkblue': ((0.12, 0.22, 0.62), 0.45, 0.0), 'silkviolet': ((0.42, 0.12, 0.5), 0.45, 0.0),
         'silkgreen': ((0.1, 0.42, 0.3), 0.45, 0.0), 'silkgold': ((0.85, 0.62, 0.2), 0.4, 0.2),
-        'silkwhite': ((0.92, 0.9, 0.84), 0.5, 0.0)}
+        'silkwhite': ((0.92, 0.9, 0.84), 0.5, 0.0),
+        'iron': ((0.2, 0.2, 0.22), 0.45, 1.0), 'steel': ((0.72, 0.74, 0.77), 0.22, 1.0),
+        'leather': ((0.3, 0.16, 0.07), 0.75, 0.0), 'ember': ((1.0, 0.36, 0.08), 0.6, 0.0)}
 
 
 class B:
@@ -894,10 +896,192 @@ def tailor_shop(b):
     b.collider(0, 1.0, z2, W, D - 2.0, 5.0)
 
 
+def beam(b, p0, p1, w, d, m):
+    """A box from p0 to p1 (any direction), half-width w and half-depth d."""
+    p0, p1 = Vector(p0), Vector(p1)
+    ax = (p1 - p0).normalized()
+    u = ax.cross(Vector((0, 0, 1)) if abs(ax.z) < 0.9 else Vector((1, 0, 0))).normalized()
+    t = ax.cross(u).normalized()
+    ring = [u * w + t * d, -u * w + t * d, -u * w - t * d, u * w - t * d]
+    a = [p0 + r for r in ring]
+    c = [p1 + r for r in ring]
+    for i in range(4):
+        j = (i + 1) % 4
+        b.face([a[i], a[j], c[j], c[i]], m)
+    b.face([a[3], a[2], a[1], a[0]], m)
+    b.face(c, m)
+
+
+def disc(b, cx, y, cz, r, m, n=14, rim=None, boss=None):
+    """A round shield hanging on a wall that faces -y."""
+    pts = [(cx + math.cos(i / n * 2 * math.pi) * r, y, cz + math.sin(i / n * 2 * math.pi) * r) for i in range(n)]
+    b.face(pts[::-1], m)
+    b.face(pts, m)
+    if rim:
+        for i in range(n):
+            a, c = pts[i], pts[(i + 1) % n]
+            beam(b, (a[0], y - 0.03, a[2]), (c[0], y - 0.03, c[2]), 0.035, 0.03, rim)
+    if boss:
+        b.cyl(cx, y - 0.02, cz - 0.08, 0.09, 0.05, 0.16, boss, 8)
+
+
+def sword(b, x, y, z, h=1.0, tilt=0.0, blade='steel', guard='gold'):
+    """A sword standing on its point-up: grip, guard, blade (tilt in the x-z plane)."""
+    d = Vector((math.sin(tilt), 0, math.cos(tilt)))
+    p = Vector((x, y, z))
+    beam(b, p, p + d * 0.22, 0.025, 0.025, 'darkwood')          # grip
+    beam(b, p - d * 0.04, p, 0.04, 0.04, guard)                # pommel
+    g = p + d * 0.22
+    side = Vector((math.cos(tilt), 0, -math.sin(tilt)))
+    beam(b, g - side * 0.14, g + side * 0.14, 0.03, 0.03, guard)  # cross guard
+    beam(b, g, g + d * h, 0.045, 0.01, blade)                  # blade
+    beam(b, g + d * h, g + d * (h + 0.1), 0.02, 0.008, blade)  # point
+
+
+def spear(b, x, y, z, h=2.6, tilt=0.0):
+    d = Vector((math.sin(tilt), 0, math.cos(tilt)))
+    p = Vector((x, y, z))
+    beam(b, p, p + d * h, 0.025, 0.025, 'darkwood')
+    beam(b, p + d * h, p + d * (h + 0.3), 0.05, 0.012, 'steel')
+    beam(b, p + d * (h - 0.05), p + d * (h + 0.02), 0.04, 0.04, 'cloth')   # red tassel
+
+
+def bow(b, x, y, z, h=1.3):
+    """A recurve bow hanging flat against a wall that faces -y."""
+    n = 8
+    pts = []
+    for i in range(n + 1):
+        t = i / n
+        zz = z + (t - 0.5) * h
+        xx = x - math.sin(t * math.pi) * 0.22 + (0.05 if i in (0, n) else 0)
+        pts.append((xx, y, zz))
+    for i in range(n):
+        beam(b, pts[i], pts[i + 1], 0.028, 0.02, 'darkwood' if i in (3, 4) else 'lacquer')
+    beam(b, (pts[0][0] - 0.02, y - 0.01, pts[0][2]), (pts[-1][0] - 0.02, y - 0.01, pts[-1][2]), 0.005, 0.005, 'clothb')
+
+
+def weapon_shop(b):
+    """The weaponsmith's forge and shop: a stone-and-timber house with an open
+    front, a glowing forge and chimney, an anvil, racks of swords, spears and
+    bows, shields on the walls, display stands outside, a quench trough and a
+    signboard with crossed blades. Same footprint as the tailor's shop. Front
+    (shop side) on -y."""
+    W, D, H = 11.0, 8.0, 3.8
+    b.box(0, 0, -0.6, W + 0.8, D + 0.8, 0.9, 'granite')
+    # stone ground storey (back and sides), dark timber frame on top
+    b.box(0, D / 2 - 0.2, 0.3, W - 0.78, 0.4, H, 'wallstone')     # between the side walls (no shared corners)
+    for sx in (-1, 1):
+        b.box(sx * (W / 2 - 0.2), 0, 0.3, 0.4, D, H, 'wallstone')
+    b.box(0, 0, 0.29, W - 0.4, D - 0.4, 0.02, 'paving')
+    for i in range(4):                                   # heavy timber posts at the front
+        x = -W / 2 + 0.3 + i * (W - 0.6) / 3
+        b.box(x, -D / 2 + 0.25, 0.3, 0.42, 0.42, H, 'darkwood')
+    b.box(0, -D / 2 + 0.25, 0.3 + H - 0.5, W, 0.5, 0.5, 'darkwood')
+    z2 = 0.3 + H
+    b.box(0, 0.4, z2, W - 0.6, D - 1.2, 2.6, 'plaster', top=False)
+    for i in range(7):                                   # timber framing on the upper storey
+        x = -W / 2 + 0.3 + i * (W - 0.6) / 6
+        b.box(x, -D / 2 + 0.78, z2, 0.18, 0.1, 2.6, 'darkwood')
+    b.box(0, -D / 2 + 0.78, z2 + 1.25, W - 0.6, 0.1, 0.16, 'darkwood')
+    roof(b, W + 0.6, D + 0.6, z2 - 0.1, 0.6, 'roofgrey', over=1.0, lift=0.25, ornaments=False)
+    roof(b, W - 0.6, D - 1.2, z2 + 2.6, 2.2, 'roofred', over=1.0, lift=0.45, ridge_m='roofgrey')
+    # forge in the back-left corner: stone hearth, glowing coals, hood, chimney
+    fx, fy = -W / 2 + 1.6, D / 2 - 1.4
+    b.box(fx, fy, 0.3, 2.2, 1.8, 0.95, 'wallstone')
+    b.box(fx, fy - 0.1, 1.25, 1.5, 1.1, 0.12, 'ember')
+    for i in range(6):
+        b.box(fx - 0.55 + (i % 3) * 0.5, fy - 0.35 + (i // 3) * 0.55, 1.33, 0.32, 0.3, 0.1, 'ember' if i % 2 else 'black')
+    b.box(fx, fy, 2.55, 2.0, 1.6, 0.25, 'wallstone')
+    for k in range(4):                                   # hood narrowing into the chimney
+        w = 1.8 - k * 0.3
+        b.box(fx, fy + 0.05 * k, 2.8 + k * 0.4, w, w * 0.8, 0.4, 'wallstone')
+    b.box(fx, fy + 0.2, 4.4, 0.9, 0.8, 5.4, 'wallstone')
+    b.box(fx, fy + 0.2, 9.8, 1.1, 1.0, 0.25, 'granite')
+    beam(b, (fx + 1.2, fy - 0.2, 0.3), (fx + 1.25, fy - 0.2, 1.1), 0.25, 0.3, 'leather')   # bellows
+    beam(b, (fx + 1.0, fy - 0.2, 0.9), (fx + 0.6, fy - 0.2, 1.15), 0.04, 0.04, 'darkwood')
+    # anvil on a stump in front of the forge, a hammer and a blade on it
+    ax_, ay = -W / 2 + 3.4, 0.3
+    b.cyl(ax_, ay, 0.3, 0.4, 0.36, 0.55, 'darkwood', 10)
+    b.box(ax_, ay, 0.85, 0.3, 0.42, 0.18, 'iron')
+    b.box(ax_, ay, 1.03, 0.42, 0.75, 0.22, 'iron')
+    beam(b, (ax_, ay - 0.37, 1.14), (ax_, ay - 0.65, 1.14), 0.1, 0.06, 'iron')            # horn
+    beam(b, (ax_ - 0.1, ay + 0.1, 1.27), (ax_ + 0.35, ay + 0.3, 1.27), 0.02, 0.02, 'darkwood')
+    b.box(ax_ + 0.38, ay + 0.32, 1.25, 0.1, 0.16, 0.09, 'iron')
+    beam(b, (ax_ - 0.15, ay - 0.2, 1.26), (ax_ + 0.1, ay + 0.15, 1.26), 0.05, 0.008, 'ember')
+    # quench trough
+    b.box(ax_ + 1.4, ay + 1.4, 0.3, 1.3, 0.6, 0.55, 'darkwood')
+    b.box(ax_ + 1.4, ay + 1.4, 0.8, 1.15, 0.45, 0.02, 'jade')
+    # racks of swords and spears along the back wall
+    b.box(1.6, D / 2 - 0.55, 0.3, 6.6, 0.3, 0.25, 'darkwood')
+    b.box(1.6, D / 2 - 0.55, 1.6, 6.6, 0.12, 0.1, 'darkwood')
+    for i in range(9):
+        x = -1.4 + i * 0.75
+        if i % 3 == 1:
+            spear(b, x, D / 2 - 0.62, 0.55, 2.5)
+        else:
+            sword(b, x, D / 2 - 0.62, 0.55, 1.05 + 0.1 * (i % 2), 0.0, 'steel', 'gold' if i % 2 else 'iron')
+    for i in range(3):                                   # bows hanging above the rack
+        bow(b, -0.3 + i * 1.7, D / 2 - 0.45, 3.0, 1.2)
+    # shields on the inner right wall and on the outside of the front posts
+    for i, (zz, mt) in enumerate(((1.4, 'red'), (2.6, 'jade'), (1.4, 'lacquer'), (2.6, 'darkwood'))):
+        with b.at(W / 2 - 0.45, -1.4 + (i // 2) * 1.6, 0, rz=-math.pi / 2):
+            disc(b, 0, 0, zz, 0.45, mt, rim='iron', boss='gold')
+    for sx in (-1, 1):
+        disc(b, sx * (W / 2 - 0.3), -D / 2 - 0.0, 2.3, 0.42, 'red' if sx < 0 else 'jade', rim='iron', boss='gold')
+    # counter across the front-right with blades laid out on it
+    b.box(2.2, -D / 2 + 1.7, 0.3, 4.2, 0.8, 1.0, 'darkwood')
+    b.box(2.2, -D / 2 + 1.7, 1.3, 4.4, 0.9, 0.08, 'lacquer')
+    for i in range(4):
+        with b.at(0.7 + i * 1.0, -D / 2 + 1.7, 1.42, rz=math.pi / 2 + 0.15 * (i - 1.5)):
+            beam(b, (-0.45, 0, 0), (0.35, 0, 0), 0.01, 0.04, 'steel')
+            beam(b, (-0.62, 0, 0), (-0.45, 0, 0), 0.022, 0.022, 'darkwood')
+            beam(b, (-0.45, -0.12, 0), (-0.45, 0.12, 0), 0.025, 0.02, 'gold')
+    # display stands on both sides of the entrance (outside)
+    for sx in (-1, 1):
+        cx = sx * 3.9
+        with b.at(cx, -D / 2 - 0.9, 0.3):
+            b.box(0, 0, 0, 1.4, 0.5, 0.12, 'darkwood')
+            for ex in (-0.6, 0.6):
+                b.box(ex, 0, 0.12, 0.1, 0.1, 1.6, 'darkwood')
+            b.box(0, 0, 1.0, 1.4, 0.08, 0.08, 'darkwood')
+            b.box(0, 0, 1.62, 1.4, 0.08, 0.08, 'darkwood')
+            for k in range(3):
+                sword(b, -0.4 + k * 0.4, 0.0, 0.15, 1.0, 0.0, 'steel', 'gold' if k == 1 else 'iron')
+        # a barrel of spears beside each stand
+        with b.at(cx + sx * 1.3, -D / 2 - 0.8, 0.3):
+            b.cyl(0, 0, 0, 0.36, 0.4, 0.9, 'darkwood', 12)
+            for k, (dx, t) in enumerate(((-0.12, -0.12), (0.0, 0.04), (0.13, 0.14))):
+                spear(b, dx, (k - 1) * 0.1, 0.2, 2.0, t)
+    # signboard over the entrance: crossed blades on black, gold frame
+    b.box(0, -D / 2 - 0.05, z2 + 1.35, 3.4, 0.12, 0.9, 'black')
+    b.box(0, -D / 2 - 0.1, z2 + 1.3, 3.6, 0.1, 1.0, 'gold')
+    b.box(0, -D / 2 - 0.13, z2 + 1.38, 3.3, 0.06, 0.84, 'black')
+    for sg in (-1, 1):
+        p0 = (sg * 0.45, -D / 2 - 0.19, z2 + 1.45)
+        p1 = (-sg * 0.32, -D / 2 - 0.19, z2 + 2.12)
+        beam(b, p0, p1, 0.05, 0.012, 'steel')
+        beam(b, (sg * 0.36 - 0.12 * sg, -D / 2 - 0.2, z2 + 1.58), (sg * 0.36 + 0.12 * sg, -D / 2 - 0.2, z2 + 1.46), 0.025, 0.015, 'gold')
+    # lanterns at the corners of the front
+    for lx in (-W / 2 + 0.3, W / 2 - 0.3):
+        b.cyl(lx, -D / 2 - 0.25, 2.5, 0.26, 0.26, 0.55, 'paper', 10)
+    b.collider(0, D / 2 - 0.2, -0.6, W, 0.8, H + 4.0)
+    for sx in (-1, 1):
+        b.collider(sx * (W / 2 - 0.2), 0, -0.6, 0.8, D, H + 4.0)
+    b.collider(fx, fy, -0.6, 2.2, 1.8, 3.5)
+    b.collider(2.2, -D / 2 + 1.7, -0.6, 4.4, 0.9, 1.9)
+    b.collider(ax_, ay, -0.6, 0.8, 0.8, 1.9)
+    b.collider(ax_ + 1.4, ay + 1.4, -0.6, 1.3, 0.6, 1.5)
+    for sx in (-1, 1):
+        b.collider(sx * 3.9, -D / 2 - 0.9, -0.6, 1.4, 0.5, 2.5)
+        b.collider(sx * 5.2, -D / 2 - 0.8, -0.6, 0.8, 0.8, 1.8)
+    b.collider(0, 0, -0.6, W + 0.8, D + 0.8, 0.9)
+    b.collider(0, 1.0, z2, W, D - 2.0, 5.0)
+
+
 BUILD = {f.__name__: f for f in (hall, pagoda, gate_tower, city_wall, wall_tower, house, house_tall, paifang,
                                   lantern_post, market_stall, well, stage_dais, palace, inn, caravanserai,
                                   temple, temple_jade, pavilion, drum_tower, shop_row, canal_wall, canal_bridge,
-                                  banner, crates, courtyard_wall, tailor_shop)}
+                                  banner, crates, courtyard_wall, tailor_shop, weapon_shop)}
 
 
 def to_object(b, name):

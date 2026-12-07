@@ -129,6 +129,19 @@ func _plaza() -> void:
 	# the armourer's clothing shop on the plaza, its open front to the avenue
 	place("tailor_shop", 28, 24, -PI / 2)
 	npc_spots.append([Vector3(21.0, 0, 24), -PI / 2, "armorer"])
+	# the weaponsmith's forge opposite it, across the east-west avenue
+	var forge := place("weapon_shop", 28, -24, -PI / 2)
+	var fl := OmniLight3D.new()                  # the forge glows day and night
+	fl.light_color = Color(1.0, 0.45, 0.15)
+	fl.light_energy = 1.6
+	fl.omni_range = 4.5
+	fl.shadow_enabled = false
+	fl.position = Vector3(-3.9, 1.9, -1.9)
+	fl.distance_fade_enabled = true
+	fl.distance_fade_begin = 50.0
+	fl.distance_fade_length = 20.0
+	forge.add_child(fl)
+	npc_spots.append([Vector3(21.0, 0, -24), -PI / 2, "weaponsmith"])
 	for x in [-24.0, -12.0, 12.0, 24.0]:
 		place("banner", x, -33.0, 0.0)
 		place("banner", x, 33.0, PI)

@@ -418,7 +418,7 @@ func _process(dt: float) -> void:
 	_inv.selling = shop.visible
 	# merchant interaction: prompt in range, open when we walked up after a click
 	var near := shop_npc_in_range()
-	_prompt.text = "[G] Talk to %s — Armor Shop" % near.get_meta("npc_name") if near and not shop.visible else ""
+	_prompt.text = "[G] Talk to %s — %s" % [near.get_meta("npc_name"), Shops.title(String(near.get_meta("shop")))] if near and not shop.visible else ""
 	if player.pending_npc and player.pending_npc == near:
 		open_shop(near)
 

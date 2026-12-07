@@ -48,7 +48,7 @@ static func spend(c: Dictionary, price: int) -> String:
 ## Buy one item from a shop catalogue. The price comes from the catalogue,
 ## never from the UI. Returns {ok, msg, idx} (idx = bag slot it went into).
 static func buy(c: Dictionary, shop_key: String, item_key: String) -> Dictionary:
-	var entry := ArmorShop.entry(shop_key, item_key)
+	var entry := Shops.entry(shop_key, item_key)
 	if entry.is_empty():
 		return {"ok": false, "msg": "This merchant does not sell that."}
 	if Items.free_slots(c) <= 0:

@@ -9,6 +9,7 @@ before use.
 | Universal Animation Library 1 & 2 | Quaternius — quaternius.itch.io/universal-animation-library(-2) | CC0 1.0 | `assets/animations` |
 | Stylized Nature MegaKit (free/standard) | Quaternius — quaternius.itch.io/stylized-nature-megakit | CC0 1.0 (`assets/nature/License_Standard.txt`) | `assets/nature` (re-tinted at runtime) |
 | LowPoly RPG Characters (Warrior) — base of the Armorer NPC | Quaternius — opengameart.org/content/lowpoly-rpg-characters | CC0 1.0 | `assets/npcs/armorer.glb` (reshaped, recoloured, hammer added by `tools/pc/build_armorer.py`) |
+| LowPoly RPG Characters (Monk) — base of the Weaponsmith NPC | Quaternius — opengameart.org/content/lowpoly-rpg-characters | CC0 1.0 | `assets/npcs/weaponsmith.glb` (necklace removed, reshaped, recoloured, apron, belt tools and an upright idle added by `tools/pc/build_weaponsmith.py`) |
 | PBR textures (20 sets) and the sky HDRI | Poly Haven — polyhaven.com | CC0 1.0 | `assets/materials`, `assets/sky` — authors listed per set in `assets/materials/CREDITS.json` |
 | Cinzel, Noto Sans, Cormorant Garamond | Google Fonts | SIL Open Font License 1.1 | `assets/fonts` |
 | Pet models: Flying bee, Flying hummingbird, Skating penguin, Playful dog (with their animations) | Supplied by the project owner (glTF files, exported with the Microsoft glTF exporter) | **Not recorded yet: the owner must confirm the source and licence before release** | `assets/pets` (textures downscaled to 1024 px / 512 px by `tools/pc/shrink_glb.py`, otherwise unchanged) |
