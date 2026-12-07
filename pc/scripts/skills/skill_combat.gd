@@ -453,7 +453,10 @@ static func describe(st: Dictionary, c: Dictionary, id: String, lv: int) -> Arra
 	for k in ["mp", "cast", "cd", "dur"]:
 		if SkillData.has_value(id, k) and float(SkillData.value(id, k, lv)) > 0.0:
 			var info: Array = SkillData.STAT_INFO[k]
-			add.call(k, info[0], info[1] % SkillData.value(id, k, lv), float(SkillData.value(id, k, lv)), info[2])
+			var txt: String = info[1] % SkillData.value(id, k, lv)
+			if k == "dur" and float(SkillData.value(id, k, lv)) >= 120.0:
+				txt = "%d min" % roundi(float(SkillData.value(id, k, lv)) / 60.0)
+			add.call(k, info[0], txt, float(SkillData.value(id, k, lv)), info[2])
 	var buff: bool = s.kind == "buff"
 	if SkillData.has_value(id, "range") and not buff:
 		var r := skill_range(c, st, id, lv)

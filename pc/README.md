@@ -383,7 +383,7 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
   - **Chain lightning:** jumps between enemies.
   - **Stun:** the monster cannot move or attack.
   - **Bleed, shields, buffs and elemental infusion.**
-  - **Buffs** (each lasts 60 s and goes away when it runs out):
+  - **Buffs** (each lasts 10 minutes, like the weapon infusions):
 
     | Buff | Mastery | What it does |
     | --- | --- | --- |
@@ -402,7 +402,7 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
     3. Sparks in the skill's colour are drawn into the body.
     4. The power is released as a flash, a pillar of light, a rising spiral
        of sparks and a shock ring.
-    5. The buff's icon pops in above the portrait. It blinks during the
+    5. The buff's icon pops in as a small framed icon to the right of the character panel, with the minutes left under it. It blinks during the
        last 5 seconds.
   - Monsters resist elements depending on their type.
   - Higher-level monsters resist status effects.

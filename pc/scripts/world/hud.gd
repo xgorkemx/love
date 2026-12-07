@@ -116,8 +116,8 @@ func _build_char_frame() -> void:
 	_buffs.visible = false
 	status.show_exp(false)          # EXP lives in the full-width bar under the action bar
 	_effect_bar = HBoxContainer.new()
-	_effect_bar.add_theme_constant_override("separation", 4)
-	_effect_bar.position = Vector2(14, 134)
+	_effect_bar.add_theme_constant_override("separation", 3)
+	_effect_bar.position = Vector2(status.position.x + CharacterStatus.SIZE.x + 8, 14)
 	root.add_child(_effect_bar)
 
 
@@ -439,21 +439,34 @@ func _show_effects(box: HBoxContainer, fx: StatusEffects, big: bool) -> void:
 	var list: Array = fx.list
 	while box.get_child_count() < list.size():
 		var cell := Control.new()
-		cell.custom_minimum_size = Vector2(30, 40) if big else Vector2(24, 34)
+		cell.custom_minimum_size = Vector2(28, 40) if big else Vector2(24, 34)
 		cell.mouse_filter = Control.MOUSE_FILTER_PASS
+		if big:
+			# a thin dark frame with a gold edge behind the icon
+			var fr := Panel.new()
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color(0.03, 0.03, 0.04, 0.85)
+			sb.border_color = Color(0.78, 0.66, 0.38, 0.9)
+			sb.set_border_width_all(1)
+			sb.set_corner_radius_all(2)
+			fr.add_theme_stylebox_override("panel", sb)
+			fr.size = Vector2(28, 28)
+			fr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			cell.add_child(fr)
 		var ic := TextureRect.new()
 		ic.name = "I"
 		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		ic.size = Vector2(30, 30) if big else Vector2(24, 24)
+		ic.position = Vector2(2, 2) if big else Vector2.ZERO
+		ic.size = Vector2(24, 24)
 		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cell.add_child(ic)
-		var l := UI.label("", 11, UI.PAPER)
+		var l := UI.label("", 10 if big else 11, UI.PAPER)
 		l.name = "T"
 		l.add_theme_constant_override("outline_size", 4)
 		l.add_theme_color_override("font_outline_color", Color.BLACK)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.position = Vector2(-4, ic.size.y - 2)
-		l.size = Vector2(ic.size.x + 8, 12)
+		l.position = Vector2(-4, 27 if big else ic.size.y - 2)
+		l.size = Vector2(36 if big else ic.size.x + 8, 12)
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cell.add_child(l)
 		box.add_child(cell)
@@ -480,7 +493,7 @@ func _show_effects(box: HBoxContainer, fx: StatusEffects, big: bool) -> void:
 		elif now > int(cell.get_meta("pop", 0)):
 			# blinking in the last five seconds
 			ic.modulate.a = 0.35 + 0.65 * absf(cos(now / 160.0)) if e.left < 5.0 else 1.0
-		(cell.get_node("T") as Label).text = "%d" % ceili(e.left) if e.left < 100 else "%dm" % ceili(e.left / 60.0)
+		(cell.get_node("T") as Label).text = "%d" % ceili(e.left) if e.left < 60 else "%dm" % ceili(e.left / 60.0)
 		var extra := ""
 		if e.type == "shield":
 			extra = "\nAbsorbs %d more damage" % int(e.hp)
@@ -493,7 +506,8 @@ func _show_effects(box: HBoxContainer, fx: StatusEffects, big: bool) -> void:
 				extra += "\n" + SkillData.MOD_INFO[k][0] + " " + (SkillData.MOD_INFO[k][1] % e.mods[k])
 		elif e.type == "infuse":
 			extra = "\nYour attacks deal extra %s damage" % SkillData.ELEMENT_NAMES[e.el]
-		cell.tooltip_text = "%s — %d s left%s" % [e.name, ceili(e.left), extra]
+		var left := "%d s" % ceili(e.left) if e.left < 60 else "%d:%02d" % [floori(e.left / 60.0), ceili(e.left) % 60]
+		cell.tooltip_text = "%s — %s left%s" % [e.name, left, extra]
 
 
 func _process(dt: float) -> void:
