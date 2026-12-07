@@ -262,12 +262,12 @@ class Proj:
 		else:
 			var c := SkillFx.col(k)
 			var core := MeshInstance3D.new()
-			core.mesh = SkillFx._sphere(0.16 if k != "fire" else 0.22)
+			core.mesh = SkillFx._sphere(0.22 if k != "fire" else 0.3)
 			core.material_override = SkillFx.glow_mat(c, 4.0)
 			core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(core)
 			var halo := MeshInstance3D.new()
-			halo.mesh = SkillFx._sphere(0.34)
+			halo.mesh = SkillFx._sphere(0.5)
 			halo.material_override = SkillFx.glow_mat(Color(c, 0.35), 2.0)
 			halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(halo)
@@ -454,3 +454,76 @@ static func _spin() -> GDScript:
 		_spin_script.source_code = "extends Node3D\nfunc _process(dt):\n\trotation.y += dt * 4.0\n"
 		_spin_script.reload()
 	return _spin_script
+
+
+## Elemental aura on a held weapon (Ember Brand, Rime Edge, Static Edge):
+## particles along the blade / bow and around the hand, plus a small light.
+## `hand` is the BoneAttachment3D holding the weapon. Returns the aura node.
+static func weapon_aura(hand: Node3D, el: String) -> Node3D:
+	var root := Node3D.new()
+	root.name = "InfusionAura"
+	hand.add_child(root)
+	# the weapon's extent in hand space (blade or bow), from its meshes
+	var box := AABB(Vector3(-0.05, -0.05, -0.05), Vector3(0.1, 0.1, 0.1))
+	var first := true
+	var inv := hand.global_transform.affine_inverse()
+	for mi in hand.find_children("*", "MeshInstance3D", true, false):
+		if mi.is_ancestor_of(root) or root.is_ancestor_of(mi) or mi.mesh == null:
+			continue
+		var bb: AABB = (inv * (mi as MeshInstance3D).global_transform) * (mi as MeshInstance3D).mesh.get_aabb()
+		box = bb if first else box.merge(bb)
+		first = false
+	var c := col(el)
+	var specs := {
+		"fire": {"amount": 46, "life": 0.55, "size": 0.16, "grav": Vector3(0, 3.0, 0), "vel": [0.2, 0.7], "energy": 3.2},
+		"ice": {"amount": 30, "life": 0.9, "size": 0.07, "grav": Vector3(0, -0.6, 0), "vel": [0.05, 0.3], "energy": 2.6},
+		"light": {"amount": 40, "life": 0.22, "size": 0.08, "grav": Vector3.ZERO, "vel": [1.2, 2.6], "energy": 4.0},
+	}
+	var sp: Dictionary = specs.get(el, specs.fire)
+	for part in ["blade", "hand"]:
+		var p := CPUParticles3D.new()
+		p.local_coords = false                 # swings leave a short trail
+		p.amount = sp.amount if part == "blade" else int(sp.amount / 2)
+		p.lifetime = sp.life
+		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		if part == "blade":
+			p.position = box.get_center()
+			p.emission_box_extents = (box.size / 2.0).max(Vector3(0.03, 0.03, 0.03))
+		else:
+			p.emission_box_extents = Vector3(0.07, 0.07, 0.07)
+		p.direction = Vector3.UP
+		p.spread = 180.0 if el == "light" else 35.0
+		p.gravity = sp.grav
+		p.initial_velocity_min = sp.vel[0]
+		p.initial_velocity_max = sp.vel[1]
+		p.scale_amount_min = 0.6
+		p.scale_amount_max = 1.3
+		var q := QuadMesh.new()
+		q.size = Vector2(sp.size, sp.size * (2.2 if el == "light" else 1.0))
+		var m: StandardMaterial3D = glow_mat(Color.WHITE, sp.energy).duplicate()
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES if el != "light" else BaseMaterial3D.BILLBOARD_ENABLED
+		m.vertex_color_use_as_albedo = true
+		q.material = m
+		p.mesh = q
+		var g := Gradient.new()
+		match el:
+			"fire":
+				g.set_color(0, Color(1.0, 0.9, 0.45, 1.0))
+				g.add_point(0.45, Color(1.0, 0.45, 0.08, 0.9))
+				g.set_color(g.get_point_count() - 1, Color(0.6, 0.1, 0.02, 0.0))
+			"ice":
+				g.set_color(0, Color(0.9, 0.98, 1.0, 1.0))
+				g.set_color(g.get_point_count() - 1, Color(c, 0.0))
+			_:
+				g.set_color(0, Color(1, 1, 1, 1))
+				g.set_color(g.get_point_count() - 1, Color(c, 0.0))
+		p.color_ramp = g
+		root.add_child(p)
+	var light := OmniLight3D.new()
+	light.light_color = c
+	light.light_energy = 1.6
+	light.omni_range = 2.6
+	light.shadow_enabled = false
+	light.position = box.get_center()
+	root.add_child(light)
+	return root

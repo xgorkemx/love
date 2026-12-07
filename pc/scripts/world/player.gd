@@ -149,6 +149,8 @@ func _recalc() -> void:
 ## Buffs, shields or infusions changed: stats and the HUD follow.
 func on_effects_changed() -> void:
 	_recalc()
+	if avatar:
+		avatar.set_infusion(String(effects.find("infuse").get("el", "")))
 	changed.emit()
 
 

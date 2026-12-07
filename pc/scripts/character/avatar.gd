@@ -344,6 +344,30 @@ func set_weapons(main: PackedScene, off: PackedScene = null, main_plus := 0, off
 		(e[1] as Node3D).add_child(n)
 		if e[2] > 0:
 			WeaponGlow.apply(n, e[2])
+	_apply_infusion()
+
+
+var _infuse_el := ""
+
+
+## Show (el = fire / ice / light) or remove ("") the weapon infusion aura.
+func set_infusion(el: String) -> void:
+	if el == _infuse_el:
+		return
+	_infuse_el = el
+	_apply_infusion()
+
+
+func _apply_infusion() -> void:
+	for h in [right_hand, left_hand]:
+		var old: Node = h.get_node_or_null("InfusionAura")
+		if old:
+			h.remove_child(old)
+			old.queue_free()
+	if _infuse_el == "" or not is_inside_tree():
+		return
+	var hand: Node3D = right_hand if right_hand.get_child_count() > 0 else left_hand
+	SkillFx.weapon_aura(hand, _infuse_el)
 
 
 ## Hold what character `c` wears (Props.held), glowing by its + levels.
