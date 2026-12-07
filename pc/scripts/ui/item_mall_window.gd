@@ -37,6 +37,7 @@ var _pv_pivot: Node3D
 var _pv_avatar: Avatar
 var _pv_pet: PetModel
 var _spin := 0.0
+var _turn_drag := false
 
 
 func setup(p: Player) -> void:
@@ -285,7 +286,11 @@ func _build_preview() -> Control:
 	svc.stretch = true
 	svc.custom_minimum_size = Vector2(300, 380)
 	svc.gui_input.connect(func(e: InputEvent):
-		if e is InputEventMouseMotion and (e.button_mask & MOUSE_BUTTON_MASK_LEFT):
+		# turns only when dragged with the left button pressed on the preview
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+			_turn_drag = e.pressed and not get_viewport().gui_is_dragging()
+		elif e is InputEventMouseMotion and _turn_drag and (e.button_mask & MOUSE_BUTTON_MASK_LEFT) \
+				and not get_viewport().gui_is_dragging():
 			_spin += e.relative.x * 0.012)
 	var vp := SubViewport.new()
 	vp.own_world_3d = true

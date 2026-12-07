@@ -30,6 +30,7 @@ var _preview: Avatar
 var selling := false        # set while a merchant window is open
 var _pivot: Node3D
 var _turn := 0.0
+var _turn_drag := false
 var _spin := 0.0
 
 
@@ -322,14 +323,23 @@ func _rebuild_avatar() -> void:
 	_preview.play_base(&"Idle")
 
 
+## The model turns only while the left button, pressed ON the preview, is
+## dragged (never while an item is being dragged across it, and never by itself).
 func _preview_input(e: InputEvent) -> void:
-	if e is InputEventMouseMotion and (e.button_mask & MOUSE_BUTTON_MASK_LEFT):
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+		_turn_drag = e.pressed and not get_viewport().gui_is_dragging()
+	elif e is InputEventMouseMotion and _turn_drag and (e.button_mask & MOUSE_BUTTON_MASK_LEFT) \
+			and not get_viewport().gui_is_dragging():
 		_spin += e.relative.x * 0.012
 
 
 func _process(dt: float) -> void:
 	if not visible or not _pivot:
+		_turn = 0.0
+		_turn_drag = false
 		return
+	if _turn != 0.0 and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		_turn = 0.0                       # a turn button's release was missed
 	_spin += _turn * dt * 2.5
 	_pivot.rotation.y = lerp_angle(_pivot.rotation.y, _spin, minf(1.0, dt * 10.0))
 
