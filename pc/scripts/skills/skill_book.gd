@@ -174,6 +174,10 @@ static func compatible(c: Dictionary, id: String) -> String:
 	var b := SkillData.build(build_id(c))
 	if id in b.exclude:
 		return "Incompatible with your build: the %s build cannot learn %s." % [b.name, s.name]
+	# a skill whose prerequisite the build cannot learn can never be reached
+	for pre in s.pre:
+		if compatible(c, pre) != "":
+			return "Incompatible with your build: it needs %s, which the %s build cannot learn." % [SkillData.skill(pre).name, b.name]
 	return ""
 
 

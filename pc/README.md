@@ -364,6 +364,9 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
     build for archers, because they use a bow.
   - Skills outside your build stay visible but are locked, and the tooltip
     says why. They cannot be learned or used.
+  - A skill whose prerequisite the build cannot learn is locked the same
+    way. For example, Phantom Ranger cannot learn Frost Strike, so Frost
+    Nova and Deep Freeze are also locked for it.
   - Changing build resets your skills and masteries and refunds all SP.
 - **Skill points (SP):**
   - You earn SP from levelling up and from kills.
@@ -499,6 +502,26 @@ is set. Credentials come from `JC_TEST_USER` and `JC_TEST_PASS`. Example:
 JC_TEST="login,server:0,select:0,enter,shot:w1,quit" JC_SHOTS=/tmp/shots \
 JC_TEST_USER=demo JC_TEST_PASS=... godot --path pc
 ```
+
+### Skill system tests
+
+The skill system has two automated tests:
+
+- `tools/pc/tests/skill_test.gd`: 56 checks covering the 27 acceptance
+  points. It covers rules, the window, the tooltip, the hotbar, meteor,
+  burn, slow, freeze, stun, chain lightning, buffs and saving.
+- `tools/pc/tests/ranger_test.gd`: 10 checks for the archer build.
+
+Both tests use the `hudtest` account and overwrite its character. Back up
+that save first and restore it afterwards. Example:
+
+```
+ARCH=western NOSHOTS=1 godot --headless --path pc -s tools/pc/tests/skill_test.gd
+```
+
+`ARCH` sets the class for `skill_test.gd`; `ranger_test.gd` always uses the
+archer. `NOSHOTS=1` skips screenshots. To save screenshots, run with a
+renderer instead and set `JC_SHOTS=<folder>`.
 
 ## Licences
 
