@@ -522,17 +522,92 @@ it. The Char button in the menu at the bottom right also opens it.
 - **Saving:** STR / INT points (`attr`), free points (`stat_points`) and the
   distribution mode (`attr_mode`) are saved with the character.
 
+## Quests, settings, multiplayer (party and trade)
+
+### Quests (L)
+- Named NPCs give quests: Gate Guard, Governor Shen Yao, merchant,
+  blacksmith, armorer and weaponsmith. 12 quests in total, from talk quests
+  to kill and collect quests up to the Ash Matriarch.
+- **!** above an NPC means a quest to take, **?** a quest to hand in.
+- G talks to the NPC in range. The dialog shows the story, objectives and
+  rewards (exp, gold, items).
+- The tracker on the right shows up to 10 active quests. L opens the quest
+  log, where you can also abandon a quest.
+
+### Settings (Esc → Settings)
+- **Audio:** master, music, effects and ambience volumes. The music and
+  sounds are original, made by `tools/pc/build_sounds.py`.
+- **Video:** graphics level (Low to Ultra), depth of field, window mode,
+  resolution, vsync and the FPS counter.
+- **Controls:** rebind every key. A key that is already used is swapped.
+  Reset to defaults is available.
+- Everything is saved in `user://settings.cfg`.
+
+### Inventory
+- The **Sort** button sorts the bag and merges stacks.
+- Item tooltips compare against what you wear (▲ better / ▼ worse).
+
+### Multiplayer server
+The same exe is also the dedicated server:
+
+```
+JadeCaravan.exe --headless --server            (UDP 24600)
+JadeCaravan.exe --headless --server --port=25000
+```
+
+- The host opens / forwards **UDP 24600**. Players enter the host's IP (or
+  `ip:port`) in **Multiplayer server** on the realm screen. They can also
+  press P and Connect, or type `/connect <ip>` in the chat.
+- An empty address means you play alone, as before.
+- The server holds who is online and where each player is, and runs chat,
+  parties, exp / loot sharing and trades. Clients never change each other
+  directly.
+
+**Other players:** on the same server you see each other with name tags,
+movement, animation, armour and costumes. `/who` lists who is online, and
+chat lines go to everyone.
+
+**Party (P), up to 8 players:**
+- Invite players from the nearby list, by name, or with `/invite <name>`.
+- The leader can kick members, set the loot mode and pass the lead by
+  leaving.
+- Members appear under your character frame with HP / MP. Members in range
+  are shown bright, those out of range grey.
+- **Shared exp:** a kill's exp is split among the members within 60 m, with
+  +10 % per extra member. For example, 100 exp with 3 members gives
+  ceil(120 / 3) = 40 each.
+- **Loot:**
+  - *Round robin:* the drops go in turn straight into the bags of the
+    members in range, and the gold is split.
+  - *Free for all:* the killer's drops fall on the ground as usual.
+
+**Trade:**
+- Use the Trade button in P next to a nearby player (within 12 m), or
+  `/trade <name>`.
+- Click bag items to offer them (up to 8 stacks) and set an amount of gold.
+- Both players **Lock**, then both **Confirm**. Changing an offer unlocks
+  both sides.
+- Offered goods leave the bag into an escrow, so they cannot be sold or used
+  during the trade. A cancelled trade (or a crash) gives them back.
+- Gold always uses the real saved wallet, even in test mode.
+
+**Tests:**
+- `tools/pc/tests/net_test.gd`: a real server and 9 clients over UDP. It
+  covers the party limit of 8, leader rules, exp sharing in range, round
+  robin and free loot, kick / leave, a full trade with escrow,
+  refusals and disconnects. Result: 34 / 34.
+
 ## What is NOT done yet (honest list)
 
-- **There is no game server.**
-  - The PC client runs as a single-player preview: monsters, combat and saves
-    all run on your PC.
-  - Other players are not visible. Realm selection only chooses which local
-    save file is used.
-  - Real multiplayer needs an authoritative server, and the client would have
-    to connect to it. That is the next big step and is not faked here.
-- **Missing game systems:** NPC dialogue, shops, quests, equipping items, parties, trade, guilds, chat between players (the chat box is local
-  until there is a server) and sound.
+- **Multiplayer limits:**
+  - Monsters are still simulated on each PC. Two players see their own
+    copies of the monsters, so a kill is not shared on screen. The server
+    shares the exp and loot of a party kill.
+  - Characters and saves stay on each player's own PC (there is no server
+    database or login yet), and the server trusts what the clients report.
+    This suits friends playing together. A public server would need
+    server-side accounts and monster simulation.
+- **Missing game systems:** guilds and a server-side character database.
 - **Missing content:** the second (Western) city, Caravanserai of Merv, and
   the zones above Lv 12. Western characters also start in Dunhuang Gate for now.
 - **Monster models:**
@@ -558,7 +633,9 @@ it. The Char button in the menu at the bottom right also opens it.
 | ` | Switch skill bar page |
 | S (tap) | Skill window |
 | C | Character window (STR / INT) |
-| G | Talk to a merchant in range (open the shop) |
+| G | Talk to the NPC in range (quests / shop) |
+| L | Quest log |
+| P | Party window (members, invite, trade) |
 | Enter | Open the chat / send a message (Esc cancels) |
 | Right mouse drag | Rotate the camera |
 | Mouse wheel | Zoom |

@@ -31,6 +31,7 @@ var skill_window: SkillWindow
 var char_window: CharacterWindow
 var quests: QuestUI
 var settings: SettingsWindow
+var party: PartyUI
 var _fps: Label
 var skill_tip: SkillTooltip
 var _effect_bar: HBoxContainer          # the player's buffs / shield / infusion
@@ -93,8 +94,8 @@ func setup(p: Player, w: Node3D) -> void:
 	skill_bar.snap()
 	_on_target(null)
 	chat.post("system", "Welcome to %s, %s." % [Game.server.get("name", "the realm"), p.c.name], UI.GOLD)
-	chat.post("system", "Single-player preview: the world runs on this PC; there is no game server yet.", UI.MUTED)
-	chat.post("system", "Left-click: move / target • double-click or F: attack • 1-0, Q, E: skill bar (` switches page) • S: skills (hold S to walk back) • Tab: next target • right-drag: camera • I: inventory • M: map • G: talk to merchant • Enter: chat", UI.MUTED)
+	chat.post("system", "Multiplayer: set a server on the realm screen, press P or type /connect <ip>. Without a server you play alone.", UI.MUTED)
+	chat.post("system", "Left-click: move / target • double-click or F: attack • 1-0, Q, E: skill bar (` switches page) • S: skills (hold S to walk back) • Tab: next target • right-drag: camera • I: inventory • M: map • G: talk • L: quests • P: party • Enter: chat", UI.MUTED)
 	if Economy.TEST_MODE:
 		chat.post("system", "Test mode: unlimited gold and skill points. /level <1-24> sets your level, /sp shows your real points.", UI.MUTED)
 
@@ -176,6 +177,19 @@ func _build_log() -> void:
 
 ## System and combat lines from the game go to the chat box. Damage, loot and
 ## EXP lines land in the Combat tab, everything else in System.
+## Multiplayer: the party window (P), member frames, trade window, popups.
+func setup_online(o: Online) -> void:
+	party = PartyUI.new()
+	root.add_child(party)
+	party.setup(self, o)
+	chat.send_hook = func(t: String) -> bool:
+		if not o.net.is_online():
+			return false
+		o.net.send({"t": "chat", "text": t})
+		return true
+	o.net.status_changed.connect(func(s: String): chat.post("system", s, UI.MUTED))
+
+
 func log_msg(text: String, col := UI.TEXT) -> void:
 	var t := text.to_lower()
 	var combat := false
@@ -191,7 +205,7 @@ func _chat_command(t: String) -> void:
 	var cmd := parts[0].to_lower() if parts.size() > 0 else ""
 	match cmd:
 		"help", "?":
-			chat.post("system", "Commands: /help  /clear  /pos  /time  /who", UI.GOLD)
+			chat.post("system", "Commands: /help  /clear  /pos  /time  /who  /invite <name>  /trade <name>  /leave  /connect <ip>  /disconnect", UI.GOLD)
 			chat.post("system", "Enter opens the chat, Enter sends, Esc cancels. Tabs filter the lines.", UI.MUTED)
 		"clear":
 			chat.clear()
@@ -201,7 +215,38 @@ func _chat_command(t: String) -> void:
 		"time":
 			chat.post("system", "Game time: %s" % world.clock_text(), UI.GOLD)
 		"who":
-			chat.post("system", "Online here: %s (single-player preview: there is no game server yet, so no other players)." % player.c.name, UI.MUTED)
+			var net := NetClient.peek()
+			if net and net.is_online():
+				var names: PackedStringArray = [String(player.c.name)]
+				for id in net.players:
+					names.append("%s (Lv %d)" % [net.players[id].name, int(net.players[id].level)])
+				chat.post("system", "Online (%d): %s" % [names.size(), ", ".join(names)], UI.GOLD)
+			else:
+				chat.post("system", "Not connected to a game server: only you are here. /connect <ip> or press P.", UI.MUTED)
+		"invite", "trade":
+			var net := NetClient.peek()
+			var who := " ".join(parts.slice(1)).strip_edges()
+			if not net or not net.is_online():
+				chat.post("system", "Not connected to a game server.", UI.RED)
+			elif who == "":
+				chat.post("system", "Usage: /%s <character name>" % cmd, UI.RED)
+			elif cmd == "invite":
+				net.invite_name(who)
+			else:
+				net.request_trade_name(who)
+		"leave":
+			var net := NetClient.peek()
+			if net and net.in_party():
+				net.leave_party()
+		"connect":
+			if parts.size() < 2:
+				chat.post("system", "Usage: /connect <server ip or host>", UI.RED)
+			else:
+				var err := party.online.connect_now(parts[1])
+				if err != "":
+					chat.post("system", err, UI.RED)
+		"disconnect":
+			party.online.connect_now("")
 		"level":
 			if not Economy.TEST_MODE:
 				chat.post("system", "/level is only available in test mode.", UI.RED)
@@ -416,6 +461,18 @@ func _unhandled_input(e: InputEvent) -> void:
 				quests.close_dialog()
 			elif n:
 				talk_to(n)
+			get_viewport().set_input_as_handled()
+		elif Keys.is_action(e, "party"):
+			party.toggle()
+			get_viewport().set_input_as_handled()
+		elif e.keycode == KEY_ESCAPE and party.popup.visible:
+			party._answer(false)
+			get_viewport().set_input_as_handled()
+		elif e.keycode == KEY_ESCAPE and party.trade.visible:
+			party.online.net.trade_cancel()
+			get_viewport().set_input_as_handled()
+		elif e.keycode == KEY_ESCAPE and party.window.visible:
+			party.close()
 			get_viewport().set_input_as_handled()
 		elif Keys.is_action(e, "quests"):
 			quests.toggle_log()

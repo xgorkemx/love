@@ -39,6 +39,7 @@ var city: City
 var nature: Nature
 var player: Player
 var hud: Hud
+var online: Online
 var env: Environment
 var we: WorldEnvironment
 var _gfx_ultra := Gfx.ultra()
@@ -80,6 +81,10 @@ func _ready() -> void:
 	hud = Hud.new()
 	add_child(hud)
 	hud.setup(player, self)
+	online = Online.new()
+	add_child(online)
+	online.setup(self, player)
+	hud.setup_online(online)
 	apply_gfx()
 	Sound.init()
 	Sound.music.call_deferred(true)

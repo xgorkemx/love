@@ -15,6 +15,8 @@ const TABS := ["All", "Local", "System", "Combat"]
 
 signal command(text: String)
 
+var send_hook: Callable          # returns true when it sent the line to the server
+
 var player_name := "You"
 var _lines: Array = []           # {ch, text, col}
 var _tab := 0
@@ -131,6 +133,9 @@ func _submit(t: String) -> void:
 		return
 	if t.begins_with("/"):
 		command.emit(t)
+		return
+	# online: the server echoes the line to everyone (this player included)
+	if send_hook.is_valid() and send_hook.call(t):
 		return
 	post("local", "%s: %s" % [player_name, t], Color(1, 1, 1))
 

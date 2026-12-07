@@ -157,15 +157,22 @@ func _handle(from: int, m: Dictionary) -> void:
 		"trade_applied": pass
 
 
+## Drop a refused peer a moment later, so its error message is delivered first.
+func _kick_later(id: int) -> void:
+	await get_tree().create_timer(0.4).timeout
+	if peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
+		peer.disconnect_peer(id)
+
+
 func _hello(from: int, m: Dictionary) -> void:
 	if int(m.get("v", 0)) != NetProto.VERSION:
 		send(from, {"t": "error", "text": "Version mismatch: server %d, client %d." % [NetProto.VERSION, int(m.get("v", 0))]})
-		peer.disconnect_peer(from, true)
+		_kick_later(from)
 		return
 	var name := String(m.get("name", "")).strip_edges().left(24)
 	if name == "" or _find(name) != 0:
 		send(from, {"t": "error", "text": "A character named \"%s\" is already online." % name})
-		peer.disconnect_peer(from, true)
+		_kick_later(from)
 		return
 	players[from] = {"name": name, "level": int(m.get("level", 1)), "arch": String(m.get("arch", "western")),
 		"look": m.get("look", {}) if m.get("look") is Dictionary else {}, "pos": m.get("pos", Vector3.ZERO) if m.get("pos") is Vector3 else Vector3.ZERO,
