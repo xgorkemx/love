@@ -1,0 +1,456 @@
+class_name SkillFx
+## Visual effects of the skills and status effects: glowing projectiles with
+## trails, arrows, slashes, lightning bolts and chains, explosions, shock
+## rings, the falling meteor and its warning circle, ice shards, and the marks
+## a status leaves on a monster (flames, ice block, stars, frost ring, blood).
+## Pure visuals: no damage is dealt here.
+
+const COLORS := {
+	"phys": Color(1.0, 0.92, 0.75), "arcane": Color(1.0, 0.45, 0.95), "fire": Color(1.0, 0.5, 0.12),
+	"ice": Color(0.55, 0.88, 1.0), "light": Color(0.75, 0.85, 1.0), "blood": Color(0.85, 0.08, 0.1),
+}
+
+static var _mats := {}
+
+
+static func col(el: String) -> Color:
+	return COLORS.get(el, COLORS.phys)
+
+
+## Additive, unshaded, glowing material (cached per colour).
+static func glow_mat(c: Color, energy := 3.0) -> StandardMaterial3D:
+	var k := "%s_%.1f" % [c.to_html(), energy]
+	if _mats.has(k):
+		return _mats[k]
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.albedo_color = Color(c.r * energy * 0.5, c.g * energy * 0.5, c.b * energy * 0.5, c.a)
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.no_depth_test = false
+	_mats[k] = m
+	return m
+
+
+static func _fade_mat(c: Color, energy := 3.0) -> StandardMaterial3D:
+	var m: StandardMaterial3D = glow_mat(c, energy).duplicate()
+	return m
+
+
+static func _mesh(parent: Node, mesh: Mesh, mat: Material, pos: Vector3) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	mi.global_position = pos
+	return mi
+
+
+static func _sphere(r: float) -> SphereMesh:
+	var s := SphereMesh.new()
+	s.radius = r
+	s.height = r * 2.0
+	s.radial_segments = 12
+	s.rings = 6
+	return s
+
+
+## Expanding, fading sphere.
+static func burst(parent: Node, p: Vector3, c: Color, radius: float, dur := 0.45) -> void:
+	var mat := _fade_mat(c, 2.5)
+	var m := _mesh(parent, _sphere(0.5), mat, p)
+	m.scale = Vector3.ONE * 0.2
+	var tw := m.create_tween().set_parallel()
+	tw.tween_property(m, "scale", Vector3(radius * 2, radius * 0.8, radius * 2), dur).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(mat, "albedo_color:a", 0.0, dur)
+	tw.chain().tween_callback(m.queue_free)
+
+
+## Flat shock ring on the ground growing to `radius`.
+static func ring(parent: Node, p: Vector3, c: Color, radius: float, dur := 0.5) -> void:
+	var t := TorusMesh.new()
+	t.inner_radius = 0.86
+	t.outer_radius = 1.0
+	t.rings = 32
+	t.ring_segments = 6
+	var mat := _fade_mat(c, 3.0)
+	var m := _mesh(parent, t, mat, p + Vector3(0, 0.15, 0))
+	m.scale = Vector3(0.3, 0.15, 0.3)
+	var tw := m.create_tween().set_parallel()
+	tw.tween_property(m, "scale", Vector3(radius, 0.15, radius), dur).set_ease(Tween.EASE_OUT)
+	tw.tween_property(mat, "albedo_color:a", 0.0, dur)
+	tw.chain().tween_callback(m.queue_free)
+
+
+## A ground circle that stays for `dur` seconds (meteor warning, frozen ground).
+static func zone(parent: Node, p: Vector3, c: Color, radius: float, dur: float) -> void:
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 1.0
+	cyl.bottom_radius = 1.0
+	cyl.height = 0.04
+	cyl.radial_segments = 40
+	var mat := _fade_mat(Color(c, 0.28), 1.6)
+	var m := _mesh(parent, cyl, mat, p + Vector3(0, 0.08, 0))
+	m.scale = Vector3(radius, 1, radius)
+	var t := TorusMesh.new()
+	t.inner_radius = 0.95
+	t.outer_radius = 1.0
+	t.rings = 48
+	var edge := _mesh(m, t, _fade_mat(Color(c, 0.9), 3.0), p + Vector3(0, 0.1, 0))
+	edge.scale = Vector3(1, 0.5, 1)
+	var tw := m.create_tween()
+	tw.tween_property(mat, "albedo_color:a", 0.45, dur * 0.8)
+	tw.tween_property(m, "scale", Vector3(radius * 1.05, 1, radius * 1.05), dur * 0.2)
+	tw.tween_callback(m.queue_free)
+
+
+## Melee slash: a bright crescent swept in front of the attacker at `p`.
+static func slash(parent: Node, p: Vector3, yaw: float, c: Color, size := 1.6, tilt := 0.0) -> void:
+	var am := ArrayMesh.new()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 16
+	for i in n:
+		var a0 := lerpf(-1.2, 1.2, float(i) / n)
+		var a1 := lerpf(-1.2, 1.2, float(i + 1) / n)
+		var w0 := sin(PI * float(i) / n) * 0.28
+		var w1 := sin(PI * float(i + 1) / n) * 0.28
+		var o0 := Vector3(sin(a0), 0, cos(a0))
+		var o1 := Vector3(sin(a1), 0, cos(a1))
+		st.add_vertex(o0 * (1.0 - w0))
+		st.add_vertex(o0)
+		st.add_vertex(o1)
+		st.add_vertex(o0 * (1.0 - w0))
+		st.add_vertex(o1)
+		st.add_vertex(o1 * (1.0 - w1))
+	st.commit(am)
+	var mat := _fade_mat(c, 3.5)
+	var m := _mesh(parent, am, mat, p)
+	m.rotation = Vector3(tilt, yaw, 0)
+	m.scale = Vector3.ONE * size * 0.6
+	var tw := m.create_tween().set_parallel()
+	tw.tween_property(m, "scale", Vector3.ONE * size, 0.18)
+	tw.tween_property(m, "rotation:y", yaw + 0.6, 0.22)
+	tw.tween_property(mat, "albedo_color:a", 0.0, 0.25).set_delay(0.06)
+	tw.chain().tween_callback(m.queue_free)
+
+
+## A jagged lightning bolt from `a` to `b`.
+static func bolt(parent: Node, a: Vector3, b: Vector3, c: Color, width := 0.07, dur := 0.28) -> void:
+	var holder := Node3D.new()
+	parent.add_child(holder)
+	var pts: Array = [a]
+	var segs := maxi(4, int(a.distance_to(b) / 1.2))
+	var dir := (b - a)
+	var side := dir.cross(Vector3.UP).normalized()
+	if side.length() < 0.1:
+		side = Vector3.RIGHT
+	var up := dir.cross(side).normalized()
+	for i in range(1, segs):
+		var t := float(i) / segs
+		var jit := sin(t * PI) * 0.45
+		pts.append(a + dir * t + side * randf_range(-jit, jit) + up * randf_range(-jit, jit))
+	pts.append(b)
+	var mat := _fade_mat(c, 4.0)
+	for i in pts.size() - 1:
+		var p0: Vector3 = pts[i]
+		var p1: Vector3 = pts[i + 1]
+		var bx := BoxMesh.new()
+		bx.size = Vector3(width, width, p0.distance_to(p1))
+		var m := _mesh(holder, bx, mat, (p0 + p1) / 2.0)
+		if p0.distance_to(p1) > 0.01:
+			m.look_at(p1, Vector3.UP if absf((p1 - p0).normalized().y) < 0.98 else Vector3.RIGHT)
+	var tw := holder.create_tween()
+	tw.tween_property(mat, "albedo_color:a", 0.0, dur).set_delay(dur * 0.4)
+	tw.tween_callback(holder.queue_free)
+
+
+## A bolt from the sky onto `p`, with a flash.
+static func sky_strike(parent: Node, p: Vector3, c: Color) -> void:
+	bolt(parent, p + Vector3(randf_range(-1.5, 1.5), 14, randf_range(-1.5, 1.5)), p, c, 0.12, 0.3)
+	bolt(parent, p + Vector3(randf_range(-2, 2), 12, randf_range(-2, 2)), p, Color(c, 0.6), 0.05, 0.25)
+	burst(parent, p + Vector3(0, 0.3, 0), c, 1.2, 0.35)
+	ring(parent, p, c, 1.8, 0.35)
+
+
+## Ice crystals bursting out of the ground around `p`.
+static func shards(parent: Node, p: Vector3, radius: float, count := 10) -> void:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.75, 0.92, 1.0, 0.75)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.emission_enabled = true
+	mat.emission = Color(0.3, 0.6, 1.0)
+	mat.emission_energy_multiplier = 1.2
+	mat.roughness = 0.05
+	mat.metallic_specular = 1.0
+	var pm := PrismMesh.new()
+	pm.size = Vector3(0.35, 1.2, 0.35)
+	for i in count:
+		var a := TAU * i / count + randf() * 0.4
+		var r := radius * randf_range(0.35, 0.95)
+		var q := p + Vector3(cos(a) * r, 0, sin(a) * r)
+		var m := _mesh(parent, pm, mat, q - Vector3(0, 0.8, 0))
+		m.rotation = Vector3(randf_range(-0.4, 0.4), randf() * TAU, randf_range(-0.4, 0.4))
+		var s := randf_range(0.6, 1.3)
+		m.scale = Vector3(s, s, s)
+		var tw := m.create_tween()
+		tw.tween_property(m, "global_position:y", q.y + 0.2, 0.12)
+		tw.tween_interval(0.5)
+		tw.tween_property(m, "scale", Vector3(s, 0.01, s), 0.3)
+		tw.tween_callback(m.queue_free)
+
+
+## Trail puffs left behind a moving projectile.
+static func puff(parent: Node, p: Vector3, c: Color, r := 0.18) -> void:
+	var mat := _fade_mat(c, 2.0)
+	var m := _mesh(parent, _sphere(r), mat, p)
+	var tw := m.create_tween().set_parallel()
+	tw.tween_property(m, "scale", Vector3.ONE * 0.2, 0.35)
+	tw.tween_property(mat, "albedo_color:a", 0.0, 0.35)
+	tw.chain().tween_callback(m.queue_free)
+
+
+## Projectile flying from `from` to node `target` (homing) or to point `to`.
+## kind "arrow" or an element. Awaitable: returns when it arrives.
+static func projectile(parent: Node, from: Vector3, target: Node3D, to: Vector3, kind: String, speed: float) -> void:
+	var p := Proj.new()
+	parent.add_child(p)
+	p.start(from, target, to, kind, speed)
+	await p.arrived
+
+
+class Proj:
+	extends Node3D
+	signal arrived
+	var target: Node3D
+	var to := Vector3.ZERO
+	var speed := 30.0
+	var kind := "arrow"
+	var _acc := 0.0
+	var _t := 0.0
+	var trail := ""
+
+	func start(from: Vector3, t: Node3D, dest: Vector3, k: String, spd: float) -> void:
+		global_position = from
+		target = t
+		to = dest
+		kind = k
+		speed = maxf(4.0, spd)
+		trail = k.get_slice(":", 1) if k.contains(":") else ""
+		if k.begins_with("arrow"):
+			var shaft := MeshInstance3D.new()
+			var cyl := CylinderMesh.new()
+			cyl.top_radius = 0.018
+			cyl.bottom_radius = 0.018
+			cyl.height = 0.85
+			shaft.mesh = cyl
+			shaft.material_override = Mats.color(Color(0.4, 0.28, 0.16))
+			shaft.rotation.x = PI / 2
+			add_child(shaft)
+			var tip := MeshInstance3D.new()
+			var cone := CylinderMesh.new()
+			cone.top_radius = 0.0
+			cone.bottom_radius = 0.045
+			cone.height = 0.12
+			tip.mesh = cone
+			tip.material_override = Mats.color(Color(0.75, 0.75, 0.8), 0.3, 0.8)
+			tip.rotation.x = -PI / 2
+			tip.position.z = -0.47
+			add_child(tip)
+		else:
+			var c := SkillFx.col(k)
+			var core := MeshInstance3D.new()
+			core.mesh = SkillFx._sphere(0.16 if k != "fire" else 0.22)
+			core.material_override = SkillFx.glow_mat(c, 4.0)
+			core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(core)
+			var halo := MeshInstance3D.new()
+			halo.mesh = SkillFx._sphere(0.34)
+			halo.material_override = SkillFx.glow_mat(Color(c, 0.35), 2.0)
+			halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(halo)
+		_aim()
+
+	func _dest() -> Vector3:
+		if is_instance_valid(target):
+			return target.head_pos() - Vector3(0, 0.3, 0) if target.has_method("head_pos") else target.global_position
+		return to
+
+	func _aim() -> void:
+		var d := _dest()
+		if global_position.distance_to(d) > 0.01:
+			look_at(d, Vector3.UP if absf((d - global_position).normalized().y) < 0.98 else Vector3.RIGHT)
+
+	func _process(dt: float) -> void:
+		_t += dt
+		var d := _dest()
+		var step := speed * dt
+		if global_position.distance_to(d) <= step or _t > 4.0:
+			global_position = d
+			arrived.emit()
+			if not kind.begins_with("arrow") or trail != "":
+				SkillFx.burst(get_parent(), d, SkillFx.col(trail if trail != "" else kind), 0.8, 0.3)
+			queue_free()
+			return
+		global_position = global_position.move_toward(d, step)
+		_aim()
+		_acc += dt
+		if (trail != "" or not kind.begins_with("arrow")) and _acc > 0.03:
+			_acc = 0.0
+			var el := trail if trail != "" else kind
+			SkillFx.puff(get_parent(), global_position, SkillFx.col(el), 0.16 if el != "fire" else 0.22)
+
+
+## The meteor: falls from the sky onto `p` over `fall` seconds. Awaitable.
+static func meteor_fall(parent: Node, p: Vector3, fall: float) -> void:
+	var rock := Node3D.new()
+	parent.add_child(rock)
+	var start := p + Vector3(9, 32, 7)
+	rock.global_position = start
+	var core := MeshInstance3D.new()
+	core.mesh = _sphere(0.9)
+	var rm := StandardMaterial3D.new()
+	rm.albedo_color = Color(0.25, 0.08, 0.03)
+	rm.emission_enabled = true
+	rm.emission = Color(1.0, 0.35, 0.05)
+	rm.emission_energy_multiplier = 3.0
+	rm.roughness = 0.9
+	core.material_override = rm
+	rock.add_child(core)
+	var halo := MeshInstance3D.new()
+	halo.mesh = _sphere(1.6)
+	halo.material_override = glow_mat(Color(1.0, 0.45, 0.1, 0.45), 2.5)
+	rock.add_child(halo)
+	var steps := 18
+	for i in steps:
+		var t := float(i + 1) / steps
+		rock.global_position = start.lerp(p + Vector3(0, 0.6, 0), t * t)
+		puff(parent, rock.global_position, Color(1.0, 0.45, 0.1), 0.9)
+		puff(parent, rock.global_position + Vector3(randf_range(-0.5, 0.5), 0.4, randf_range(-0.5, 0.5)), Color(1.0, 0.75, 0.3), 0.5)
+		await parent.get_tree().create_timer(fall / steps).timeout
+	rock.queue_free()
+
+
+## Impact of the meteor: fireball, two shock rings, flying embers.
+static func meteor_impact(parent: Node, p: Vector3, radius: float) -> void:
+	burst(parent, p + Vector3(0, 0.5, 0), Color(1.0, 0.5, 0.1), radius, 0.6)
+	burst(parent, p + Vector3(0, 0.8, 0), Color(1.0, 0.85, 0.4), radius * 0.55, 0.4)
+	ring(parent, p, Color(1.0, 0.55, 0.15), radius * 1.1, 0.55)
+	ring(parent, p, Color(1.0, 0.3, 0.05), radius * 0.7, 0.8)
+	for i in 14:
+		var a := TAU * i / 14.0
+		var e := _mesh(parent, _sphere(0.12), glow_mat(Color(1.0, 0.6, 0.2), 3.0), p + Vector3(0, 0.5, 0))
+		var dest := p + Vector3(cos(a) * radius * randf_range(0.6, 1.1), randf_range(1.0, 3.5), sin(a) * radius * randf_range(0.6, 1.1))
+		var tw := e.create_tween()
+		tw.tween_property(e, "global_position", dest, 0.5).set_ease(Tween.EASE_OUT)
+		tw.tween_property(e, "scale", Vector3.ONE * 0.1, 0.3)
+		tw.tween_callback(e.queue_free)
+
+
+## Rune circle / nova visuals around `p`.
+static func nova(parent: Node, p: Vector3, el: String, radius: float) -> void:
+	var c := col(el)
+	ring(parent, p, c, radius, 0.5)
+	ring(parent, p, Color(c, 0.6), radius * 0.6, 0.35)
+	burst(parent, p + Vector3(0, 0.4, 0), c, radius * 0.7, 0.4)
+	if el == "ice":
+		shards(parent, p, radius, 14)
+
+
+# ------------------------------------------------------------------ status marks on a monster
+## Keep the status visuals on `who` (a Node3D with head_pos) in line with `fx`.
+static func sync_status(who: Node3D, fx: StatusEffects, height: float) -> void:
+	for t in ["burn", "bleed", "slow", "freeze", "stun"]:
+		var want := fx.has(t)
+		var n: Node3D = who.get_node_or_null("fx_" + t)
+		if want and not n:
+			n = _status_node(t, height)
+			n.name = "fx_" + t
+			who.add_child(n)
+		elif not want and n:
+			n.queue_free()
+
+
+static func _status_node(t: String, h: float) -> Node3D:
+	var root := Node3D.new()
+	match t:
+		"burn", "bleed":
+			var p := CPUParticles3D.new()
+			p.amount = 18 if t == "burn" else 10
+			p.lifetime = 0.7
+			p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+			p.emission_sphere_radius = 0.35
+			p.direction = Vector3.UP if t == "burn" else Vector3.DOWN
+			p.spread = 25.0
+			p.gravity = Vector3(0, 2.5, 0) if t == "burn" else Vector3(0, -6, 0)
+			p.initial_velocity_min = 0.6
+			p.initial_velocity_max = 1.4
+			p.scale_amount_min = 0.6
+			p.scale_amount_max = 1.2
+			var q := QuadMesh.new()
+			q.size = Vector2(0.22, 0.22) if t == "burn" else Vector2(0.08, 0.12)
+			var m := glow_mat(Color(1.0, 0.5, 0.1) if t == "burn" else Color(0.8, 0.05, 0.05), 3.0 if t == "burn" else 1.5).duplicate()
+			m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+			q.material = m
+			p.mesh = q
+			var g := Gradient.new()
+			g.set_color(0, Color(1, 1, 1, 1))
+			g.set_color(1, Color(1, 1, 1, 0))
+			p.color_ramp = g
+			p.position.y = h * 0.55
+			root.add_child(p)
+		"freeze":
+			var bx := BoxMesh.new()
+			bx.size = Vector3(1.2, h * 1.05, 1.2)
+			var m := StandardMaterial3D.new()
+			m.albedo_color = Color(0.7, 0.9, 1.0, 0.45)
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.roughness = 0.05
+			m.metallic_specular = 1.0
+			m.emission_enabled = true
+			m.emission = Color(0.25, 0.5, 0.8)
+			m.emission_energy_multiplier = 0.6
+			var mi := MeshInstance3D.new()
+			mi.mesh = bx
+			mi.material_override = m
+			mi.position.y = h * 0.5
+			mi.rotation.y = 0.4
+			root.add_child(mi)
+		"stun":
+			var spin := Node3D.new()
+			spin.position.y = h + 0.15
+			spin.set_script(_spin())
+			for i in 3:
+				var s := MeshInstance3D.new()
+				var pm := PrismMesh.new()
+				pm.size = Vector3(0.16, 0.16, 0.05)
+				s.mesh = pm
+				s.material_override = glow_mat(Color(1.0, 0.9, 0.3), 3.0)
+				var a := TAU * i / 3.0
+				s.position = Vector3(cos(a) * 0.4, 0, sin(a) * 0.4)
+				spin.add_child(s)
+			root.add_child(spin)
+		"slow":
+			var t2 := TorusMesh.new()
+			t2.inner_radius = 0.6
+			t2.outer_radius = 0.75
+			var mi := MeshInstance3D.new()
+			mi.mesh = t2
+			mi.material_override = glow_mat(Color(0.4, 0.75, 1.0, 0.7), 2.0)
+			mi.scale = Vector3(1, 0.2, 1)
+			mi.position.y = 0.1
+			root.add_child(mi)
+	return root
+
+
+static var _spin_script: GDScript
+
+
+static func _spin() -> GDScript:
+	if not _spin_script:
+		_spin_script = GDScript.new()
+		_spin_script.source_code = "extends Node3D\nfunc _process(dt):\n\trotation.y += dt * 4.0\n"
+		_spin_script.reload()
+	return _spin_script

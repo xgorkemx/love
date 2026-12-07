@@ -27,6 +27,10 @@ var _menu: PanelContainer
 var _inv: InventoryWindow
 var _buffs: Label
 var root: Control
+var skill_window: SkillWindow
+var skill_tip: SkillTooltip
+var _effect_bar: HBoxContainer          # the player's buffs / shield / infusion
+var _target_fx: HBoxContainer           # the target's status effects
 
 
 func setup(p: Player, w: Node3D) -> void:
@@ -41,6 +45,7 @@ func setup(p: Player, w: Node3D) -> void:
 	_float_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_float_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_float_root)
+	skill_tip = SkillTooltip.new()
 	_build_char_frame()
 	_build_target_frame()
 	_build_skillbar()
@@ -50,6 +55,12 @@ func setup(p: Player, w: Node3D) -> void:
 	_build_inventory()
 	_build_shop()
 	_build_mall()
+	skill_window = SkillWindow.new()
+	root.add_child(skill_window)
+	skill_window.setup(player, skill_tip)
+	p.skill_window_toggle.connect(toggle_skills)
+	p.skills_changed.connect(func(): skill_bar.rebuild_slots())
+	root.add_child(skill_tip)
 	root.add_child(pet_window)
 	pet_window.setup(player)
 	pet_bar.setup(player, pet_window)
@@ -63,7 +74,9 @@ func setup(p: Player, w: Node3D) -> void:
 	_on_target(null)
 	chat.post("system", "Welcome to %s, %s." % [Game.server.get("name", "the realm"), p.c.name], UI.GOLD)
 	chat.post("system", "Single-player preview: the world runs on this PC; there is no game server yet.", UI.MUTED)
-	chat.post("system", "Left-click: move / target • double-click, F or 5: attack • 1-4 skills • Tab: next target • Q/E potions • right-drag: camera • I: inventory • M: map • G: talk to merchant • Enter: chat", UI.MUTED)
+	chat.post("system", "Left-click: move / target • double-click or F: attack • 1-0, Q, E: skill bar (` switches page) • S: skills (hold S to walk back) • Tab: next target • right-drag: camera • I: inventory • M: map • G: talk to merchant • Enter: chat", UI.MUTED)
+	if Economy.TEST_MODE:
+		chat.post("system", "Test mode: unlimited gold and skill points. /level <1-24> sets your level, /sp shows your real points.", UI.MUTED)
 
 
 func _bar(col: Color, w: float, h: float) -> ProgressBar:
@@ -100,7 +113,12 @@ func _build_char_frame() -> void:
 	root.add_child(status)
 	status.set_appearance(player.c)
 	_buffs = status.buffs_label
+	_buffs.visible = false
 	status.show_exp(false)          # EXP lives in the full-width bar under the action bar
+	_effect_bar = HBoxContainer.new()
+	_effect_bar.add_theme_constant_override("separation", 4)
+	_effect_bar.position = Vector2(14, 134)
+	root.add_child(_effect_bar)
 
 
 func _build_target_frame() -> void:
@@ -110,6 +128,10 @@ func _build_target_frame() -> void:
 	v.add_child(_t_name)
 	_t_hp = _bar(Color("a8322a"), 300, 14)
 	v.add_child(_t_hp)
+	_target_fx = HBoxContainer.new()
+	_target_fx.add_theme_constant_override("separation", 4)
+	_target_fx.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(_target_fx)
 	_tframe = UI.panel(v, 0.75)
 	_tframe.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_tframe.position = Vector2(-170, 14)
@@ -160,6 +182,20 @@ func _chat_command(t: String) -> void:
 			chat.post("system", "Game time: %s" % world.clock_text(), UI.GOLD)
 		"who":
 			chat.post("system", "Online here: %s (single-player preview: there is no game server yet, so no other players)." % player.c.name, UI.MUTED)
+		"level":
+			if not Economy.TEST_MODE:
+				chat.post("system", "/level is only available in test mode.", UI.RED)
+				return
+			var lv := clampi(int(parts[1]) if parts.size() > 1 else 1, 1, Game.level_cap())
+			var old := int(player.c.level)
+			player.c.level = lv
+			player.c.exp = 0
+			if lv > old:
+				SkillBook.on_level_up(player.c, old, lv)
+			SkillBook.ensure(player.c)
+			player._after_skill_change({"ok": true, "msg": "Test mode: level set to %d." % lv})
+		"sp":
+			chat.post("system", "Skill points: %s real (saved)%s." % [Economy.fmt(int(player.c.get("sp", 0))), ", unlimited while test mode is on" if SkillBook.test_mode() else ""], UI.GOLD)
 		_:
 			chat.post("system", "Unknown command /%s. Type /help." % cmd, UI.RED)
 
@@ -311,6 +347,10 @@ func open_shop(n: Node3D) -> void:
 	shop.position = Vector2(maxf(10.0, _inv.position.x - shop.size.x - 12.0), maxf(60.0, (vp.y - shop.size.y) / 2.0 - 60.0)).floor()
 
 
+func toggle_skills() -> void:
+	skill_window.toggle()
+
+
 func toggle_menu() -> void:
 	_menu.visible = not _menu.visible
 
@@ -320,8 +360,17 @@ func _unhandled_input(e: InputEvent) -> void:
 		if e.keycode == KEY_ENTER or e.keycode == KEY_KP_ENTER:
 			chat.focus_input()
 			get_viewport().set_input_as_handled()
-		elif e.keycode >= KEY_5 and e.keycode <= KEY_9 or e.keycode == KEY_0:
+		elif e.keycode >= KEY_1 and e.keycode <= KEY_9 or e.keycode == KEY_0:
 			skill_bar.activate(9 if e.keycode == KEY_0 else e.keycode - KEY_1)
+			get_viewport().set_input_as_handled()
+		elif e.keycode == KEY_Q or e.keycode == KEY_E:
+			skill_bar.activate(10 if e.keycode == KEY_Q else 11)
+			get_viewport().set_input_as_handled()
+		elif e.keycode == KEY_QUOTELEFT:
+			skill_bar.set_page(skill_bar.page() + 1)
+			get_viewport().set_input_as_handled()
+		elif e.keycode == KEY_ESCAPE and skill_window.visible:
+			skill_window.close()
 			get_viewport().set_input_as_handled()
 		elif e.keycode == KEY_G:
 			var n := shop_npc_in_range()
@@ -381,17 +430,60 @@ func _refresh() -> void:
 	skill_bar.refresh()
 	if _inv and _inv.visible:
 		_inv.refresh()
-	var bl := []
-	for k in player.buffs:
-		bl.append("%s +%d%% (%ds)" % [k.to_upper(), roundi(player.buffs[k].value * 100), ceili(player.buffs[k].left)])
-	_buffs.text = "  ".join(bl)
 	if _inv.visible:
 		_inv.refresh()
 
 
+## Effect icons with their remaining seconds (player buffs, target statuses).
+func _show_effects(box: HBoxContainer, fx: StatusEffects, big: bool) -> void:
+	var list: Array = fx.list
+	while box.get_child_count() < list.size():
+		var cell := Control.new()
+		cell.custom_minimum_size = Vector2(30, 40) if big else Vector2(24, 34)
+		cell.mouse_filter = Control.MOUSE_FILTER_PASS
+		var ic := TextureRect.new()
+		ic.name = "I"
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.size = Vector2(30, 30) if big else Vector2(24, 24)
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cell.add_child(ic)
+		var l := UI.label("", 11, UI.PAPER)
+		l.name = "T"
+		l.add_theme_constant_override("outline_size", 4)
+		l.add_theme_color_override("font_outline_color", Color.BLACK)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.position = Vector2(-4, ic.size.y - 2)
+		l.size = Vector2(ic.size.x + 8, 12)
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cell.add_child(l)
+		box.add_child(cell)
+	for i in box.get_child_count():
+		var cell: Control = box.get_child(i)
+		cell.visible = i < list.size()
+		if i >= list.size():
+			continue
+		var e: Dictionary = list[i]
+		(cell.get_node("I") as TextureRect).texture = SkillData.icon(String(e.icon))
+		(cell.get_node("T") as Label).text = "%d" % ceili(e.left) if e.left < 100 else "%dm" % ceili(e.left / 60.0)
+		var extra := ""
+		if e.type == "shield":
+			extra = "\nAbsorbs %d more damage" % int(e.hp)
+		elif e.type == "slow":
+			extra = "\n%d%% slower" % int(e.pct)
+		elif e.has("dps"):
+			extra = "\n%d damage per second" % roundi(float(e.dps))
+		elif e.type == "buff":
+			for k in e.mods:
+				extra += "\n" + SkillData.MOD_INFO[k][0] + " " + (SkillData.MOD_INFO[k][1] % e.mods[k])
+		elif e.type == "infuse":
+			extra = "\nYour attacks deal extra %s damage" % SkillData.ELEMENT_NAMES[e.el]
+		cell.tooltip_text = "%s — %d s left%s" % [e.name, ceili(e.left), extra]
+
+
 func _process(dt: float) -> void:
-	if player.buffs.size() > 0:
-		_refresh()
+	_show_effects(_effect_bar, player.effects, true)
+	if player.target:
+		_show_effects(_target_fx, player.target.effects, false)
 	# target frame
 	var t := player.target
 	if t:

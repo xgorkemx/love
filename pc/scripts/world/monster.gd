@@ -25,6 +25,8 @@ var _wander_to := Vector3.ZERO
 var _respawn := 3.0
 var nameplate: Label3D
 var _hp_bar: Sprite3D
+var effects := StatusEffects.new()     # burn, bleed, slow, freeze, stun
+var _frozen_anim := false
 
 
 func setup(k: String, lvl: int, pos: Vector3, t: Terrain, seed_n := 0) -> void:
@@ -88,8 +90,32 @@ func _physics_process(dt: float) -> void:
 		if _timer <= 0.0:
 			_revive()
 		return
-	_attack_cd -= dt
-	var speed: float = def.get("speed", 4.0)
+	# status effects: damage over time, then freeze / stun / slow
+	for d in effects.tick(dt):
+		if state == S.DEAD:
+			break
+		var src = d.source
+		if is_instance_valid(src):
+			src.floating.emit(head_pos(), "%d" % d.amount, StatusEffects.INFO[d.type][2])
+		take_damage(int(d.amount), src if is_instance_valid(src) else null)
+	if state == S.DEAD:
+		return
+	if effects.changed:
+		effects.changed = false
+		SkillFx.sync_status(self, effects, nameplate.position.y - 0.3)
+	var frozen := effects.has("freeze")
+	if frozen != _frozen_anim and model and model.anim:
+		_frozen_anim = frozen
+		model.anim.speed_scale = 0.0 if frozen else 1.0
+	if effects.disabled():
+		velocity = Vector3(0, velocity.y - 30.0 * dt, 0)
+		move_and_slide()
+		if effects.has("stun") and model:
+			model.play(&"Idle")
+		return
+	var slow := effects.speed_factor()
+	_attack_cd -= dt * slow
+	var speed: float = def.get("speed", 4.0) * slow
 	var vel := Vector3.ZERO
 	match state:
 		S.IDLE:
@@ -199,16 +225,21 @@ func take_damage(amount: int, attacker: Node3D) -> void:
 	if hp <= 0:
 		_die()
 		return
-	if state in [S.IDLE, S.WANDER, S.RETURN]:
+	if attacker and state in [S.IDLE, S.WANDER, S.RETURN]:
 		target = attacker
 		state = S.CHASE
-	if randf() < 0.35:
+	if randf() < 0.35 and not effects.disabled():
 		model.play_once(&"Hit")
 
 
 func _die() -> void:
 	hp = 0
 	state = S.DEAD
+	effects.clear()
+	SkillFx.sync_status(self, effects, 1.0)
+	if model and model.anim:
+		model.anim.speed_scale = 1.0
+	_frozen_anim = false
 	_timer = _respawn + 3.0         # corpse lingers ~3 s, then the configured respawn delay
 	model.play_death()
 	collision_layer = 0

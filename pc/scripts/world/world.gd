@@ -536,7 +536,7 @@ func debug_fight() -> void:
 
 
 func debug_skill(i := 0) -> void:
-	player.use_skill(i)
+	hud.skill_bar.activate(i)
 
 
 func debug_night() -> void:

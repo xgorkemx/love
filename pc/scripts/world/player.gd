@@ -1,8 +1,8 @@
 class_name Player
 extends CharacterBody3D
 ## The local player's character: WASD or click-to-move, MMO orbit camera,
-## targeting, auto-attack and the archetype's four skills, using the shared
-## combat rules. Progress (level, exp, gold, items, hp/mp) is written back to
+## targeting, auto-attack and the skill system (SkillBook / SkillCombat), using
+## the shared combat rules. Progress (level, exp, gold, items, hp/mp) is written back to
 ## the character save. Single-player preview: there is no server authority.
 
 signal message(text: String, color: Color)
@@ -11,6 +11,8 @@ signal look_changed
 signal floating(pos: Vector3, text: String, color: Color)
 signal target_changed(t: Node3D)
 signal pets_changed                 # a pet came / left, or its storage changed
+signal skill_window_toggle          # S tapped (held S walks backwards)
+signal skills_changed               # learned skills, points or hotbar changed
 
 const WALK_SPEED := 6.2
 const ATTACK_CD := 1.25
@@ -22,9 +24,11 @@ var mp := 1
 var avatar: Avatar
 var terrain: Terrain
 var target: Monster
-var skills: Array = []
-var cooldowns := {}              # skill key -> seconds left
-var buffs := {}                  # stat -> {value, left}
+var cooldowns := {}              # skill id -> seconds left
+var effects := StatusEffects.new()   # buffs, ice shield, weapon infusion
+var casting := ""                # skill being cast ("" = none)
+var _s_held := -1.0              # how long S has been held (-1 = up)
+const S_TAP := 0.22              # shorter than this: S opens the Skill Window
 var _attack_cd := 0.0
 var _move_to := Vector3.INF
 var _auto_attack := false
@@ -71,7 +75,12 @@ func setup(t: Terrain, pos: Vector3, yaw: float) -> void:
 	add_child(avatar)
 	avatar.setup(c)
 	avatar.hold_equipment(c)
-	skills = Game.data.skills.SKILL_TREES[c.archetype]
+	SkillBook.ensure(c)
+	var now := Time.get_unix_time_from_system()
+	for id in c.skill_cd:
+		var left := float(c.skill_cd[id]) - now
+		if left > 0.0:
+			cooldowns[id] = left
 	_recalc()
 	hp = int(c.get("hp", -1))
 	mp = int(c.get("mp", -1))
@@ -129,10 +138,18 @@ func _idle_anim() -> StringName:
 
 
 func _recalc() -> void:
-	var b := {}
-	for k in buffs:
-		b[k] = buffs[k].value
-	stats = Rules.derive_stats(c, b)
+	var mods := SkillBook.passive_mods(c)
+	var bm := effects.buff_mods()
+	for k in bm:
+		mods[k] = mods.get(k, 0) + bm[k]
+	mods["matk"] = mods.get("matk", 0)        # always derive the skill stats
+	stats = Rules.derive_stats(c, {}, mods)
+
+
+## Buffs, shields or infusions changed: stats and the HUD follow.
+func on_effects_changed() -> void:
+	_recalc()
+	changed.emit()
 
 
 func is_dead() -> bool:
@@ -144,7 +161,7 @@ func head_pos() -> Vector3:
 
 
 func attack_range() -> float:
-	return float(Game.data.config.ATTACK_RANGE.get(c.archetype, 2.3))
+	return SkillCombat.weapon_range(c, stats)
 
 
 # ------------------------------------------------------------------ input
@@ -164,18 +181,12 @@ func _unhandled_input(e: InputEvent) -> void:
 		cam_pitch = clampf(cam_pitch - e.relative.y * 0.004, -1.2, 0.25)
 	elif e is InputEventKey and e.pressed and not e.echo and not _dead:
 		match e.keycode:
-			KEY_1, KEY_2, KEY_3, KEY_4:
-				use_skill(e.keycode - KEY_1)
 			KEY_TAB:
 				target_nearest()
 			KEY_F:
 				if target: _auto_attack = true
 			KEY_ESCAPE:
 				set_target(null)
-			KEY_Q:
-				use_potion("hpPotion")
-			KEY_E:
-				use_potion("mpPotion")
 
 
 func _click(screen: Vector2, double: bool) -> void:
@@ -325,8 +336,16 @@ func _physics_process(dt: float) -> void:
 		_update_camera(dt)
 		return
 	var input := Vector2(Input.get_axis(&"ui_left", &"ui_right"), Input.get_axis(&"ui_up", &"ui_down"))
+	# S: a tap opens the Skill Window, holding it walks backwards
+	var s_down := Input.is_physical_key_pressed(KEY_S) and not typing()
+	if s_down:
+		_s_held = maxf(_s_held, 0.0) + dt
+	elif _s_held >= 0.0:
+		if _s_held < S_TAP:
+			skill_window_toggle.emit()
+		_s_held = -1.0
 	input += Vector2(float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)),
-		float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W)))
+		float(s_down and _s_held >= S_TAP) - float(Input.is_physical_key_pressed(KEY_W)))
 	input = input.limit_length(1.0)
 	if typing():
 		input = Vector2.ZERO
@@ -341,7 +360,7 @@ func _physics_process(dt: float) -> void:
 		var dir := Vector3(input.x, 0, input.y).rotated(Vector3.UP, cam_yaw + PI)
 		vel = dir * speed
 	elif target and (_auto_attack or not _pending_skill.is_empty()) and not target.is_dead():
-		var reach: float = _pending_skill.get("range", attack_range())
+		var reach: float = float(_pending_skill.get("range", attack_range())) - 0.2
 		var d := _flat(target.global_position)
 		if d > reach:
 			vel = _toward(target.global_position) * speed
@@ -350,7 +369,7 @@ func _physics_process(dt: float) -> void:
 			if not _pending_skill.is_empty():
 				var s: Dictionary = _pending_skill
 				_pending_skill = {}
-				_cast(s)
+				_cast(String(s.id))
 			elif _attack_cd <= 0.0 and not avatar.is_busy():
 				_basic_attack()
 	elif _move_to != Vector3.INF:
@@ -360,6 +379,8 @@ func _physics_process(dt: float) -> void:
 			vel = _toward(_move_to) * speed
 	if target and target.is_dead():
 		_auto_attack = false
+	if casting != "":
+		vel = Vector3.ZERO
 	if vel.length() > 0.1:
 		_face(global_position + vel, minf(1.0, dt * 12.0))
 		avatar.play_base(&"Jog_Fwd", 0.15, 1.05)
@@ -400,15 +421,10 @@ func _tick_timers(dt: float) -> void:
 		cooldowns[k] -= dt
 		if cooldowns[k] <= 0.0:
 			cooldowns.erase(k)
-	var buff_gone := false
-	for k in buffs.keys():
-		buffs[k].left -= dt
-		if buffs[k].left <= 0.0:
-			buffs.erase(k)
-			buff_gone = true
-	if buff_gone:
-		_recalc()
-		changed.emit()
+	effects.tick(dt)
+	if effects.changed:
+		effects.changed = false
+		on_effects_changed()
 	if _dead:
 		return
 	# regeneration, faster out of combat
@@ -428,152 +444,139 @@ func _tick_timers(dt: float) -> void:
 
 
 # ------------------------------------------------------------------ combat
-func _my_att(mult_crit := 0.0) -> Dictionary:
-	return {"atk": stats.atk, "hit": stats.hit, "level": stats.level, "critChance": stats.critChance + mult_crit}
+## Seconds between basic attacks, shortened by attack speed.
+func attack_interval() -> float:
+	return ATTACK_CD / (1.0 + float(stats.get("aspd", 0)) / 100.0)
 
 
 func _basic_attack() -> void:
-	_attack_cd = ATTACK_CD
+	_attack_cd = attack_interval()
 	_combat_timer = 6.0
+	var sp := ATTACK_CD / attack_interval()
 	if c.archetype == "archer":
-		avatar.play_once(&"Spell_Simple_Shoot", 0.1, 1.3)
+		avatar.play_once(&"Spell_Simple_Shoot", 0.1, 1.3 * sp)
 	else:
-		avatar.play_once([&"Sword_Attack", &"Sword_Regular_A", &"Sword_Regular_B"].pick_random(), 0.1, 1.15)
+		avatar.play_once([&"Sword_Attack", &"Sword_Regular_A", &"Sword_Regular_B"].pick_random(), 0.1, 1.15 * sp)
 	var t := target
-	await get_tree().create_timer(0.38).timeout
+	await get_tree().create_timer(0.38 / sp).timeout
 	if not is_instance_valid(t) or t.is_dead() or _dead:
 		return
 	if c.archetype == "archer":
-		await _arrow(t)
+		var inf := effects.find("infuse")
+		await SkillFx.projectile(get_parent(), global_position + Vector3(0, 1.4, 0), t, Vector3.ZERO, "arrow" if inf.is_empty() else "arrow:" + String(inf.el), 45.0)
 		if not is_instance_valid(t) or t.is_dead():
 			return
-	_deal(t, 1.0)
+	SkillCombat.basic_attack(self, t)
 
 
-func _deal(m: Monster, mult: float) -> void:
-	var r := Rules.roll_damage(_my_att(), {"def": m.stats.def, "parry": m.stats.parry, "level": m.level}, mult)
-	if r.miss:
-		floating.emit(m.head_pos(), "Miss", Color(0.8, 0.8, 0.8))
-		m.take_damage(0, self)
-		return
-	floating.emit(m.head_pos(), ("%d!" if r.crit else "%d") % r.amount, Color(1.0, 0.85, 0.3) if r.crit else Color(1, 1, 1))
-	m.take_damage(r.amount, self)
-
-
-func _arrow(t: Monster) -> void:
-	var a := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.015
-	cyl.bottom_radius = 0.015
-	cyl.height = 0.8
-	a.mesh = cyl
-	a.material_override = Mats.color(Color(0.35, 0.25, 0.15))
-	get_parent().add_child(a)
-	var from := global_position + Vector3(0, 1.4, 0)
-	var to := t.head_pos() - Vector3(0, 0.3, 0)
-	a.global_position = from
-	a.look_at_from_position(from, to, Vector3.UP)
-	a.rotate_object_local(Vector3.RIGHT, PI / 2)
-	var dur := clampf(from.distance_to(to) / 45.0, 0.05, 0.5)
-	var tw := a.create_tween()
-	tw.tween_property(a, "global_position", to, dur)
-	await tw.finished
-	a.queue_free()
-
-
-func skill_ready(i: int) -> String:
-	## "" when usable, otherwise the reason.
-	if i >= skills.size():
-		return "No skill"
-	var s: Dictionary = skills[i]
-	if stats.level < s.level:
-		return "Requires level %d" % s.level
-	if cooldowns.has(s.key):
+# ------------------------------------------------------------------ skills
+## Why skill `id` cannot be used right now ("" = it can).
+func skill_ready(id: String) -> String:
+	if _dead:
+		return "You are dead."
+	var why := SkillBook.usable(c, id)
+	if why != "":
+		return why
+	if cooldowns.has(id):
 		return "Not ready"
-	if mp < int(s.mp):
+	var lv := SkillBook.skill_level(c, id)
+	if mp < SkillCombat.mp_of(id, lv):
 		return "Not enough MP"
 	return ""
 
 
-func use_skill(i: int) -> void:
-	var why := skill_ready(i)
+## True when skill `id` needs an enemy target.
+static func needs_target(id: String) -> bool:
+	var s := SkillData.skill(id)
+	return s.kind == "active" and not s.get("act", "") in ["nova", "infuse", "shield"]
+
+
+## Use skill `id` (hotbar). Walks into range first when the target is far.
+func use_skill(id: String) -> void:
+	var why := skill_ready(id)
 	if why != "":
 		message.emit(why, UI.MUTED)
 		return
-	var s: Dictionary = skills[i]
-	if s.type == "buff":
-		_cast(s)
+	if casting != "":
 		return
-	if s.type == "aoe" and s.get("center", "self") == "self":
-		_cast(s)
+	if not needs_target(id):
+		_cast(id)
 		return
 	if not target or target.is_dead():
 		target_nearest()
 	if not target:
 		message.emit("No target", UI.MUTED)
 		return
-	_pending_skill = s
+	var lv := SkillBook.skill_level(c, id)
+	var reach := SkillCombat.skill_range(c, stats, id, lv)
+	_pending_skill = {"id": id, "range": reach}
 	_auto_attack = true
+	_move_to = Vector3.INF
 
 
-func _cast(s: Dictionary) -> void:
-	if mp < int(s.mp) or cooldowns.has(s.key):
+func _cast(id: String) -> void:
+	if skill_ready(id) != "" or casting != "":
 		return
-	mp -= int(s.mp)
-	cooldowns[s.key] = float(s.cooldown)
+	var s := SkillData.skill(id)
+	var lv := SkillBook.skill_level(c, id)
+	var t := target
+	if needs_target(id) and (not is_instance_valid(t) or t.is_dead()):
+		return
+	# pay first: MP and cooldown
+	mp -= SkillCombat.mp_of(id, lv)
+	cooldowns[id] = SkillCombat.cooldown_of(id, lv)
 	_combat_timer = 6.0
 	changed.emit()
-	match s.type:
-		"buff":
-			avatar.play_once(&"Spell_Simple_Shoot" if c.archetype == "archer" else &"Idle_Shield_Break")
-			for k in s.buff:
-				buffs[k] = {"value": float(s.buff[k]), "left": float(s.duration)}
-			_recalc()
-			message.emit("%s — %d s" % [s.name, int(s.duration)], UI.BLUE)
-			_burst(global_position + Vector3(0, 1, 0), Color(0.5, 0.75, 1.0), 1.4)
-		"aoe":
-			avatar.play_once(&"Sword_Regular_Combo" if c.archetype != "archer" else &"Spell_Simple_Shoot", 0.1, 1.2)
-			await get_tree().create_timer(0.45).timeout
-			var centre := global_position if s.get("center", "self") == "self" or not is_instance_valid(target) else target.global_position
-			_burst(centre + Vector3(0, 0.3, 0), Color(1.0, 0.7, 0.3), float(s.radius))
-			for m: Monster in get_tree().get_nodes_in_group("monsters"):
-				if not m.is_dead() and Vector2(m.global_position.x - centre.x, m.global_position.z - centre.z).length() <= float(s.radius):
-					_deal(m, float(s.mult))
-		_:
-			var t := target
-			avatar.play_once(&"Sword_Heavy_Combo" if c.archetype != "archer" else &"Spell_Simple_Shoot", 0.1, 1.25)
-			await get_tree().create_timer(0.4).timeout
-			if not is_instance_valid(t) or t.is_dead():
-				return
-			if c.archetype == "archer":
-				await _arrow(t)
-				if not is_instance_valid(t) or t.is_dead():
-					return
-			_burst(t.head_pos(), Color(1.0, 0.55, 0.25), 0.8)
-			_deal(t, float(s.mult))
-	_attack_cd = maxf(_attack_cd, 0.6)
+	casting = id
+	if is_instance_valid(t):
+		_face(t.global_position, 1.0)
+	var weapon: bool = SkillData.mastery(s.m).get("kind", "") == "weapon"
+	var sp := ATTACK_CD / attack_interval() if weapon else 1.0
+	var anim := StringName(s.get("anim", "Spell_Simple_Shoot"))
+	if c.archetype == "archer" and String(anim).begins_with("Sword"):
+		anim = &"Spell_Simple_Shoot"
+	avatar.play_once(anim, 0.1, 1.2 * sp)
+	var cast := float(SkillData.value(id, "cast", lv, 0.0))
+	if cast > 0.0:
+		SkillFx.ring(get_parent(), global_position, SkillFx.col(String(s.el)), 1.2, cast)
+	await get_tree().create_timer(cast + 0.3 / sp).timeout
+	casting = ""
+	if _dead:
+		return
+	if needs_target(id) and (not is_instance_valid(t) or t.is_dead()):
+		return
+	SkillCombat.execute(self, id, lv, t)
+	_attack_cd = maxf(_attack_cd, 0.5)
 
 
-func _burst(p: Vector3, col: Color, radius: float) -> void:
-	var m := MeshInstance3D.new()
-	var sp := SphereMesh.new()
-	sp.radius = 0.5
-	sp.height = 1.0
-	m.mesh = sp
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(col, 0.55)
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.material_override = mat
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	get_parent().add_child(m)
-	m.global_position = p
-	m.scale = Vector3.ONE * 0.2
-	var tw := m.create_tween().set_parallel()
-	tw.tween_property(m, "scale", Vector3(radius * 2, radius * 0.6, radius * 2), 0.4)
-	tw.tween_property(mat, "albedo_color:a", 0.0, 0.45)
-	tw.chain().tween_callback(m.queue_free)
+## Skill Window actions: every rule is in SkillBook; the player applies the
+## result (stats, hotbar, save) and reports it.
+func learn_skill(id: String) -> Dictionary:
+	return _after_skill_change(SkillBook.learn(c, id))
+
+
+func raise_mastery(m: String) -> Dictionary:
+	return _after_skill_change(SkillBook.raise_mastery(c, m))
+
+
+func change_build(b: String) -> Dictionary:
+	var r := SkillBook.set_build(c, b)
+	if r.ok:
+		cooldowns.clear()
+		effects.clear()
+	return _after_skill_change(r)
+
+
+func _after_skill_change(r: Dictionary) -> Dictionary:
+	message.emit(r.msg, UI.GOLD if r.ok else UI.RED)
+	if r.ok:
+		_recalc()
+		hp = mini(hp, stats.maxHP)
+		mp = mini(mp, stats.maxMP)
+		skills_changed.emit()
+		changed.emit()
+		save()
+	return r
 
 
 ## Monster attacks land here.
@@ -585,8 +588,21 @@ func take_hit(from: Node3D, att: Dictionary) -> void:
 	if r.miss:
 		floating.emit(head_pos(), "Dodge", Color(0.7, 0.85, 1.0))
 		return
-	hp -= r.amount
-	floating.emit(head_pos(), "-%d" % r.amount, Color(1.0, 0.35, 0.3))
+	var amount: int = r.amount
+	# some species mix an element into their blows: resistances reduce that share
+	var el := String(SkillData.MONSTER_ELEMENT.get(from.key if from is Monster else "", ""))
+	if el != "":
+		var share := amount * SkillData.MONSTER_ELEMENT_SHARE
+		amount = maxi(1, roundi(amount - share + share * (1.0 - clampf(float(stats.get("res_" + el, 0)) / 100.0, 0.0, 0.8))))
+	var before := amount
+	amount = effects.absorb(amount)
+	if amount < before:
+		floating.emit(head_pos() + Vector3(0, 0.3, 0), "Absorbed %d" % (before - amount), Color(0.6, 0.9, 1.0))
+	if amount <= 0:
+		changed.emit()
+		return
+	hp -= amount
+	floating.emit(head_pos(), "-%d" % amount, Color(1.0, 0.35, 0.3) if el == "" else SkillFx.col(el))
 	if not target and from is Monster:
 		set_target(from)
 	if hp <= 0:
@@ -599,6 +615,8 @@ func take_hit(from: Node3D, att: Dictionary) -> void:
 func _die() -> void:
 	hp = 0
 	_dead = true
+	casting = ""
+	effects.clear()
 	_auto_attack = false
 	_pending_skill = {}
 	_move_to = Vector3.INF
@@ -623,9 +641,15 @@ func on_monster_died(m: Monster) -> void:
 	if target == m:
 		_auto_attack = false
 	var gain := Rules.exp_for_kill(float(m.def.exp), m.level, stats.level)
+	var old_lv := int(c.level)
 	var ups := Game.grant_exp(c, gain)
+	var sp_gain := SkillData.sp_for_kill(gain) if old_lv < Game.level_cap() else 0
+	SkillBook.earn_sp(c, sp_gain)
+	if ups > 0:
+		sp_gain += SkillBook.on_level_up(c, old_lv, int(c.level))
+	skills_changed.emit()
 	var loot := Rules.roll_loot(m.key)
-	message.emit("%s defeated: +%d EXP" % [m.def.name, gain], UI.GOLD)
+	message.emit("%s defeated: +%d EXP, +%d SP" % [m.def.name, gain, sp_gain], UI.GOLD)
 	# gold and items fall on the ground around the body
 	var drops := []
 	if int(loot.gold) > 0:
@@ -642,7 +666,7 @@ func on_monster_died(m: Monster) -> void:
 		hp = stats.maxHP
 		mp = stats.maxMP
 		message.emit("Level up! You are now level %d." % stats.level, UI.GOLD)
-		_burst(global_position + Vector3(0, 1, 0), Color(1.0, 0.85, 0.4), 2.0)
+		SkillFx.burst(get_parent(), global_position + Vector3(0, 1, 0), Color(1.0, 0.85, 0.4), 2.0)
 	else:
 		_recalc()
 	changed.emit()
@@ -807,5 +831,9 @@ func equipment_changed() -> void:
 func save() -> void:
 	c.hp = hp
 	c.mp = mp
+	var now := Time.get_unix_time_from_system()
+	c.skill_cd = {}
+	for id in cooldowns:
+		c.skill_cd[id] = now + float(cooldowns[id])
 	c.lastPlayed = Time.get_unix_time_from_system()
 	Game.save_characters()

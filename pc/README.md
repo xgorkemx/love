@@ -339,6 +339,81 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
 - Wearing an Item Mall costume no longer hides the weapon and shield in the
   hands.
 
+## Skills, masteries and builds (chapter 1)
+
+- **Level cap:** chapter 1 caps character and mastery levels at **24**.
+  Saved characters above 24 keep their level and count as 24.
+- **Six masteries**, each with its own icon and colour:
+  - Shadowblade (dark crimson)
+  - Arcanum (royal purple)
+  - Phantom Marksman (emerald)
+  - Inferno (fire orange)
+  - Frostborn (ice blue)
+  - Stormcaller (electric violet)
+- **60 skills in total,** about ten per mastery. They are basic, advanced,
+  passive, active, elemental, enhancement and ultimate skills, and each goes
+  from level 1 to 10.
+- **One data file holds every skill property:**
+  `scripts/skills/skill_data.gd`. It sets damage, MP, cooldown, range,
+  radius, delay, chance, duration and tick damage. The tooltip and combat
+  read the same numbers.
+- **Builds:**
+  - **Shadow Reaper:** Shadowblade, with Inferno and Stormcaller as support.
+  - **Arcane Destroyer:** Arcanum, with all three elements and the meteor.
+  - **Phantom Ranger:** Marksman, with elemental arrows. This is the only
+    build for archers, because they use a bow.
+  - Skills outside your build stay visible but are locked, and the tooltip
+    says why. They cannot be learned or used.
+  - Changing build resets your skills and masteries and refunds all SP.
+- **Skill points (SP):**
+  - You earn SP from levelling up and from kills.
+  - Raising a mastery costs SP. A mastery cannot go above your level, and
+    all masteries together cannot go above level × 3.
+  - Each skill level needs a character level, a mastery level, enough SP
+    and its prerequisite skills. You cannot skip a prerequisite.
+- **Combat effects** are real and run in the combat code:
+  - **Meteor:** falls after a delay and hits everything in its radius.
+    Enhanced Meteor makes the radius larger, the delay shorter and the
+    damage higher.
+  - **Burn:** chance, duration, damage per second.
+  - **Slow and freeze.**
+  - **Chain lightning:** jumps between enemies.
+  - **Stun:** the monster cannot move or attack.
+  - **Bleed, shields, buffs and elemental infusion.**
+  - Monsters resist elements depending on their type.
+  - Higher-level monsters resist status effects.
+  - After a freeze or stun, a monster cannot be frozen or stunned again for
+    1.5 s.
+  - Status effects show as icons with their remaining time, under your
+    portrait and in the target frame.
+- **Skill window (S):**
+  - **Opening:** tap S to open or close it. Holding S still walks backwards.
+  - **Layout:** six mastery tabs, a skill tree with prerequisite lines, and
+    locked, available, learned and maxed states. It also shows the build,
+    your level and SP, and the mastery levels.
+  - **Buttons:** Raise mastery, Learn / Upgrade and Change Build.
+  - **Window:** drag it by the title bar, resize it from the corner, and
+    scroll the tree.
+- **Tooltip:**
+  - Shows the icon, the description and the requirements (✔ / ✘).
+  - A CURRENT LEVEL | NEXT LEVEL table shows better values in green and
+    worse ones in red.
+  - It follows the mouse and stays on screen.
+- **Hotbar:**
+  - 12 slots, keys 1–0, Q and E, with two pages; switch with ` or the ▲/▼
+    buttons.
+  - Drag skills from the window, drag slots to move them, and drag a slot
+    out of the bar to clear it.
+  - Each slot shows its cooldown (sweep and seconds) and the MP it costs,
+    and turns red or grey when it cannot be used.
+  - The bar, both pages and the running cooldowns are saved with the
+    character.
+- **TEST_MODE:** `Economy.TEST_MODE`, currently on.
+  - Gold and SP show as 999,999,999 and nothing is deducted, so you can try
+    every item and skill.
+  - Set it to `false` for normal play.
+  - Chat commands while it is on: `/level N` sets the level, `/sp` shows SP.
+
 ## What is NOT done yet (honest list)
 
 - **There is no game server.**
@@ -348,8 +423,7 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
     save file is used.
   - Real multiplayer needs an authoritative server, and the client would have
     to connect to it. That is the next big step and is not faked here.
-- **Missing game systems:** NPC dialogue, shops, quests, equipping items, the
-  skill point tree, parties, trade, guilds, chat between players (the chat box is local
+- **Missing game systems:** NPC dialogue, shops, quests, equipping items, parties, trade, guilds, chat between players (the chat box is local
   until there is a server) and sound.
 - **Missing content:** the second (Western) city, Caravanserai of Merv, and
   the zones above Lv 12. Western characters also start in Dunhuang Gate for now.
@@ -372,11 +446,11 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
 | Left click monster | Target (click again or double-click to attack) |
 | F | Attack the current target |
 | Tab | Target the nearest monster |
-| 1 – 4 | Skills |
-| 5 | Attack (same as F) |
+| 1 – 0, Q, E | Skill bar slots (slot 5 is Attack, Q / E are HP / MP potions by default) |
+| ` | Switch skill bar page |
+| S (tap) | Skill window |
 | G | Talk to a merchant in range (open the shop) |
 | Enter | Open the chat / send a message (Esc cancels) |
-| Q / E | HP / MP potion |
 | Right mouse drag | Rotate the camera |
 | Mouse wheel | Zoom |
 | I or B | Inventory |

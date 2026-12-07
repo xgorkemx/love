@@ -2,7 +2,10 @@ class_name Rules
 ## Pure game rules, ported 1:1 from the shared web logic (src/logic/combat.js and
 ## src/world/stats.js) so both clients — and a future server — agree.
 
-static func derive_stats(c: Dictionary, buffs := {}) -> Dictionary:
+## `buffs`: fractions (atk, def, crit) as before. `mods`: the skill system's
+## percent modifiers from passives and buffs (SkillBook / StatusEffects); with
+## none given the result is the same as the shared web rules.
+static func derive_stats(c: Dictionary, buffs := {}, mods := {}) -> Dictionary:
 	var a: Dictionary = Game.ARCHETYPES[c.archetype]
 	var L := clampi(int(c.get("level", 1)), 1, Game.level_cap())
 	var grow := L - 1
@@ -14,16 +17,26 @@ static func derive_stats(c: Dictionary, buffs := {}) -> Dictionary:
 	var max_hp: int = 80 + VIT * 12 + L * 22 + eq.hp
 	var max_mp: int = 40 + INT * 10 + L * 12 + eq.mp
 	var atk_base: float = (DEX * 1.4 + STR * 0.9) if c.archetype == "archer" else STR * 2.2
-	return {
+	var pm := func(k: String) -> float: return float(mods.get(k, 0)) / 100.0
+	var st := {
 		"level": L, "STR": STR, "INT": INT, "DEX": DEX, "VIT": VIT, "maxHP": max_hp, "maxMP": max_mp,
 		"exp": int(c.get("exp", 0)), "expNext": Game.exp_to_next(L),
 		"hit": roundi(DEX * 2 + L), "parry": roundi(DEX * 1.5 + L),
 		"critChance": minf(0.5, 0.05 + DEX * 0.002 + eq.crit + buffs.get("crit", 0.0)),
-		"atk": roundi((atk_base + L * 3 + eq.atk) * (1.0 + buffs.get("atk", 0.0))),
-		"def": roundi((VIT * 1.6 + L * 2 + eq.def) * (1.0 + buffs.get("def", 0.0))),
+		"atk": roundi((atk_base + L * 3 + eq.atk) * (1.0 + buffs.get("atk", 0.0) + pm.call("atk"))),
+		"def": roundi((VIT * 1.6 + L * 2 + eq.def) * (1.0 + buffs.get("def", 0.0) + pm.call("def"))),
 		"mdef": roundi(INT * 1.2 + L * 1.5 + eq.mdef),
-		"speedBonus": eq.speed,
+		"speedBonus": eq.speed + pm.call("speed"),
 	}
+	if mods.is_empty():
+		return st
+	# skill system: magical attack, attack speed and the other modifiers
+	st.critChance = minf(0.6, st.critChance + pm.call("crit"))
+	st.matk = roundi((INT * 2.3 + L * 3 + eq.atk * 0.6) * (1.0 + pm.call("matk")))
+	for k in mods:
+		if not k in ["atk", "def", "crit", "speed", "matk"]:
+			st[k] = mods[k]
+	return st
 
 
 static func monster_stats(key: String, level: int) -> Dictionary:
@@ -49,8 +62,13 @@ static func roll_damage(att: Dictionary, def: Dictionary, mult := 1.0) -> Dictio
 	var raw: float = att.atk * mult * (0.9 + randf() * 0.2)
 	# magical attacks are reduced by magical defence, everything else by DEF
 	var armour: float = float(def.get("mdef", def.def)) if att.get("magic", false) else float(def.def)
-	var mitigated: float = raw * (100.0 / (100.0 + armour * 1.6)) * (1.0 + clampi(lv_diff, -10, 10) * 0.02)
+	var mitigated: float = mitigate(raw, armour, lv_diff)
 	return {"miss": false, "crit": crit, "amount": maxi(1, roundi(mitigated * (1.75 if crit else 1.0)))}
+
+
+## Damage left of `raw` after `armour` and the level difference.
+static func mitigate(raw: float, armour: float, lv_diff: int) -> float:
+	return raw * (100.0 / (100.0 + armour * 1.6)) * (1.0 + clampi(lv_diff, -10, 10) * 0.02)
 
 
 static func exp_for_kill(base: float, mon_level: int, player_level: int) -> int:

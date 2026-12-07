@@ -57,8 +57,10 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(SAVE_DIR)
 
 
+## Chapter 1 is a test version: characters stop at level 24 (SkillData.
+## CHAPTER_CAP). Saved levels above it are kept, and count as 24.
 func level_cap() -> int:
-	return int(data.config.get("LEVEL_CAP", 60))
+	return mini(int(data.config.get("LEVEL_CAP", 60)), SkillData.CHAPTER_CAP)
 
 
 # ------------------------------------------------------------------ login
@@ -126,6 +128,7 @@ func load_characters() -> void:
 		save_characters()
 	for c in characters:
 		Items.ensure(c)
+		SkillBook.ensure(c)
 
 
 func save_characters() -> void:
@@ -165,6 +168,7 @@ func create_character(app: Dictionary, char_name: String) -> Dictionary:
 	c.lastPlayed = Time.get_unix_time_from_system()
 	c.inv = []
 	Items.ensure(c)
+	SkillBook.ensure(c)
 	characters.append(c)
 	save_characters()
 	return c

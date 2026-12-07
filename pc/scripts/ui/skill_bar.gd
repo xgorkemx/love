@@ -2,9 +2,13 @@ class_name SkillBar
 extends Control
 ## Bottom action bar spanning the screen width (layout after the user's
 ## reference): left a level / gold / EXP block, centre twelve hotkey slots
-## (1-0, Q, E) with procedural icons and a radial cooldown sweep, right a
-## MENU block with round buttons, and underneath a thin full-width EXP bar
-## with the percentage. Every slot calls the real player action.
+## (1-0, Q, E) on two pages (▲▼ or the ` key), right a MENU block with round
+## buttons, and underneath a thin full-width EXP bar with the percentage.
+## Slots hold skills, the basic attack or potions, configured by drag and
+## drop (from the Skill Window, the bag, or another slot; dragging a slot off
+## the bar empties it) and saved with the character (SkillBook hotbar). Each
+## shows its cooldown sweep and seconds, its MP cost, and greys out when the
+## skill cannot be used. Every slot calls the real player action.
 
 const BAR_H := 66.0
 const EXP_H := 13.0
@@ -21,23 +25,71 @@ var _lv_l: Label
 var _gold_l: Label
 var _pct_l: Label
 var _slots: Array = []           # of _Slot
+var _page_l: Label
 var _exp_shown := 0.0
 var _exp_target := 0.0
 
 
 class _Slot extends Control:
-	var action := {}
 	var bar: SkillBar
+	var idx := 0
+	var holder: Control
 	var cd: ColorRect
 	var count_l: Label
+	var mp_l: Label
+	var cd_l: Label
+	var _dragging := false
 
 	func _gui_input(e: InputEvent) -> void:
-		if e is InputEventMouseButton and e.pressed and (e.button_index == MOUSE_BUTTON_LEFT or e.button_index == MOUSE_BUTTON_RIGHT):
-			bar.activate(get_index_in_bar())
+		if e is InputEventMouseButton and e.pressed and (e.button_index == MOUSE_BUTTON_LEFT or e.button_index == MOUSE_BUTTON_RIGHT) and not e.double_click:
+			bar.activate(idx)
 			accept_event()
 
-	func get_index_in_bar() -> int:
-		return bar._slots.find(self)
+	func _get_drag_data(_p: Vector2) -> Variant:
+		var e = bar.entry(idx)
+		if e == null:
+			return null
+		var prev := TextureRect.new()
+		prev.texture = SkillData.icon(e.id if e.t == "skill" else "basic_attack") if e.t != "item" else null
+		if e.t == "item":
+			var ii := ItemIcon.new()
+			ii.set_item(e.key, 0)
+			ii.size = Vector2(40, 40)
+			ii.position = -ii.size / 2
+			var hold := Control.new()
+			hold.add_child(ii)
+			set_drag_preview(hold)
+		else:
+			prev.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			prev.size = Vector2(40, 40)
+			prev.position = -prev.size / 2
+			var hold := Control.new()
+			hold.add_child(prev)
+			set_drag_preview(hold)
+		_dragging = true
+		bar.hide_tip()
+		return {"hotbar": idx, "page": bar.page()}
+
+	func _can_drop_data(_p: Vector2, d: Variant) -> bool:
+		if not d is Dictionary:
+			return false
+		if d.has("skill") or d.has("hotbar"):
+			return true
+		if d.has("from") and d.from is InventoryWindow.Slot and d.from.kind == "bag":
+			var e = d.from.entry()
+			return e != null and Items.item(e.key).get("kind", "") == "consumable"
+		return false
+
+	func _drop_data(_p: Vector2, d: Variant) -> void:
+		bar.drop(idx, d)
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_DRAG_END and _dragging:
+			_dragging = false
+			# dropped outside any slot: take it off the bar
+			if not get_viewport().gui_is_drag_successful():
+				bar.clear_slot(idx)
+
 
 
 func setup(p: Player, h: Node) -> void:
@@ -102,24 +154,26 @@ func _build_info() -> void:
 	box.add_child(_pct_l)
 
 
-func _actions() -> Array:
-	var a: Array = []
-	for i in 4:
-		a.append({"type": "skill", "i": i} if i < player.skills.size() else {})
-	a.append({"type": "attack"})
-	for i in 5:
-		a.append({})
-	a.append({"type": "item", "key": "hpPotion"})
-	a.append({"type": "item", "key": "mpPotion"})
-	return a
+## The entry of slot `i` on the shown page (null = empty).
+func entry(i: int):
+	return SkillBook.slot(player.c, page(), i)
+
+
+func page() -> int:
+	return int(SkillBook.hotbar(player.c).page)
+
+
+func set_page(p: int) -> void:
+	SkillBook.hotbar(player.c).page = posmod(p, SkillBook.HOTBAR_PAGES)
+	_page_l.text = "%d" % (page() + 1)
+	rebuild_slots()
 
 
 func _build_slots() -> void:
-	var acts := _actions()
 	for i in KEYS.size():
 		var s := _Slot.new()
 		s.bar = self
-		s.action = acts[i]
+		s.idx = i
 		s.size = Vector2(SLOT, SLOT)
 		s.mouse_filter = Control.MOUSE_FILTER_STOP
 		# sunk frame
@@ -135,34 +189,9 @@ func _build_slots() -> void:
 		frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		s.add_child(frame)
-		var t: String = s.action.get("type", "")
-		var tip := ""
-		if t == "skill":
-			var sk: Dictionary = player.skills[s.action.i]
-			var ic := SkillIcon.new()
-			ic.set_skill(sk.key, sk.type)
-			_fit(ic)
-			s.add_child(ic)
-			tip = "%s  [%s]\nRequires level %d\n%s\nMP %d • cooldown %d s" % [sk.name, KEYS[i], sk.level, sk.desc, sk.mp, sk.cooldown]
-		elif t == "attack":
-			var ic := SkillIcon.new()
-			ic.set_skill("attack", "attack")
-			_fit(ic)
-			s.add_child(ic)
-			tip = "Attack  [5 / F]\nAttack the selected target (or the nearest one)."
-		elif t == "item":
-			var ic := ItemIcon.new()
-			ic.set_item(s.action.key, 0)
-			_fit(ic)
-			s.add_child(ic)
-			tip = "%s  [%s]" % [Items.item(s.action.key).get("name", s.action.key), KEYS[i]]
-			s.count_l = _txt("", 12, UI.PAPER)
-			s.count_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-			s.count_l.position = Vector2(2, SLOT - 18)
-			s.count_l.size = Vector2(SLOT - 5, 16)
-		else:
-			tip = "Empty slot [%s]" % KEYS[i]
-		s.tooltip_text = tip
+		s.holder = Control.new()
+		_fit(s.holder)
+		s.add_child(s.holder)
 		# cooldown sweep / lock overlay
 		s.cd = ColorRect.new()
 		var m := ShaderMaterial.new()
@@ -170,13 +199,103 @@ func _build_slots() -> void:
 		s.cd.material = m
 		_fit(s.cd)
 		s.add_child(s.cd)
-		if s.count_l:
-			s.add_child(s.count_l)
+		s.count_l = _txt("", 12, UI.PAPER)
+		s.count_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		s.count_l.position = Vector2(2, SLOT - 18)
+		s.count_l.size = Vector2(SLOT - 5, 16)
+		s.add_child(s.count_l)
+		s.mp_l = _txt("", 10, Color(0.55, 0.75, 1.0))
+		s.mp_l.position = Vector2(4, SLOT - 16)
+		s.mp_l.size = Vector2(SLOT - 6, 14)
+		s.add_child(s.mp_l)
+		s.cd_l = _txt("", 16, Color(1, 1, 1), true)
+		s.cd_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		s.cd_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		s.cd_l.position = Vector2.ZERO
+		s.cd_l.size = Vector2(SLOT, SLOT)
+		s.add_child(s.cd_l)
 		var kl := _txt(KEYS[i], 11, Color(1, 0.95, 0.8))
 		kl.position = Vector2(4, 1)
 		s.add_child(kl)
+		s.mouse_entered.connect(func():
+			var e = entry(s.idx)
+			if e is Dictionary and e.t == "skill" and hud.skill_tip:
+				hud.skill_tip.show_skill(player, e.id))
+		s.mouse_exited.connect(hide_tip)
 		add_child(s)
 		_slots.append(s)
+	# page switch: up / page number / down
+	var pg := Control.new()
+	pg.name = "Pages"
+	pg.size = Vector2(26, BAR_H)
+	pg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(pg)
+	for k in 2:
+		var b := Button.new()
+		b.text = "▲" if k == 0 else "▼"
+		b.focus_mode = Control.FOCUS_NONE
+		b.add_theme_font_size_override("font_size", 10)
+		for st_name in ["normal", "hover", "pressed"]:
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color(0.16, 0.12, 0.08) if st_name == "normal" else Color(0.3, 0.22, 0.12)
+			sb.border_color = Color("8a6a34")
+			sb.set_border_width_all(1)
+			sb.set_corner_radius_all(3)
+			sb.set_content_margin_all(0)
+			b.add_theme_stylebox_override(st_name, sb)
+		b.clip_text = true
+		b.custom_minimum_size = Vector2(24, 18)
+		b.position = Vector2(1, 4 + k * 40)
+		b.size = Vector2(24, 18)
+		b.tooltip_text = "Skill bar page (` key)"
+		b.pressed.connect(func(): set_page(page() + (1 if k == 0 else -1)))
+		pg.add_child(b)
+	_page_l = _txt("1", 14, UI.GOLD, true)
+	_page_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_page_l.position = Vector2(0, 23)
+	_page_l.size = Vector2(24, 18)
+	pg.add_child(_page_l)
+	_page_l.text = "%d" % (page() + 1)
+	rebuild_slots()
+
+
+## Show the shown page's entries in the slots.
+func rebuild_slots() -> void:
+	for s in _slots:
+		for ch in s.holder.get_children():
+			ch.queue_free()
+		var e = entry(s.idx)
+		s.tooltip_text = ""
+		s.count_l.text = ""
+		s.mp_l.text = ""
+		if e == null:
+			s.tooltip_text = "Empty slot [%s] — drag a skill here from the Skill Window (S)" % KEYS[s.idx]
+			continue
+		match String(e.t):
+			"skill":
+				var ic := TextureRect.new()
+				ic.texture = SkillData.icon(e.id)
+				ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				ic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+				ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				s.holder.add_child(ic)
+				s.mp_l.text = "%d" % SkillCombat.mp_of(e.id, maxi(1, SkillBook.skill_level(player.c, e.id)))
+			"attack":
+				var ic := TextureRect.new()
+				ic.texture = SkillData.icon("basic_attack")
+				ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				ic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+				ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				s.holder.add_child(ic)
+				s.tooltip_text = "Attack  [%s / F]\nAttack the selected target (or the nearest one)." % KEYS[s.idx]
+			"item":
+				var ic := ItemIcon.new()
+				ic.set_item(e.key, 0)
+				ic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+				ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				s.holder.add_child(ic)
+				s.tooltip_text = "%s  [%s]" % [Items.item(e.key).get("name", e.key), KEYS[s.idx]]
+	refresh()
 
 
 func _fit(c: Control) -> void:
@@ -189,12 +308,12 @@ func _build_menu() -> void:
 	var box := Control.new()
 	box.name = "Menu"
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.size = Vector2(244, BAR_H)
+	box.size = Vector2(296, BAR_H)
 	add_child(box)
 	var tab := _txt("MENU", 12, UI.GOLD, true)
-	tab.position = Vector2(97, 2)
+	tab.position = Vector2(124, 2)
 	box.add_child(tab)
-	var defs := [["Inv", "Inventory (I)", "toggle_inventory"], ["Map", "World map (M)", "toggle_world_map"], ["Mall", "Item Mall (F10)", "toggle_item_mall"], ["Sys", "System menu (Esc)", "toggle_menu"]]
+	var defs := [["Skill", "Skills (S)", "toggle_skills"], ["Inv", "Inventory (I)", "toggle_inventory"], ["Map", "World map (M)", "toggle_world_map"], ["Mall", "Item Mall (F10)", "toggle_item_mall"], ["Sys", "System menu (Esc)", "toggle_menu"]]
 	for i in defs.size():
 		var b := Button.new()
 		b.text = defs[i][0]
@@ -239,9 +358,10 @@ func _layout() -> void:
 	_plate.size = Vector2(w, BAR_H)
 	(_plate.material as ShaderMaterial).set_shader_parameter("px", _plate.size)
 	get_node("Info").position = Vector2(4, 0)
-	get_node("Menu").position = Vector2(w - 248, 0)
+	get_node("Menu").position = Vector2(w - 300, 0)
 	var total := KEYS.size() * SLOT + (KEYS.size() - 1) * GAP + 12.0
 	var x0 := roundf((w - total) / 2.0)
+	get_node("Pages").position = Vector2(x0 - 34, 0)
 	for i in _slots.size():
 		var extra := 12.0 if i >= 10 else 0.0           # small gap before Q / E
 		_slots[i].position = Vector2(x0 + i * (SLOT + GAP) + extra, (BAR_H - SLOT) / 2.0)
@@ -254,19 +374,57 @@ func _layout() -> void:
 func activate(i: int) -> void:
 	if i < 0 or i >= _slots.size():
 		return
-	var a: Dictionary = _slots[i].action
-	match a.get("type", ""):
-		"skill": player.use_skill(a.i)
+	var e = entry(i)
+	if e == null:
+		return
+	match String(e.t):
+		"skill": player.use_skill(e.id)
 		"attack": player.start_attack()
-		"item": player.use_potion(a.key)
-	if a.size() > 0:
-		var s: Control = _slots[i]
-		s.pivot_offset = s.size / 2.0
-		s.scale = Vector2(0.9, 0.9)
-		create_tween().tween_property(s, "scale", Vector2.ONE, 0.15)
+		"item": player.use_potion(e.key)
+	var s: Control = _slots[i]
+	s.pivot_offset = s.size / 2.0
+	s.scale = Vector2(0.9, 0.9)
+	create_tween().tween_property(s, "scale", Vector2.ONE, 0.15)
+
+
+## Something dropped on slot `i`: a skill from the Skill Window, another slot
+## of the bar (the two swap), or a potion from the bag.
+func drop(i: int, d: Dictionary) -> void:
+	var c := player.c
+	var pg := page()
+	if d.has("skill"):
+		# a skill already on this page moves rather than being duplicated
+		for j in KEYS.size():
+			var e = entry(j)
+			if e is Dictionary and e.get("id", "") == d.skill:
+				SkillBook.set_slot(c, pg, j, null)
+		SkillBook.set_slot(c, pg, i, {"t": "skill", "id": d.skill})
+	elif d.has("hotbar"):
+		var from := int(d.hotbar)
+		var a = SkillBook.slot(c, int(d.page), from)
+		var b = SkillBook.slot(c, pg, i)
+		SkillBook.hotbar(c).pages[int(d.page)][from] = b
+		SkillBook.hotbar(c).pages[pg][i] = a
+	elif d.has("from"):
+		SkillBook.set_slot(c, pg, i, {"t": "item", "key": d.from.entry().key})
+	rebuild_slots()
+	player.save()
+
+
+func clear_slot(i: int) -> void:
+	SkillBook.set_slot(player.c, page(), i, null)
+	rebuild_slots()
+	player.save()
+
+
+func hide_tip() -> void:
+	if hud and hud.skill_tip:
+		hud.skill_tip.hide_tip()
 
 
 func refresh() -> void:
+	if _exp_l == null:            # still being built
+		return
 	var st := player.stats
 	var ex := int(player.c.exp)
 	var nx := maxi(1, int(st.expNext))
@@ -281,8 +439,11 @@ func refresh() -> void:
 		_exp_shown = 0.0
 	_exp_target = f
 	for s in _slots:
-		if s.count_l:
-			s.count_l.text = "%d" % player.count_item(s.action.key)
+		var e = entry(s.idx)
+		if e is Dictionary and e.t == "item":
+			s.count_l.text = "%d" % player.count_item(e.key)
+		elif e is Dictionary and e.t == "skill":
+			s.mp_l.text = "%d" % SkillCombat.mp_of(e.id, maxi(1, SkillBook.skill_level(player.c, e.id)))
 
 
 func snap() -> void:
@@ -307,17 +468,23 @@ func _process(dt: float) -> void:
 	em.set_shader_parameter("trail", _exp_target)
 	for s in _slots:
 		var m: ShaderMaterial = s.cd.material
-		var a: Dictionary = s.action
+		var e = entry(s.idx)
 		var rem := 0.0
 		var locked := 0.0
-		match a.get("type", ""):
-			"skill":
-				var sk: Dictionary = player.skills[a.i]
-				var left: float = player.cooldowns.get(sk.key, 0.0)
-				rem = clampf(left / maxf(0.1, float(sk.cooldown)), 0.0, 1.0)
-				var why := player.skill_ready(a.i)
-				locked = 1.0 if why != "" and why != "Not ready" else 0.0
-			"item":
-				locked = 1.0 if player.count_item(a.key) <= 0 else 0.0
+		var cd_text := ""
+		if e is Dictionary:
+			match String(e.t):
+				"skill":
+					var lv := maxi(1, SkillBook.skill_level(player.c, e.id))
+					var left: float = player.cooldowns.get(e.id, 0.0)
+					rem = clampf(left / maxf(0.1, SkillCombat.cooldown_of(e.id, lv)), 0.0, 1.0)
+					if left > 0.0:
+						cd_text = ("%.1f" % left) if left < 10.0 else "%d" % ceili(left)
+					var why := player.skill_ready(e.id)
+					locked = 1.0 if why != "" and why != "Not ready" else 0.0
+					s.mp_l.add_theme_color_override("font_color", Color(1.0, 0.4, 0.35) if why == "Not enough MP" else Color(0.55, 0.75, 1.0))
+				"item":
+					locked = 1.0 if player.count_item(e.key) <= 0 else 0.0
 		m.set_shader_parameter("remaining", rem)
 		m.set_shader_parameter("locked", locked)
+		s.cd_l.text = cd_text
