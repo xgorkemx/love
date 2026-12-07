@@ -118,21 +118,21 @@ func _go() -> void:
 
 	# ------------------------------------------------ pure rules, all builds
 	for a in ["eastern", "western", "archer"]:
-		var c := fresh_c(a, 30)
+		var c := fresh_c(a, 20)
 		var b: String = c.build
-		check(13, "%s (%s): %d points to spend at level 30" % [a, b, CS.unspent(c)], CS.unspent(c) == 29 * CS.POINTS_PER_LEVEL)
+		check(13, "%s (%s): %d points to spend at level 20" % [a, b, CS.unspent(c)], CS.unspent(c) == 19 * CS.POINTS_PER_LEVEL)
 		var s0: Dictionary = CS.compute(c)
 		CS.allocate(c, "str", 1)
 		var s1: Dictionary = CS.compute(c)
 		check(3, "%s: +1 STR -> max HP +%d and physical attack up" % [a, roundi(CS.STR_HP)], s1.maxHP - s0.maxHP == roundi(CS.STR_HP) and s1.atk > s0.atk and s1.def >= s0.def,
 			"HP %d->%d atk %d->%d" % [s0.maxHP, s1.maxHP, s0.atk, s1.atk])
 		var eqa: float = float(IT.equip_bonus(c).atk)
-		var exp_atk := roundi((s1.DEX * 1.4 + s1.STR * CS.STR_ATK_ARCHER) + 30 * 3 + eqa) if a == "archer" else roundi(s1.STR * CS.STR_ATK + 30 * 3 + eqa)
+		var exp_atk := roundi((s1.DEX * 1.4 + s1.STR * CS.STR_ATK_ARCHER) + 20 * 3 + eqa) if a == "archer" else roundi(s1.STR * CS.STR_ATK + 20 * 3 + eqa)
 		check(3, "%s: physical attack follows the formula" % a, s1.atk == exp_atk, "%d vs %d" % [s1.atk, exp_atk])
 		check(5, "%s: STR does not raise magical attack or MP" % a, s1.matk == s0.matk and s1.maxMP == s0.maxMP and s1.mdef == s0.mdef)
 		CS.allocate(c, "int", 1)
 		var s2: Dictionary = CS.compute(c)
-		check(4, "%s: +1 INT -> max MP +%d and magical attack up" % [a, roundi(CS.INT_MP)], s2.maxMP - s1.maxMP == roundi(CS.INT_MP) and s2.matk == roundi(s2.INT * CS.INT_MATK + 30 * 3 + float(IT.equip_bonus(c).atk) * 0.6),
+		check(4, "%s: +1 INT -> max MP +%d and magical attack up" % [a, roundi(CS.INT_MP)], s2.maxMP - s1.maxMP == roundi(CS.INT_MP) and s2.matk == roundi(s2.INT * CS.INT_MATK + 20 * 3 + float(IT.equip_bonus(c).atk) * 0.6),
 			"MP %d->%d matk %d" % [s1.maxMP, s2.maxMP, s2.matk])
 		check(6, "%s: INT does not raise physical attack or HP" % a, s2.atk == s1.atk and s2.maxHP == s1.maxHP and s2.def == s1.def)
 		# build recommendation spends everything in the build's ratio

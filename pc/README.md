@@ -611,7 +611,7 @@ against the 13 acceptance points. It covers all three builds in the rules and
 one class (set with `ARCH`) in the world. It uses the same `hudtest`
 backup / restore.
 
-`ARCH` sets the class for `skill_test.gd` and `char_test.gd`; `ranger_test.gd` always uses the
+`ARCH` sets the class for `skill_test.gd` and `char_test.gd` (44 checks); `ranger_test.gd` always uses the
 archer. `NOSHOTS=1` skips screenshots. To save screenshots, run with a
 renderer instead and set `JC_SHOTS=<folder>`.
 

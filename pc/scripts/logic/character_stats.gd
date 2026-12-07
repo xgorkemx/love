@@ -62,7 +62,7 @@ static func ensure(c: Dictionary) -> void:
 
 
 static func earned(c: Dictionary) -> int:
-	return maxi(0, int(c.get("level", 1)) - 1) * POINTS_PER_LEVEL
+	return maxi(0, clampi(int(c.get("level", 1)), 1, Game.level_cap()) - 1) * POINTS_PER_LEVEL
 
 
 static func spent(c: Dictionary) -> int:
