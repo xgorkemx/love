@@ -97,7 +97,7 @@ static func apply_viewport(vp: Viewport) -> void:
 ## meta on first use, so leaving Ultra restores it exactly.
 const _ENV_KEYS := ["glow_intensity", "glow_bloom", "glow_hdr_threshold", "glow_hdr_scale",
 	"glow_blend_mode", "adjustment_saturation", "adjustment_contrast", "adjustment_brightness",
-	"adjustment_color_correction", "fog_density", "tonemap_white"]
+	"adjustment_color_correction", "fog_density", "tonemap_white", "tonemap_exposure"]
 
 
 static func apply_env(env: Environment) -> void:
@@ -127,13 +127,16 @@ static func apply_env(env: Environment) -> void:
 	if u:
 		env.sdfgi_use_occlusion = true
 		env.sdfgi_cascades = 4
-		env.sdfgi_min_cell_size = 0.25
-		env.sdfgi_energy = 1.0
+		env.sdfgi_min_cell_size = 0.5
+		env.sdfgi_energy = 1.35
 		env.sdfgi_bounce_feedback = 0.45
 		env.ssil_radius = 2.5
-		env.ssil_intensity = 0.5
+		env.ssil_intensity = 0.35
 		env.ssao_intensity = 2.2
 		env.ssao_detail = 0.6
+		# GI occludes the sky light that High spreads everywhere: keep the overall
+		# brightness of High
+		env.tonemap_exposure = float(base.tonemap_exposure) * 1.25
 		env.volumetric_fog_density = 0.0011
 		env.volumetric_fog_albedo = Color(0.85, 0.82, 0.76)
 		env.volumetric_fog_anisotropy = 0.65          # forward scatter: sun shafts
