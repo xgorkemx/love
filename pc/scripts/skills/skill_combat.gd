@@ -218,6 +218,7 @@ static func basic_attack(p: Node3D, m: Node3D) -> void:
 	var mf := melee_fire_part(st, p.c)
 	if not mf.is_empty():
 		pts.append(mf)
+	pts.append_array(Alchemy.weapon_parts(st))      # attribute stone on the weapon
 	resolve(p, m, pts, 0.0, sts)
 
 
@@ -259,6 +260,8 @@ static func execute(p: Node3D, id: String, lv: int, target: Node3D) -> void:
 		var mfp := melee_fire_part(st, c)
 		if not mfp.is_empty():
 			pts.append(mfp)
+	if weapon_skill and String(s.get("act", "")) in ["strike", "shot"]:
+		pts.append_array(Alchemy.weapon_parts(st))      # attribute stone on the weapon
 	match String(s.get("act", "")):
 		"strike":
 			var hits := int(SkillData.value(id, "hits", lv, 1))
@@ -276,11 +279,17 @@ static func execute(p: Node3D, id: String, lv: int, target: Node3D) -> void:
 		"shot":
 			var n := int(SkillData.value(id, "arrows", lv, 1))
 			var tg: Array = [target] + monsters_near(tree, target.global_position, 7.0, n - 1, [target])
-			var kind := "arrow" if el == "phys" else "arrow:" + el
+			var look := SkillData.arrow_look(id)
+			var kind := "arrow" if look == "arrow" else "arrow:" + look
+			# a volley leaves together, fanned out sideways
+			var side: Vector3 = p.global_transform.basis.x.normalized()
 			for i in n:
 				var t: Node3D = tg[i % tg.size()]
-				_fly_and_hit(p, t, kind, float(SkillData.value(id, "speed", lv, 45.0)), pts, crit, sts, id, lv)
-				await tree.create_timer(0.07).timeout
+				var fan := 0.0 if n == 1 else (float(i) / float(n - 1) - 0.5) * 2.0
+				_fly_and_hit(p, t, kind, float(SkillData.value(id, "speed", lv, 45.0)), pts, crit, sts, id, lv, side * fan * minf(0.6 * n, 2.4))
+				if n == 1:
+					break
+				await tree.create_timer(0.02).timeout
 		"bolt":
 			if s.get("fx", "") == "sky":
 				await tree.create_timer(0.12).timeout
@@ -300,7 +309,7 @@ static func execute(p: Node3D, id: String, lv: int, target: Node3D) -> void:
 			dir = dir.normalized()
 			var reach := skill_range(c, st, id, lv)
 			var speed := float(SkillData.value(id, "speed", lv, 22.0))
-			SkillFx.projectile(world, from, null, from + dir * reach, "arrow" if s.get("fx", "") == "arrow" else el, speed)
+			SkillFx.projectile(world, from, null, from + dir * reach, ("arrow:" + SkillData.arrow_look(id)) if s.get("fx", "") == "arrow" else el, speed)
 			var line: Array = []
 			for m in tree.get_nodes_in_group("monsters"):
 				if m.is_dead():
@@ -367,7 +376,7 @@ static func execute(p: Node3D, id: String, lv: int, target: Node3D) -> void:
 							SkillFx.shards(world, mp, 1.2, 4)
 							SkillFx.burst(world, mp + Vector3(0, 0.5, 0), SkillFx.col(el), 1.0, 0.3)
 						_:
-							SkillFx.projectile(world, mp + Vector3(randf_range(-1, 1), 12, randf_range(-1, 1)), m, Vector3.ZERO, "arrow", 40.0)
+							SkillFx.projectile(world, mp + Vector3(randf_range(-1, 1), 12, randf_range(-1, 1)), m, Vector3.ZERO, "arrow:" + SkillData.arrow_look(id), 40.0)
 					resolve(p, m, pts, crit, sts)
 				# empty spots of the area get strikes too, so the storm is visible
 				var q := centre + Vector3(randf_range(-r, r) * 0.7, 0, randf_range(-r, r) * 0.7)
@@ -398,8 +407,9 @@ static func execute(p: Node3D, id: String, lv: int, target: Node3D) -> void:
 	p.on_effects_changed()
 
 
-static func _fly_and_hit(p: Node3D, t: Node3D, kind: String, speed: float, pts: Array, crit: float, sts: Array, id: String, lv: int) -> void:
-	await SkillFx.projectile(p.get_parent(), p.global_position + Vector3(0, 1.4, 0), t, Vector3.ZERO, kind, speed)
+static func _fly_and_hit(p: Node3D, t: Node3D, kind: String, speed: float, pts: Array, crit: float, sts: Array, id: String, lv: int, bend := Vector3.ZERO) -> void:
+	var from: Vector3 = p.shot_origin() if p.has_method("shot_origin") else p.global_position + Vector3(0, 1.4, 0)
+	await SkillFx.projectile(p.get_parent(), from, t, Vector3.ZERO, kind, speed, bend)
 	if not is_instance_valid(t) or t.is_dead():
 		return
 	resolve(p, t, pts, crit, sts)

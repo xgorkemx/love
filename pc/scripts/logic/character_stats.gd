@@ -162,7 +162,7 @@ static func compute(c: Dictionary, buffs := {}, mods := {}) -> Dictionary:
 
 	var atk_base: float = (DEX * 1.4 + STR * STR_ATK_ARCHER) if archer else STR * STR_ATK
 	var atk := roundi((atk_base + L * 3 + eq.atk) * (1.0 + buffs.get("atk", 0.0) + pm.call("atk")))
-	var matk := roundi((INT * INT_MATK + L * 3 + eq.atk * 0.6) * (1.0 + pm.call("matk")))
+	var matk := roundi((INT * INT_MATK + L * 3 + eq.atk * 0.6 + float(eq.get("matk", 0))) * (1.0 + pm.call("matk")))
 	var st := {
 		"level": L, "STR": STR, "INT": INT, "DEX": DEX, "VIT": VIT,
 		"strBase": base.STR, "intBase": base.INT, "strAlloc": str_alloc, "intAlloc": int_alloc,
@@ -171,15 +171,16 @@ static func compute(c: Dictionary, buffs := {}, mods := {}) -> Dictionary:
 		"maxHP": roundi(80 + VIT * 12 + L * 22 + STR * STR_HP + eq.hp),
 		"maxMP": roundi(40 + INT * INT_MP + L * 12 + eq.mp),
 		"exp": int(c.get("exp", 0)), "expNext": Game.exp_to_next(L),
-		"hit": roundi((DEX * 2 + L) * (1.0 + pm.call("hit"))),
-		"parry": roundi(DEX * 1.5 + L),
+		"hit": roundi((DEX * 2 + L + float(eq.get("hit", 0))) * (1.0 + pm.call("hit"))),
+		"parry": roundi(DEX * 1.5 + L + float(eq.get("parry", 0))),
 		"critChance": minf(0.6, minf(0.5, 0.05 + DEX * 0.002 + eq.crit + buffs.get("crit", 0.0)) + pm.call("crit")),
 		"critDmg": minf(CRIT_MULT_MAX, CRIT_MULT + STR * STR_CRIT_DMG),
 		"magCritDmg": CRIT_MULT,
 		"atk": atk, "atkMin": roundi(atk * (1.0 - SPREAD)), "atkMax": roundi(atk * (1.0 + SPREAD)),
 		"matk": matk, "matkMin": roundi(matk * (1.0 - SPREAD)), "matkMax": roundi(matk * (1.0 + SPREAD)),
-		"def": roundi((VIT * 1.6 + STR * STR_DEF + L * 2 + eq.def) * (1.0 + buffs.get("def", 0.0) + pm.call("def"))),
-		"mdef": roundi((INT * INT_MDEF + L * 1.5 + eq.mdef) * (1.0 + pm.call("mdef"))),
+		# Earth / Darkness attribute stones on armour: % more physical / magical defence
+		"def": roundi((VIT * 1.6 + STR * STR_DEF + L * 2 + eq.def) * (1.0 + buffs.get("def", 0.0) + pm.call("def") + float(eq.get("eres", 0)) / 100.0)),
+		"mdef": roundi((INT * INT_MDEF + L * 1.5 + eq.mdef) * (1.0 + pm.call("mdef") + float(eq.get("mres", 0)) / 100.0)),
 		"speedBonus": eq.speed + pm.call("speed"),
 	}
 	# every other skill modifier passes through as a value (aspd, range, res_*,
@@ -191,6 +192,13 @@ static func compute(c: Dictionary, buffs := {}, mods := {}) -> Dictionary:
 	st.mag_dmg = float(mods.get("mag_dmg", 0)) + INT * INT_MAG_DMG
 	for el in ["fire", "ice", "light"]:
 		st[el + "_dmg"] = float(mods.get(el + "_dmg", 0)) + INT * INT_ELEM_DMG
+	# attribute stones: elemental resistance from armour, elemental damage on the weapon
+	for el in ["fire", "ice", "light"]:
+		if eq.has("res_" + el):
+			st["res_" + el] = float(st.get("res_" + el, 0)) + float(eq["res_" + el])
+	for el in Alchemy.ELEMENTS:
+		if eq.has("el_" + el):
+			st["el_" + el] = float(eq["el_" + el])
 	st.aspd = float(mods.get("aspd", 0))
 	st.cspd = float(mods.get("cspd", 0))
 	return st

@@ -13,6 +13,7 @@ signal target_changed(t: Node3D)
 signal pets_changed                 # a pet came / left, or its storage changed
 signal skill_window_toggle          # S tapped (held S walks backwards)
 signal skills_changed               # learned skills, points or hotbar changed
+signal alchemy_result(res: Dictionary) # an alchemy attempt finished (here or on the server)
 
 const WALK_SPEED := 6.2
 const ATTACK_CD := 1.25
@@ -492,12 +493,20 @@ func attack_interval() -> float:
 	return ATTACK_CD / (1.0 + float(stats.get("aspd", 0)) / 100.0)
 
 
+## Where this character's arrows leave from: the bow hand, or chest height.
+func shot_origin() -> Vector3:
+	var b: Variant = avatar.bow_point() if avatar else null
+	return b if b != null else global_position + Vector3(0, 1.4, 0)
+
+
 func _basic_attack() -> void:
 	_attack_cd = attack_interval()
 	_combat_timer = 6.0
 	var sp := ATTACK_CD / attack_interval()
 	if c.archetype == "archer":
 		avatar.play_once(&"Spell_Simple_Shoot", 0.1, 1.3 * sp)
+		var inf0 := effects.find("infuse")
+		avatar.bow_draw(0.38 / sp, "arrow" if inf0.is_empty() else String(inf0.el))
 	else:
 		avatar.play_once([&"Sword_Attack", &"Sword_Regular_A", &"Sword_Regular_B"].pick_random(), 0.1, 1.15 * sp)
 	var t := target
@@ -506,7 +515,7 @@ func _basic_attack() -> void:
 		return
 	if c.archetype == "archer":
 		var inf := effects.find("infuse")
-		await SkillFx.projectile(get_parent(), global_position + Vector3(0, 1.4, 0), t, Vector3.ZERO, "arrow" if inf.is_empty() else "arrow:" + String(inf.el), 45.0)
+		await SkillFx.projectile(get_parent(), shot_origin(), t, Vector3.ZERO, "arrow" if inf.is_empty() else "arrow:" + String(inf.el), 45.0)
 		if not is_instance_valid(t) or t.is_dead():
 			return
 	SkillCombat.basic_attack(self, t)
@@ -589,6 +598,8 @@ func _cast(id: String) -> void:
 	if c.archetype == "archer" and String(anim).begins_with("Sword"):
 		anim = &"Spell_Simple_Shoot"
 	avatar.play_once(anim, 0.1, 1.2 * sp)
+	if c.archetype == "archer":
+		avatar.bow_draw(cast + 0.3 / sp, SkillData.arrow_look(id))
 	if cast > 0.0:
 		SkillFx.ring(get_parent(), global_position, SkillFx.col(String(s.el)), 1.2, cast)
 	await get_tree().create_timer(cast + 0.3 / sp).timeout
@@ -987,10 +998,77 @@ func online() -> bool:
 ## once (and, online, sent to the server, which applies the same rules to
 ## its own copy and sends the result back).
 func act(op: String, args := []) -> Variant:
+	var why := _lock_check(op, args)
+	if why != "":
+		message.emit(why, UI.RED)
+		return {"ok": false, "msg": why}
 	if online():
 		_act_seq += 1
 		net_sink.call({"t": "act", "op": op, "a": args, "seq": _act_seq})
 	return apply_act(op, args)
+
+
+# ------------------------------------------------------------------ alchemy
+## Bag slots held by the alchemy window: they cannot be sold, moved, used,
+## equipped or traded until the window lets go (client side only; the
+## server checks every attempt on its own copy).
+var alchemy_lock: Array = []
+var alchemy_busy := false          # an attempt is on its way to the server
+var _alch_rid := 0
+
+
+func _lock_check(op: String, a: Array) -> String:
+	if alchemy_lock.is_empty() and not alchemy_busy:
+		return ""
+	var touched: Array = []
+	match op:
+		"sell", "use", "equip", "t_put": touched = [_i(a, 0, -1)]
+		"move": touched = [_i(a, 0, -1), _i(a, 1, -1)]
+		"unequip": touched = [_i(a, 1, -1)]
+		"sort": return "Close the alchemy window before sorting the bag."
+	for i in touched:
+		if i >= 0 and (i in alchemy_lock or alchemy_busy):
+			return "That item is in use in the alchemy window."
+	return ""
+
+
+## Try request `req` (see Alchemy). Single player rolls here with the secure
+## generator; online the server rolls and the answer comes back through
+## alchemy_done. Returns at once ({pending: true} online).
+func alchemy(req: Dictionary) -> Dictionary:
+	req = Alchemy.clean(req)
+	var why := Alchemy.check(c, req)
+	if why != "":
+		return {"ok": false, "msg": why}
+	if alchemy_busy:
+		return {"ok": false, "msg": "Please wait for the last attempt."}
+	if online():
+		alchemy_busy = true
+		_alch_rid += 1
+		net_sink.call({"t": "alch", "r": req, "rid": _alch_rid})
+		return {"ok": true, "pending": true}
+	var res := Alchemy.resolve(c, req, [Alchemy.secure_roll(), Alchemy.secure_roll()])
+	alchemy_done(res)
+	if res.ok:
+		save()
+	return res
+
+
+## The result of an attempt (online: from the server; the bag follows in
+## the next character sync).
+func alchemy_done(res: Dictionary) -> void:
+	alchemy_busy = false
+	if bool(res.get("ok", false)):
+		changed.emit()
+	alchemy_result.emit(res)
+
+
+## Server: one attempt by this player, rolled with the secure generator.
+func net_alchemy(req) -> Dictionary:
+	var res := Alchemy.resolve(c, Alchemy.clean(req), [Alchemy.secure_roll(), Alchemy.secure_roll()])
+	if res.ok:
+		changed.emit()
+	return res
 
 
 func last_act_seq() -> int:
@@ -1114,12 +1192,7 @@ func unequip_slot(slot: String, idx := -1) -> String:
 func ring_swap(a: String, b: String) -> Dictionary:
 	if not Items.EQUIP_SLOTS.has(a) or not Items.EQUIP_SLOTS.has(b) or Items.EQUIP_SLOTS[a].accepts != Items.EQUIP_SLOTS[b].accepts:
 		return {"ok": false}
-	var x = c.equip.get(a)
-	var y = c.equip.get(b)
-	c.equip.erase(a)
-	c.equip.erase(b)
-	if x: c.equip[b] = x
-	if y: c.equip[a] = y
+	Items.swap_slots(c, a, b)
 	equipment_changed()
 	save()
 	return {"ok": true}

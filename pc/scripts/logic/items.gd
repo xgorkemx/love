@@ -68,8 +68,11 @@ static func equip_bonus(c: Dictionary) -> Dictionary:
 	var b := {"atk": 0, "def": 0, "mdef": 0, "hp": 0, "mp": 0, "crit": 0.0, "speed": 0.0}
 	for s in c.get("equip", {}):
 		var it := item(String(c.equip[s]))
-		for k in it.get("stats", {}):
-			b[k] = b.get(k, 0) + it.stats[k]
+		var st: Dictionary = it.get("stats", {})
+		for k in st:
+			b[k] = b.get(k, 0) + st[k]
+		# enhancement (+1 .. +10) and alchemy stones on this piece
+		Alchemy.piece_bonus(b, st, plus_of(c, s), opts_of(c, s))
 	b.def += b.get("pdef", 0)          # shop armour: physical defence adds to DEF
 	return b
 
@@ -79,7 +82,10 @@ static func can_use_class(it: Dictionary, arch: String) -> bool:
 
 
 static func max_stack(k: String) -> int:
-	return 1 if item(k).get("kind", "") in ["equip", "avatar"] else int(Game.data.items.STACK)
+	var it := item(k)
+	if it.get("kind", "") in ["equip", "avatar"]:
+		return 1
+	return int(it.get("stack", Game.data.items.STACK))
 
 
 static func count(c: Dictionary, k: String) -> int:
@@ -156,9 +162,11 @@ static func equip_from(c: Dictionary, idx: int, slot := "") -> String:
 		return why
 	var prev = c.equip.get(slot)
 	var prev_plus := plus_of(c, slot)
+	var prev_opts := opts_of(c, slot)
 	c.equip[slot] = e.key
 	_set_plus(c, slot, int(e.get("plus", 0)))
-	c.inv[idx] = _piece(prev, prev_plus) if prev else null
+	_set_opts(c, slot, e.get("opts", {}))
+	c.inv[idx] = _piece(prev, prev_plus, prev_opts) if prev else null
 	return ""
 
 
@@ -172,9 +180,11 @@ static func unequip(c: Dictionary, slot: String, idx := -1) -> String:
 		var other: String = c.inv[idx].key
 		if can_equip(c, other, slot) == "":
 			var p := plus_of(c, slot)
+			var o := opts_of(c, slot)
 			c.equip[slot] = other
 			_set_plus(c, slot, int(c.inv[idx].get("plus", 0)))
-			c.inv[idx] = _piece(k, p)
+			_set_opts(c, slot, c.inv[idx].get("opts", {}))
+			c.inv[idx] = _piece(k, p, o)
 			return ""
 		idx = -1
 	if idx < 0:
@@ -182,9 +192,11 @@ static func unequip(c: Dictionary, slot: String, idx := -1) -> String:
 	if idx < 0:
 		return "Your bag is full."
 	var p := plus_of(c, slot)
+	var o := opts_of(c, slot)
 	c.equip.erase(slot)
 	_set_plus(c, slot, 0)
-	c.inv[idx] = _piece(k, p)
+	_set_opts(c, slot, {})
+	c.inv[idx] = _piece(k, p, o)
 	return ""
 
 
@@ -208,8 +220,53 @@ static func _set_plus(c: Dictionary, slot: String, plus: int) -> void:
 		c.equip_plus.erase(slot)
 
 
-static func _piece(k: String, plus: int) -> Dictionary:
-	return {"key": k, "n": 1, "plus": plus} if plus > 0 else {"key": k, "n": 1}
+static func _piece(k: String, plus: int, opts := {}) -> Dictionary:
+	var e := {"key": k, "n": 1}
+	if plus > 0:
+		e.plus = plus
+	if opts is Dictionary and not opts.is_empty():
+		e.opts = opts.duplicate()
+	return e
+
+
+## Alchemy options (magic / attribute stones) of the piece worn in `slot`:
+## {opt: value}. A bag entry carries its own as {key, n, plus, opts}.
+static func opts_of(c: Dictionary, slot: String) -> Dictionary:
+	var o = c.get("equip_opts", {}).get(slot, {})
+	return o if o is Dictionary else {}
+
+
+static func _set_opts(c: Dictionary, slot: String, opts) -> void:
+	if opts is Dictionary and not opts.is_empty():
+		if not c.get("equip_opts") is Dictionary:
+			c.equip_opts = {}
+		c.equip_opts[slot] = opts.duplicate()
+	elif c.get("equip_opts") is Dictionary:
+		c.equip_opts.erase(slot)
+
+
+## Swap everything a worn piece carries between two slots (ring / ring2).
+static func swap_slots(c: Dictionary, a: String, b: String) -> void:
+	var x = c.equip.get(a)
+	var y = c.equip.get(b)
+	var xp := plus_of(c, a)
+	var yp := plus_of(c, b)
+	var xo := opts_of(c, a)
+	var yo := opts_of(c, b)
+	c.equip.erase(a)
+	c.equip.erase(b)
+	_set_plus(c, a, 0)
+	_set_plus(c, b, 0)
+	_set_opts(c, a, {})
+	_set_opts(c, b, {})
+	if x:
+		c.equip[b] = x
+		_set_plus(c, b, xp)
+		_set_opts(c, b, xo)
+	if y:
+		c.equip[a] = y
+		_set_plus(c, a, yp)
+		_set_opts(c, a, yo)
 
 
 ## Move / merge / swap two bag slots.
@@ -247,7 +304,7 @@ static func rarity_color(it: Dictionary) -> Color:
 	return Color(Game.data.items.RARITY.get(it.get("rarity", "common"), "#d8cfbf"))
 
 
-static func tooltip(c: Dictionary, k: String, n := 1, plus := 0) -> String:
+static func tooltip(c: Dictionary, k: String, n := 1, plus := 0, opts := {}) -> String:
 	var it := item(k)
 	if it.is_empty():
 		return ""
@@ -255,6 +312,7 @@ static func tooltip(c: Dictionary, k: String, n := 1, plus := 0) -> String:
 	if it.kind == "equip":
 		lines.append("%s · %s · Lv %d" % [String(it.get("rarity", "common")).capitalize(), String(it.slot).capitalize(), int(it.get("level", 1))])
 		lines.append_array(stat_lines(it))
+		lines.append_array(Alchemy.tooltip_lines(it, plus, opts))
 		if not can_use_class(it, c.archetype):
 			lines.append("Your class cannot use this.")
 		elif int(c.get("level", 1)) < int(it.get("level", 1)):

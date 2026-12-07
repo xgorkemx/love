@@ -67,14 +67,35 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
   - Move by clicking on the ground (there are no movement keys).
   - MMO camera: right-drag to orbit, mouse wheel to zoom. It does not pass
     through walls.
-- **Monsters.** 58 monsters in 9 spawn zones:
+- **Monsters.** 134 monsters in 25 spawn zones, Lv 1–25:
   - Steppe Boar and Red Fox, Lv 1–3
   - Sand Jackal, Lv 4–6
   - Bandits and bandit archers, Lv 7–9
-  - Wolves, Lv 10–12
+  - Wolves, cave crawlers and pine spiders, Lv 10–12 (Old Tusk, boss)
+  - Kelan sands (far west): scorpions and sand guardians, Lv 13–18
+  - Ashen thicket (far east): shadow wolves and cultists (Moonfang, boss)
+  - River marsh, southern foothills and Redstone draw, Lv 19–25: marsh boars,
+    reed stalkers, leopards, pass wardens, gorge stalkers, red scorpions
+    (Matriarch and Colossus, bosses)
+
+  The world map (M) shows each hunting zone with its monster levels.
 
   Their AI wanders, aggressive species notice the player, chase, attack, leash
   back home, die, and respawn after `RESPAWN_SECONDS` (3 s).
+- **Monster models.** The six creature bodies (boar, wolf, big cat, spider,
+  scorpion, golem) are free CC0 models from the Mint library
+  (mint.gg/free-3d-models), rigged onto the project's own monster skeletons
+  and animations (Idle, Walk, Run, Attack, Hit, Death) by
+  `tools/pc/rig_mint.py`:
+  - each model is cut to a game budget (about 9 000 triangles, 1024 px
+    textures);
+  - the skeleton is stretched to the model and every leg is moved onto the
+    model's own foot before skinning;
+  - each species still gets its own tint (shadow wolf, sand jackal, red
+    scorpion...) through the "Fur" material.
+  Sources, slugs and the licence are in `tools/pc/mint_sources.json`;
+  re-run with
+  `blender -b --factory-startup --python tools/pc/rig_mint.py [-- name ...]`.
 - **Combat.**
   - Uses the shared combat rules (`Rules`, a 1:1 port of the web logic):
     hit/miss, crits, mitigation, EXP and level-ups, gold and loot drops,
@@ -225,8 +246,8 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
     +5 Azure pulse, +6 Violet aura, +7 Violet surge, +8 Golden flow,
     +9 Phoenix flame (with a light), +10 Radiant (rainbow, light and sparks).
     The glow is an additive pass over the weapon's own materials (rim light,
-    a sweeping band, flowing streaks, a pulse). The alchemy system that raises
-    the level is planned next; + levels do not change stats yet.
+    a sweeping band, flowing streaks, a pulse). Alchemy (below) raises the
+    level; every level adds 8 % to the piece's base stats.
   - Round minimap in the top-right corner. It shows the area name, the X / Y
     coordinates, a compass ring, monster and NPC dots and the player arrow,
     and it can be zoomed with + / −.
@@ -476,6 +497,53 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
   - Chat commands while it is on: `/level N` sets the level, `/sp` shows SP.
   - Tests may set `SkillBook.free_skills` for unlimited SP.
 
+## Alchemy and enhancement (K)
+
+- **Window:** K, the Alchemy button in the inventory, or Smith Hadrik's
+  Alchemy Shop (he sells every material). There are three tabs:
+  - **Elixir:** + level, +0 to +10. +10 is the hard maximum.
+  - **Magic Stone:** adds an option, such as physical / magical attack,
+    defence, critical, hit, parry, HP or MP.
+  - **Attribute Stone:** fire, ice, lightning, dark or earth. On a weapon it
+    adds elemental damage to every hit; on armour it adds a resistance.
+- **Using it:**
+  - Drag items from the bag in (or click them while the window is open);
+    right-click takes them out.
+  - The success chance, what a failure would do and the materials needed are
+    shown before every attempt.
+  - Start → confirm → progress bar (Cancel is still possible) → result, with
+    its animation and sounds.
+  - Items in the window are locked: they cannot be sold, used, equipped,
+    moved, traded or sorted.
+  - The window scales down on small screens.
+- **Rates** for the target level (+1 … +10): 90, 80, 70, 55, 40, 25, 15, 10,
+  6, 3 %.
+- **Failure:**
+  - up to +3: the item keeps its level;
+  - +4–6: −1;
+  - +7–8: −2;
+  - +9–10: the item is destroyed.
+- **Helpers:**
+  - Lucky (+5 %), Immortal (no destroy), Astral (no level loss),
+    Protection (no loss up to +7), Enhancement Stabilizer (the elixir is
+    kept on failure);
+  - Advanced Alchemy (stone always takes, upper half of its range);
+  - Elemental Stone (replaces an existing element).
+- **The server decides:**
+  - The client only sends the request.
+  - The server checks it again (materials, category, caps, the +10 limit,
+    locks, rate limit, not while trading) and rolls the result with a
+    cryptographic RNG.
+  - It saves the character before answering, so a disconnect cannot
+    duplicate or undo a result.
+  - Every attempt is logged to `user://logs/alchemy.log` on the server.
+  - In single player the same rules run locally.
+- **Admin settings:** `data/alchemy.json` holds the rates, failure rules,
+  destroy on/off, materials, stone ranges and caps, cooldown and sounds. A
+  copy at `user://alchemy.json` on the server overrides it without a rebuild,
+  and clients receive the server's copy when they enter the world.
+- **Tests:** `tools/pc/tests/alchemy_test.gd` (43 checks).
+
 ## Character window and STR / INT (C)
 
 Press **C** to open the Character window; press C (or Esc) again to close
@@ -695,13 +763,8 @@ chat lines go to everyone.
   - Other players' pets are not shown (each player sees only their own).
 - **Missing game systems:** guilds.
 - **Missing content:** the second (Western) city, Caravanserai of Merv, and
-  the zones above Lv 12. Western characters also start in Dunhuang Gate for now.
-- **Monster models:**
-  - Boars and wolf-like creatures (fox, jackal, wolf) are simple procedural
-    models.
-  - Bandits use the human character model.
-  - Other species in `data/monsters.json` have no 3D model yet, so they are
-    not spawned.
+  the zones above Lv 25. Western characters also start in Dunhuang Gate for now.
+- **Monster models:** bandits and cultists use the human character model.
 - **Windows testing:** the Windows build is exported from the same project
   and data as the Linux build that all tests run on. Running it under Wine
   was tried, but Wine itself cannot start in the build container (its
@@ -732,6 +795,7 @@ chat lines go to everyone.
 | Right mouse drag | Rotate the camera |
 | Mouse wheel | Zoom |
 | I or B | Inventory |
+| K | Alchemy (enhancement, magic and attribute stones) |
 | M | World map |
 | F10 | Item Mall |
 | Esc | Clear target, or open the menu |

@@ -28,6 +28,7 @@ signal enter_failed(text: String)
 signal me(hp: int, mp: int, dead: bool)
 signal pos_fix(pos: Vector3)
 signal char_sync(c: Dictionary, ack: int)
+signal alchemy_result(res: Dictionary)
 signal monsters(list: Array)
 signal server_msg(text: String, col: Color)
 signal server_float(at: Vector3, text: String, col: Color)
@@ -102,6 +103,7 @@ func connect_to(addr: String, hello := {}) -> String:
 
 
 func disconnect_now() -> void:
+	Alchemy.use_remote({})
 	if peer:
 		peer.close()
 	peer = null
@@ -198,6 +200,7 @@ func _handle(m: Dictionary) -> void:
 			roster.emit(m.list)
 			char_created.emit(bool(m.ok), String(m.msg), String(m.id))
 		"enter_ok":
+			Alchemy.use_remote(m.get("alch", {}) if m.get("alch") is Dictionary else {})
 			my_id = int(m.id)
 			in_world = true
 			test_mode = bool(m.get("test", false))
@@ -215,6 +218,8 @@ func _handle(m: Dictionary) -> void:
 			pos_fix.emit(m.p)
 		"csync":
 			char_sync.emit(m.c, int(m.ack))
+		"alch_result":
+			alchemy_result.emit(m.get("res", {}) if m.get("res") is Dictionary else {"ok": false, "msg": "No answer."})
 		"mons":
 			monsters.emit(m.list)
 		"msg":
@@ -331,6 +336,7 @@ func enter(id: String) -> void:
 
 
 func leave_world() -> void:
+	Alchemy.use_remote({})
 	if in_world:
 		send({"t": "leave_world"})
 	in_world = false

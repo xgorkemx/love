@@ -145,14 +145,14 @@ const SKILLS := {
 
 	# ======================= PHANTOM MARKSMAN =======================
 	"pm_true_shot": {"name": "True Shot", "m": "marksman", "kind": "active", "act": "shot", "row": 0, "col": 0, "lv": 1, "pre": [],
-		"icon": "target-arrows", "el": "phys", "anim": "Spell_Simple_Shoot",
+		"icon": "target-arrows", "look": "gold", "el": "phys", "anim": "Spell_Simple_Shoot",
 		"desc": "A carefully aimed precision shot.",
 		"v": {"mp": [10, 28], "cd": 3.0, "range": "weapon", "speed": 45.0, "arrows": 1, "phys": [140, 230]}},
 	"pm_eagle_eye": {"name": "Eagle Eye", "m": "marksman", "kind": "passive", "row": 0, "col": 2, "lv": 1, "pre": [],
 		"icon": "hunter-eyes", "el": "phys", "desc": "Sharper sight: longer range for every shot and a little more critical chance.",
 		"v": {"range": [1.0, 5.0], "crit": [1.0, 5.5]}, "mods": ["range", "crit"]},
 	"pm_twin_arrows": {"name": "Twin Arrows", "m": "marksman", "kind": "active", "act": "shot", "row": 1, "col": 0, "lv": 4, "pre": ["pm_true_shot"],
-		"icon": "arrow-flights", "el": "phys", "anim": "Spell_Simple_Shoot",
+		"icon": "arrow-flights", "look": "silver", "el": "phys", "anim": "Spell_Simple_Shoot",
 		"desc": "Two arrows at once: at two enemies, or both at one.",
 		"v": {"mp": [16, 36], "cd": 5.0, "range": "weapon", "speed": 45.0, "arrows": 2, "phys": [85, 140]}},
 	"pm_hawk_focus": {"name": "Hawk's Focus", "m": "marksman", "kind": "buff", "row": 1, "col": 2, "lv": 8, "pre": ["pm_eagle_eye"],
@@ -160,35 +160,35 @@ const SKILLS := {
 		"desc": "Range and accuracy enhancement: your sight locks on like a hawk's. Longer bow range and more of your hits land.",
 		"v": {"mp": [24, 50], "cd": 90.0, "dur": 600.0, "range": [2.0, 6.0], "hit": [10, 30]}, "mods": ["range", "hit"]},
 	"pm_piercing_bolt": {"name": "Piercing Bolt", "m": "marksman", "kind": "active", "act": "wave", "row": 1, "col": 1, "lv": 7, "pre": ["pm_true_shot"],
-		"icon": "barbed-arrow", "el": "phys", "anim": "Spell_Simple_Shoot", "fx": "arrow",
+		"icon": "barbed-arrow", "look": "wind", "el": "phys", "anim": "Spell_Simple_Shoot", "fx": "arrow",
 		"desc": "A heavy arrow that flies through several enemies in a line.",
 		"v": {"mp": [20, 44], "cd": 8.0, "range": 22.0, "speed": 40.0, "pierce": [3, 6], "phys": [120, 200]}},
 	"pm_trinity_volley": {"name": "Trinity Volley", "m": "marksman", "kind": "active", "act": "shot", "row": 2, "col": 0, "lv": 9, "pre": ["pm_twin_arrows"],
-		"icon": "striking-arrows", "el": "phys", "anim": "Spell_Simple_Shoot",
-		"desc": "Three arrows fanned out at up to three enemies.",
-		"v": {"mp": [24, 52], "cd": 7.0, "range": "weapon", "speed": 45.0, "arrows": 3, "phys": [90, 150]}},
+		"icon": "striking-arrows", "look": "silver", "el": "phys", "anim": "Spell_Simple_Shoot",
+		"desc": "A fan of three arrows, four and then five as the skill grows, at up to that many enemies.",
+		"v": {"mp": [24, 52], "cd": 7.0, "range": "weapon", "speed": 45.0, "arrows": [3, 5], "phys": [90, 150]}},
 	"pm_ember_arrow": {"name": "Ember Arrow", "m": "marksman", "kind": "active", "act": "shot", "row": 2, "col": 2, "lv": 10, "pre": ["pm_twin_arrows"],
-		"icon": "flaming-arrow", "el": "fire", "anim": "Spell_Simple_Shoot",
+		"icon": "flaming-arrow", "look": "red", "el": "fire", "anim": "Spell_Simple_Shoot",
 		"desc": "A burning arrow: fire damage that may set the target alight.",
 		"v": {"mp": [22, 48], "cd": 6.0, "range": "weapon", "speed": 40.0, "arrows": 1, "phys": [80, 120], "elem": [60, 120], "burn_ch": [30, 70], "burn_dur": 5.0, "burn_dps": [12, 28]}},
 	"pm_deadeye": {"name": "Deadeye Shot", "m": "marksman", "kind": "active", "act": "shot", "row": 2, "col": 1, "lv": 12, "pre": ["pm_piercing_bolt"],
-		"icon": "bullseye", "el": "phys", "anim": "Spell_Simple_Shoot",
+		"icon": "bullseye", "look": "blast", "el": "phys", "anim": "Spell_Simple_Shoot",
 		"desc": "Wait for the perfect moment: a shot that very often lands critically.",
 		"v": {"mp": [26, 56], "cast": 0.4, "cd": 10.0, "range": "weapon", "speed": 55.0, "arrows": 1, "phys": [160, 280], "crit": [25, 60]}},
 	"pm_rime_arrow": {"name": "Rime Arrow", "m": "marksman", "kind": "active", "act": "shot", "row": 3, "col": 2, "lv": 13, "pre": ["pm_ember_arrow"],
-		"icon": "frozen-arrow", "el": "ice", "anim": "Spell_Simple_Shoot",
+		"icon": "frozen-arrow", "look": "blue", "el": "ice", "anim": "Spell_Simple_Shoot",
 		"desc": "A frost-tipped arrow: frost damage that slows the target.",
 		"v": {"mp": [24, 50], "cd": 6.0, "range": "weapon", "speed": 40.0, "arrows": 1, "phys": [80, 120], "elem": [60, 120], "slow_ch": [50, 90], "slow_pct": [30, 50], "slow_dur": 4.0}},
 	"pm_thunder_arrow": {"name": "Thunder Arrow", "m": "marksman", "kind": "active", "act": "shot", "row": 4, "col": 2, "lv": 16, "pre": ["pm_rime_arrow"],
-		"icon": "charged-arrow", "el": "light", "anim": "Spell_Simple_Shoot",
+		"icon": "charged-arrow", "look": "storm", "el": "light", "anim": "Spell_Simple_Shoot",
 		"desc": "A charged arrow whose spark jumps to nearby enemies and may stun.",
 		"v": {"mp": [30, 60], "cd": 8.0, "range": "weapon", "speed": 45.0, "arrows": 1, "phys": [80, 120], "elem": [70, 130], "chain": [1, 3], "chain_rng": 6.0, "chain_fall": 75, "stun_ch": [15, 35], "stun_dur": 1.5}},
 	"pm_horizon_shot": {"name": "Horizon Shot", "m": "marksman", "kind": "active", "act": "shot", "row": 3, "col": 1, "lv": 18, "pre": ["pm_deadeye"],
-		"icon": "arrow-scope", "el": "phys", "anim": "Spell_Simple_Shoot",
+		"icon": "arrow-scope", "look": "gold", "el": "phys", "anim": "Spell_Simple_Shoot",
 		"desc": "A long-range shot that reaches far beyond a normal bow's range.",
 		"v": {"mp": [36, 70], "cast": 0.8, "cd": 15.0, "range": [28.0, 34.0], "speed": 60.0, "arrows": 1, "phys": [250, 420]}},
 	"pm_phantom_barrage": {"name": "Phantom Barrage", "m": "marksman", "kind": "active", "act": "storm", "row": 4, "col": 0, "lv": 22, "pre": ["pm_horizon_shot", "pm_trinity_volley"],
-		"icon": "arrow-cluster", "el": "phys", "anim": "Spell_Simple_Shoot", "fx": "arrows",
+		"icon": "arrow-cluster", "look": "phantom", "el": "phys", "anim": "Spell_Simple_Shoot", "fx": "arrows",
 		"desc": "Ultimate: phantom arrows rain down in waves on the target's area.",
 		"v": {"mp": [80, 130], "cast": 0.4, "cd": 30.0, "range": "weapon", "radius": [4.0, 6.0], "targets": 8, "waves": 5, "interval": 0.45, "phys": [60, 100]}},
 
@@ -424,6 +424,16 @@ static func value(id: String, key: String, lv: int, fallback: Variant = 0) -> Va
 			return roundi(lerpf(a, b, t))
 		return snappedf(lerpf(float(a), float(b), t), 0.01)
 	return x
+
+
+## The arrow a bow skill shoots and draws (BowDraw.LOOKS): its "look", or
+## its element.
+static func arrow_look(id: String) -> String:
+	var s := skill(id)
+	if s.has("look"):
+		return String(s.look)
+	var el := String(s.get("el", "phys"))
+	return "arrow" if el == "phys" else el
 
 
 static func has_value(id: String, key: String) -> bool:

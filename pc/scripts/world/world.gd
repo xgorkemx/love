@@ -15,6 +15,24 @@ const SPAWNS := [
 	["banditArcher", Vector2(-10, 380), 40.0, 4],
 	["wolf", Vector2(-120, -300), 55.0, 7],
 	["wolf", Vector2(150, -310), 50.0, 6],
+	["crawler", Vector2(-330, -25), 35.0, 5],
+	["pineSpider", Vector2(30, -340), 35.0, 5],
+	["oldTusk", Vector2(230, -200), 4.0, 1],
+	# Lv 13-18: Kelan sands (far west), Ashen thicket (far east, past the river)
+	["scorpion", Vector2(-440, 130), 45.0, 7],
+	["sandGuardian", Vector2(-440, -80), 40.0, 5],
+	["shadowWolf", Vector2(430, -180), 35.0, 7],
+	["cultist", Vector2(462, -105), 30.0, 6],
+	["moonfang", Vector2(480, -150), 4.0, 1],
+	# Lv 19-25: the river marsh (east), the southern foothills, Redstone draw (south-west)
+	["matriarch", Vector2(470, -215), 4.0, 1],
+	["marshBoar", Vector2(430, 60), 40.0, 7],
+	["reedStalker", Vector2(450, 170), 40.0, 7],
+	["leopard", Vector2(160, 420), 35.0, 6],
+	["passWarden", Vector2(250, 440), 28.0, 5],
+	["colossus", Vector2(215, 480), 4.0, 1],
+	["gorgeStalker", Vector2(-200, 420), 40.0, 6],
+	["redScorpion", Vector2(-245, 335), 35.0, 6],
 ]
 
 const VENDOR_LAYER := 16           # market sellers: solid, but not clickable
@@ -26,7 +44,7 @@ const NPC_LOOKS := {
 	"governor": {"archetype": "eastern", "outfit": 1, "weapon": "", "offhand": "", "names": ["Governor Shen Yao"],
 		"equip": {"chest": "shop_garment_chest_3", "shoulders": "shop_garment_shoulders_3"}},
 	"merchant": {"archetype": "eastern", "outfit": 2, "weapon": "", "offhand": "", "names": ["Merchant Bai Lin"]},
-	"blacksmith": {"archetype": "western", "outfit": 2, "weapon": "longsword", "offhand": "", "names": ["Smith Hadrik"]},
+	"blacksmith": {"archetype": "western", "outfit": 2, "weapon": "longsword", "offhand": "", "names": ["Smith Hadrik"], "shop": "alchemist"},
 	"armorer": {"archetype": "western", "outfit": 1, "weapon": "", "offhand": "", "names": ["Armorer Gao Jin"], "shop": "armorer",
 		"model": "res://assets/npcs/armorer.glb", "height": 1.85},
 	"weaponsmith": {"archetype": "western", "outfit": 1, "weapon": "", "offhand": "", "names": ["Weaponsmith Tie Shan"], "shop": "weaponsmith",

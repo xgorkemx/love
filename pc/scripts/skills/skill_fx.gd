@@ -8,6 +8,10 @@ class_name SkillFx
 const COLORS := {
 	"phys": Color(1.0, 0.92, 0.75), "arcane": Color(1.0, 0.45, 0.95), "fire": Color(1.0, 0.5, 0.12),
 	"ice": Color(0.55, 0.88, 1.0), "light": Color(0.75, 0.85, 1.0), "blood": Color(0.85, 0.08, 0.1),
+	# arrow looks (BowDraw.LOOKS)
+	"gold": Color(1.0, 0.82, 0.18), "red": Color(1.0, 0.2, 0.06), "blue": Color(0.3, 0.62, 1.0),
+	"storm": Color(0.72, 0.62, 1.0), "blast": Color(1.0, 0.5, 0.08), "silver": Color(0.85, 0.92, 1.0),
+	"wind": Color(0.55, 1.0, 0.7), "phantom": Color(0.35, 1.0, 0.9),
 }
 
 static var _mats := {}
@@ -246,12 +250,48 @@ static func puff(parent: Node, p: Vector3, c: Color, r := 0.18) -> void:
 
 
 ## Projectile flying from `from` to node `target` (homing) or to point `to`.
-## kind "arrow" or an element. Awaitable: returns when it arrives.
-static func projectile(parent: Node, from: Vector3, target: Node3D, to: Vector3, kind: String, speed: float) -> void:
+## kind "arrow", "arrow:<look>" (a coloured arrow, BowDraw.LOOKS / element)
+## or an element. `bend` swings the flight sideways (fanned volleys) and is 0
+## at both ends. Awaitable: returns when it arrives.
+static func projectile(parent: Node, from: Vector3, target: Node3D, to: Vector3, kind: String, speed: float, bend := Vector3.ZERO) -> void:
 	var p := Proj.new()
+	p.bend = bend
 	parent.add_child(p)
 	p.start(from, target, to, kind, speed)
 	await p.arrived
+
+
+## What an arrow of `look` does where it lands.
+static func arrow_impact(parent: Node, p: Vector3, look: String) -> void:
+	var c := col(look)
+	match look:
+		"gold":
+			burst(parent, p, c, 0.9, 0.3)
+			ring(parent, p - Vector3(0, 0.9, 0), c, 1.2, 0.35)
+			for i in 6:
+				var a := TAU * i / 6.0
+				var e := _mesh(parent, _sphere(0.06), glow_mat(c, 4.0), p)
+				var tw := e.create_tween()
+				tw.tween_property(e, "global_position", p + Vector3(cos(a), randf_range(0.2, 0.8), sin(a)) * 0.9, 0.3)
+				tw.tween_callback(e.queue_free)
+		"red", "fire":
+			burst(parent, p, Color(1.0, 0.35, 0.05), 1.1, 0.4)
+			burst(parent, p, Color(1.0, 0.8, 0.3), 0.6, 0.25)
+		"blue", "ice":
+			burst(parent, p, c, 0.9, 0.35)
+			shards(parent, p - Vector3(0, 0.9, 0), 0.9, 5)
+		"storm", "light":
+			burst(parent, p, c, 0.8, 0.3)
+			for i in 4:
+				bolt(parent, p, p + Vector3(randf_range(-1.6, 1.6), randf_range(-0.6, 0.9), randf_range(-1.6, 1.6)), c, 0.04, 0.22)
+		"blast":
+			meteor_impact(parent, p - Vector3(0, 0.6, 0), 2.2)
+			burst(parent, p, Color(1.0, 0.9, 0.6), 0.8, 0.2)
+		"wind":
+			ring(parent, p, c, 1.4, 0.3)
+			burst(parent, p, c, 0.6, 0.25)
+		_:
+			burst(parent, p, c, 0.6, 0.3)
 
 
 class Proj:
@@ -264,6 +304,9 @@ class Proj:
 	var _acc := 0.0
 	var _t := 0.0
 	var trail := ""
+	var bend := Vector3.ZERO
+	var _base := Vector3.ZERO
+	var _dist0 := 1.0
 
 	func start(from: Vector3, t: Node3D, dest: Vector3, k: String, spd: float) -> void:
 		global_position = from
@@ -272,26 +315,12 @@ class Proj:
 		kind = k
 		speed = maxf(4.0, spd)
 		trail = k.get_slice(":", 1) if k.contains(":") else ""
+		_base = from
+		_dist0 = maxf(from.distance_to(_dest()), 0.5)
 		if k.begins_with("arrow"):
-			var shaft := MeshInstance3D.new()
-			var cyl := CylinderMesh.new()
-			cyl.top_radius = 0.018
-			cyl.bottom_radius = 0.018
-			cyl.height = 0.85
-			shaft.mesh = cyl
-			shaft.material_override = Mats.color(Color(0.4, 0.28, 0.16))
-			shaft.rotation.x = PI / 2
-			add_child(shaft)
-			var tip := MeshInstance3D.new()
-			var cone := CylinderMesh.new()
-			cone.top_radius = 0.0
-			cone.bottom_radius = 0.045
-			cone.height = 0.12
-			tip.mesh = cone
-			tip.material_override = Mats.color(Color(0.75, 0.75, 0.8), 0.3, 0.8)
-			tip.rotation.x = -PI / 2
-			tip.position.z = -0.47
-			add_child(tip)
+			var a := BowDraw.arrow_mesh(trail if trail != "" else "arrow")
+			a.scale = Vector3.ONE * 1.6          # easier to see in flight
+			add_child(a)
 		else:
 			var c := SkillFx.col(k)
 			var core := MeshInstance3D.new()
@@ -320,20 +349,30 @@ class Proj:
 		_t += dt
 		var d := _dest()
 		var step := speed * dt
-		if global_position.distance_to(d) <= step or _t > 4.0:
+		if _base.distance_to(d) <= step or _t > 4.0:
 			global_position = d
 			arrived.emit()
-			if not kind.begins_with("arrow") or trail != "":
-				SkillFx.burst(get_parent(), d, SkillFx.col(trail if trail != "" else kind), 0.8, 0.3)
+			if kind.begins_with("arrow") and trail != "":
+				SkillFx.arrow_impact(get_parent(), d, trail)
+			elif not kind.begins_with("arrow"):
+				SkillFx.burst(get_parent(), d, SkillFx.col(kind), 0.8, 0.3)
 			queue_free()
 			return
-		global_position = global_position.move_toward(d, step)
-		_aim()
+		_base = _base.move_toward(d, step)
+		var prog := clampf(1.0 - _base.distance_to(d) / _dist0, 0.0, 1.0)
+		var was := global_position
+		global_position = _base + bend * sin(prog * PI)
+		if bend != Vector3.ZERO:
+			var ahead := global_position - was
+			if ahead.length() > 0.001:
+				look_at(global_position + ahead, Vector3.UP if absf(ahead.normalized().y) < 0.98 else Vector3.RIGHT)
+		else:
+			_aim()
 		_acc += dt
 		if (trail != "" or not kind.begins_with("arrow")) and _acc > 0.03:
 			_acc = 0.0
 			var el := trail if trail != "" else kind
-			SkillFx.puff(get_parent(), global_position, SkillFx.col(el), 0.16 if el != "fire" else 0.22)
+			SkillFx.puff(get_parent(), global_position, SkillFx.col(el), (0.16 if el != "fire" else 0.22) * (0.7 if kind.begins_with("arrow") else 1.0))
 
 
 ## The meteor: falls from the sky onto `p` over `fall` seconds. Awaitable.

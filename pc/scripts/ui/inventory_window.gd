@@ -29,6 +29,7 @@ var _viewport: SubViewport
 var _preview: Avatar
 var _shown_sig := ""
 var selling := false        # set while a merchant window is open
+var alchemy: AlchemyWindow  # set by the HUD: right-click places items while it is open
 var _pivot: Node3D
 var _turn := 0.0
 var _turn_drag := false
@@ -66,7 +67,7 @@ class Slot:
 			var id := ItemMall.worn_id(win.player.c, eq)
 			return {"key": ItemMall.bag_key(id), "n": 1} if id != "" else null
 		var k = win.player.c.equip.get(eq)
-		return {"key": k, "n": 1, "plus": Items.plus_of(win.player.c, eq)} if k else null
+		return {"key": k, "n": 1, "plus": Items.plus_of(win.player.c, eq), "opts": Items.opts_of(win.player.c, eq)} if k else null
 
 	func _get_drag_data(_pos: Vector2) -> Variant:
 		var e = entry()
@@ -105,7 +106,7 @@ class Slot:
 		var v := UI.vbox(2)
 		var plus := int(e.get("plus", 0))
 		v.add_child(UI.label(it.name + (" +%d" % plus if plus > 0 else ""), 15, Items.rarity_color(it), true))
-		for i in Items.tooltip(win.player.c, e.key, int(e.n), plus).split("\n").slice(1):
+		for i in Items.tooltip(win.player.c, e.key, int(e.n), plus, e.get("opts", {})).split("\n").slice(1):
 			var col := UI.RED if i.begins_with("Requires") or i.begins_with("Your class") else (UI.GREEN if i.contains("+") else UI.TEXT)
 			v.add_child(UI.label(i, 13, col))
 		if kind == "bag":
@@ -145,6 +146,12 @@ class Slot:
 		else:
 			icon.set_item(e.key, int(e.n))
 			add_theme_stylebox_override("panel", win._slot_box(true, Items.rarity_color(Items.item(e.key))))
+		# held by the alchemy window: dimmed with a teal edge, cannot be moved
+		var held := kind == "bag" and index in win.player.alchemy_lock
+		icon.modulate = Color(0.55, 0.75, 0.75) if held else Color.WHITE
+		if held:
+			var b: StyleBoxFlat = win._slot_box(true, AlchemyWindow.TEAL)
+			add_theme_stylebox_override("panel", b)
 
 
 # ------------------------------------------------------------------ build
@@ -210,6 +217,14 @@ func _build_bag() -> Control:
 	g.add_theme_stylebox_override("panel", _well_box())
 	var gh := UI.hbox(8)
 	gh.add_child(sort)
+	var al := Button.new()
+	al.name = "AlchemyButton"
+	al.text = "Alchemy"
+	al.focus_mode = Control.FOCUS_NONE
+	al.custom_minimum_size = Vector2(76, 26)
+	al.tooltip_text = "Open the alchemy window (K): enhance equipment with elixirs\nand add magic or attribute stones."
+	al.pressed.connect(func(): if alchemy: alchemy.open())
+	gh.add_child(al)
 	_gold = UI.label("0", 17, UI.PAPER, true)
 	_gold.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_gold.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -464,6 +479,10 @@ func _activate(s: Slot) -> void:
 	if s.kind == "avatar":
 		player.act("wear", ["", s.eq])
 		_rebuild_avatar()
+		refresh()
+		return
+	if s.kind == "bag" and alchemy and alchemy.visible:
+		alchemy.place(s.index)                 # the alchemy window is open: right-click places
 		refresh()
 		return
 	if s.kind == "bag" and selling:

@@ -25,6 +25,7 @@ var _world_map: WorldMapWindow
 var _clock: Label
 var _menu: PanelContainer
 var _inv: InventoryWindow
+var alchemy: AlchemyWindow
 var _buffs: Label
 var root: Control
 var skill_window: SkillWindow
@@ -98,7 +99,7 @@ func setup(p: Player, w: Node3D) -> void:
 		chat.post("system", "Online: the game server runs this world and keeps your character. P: party · /who · /invite <name> · /trade <name>", UI.MUTED)
 	else:
 		chat.post("system", "Single player: your character is saved on this PC. To play together, enter a game server address on the realm screen and sign in there.", UI.MUTED)
-	chat.post("system", "Left-click: move / target • double-click or F: attack • 1-0, Q, E: skill bar (` switches page) • S: skills (hold S to walk back) • Tab: next target • right-drag: camera • I: inventory • M: map • G: talk • L: quests • P: party • Enter: chat", UI.MUTED)
+	chat.post("system", "Left-click: move / target • double-click or F: attack • 1-0, Q, E: skill bar (` switches page) • S: skills (hold S to walk back) • Tab: next target • right-drag: camera • I: inventory • K: alchemy • M: map • G: talk • L: quests • P: party • Enter: chat", UI.MUTED)
 	if Economy.TEST_MODE:
 		chat.post("system", "Test mode: unlimited gold. Skill points are real: earn them from kills and levels. /level <1-24> sets your level.", UI.MUTED)
 
@@ -268,7 +269,8 @@ func _build_minimap() -> void:
 	var zones := []
 	for z in world.SPAWNS:
 		var d: Dictionary = Game.data.monsters[z[0]]
-		zones.append(["%s  Lv %d-%d" % [d.name, d.levels[0], d.levels[1]], z[1]])
+		var lv := "Lv %d" % int(d.levels[0]) if int(d.levels[0]) == int(d.levels[1]) else "Lv %d-%d" % [int(d.levels[0]), int(d.levels[1])]
+		zones.append(["%s  %s" % [d.name, lv], z[1]])
 	map_art.build(world.terrain, zones)
 	var v := UI.vbox(2)
 	_minimap = RoundMinimap.new()
@@ -327,6 +329,31 @@ func _build_inventory() -> void:
 	root.add_child(_inv)
 	_inv.setup(player)
 	_inv.visible = false
+	alchemy = AlchemyWindow.new()
+	alchemy.name = "AlchemyWindow"
+	root.add_child(alchemy)
+	alchemy.setup(player)
+	alchemy.visible = false
+	_inv.alchemy = alchemy
+	alchemy.closed.connect(func(): if _inv.visible: _inv.refresh())
+
+
+## K / the inventory's Alchemy button: the alchemy window, with the bag beside it.
+func toggle_alchemy() -> void:
+	if alchemy.visible:
+		alchemy.close()
+		return
+	alchemy.open()
+	if not _inv.visible:
+		toggle_inventory()
+	var vp := root.get_viewport_rect().size
+	var s := alchemy.scale.x
+	var aw := alchemy.get_combined_minimum_size().x * s
+	var iw := _inv.get_combined_minimum_size().x
+	if vp.x >= aw + iw + 40:
+		alchemy.position.x = floorf((vp.x - (aw + 16 + iw)) / 2.0)
+		_inv.position.x = alchemy.position.x + aw + 16
+	_inv.refresh()
 
 
 func toggle_inventory() -> void:
@@ -499,6 +526,12 @@ func _unhandled_input(e: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif e.keycode == KEY_ESCAPE and pet_window.visible:
 			pet_window.visible = false
+			get_viewport().set_input_as_handled()
+		elif Keys.is_action(e, "alchemy"):
+			toggle_alchemy()
+			get_viewport().set_input_as_handled()
+		elif e.keycode == KEY_ESCAPE and alchemy.visible:
+			alchemy.close()
 			get_viewport().set_input_as_handled()
 		elif e.keycode == KEY_ESCAPE and _inv.visible:
 			_inv.visible = false

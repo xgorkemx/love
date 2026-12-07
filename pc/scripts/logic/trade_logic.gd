@@ -25,7 +25,10 @@ static func offer(c: Dictionary) -> Dictionary:
 	var e := escrow(c)
 	var items: Array = []
 	for it in e.items:
-		items.append({"key": String(it.key), "n": int(it.n), "plus": int(it.get("plus", 0))})
+		var o := {"key": String(it.key), "n": int(it.n), "plus": int(it.get("plus", 0))}
+		if it.get("opts") is Dictionary and not it.opts.is_empty():
+			o.opts = it.opts.duplicate()
+		items.append(o)
 	return {"items": items, "gold": int(e.gold)}
 
 
@@ -100,13 +103,15 @@ static func complete(c: Dictionary, got: Dictionary) -> Array:
 		if Items.item(k).is_empty():
 			continue
 		var n := clampi(int(it.get("n", 1)), 1, 999)
-		var plus := clampi(int(it.get("plus", 0)), 0, 20)
-		if plus > 0:
+		var plus := clampi(int(it.get("plus", 0)), 0, Alchemy.max_plus())
+		var opts := Alchemy.sanitize_opts(it.get("opts"))
+		if plus > 0 or not opts.is_empty():
+			var piece := Items._piece(k, plus, opts)
 			var slot: int = c.inv.find(null)
 			if slot >= 0:
-				c.inv[slot] = {"key": k, "n": 1, "plus": plus}
+				c.inv[slot] = piece
 			else:
-				left.append({"key": k, "n": 1, "plus": plus})
+				left.append(piece)
 		else:
 			var rest := Items.add(c, k, n)
 			if rest > 0:

@@ -29,6 +29,8 @@ static func shape_for(k: String) -> String:
 			return "trophy"
 		"avatar":
 			return {"hat": "head", "dress": "chest", "attachment": "necklace"}.get(it.get("sub", ""), "chest")
+		"alchemy":
+			return {"elixirs": "elixir", "magic_stones": "gem", "attribute_stones": "orb", "boosters": "rune"}.get(String(it.get("alch", "")), "gem")
 	var n := k.to_lower()
 	if n.contains("tusk") or n.contains("fang") or n.contains("claw") or n.contains("horn"):
 		return "tusk"
@@ -161,6 +163,47 @@ func _draw() -> void:
 			draw_arc(c + Vector2(0, 4) * u, 9 * u, 0, TAU, 32, gold, 3.2 * u)
 			draw_circle(c + Vector2(0, -6) * u, 4.2 * u, Color(0.8, 0.15, 0.35, col.a) if not ghost else col)
 			draw_circle(c + Vector2(-1.2, -7.2) * u, 1.2 * u, Color(1, 1, 1, 0.7 * col.a))
+		"elixir":
+			# tall alchemist's flask with a glowing liquid and a wax seal
+			var glass: PackedVector2Array = P.call([[-3, -14], [3, -14], [3, -5], [10, 6], [10, 13], [-10, 13], [-10, 6], [-3, -5]])
+			draw_colored_polygon(glass, Color(0.8, 0.88, 0.95, 0.25 * col.a + 0.05))
+			draw_colored_polygon(P.call([[-8.6, 5], [8.6, 5], [8.6, 11.8], [-8.6, 11.8]]), col)
+			draw_colored_polygon(P.call([[-5.5, -1], [5.5, -1], [8.6, 5], [-8.6, 5]]), col.lightened(0.15))
+			draw_polyline(glass + PackedVector2Array([glass[0]]), Color(0.9, 0.95, 1.0, 0.8 * col.a), 1.2)
+			draw_rect(Rect2(c + Vector2(-3.8, -17) * u, Vector2(7.6, 3.4) * u), Color(0.6, 0.12, 0.1, col.a))
+			if not ghost:
+				draw_circle(c + Vector2(-4, 8) * u, 1.6 * u, Color(1, 1, 1, 0.6))
+				draw_circle(c + Vector2(3, 2) * u, 1.0 * u, Color(1, 1, 1, 0.5))
+				draw_circle(c + Vector2(0, 8) * u, 12 * u, Color(col, 0.12))
+		"gem":
+			# faceted magic stone
+			var g: PackedVector2Array = P.call([[0, -14], [11, -5], [7, 12], [-7, 12], [-11, -5]])
+			draw_colored_polygon(g, col.darkened(0.2))
+			draw_colored_polygon(P.call([[0, -14], [5, -4], [0, 2], [-5, -4]]), col.lightened(0.35))
+			draw_colored_polygon(P.call([[-11, -5], [-5, -4], [0, 2], [-7, 12]]), col)
+			draw_colored_polygon(P.call([[11, -5], [5, -4], [0, 2], [7, 12]]), col.darkened(0.35))
+			draw_polyline(g + PackedVector2Array([g[0]]), Color(1, 1, 1, 0.5 * col.a), 1.0)
+			if not ghost:
+				draw_circle(c + Vector2(-2, -8) * u, 1.3 * u, Color(1, 1, 1, 0.8))
+		"orb":
+			# elemental attribute stone: a glowing sphere in a claw setting
+			draw_circle(c, 12 * u, Color(col, 0.2))
+			draw_circle(c, 9 * u, col.darkened(0.25))
+			draw_circle(c + Vector2(-1.5, -1.5) * u, 6.5 * u, col)
+			draw_circle(c + Vector2(-3, -3.5) * u, 2.4 * u, col.lightened(0.6))
+			for a in [0.6, 2.55, 4.6]:
+				var d := Vector2(cos(a), sin(a))
+				draw_line(c + d * 8 * u, c + d * 13 * u, gold, 2.2 * u)
+		"rune":
+			# helper stone: a carved tablet with a glowing rune
+			var t: PackedVector2Array = P.call([[-9, -13], [9, -13], [12, 0], [9, 13], [-9, 13], [-12, 0]])
+			draw_colored_polygon(t, Color(0.42, 0.4, 0.38, col.a))
+			draw_polyline(t + PackedVector2Array([t[0]]), Color(0.2, 0.18, 0.16, col.a), 1.4)
+			draw_line(c + Vector2(0, -8) * u, c + Vector2(0, 8) * u, col, 2.2 * u)
+			draw_line(c + Vector2(-5, -3) * u, c + Vector2(5, 3) * u, col, 2.0 * u)
+			draw_line(c + Vector2(-5, 3) * u, c + Vector2(5, -3) * u, col, 2.0 * u)
+			if not ghost:
+				draw_circle(c, 9 * u, Color(col, 0.15))
 		"potion_hp", "potion_mp":
 			var liquid := Color(0.85, 0.18, 0.15) if shape == "potion_hp" else Color(0.2, 0.45, 0.95)
 			if ghost:

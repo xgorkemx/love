@@ -141,3 +141,33 @@ for b in range(bars * 4):
             idx = int(np.clip(idx + melody_rng.integers(-2, 3), 0, len(scale) - 1))
             parts.append((b * beat + half * beat / 2, pluck(scale[idx] * 2, 1.6, 0.6) * 0.5))
 write("music_caravan.wav", mix(*parts), 0.7, fade_loop=True)
+
+# ---------------------------------------------------------------- alchemy
+# (appended last so the random draws of every sound above stay the same)
+def hum(f0, f1, sec):
+    x = t(sec)
+    f = np.linspace(f0, f1, len(x))
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    return (np.sin(ph) + 0.3 * np.sin(2 * ph) + 0.15 * np.sin(3.01 * ph))
+
+
+n = int(SR * 0.5)
+write("alch_open.wav", mix((0, lowpass(rng.uniform(-1, 1, n), 0.08) * np.sin(np.linspace(0, np.pi, n)) ** 2 * 0.8),
+                           (0.12, chime(1175, 0.5) * 0.5), (0.2, chime(1568, 0.6) * 0.35)), 0.5)
+n = int(SR * 0.2)
+write("alch_close.wav", mix((0, lowpass(rng.uniform(-1, 1, n), 0.1) * env(n, 0.003, 0.08) * 0.7), (0.03, chime(880, 0.25) * 0.4)), 0.45)
+n = int(SR * 0.12)
+write("alch_place.wav", mix((0, lowpass(rng.uniform(-1, 1, n), 0.35) * env(n, 0.001, 0.03, 6.0)), (0.01, chime(2349, 0.18) * 0.5),
+                            (0.0, hum(180, 120, 0.12) * env(n, 0.001, 0.05) * 0.6)), 0.55)
+x = t(2.0)
+start = hum(110, 330, 2.0) * np.minimum(1, x / 1.5) * 0.5 + lowpass(rng.uniform(-1, 1, len(x)), 0.05) * np.minimum(1, x / 2.0) * 0.6
+start *= np.minimum(1, (2.0 - x) / 0.08)
+write("alch_start.wav", start, 0.5)
+write("alch_success.wav", mix(*([(i * 0.07, chime(f, 1.0)) for i, f in enumerate([784, 988, 1175, 1568])]
+                               + [(0.3, chime(2093, 1.2) * 0.6)])), 0.7)
+n = int(SR * 0.9)
+crack = rng.uniform(-1, 1, n) * env(n, 0.001, 0.12, 5.0)
+write("alch_fail.wav", mix((0, hum(140, 55, 0.9) * env(n, 0.005, 0.5, 3.0)), (0.0, lowpass(crack, 0.5) * 0.9),
+                           (0.05, chime(311, 0.6) * 0.35)), 0.75)
+write("alch_rare.wav", mix(*([(i * 0.09, chime(f, 1.6)) for i, f in enumerate([523, 659, 784, 1047, 1319, 1568, 2093])]
+                            + [(0.0, hum(220, 440, 1.2) * env(int(SR * 1.2), 0.2, 0.8, 2.0) * 0.4)])), 0.8)

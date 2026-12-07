@@ -18,6 +18,7 @@ const ACTIONS := [
 	["quests", "Quest log", KEY_L],
 	["party", "Party", KEY_P],
 	["map", "World map", KEY_M],
+	["alchemy", "Alchemy", KEY_K],
 	["mall", "Item Mall", KEY_F10],
 ]
 

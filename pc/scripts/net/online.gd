@@ -34,6 +34,7 @@ func setup(w: Node3D, p: Player) -> void:
 	net.me.connect(player.net_state)
 	net.pos_fix.connect(player.net_teleport)
 	net.char_sync.connect(_on_char)
+	net.alchemy_result.connect(func(res: Dictionary): player.alchemy_done(res))
 	net.monsters.connect(_on_monsters)
 	net.server_msg.connect(func(t: String, col: Color): player.message.emit(t, col))
 	net.server_float.connect(func(at: Vector3, t: String, col: Color): player.floating.emit(at, t, col))
@@ -219,6 +220,8 @@ func _move_remotes(dt: float) -> void:
 			r.anim = a
 			if r.avatar.anim and r.avatar.anim.has_animation(a):
 				r.avatar.play_base(a)
+			if a == &"Spell_Simple_Shoot":
+				r.avatar.bow_draw(0.35)          # an archer's shot: draw the held bow
 
 
 ## The remote players within `dist` metres, nearest first: [{id, name, level, dist}].

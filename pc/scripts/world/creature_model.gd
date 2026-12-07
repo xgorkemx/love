@@ -1,15 +1,28 @@
 class_name CreatureModel
 extends Node3D
-## Visual of a monster: either a procedural animal (assets/creatures/<family>.glb
-## with Idle/Walk/Run/Attack/Hit/Death) or a humanoid Avatar with a monster
-## outfit. Exposes the same small animation API for both.
+## Visual of a monster: either a procedural creature (assets/creatures/<family>.glb
+## with Idle/Walk/Run/Attack/Hit/Death: boar, wolf, cat, spider, scorpion,
+## golem; built by tools/pc/build_creatures.py and build_monsters.py) or a
+## humanoid Avatar with a monster outfit. Exposes the same small animation API
+## for both. The creature's main "Fur" material is tinted per species (pal).
+## The bodies are CC0 models from Mint's free library rigged onto the
+## project's own skeletons and animations by tools/pc/rig_mint.py.
 
-const ANIMALS := ["boar", "wolf"]
+const ANIMALS := ["boar", "wolf", "cat", "spider", "scorpion", "golem"]
+## species drawn with another model than monsters.json names
+const MODEL_OF := {"leopard": "cat", "islePanther": "cat"}
+## standing height (m) of each model at scale 1, and its body radius
+const SIZE := {"boar": [1.0, 0.45], "wolf": [1.1, 0.45], "cat": [1.0, 0.45], "spider": [1.2, 0.8],
+	"scorpion": [1.6, 0.8], "golem": [2.35, 0.6], "humanoid": [1.9, 0.35]}
+## models built small and grown here (body size of a typical one)
+const BASE_SCALE := {"spider": 1.45, "scorpion": 1.7}
 ## humanoid monster looks: outfit index per culture, tint, weapons
 const HUMANOIDS := {
 	"bandit": {"archetype": "western", "outfit": 0, "gender": "male", "weapon": "longsword", "offhand": "",
 		"equip": {"chest": "shop_protector_chest_1", "head": "shop_protector_head_1"}},
 	"banditArcher": {"archetype": "western", "outfit": 1, "gender": "female", "weapon": "", "offhand": "bow"},
+	"cultist": {"archetype": "eastern", "outfit": 2, "gender": "male", "weapon": "jian", "offhand": "",
+		"equip": {"chest": "shop_garment_chest_3", "head": "shop_protector_head_1"}},
 }
 
 var avatar: Avatar
@@ -19,8 +32,20 @@ var _oneshot := false
 var _base := &"Idle"
 
 
+## The model family of species `key` (def = its monsters.json entry).
+static func family_of(key: String, def: Dictionary) -> String:
+	return MODEL_OF.get(key, def.get("model", "humanoid"))
+
+
+## [height, radius] of species `key` in metres, scale included.
+static func size_of(key: String, def: Dictionary) -> Array:
+	var s: Array = SIZE.get(family_of(key, def), SIZE.humanoid)
+	var k := float(def.get("scale", 1.0))
+	return [s[0] * k, s[1] * k]
+
+
 func setup(key: String, def: Dictionary, palette_seed := 0) -> void:
-	family = def.get("model", "humanoid")
+	family = family_of(key, def)
 	var scale_f: float = def.get("scale", 1.0)
 	if family in ANIMALS:
 		var n: Node3D = load("res://assets/creatures/%s.glb" % family).instantiate()
@@ -29,8 +54,9 @@ func setup(key: String, def: Dictionary, palette_seed := 0) -> void:
 		for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
 			for s in mi.mesh.get_surface_count():
 				var m := mi.mesh.surface_get_material(s)
-				if m is StandardMaterial3D and String(m.resource_name) == "Fur":
-					var fm: StandardMaterial3D = m.duplicate()
+				# BaseMaterial3D: textured CC0 bodies import as ORMMaterial3D
+				if m is BaseMaterial3D and String(m.resource_name).begins_with("Fur"):
+					var fm: BaseMaterial3D = m.duplicate()
 					fm.vertex_color_use_as_albedo = true
 					fm.albedo_color = _palette(def.get("pal", ""))
 					fm.roughness = 0.95
@@ -39,7 +65,9 @@ func setup(key: String, def: Dictionary, palette_seed := 0) -> void:
 			if anim.has_animation(a):
 				anim.get_animation(a).loop_mode = Animation.LOOP_LINEAR
 		anim.animation_finished.connect(_done)
-		scale = Vector3.ONE * scale_f * (1.15 if family == "wolf" else 1.0)
+		scale = Vector3.ONE * scale_f * (1.15 if family == "wolf" else float(BASE_SCALE.get(family, 1.0)))
+		if family == "golem" and def.get("pal", "") in ["ice", "flame", "sun"]:
+			_tint_glow(n, {"ice": Color(0.4, 0.8, 1.0), "flame": Color(1.0, 0.45, 0.1), "sun": Color(1.0, 0.85, 0.4)}[def.pal])
 	else:
 		var look: Dictionary = HUMANOIDS.get(key, HUMANOIDS.bandit)
 		avatar = Avatar.new()
@@ -53,14 +81,39 @@ func setup(key: String, def: Dictionary, palette_seed := 0) -> void:
 	play(&"Idle")
 
 
+const PALETTES := {
+	"boar": Color(1.0, 0.92, 0.85), "fox": Color(1.6, 0.9, 0.5), "jackal": Color(1.3, 1.05, 0.7),
+	"wolf": Color(1.0, 1.0, 1.0), "grey": Color(1.0, 1.0, 1.0), "shadow": Color(0.4, 0.38, 0.45),
+	"moon": Color(1.45, 1.5, 1.65), "elite": Color(0.85, 0.78, 0.78), "leopard": Color(1.12, 1.1, 1.08),
+	"panther": Color(0.24, 0.24, 0.27), "marsh": Color(0.8, 0.86, 0.68), "highland": Color(1.15, 1.0, 0.85),
+	"reed": Color(1.15, 1.08, 0.72), "redstone": Color(1.35, 0.8, 0.58), "dire": Color(0.72, 0.68, 0.66),
+	"frost": Color(1.5, 1.58, 1.75), "hyena": Color(1.3, 1.1, 0.72),
+	# spiders
+	"sand": Color(1.55, 1.25, 0.82), "forest": Color(0.85, 1.0, 0.62), "ash": Color(0.55, 0.52, 0.56),
+	"cave": Color(0.78, 0.78, 0.9), "mire": Color(0.7, 0.86, 0.55), "ravine": Color(1.35, 0.72, 0.5),
+	# scorpions
+	"scorpion": Color(1.3, 1.02, 0.62), "magma": Color(0.55, 0.32, 0.26), "crab": Color(1.65, 0.72, 0.5),
+	# golems
+	"sandstone": Color(1.2, 0.98, 0.68), "granite": Color(0.95, 0.96, 1.02), "redrock": Color(1.4, 0.78, 0.56),
+	"rubble": Color(1.05, 1.0, 0.92), "bog": Color(0.68, 0.82, 0.55), "moss": Color(0.7, 0.92, 0.55),
+	"ice": Color(0.85, 1.15, 1.55), "flame": Color(0.5, 0.38, 0.36), "sun": Color(1.5, 1.32, 0.85),
+}
+
+
 static func _palette(pal: String) -> Color:
-	match pal:
-		"boar": return Color(1.0, 0.92, 0.85)
-		"fox": return Color(1.6, 0.9, 0.5)
-		"jackal": return Color(1.3, 1.05, 0.7)
-		"wolf": return Color(1.0, 1.0, 1.0)
-		"shadow": return Color(0.4, 0.38, 0.45)
-	return Color.WHITE
+	return PALETTES.get(pal, Color.WHITE)
+
+
+## Recolour the golem's glowing core and eyes.
+func _tint_glow(n: Node, c: Color) -> void:
+	for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+		for s in mi.mesh.get_surface_count():
+			var m := mi.mesh.surface_get_material(s)
+			if m is StandardMaterial3D and String(m.resource_name) == "Glow":
+				var g: StandardMaterial3D = m.duplicate()
+				g.albedo_color = c
+				g.emission = c
+				mi.set_surface_override_material(s, g)
 
 
 func _map(n: StringName) -> StringName:

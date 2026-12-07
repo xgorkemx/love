@@ -1,0 +1,63 @@
+{
+ "_doc": "CC0 creature meshes from Mint's free library used by tools/pc/rig_mint.py. Licence as published in the catalogue (https://mint.gg/free-3d-models/catalog.json).",
+ "licence": {
+  "name": "CC0 1.0 Universal",
+  "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "commercialUse": true,
+  "attributionRequired": false
+ },
+ "catalogue": "https://mint.gg/free-3d-models/catalog.json",
+ "retrieved": "2026-12-07",
+ "models": {
+  "spider": {
+   "slug": "brown-tarantula",
+   "name": "Brown Tarantula",
+   "page": "https://mint.gg/free-3d-models/brown-tarantula",
+   "download": "https://mint.gg/free-3d-models/download/brown-tarantula",
+   "created": "2026-11-24",
+   "triangles": 19784
+  },
+  "scorpion": {
+   "slug": "desert-scorpion",
+   "name": "Desert Scorpion",
+   "page": "https://mint.gg/free-3d-models/desert-scorpion",
+   "download": "https://mint.gg/free-3d-models/download/desert-scorpion",
+   "created": "2026-11-24",
+   "triangles": 18748
+  },
+  "golem": {
+   "slug": "stone-golem",
+   "name": "Stone Golem",
+   "page": "https://mint.gg/free-3d-models/stone-golem",
+   "download": "https://mint.gg/free-3d-models/download/stone-golem",
+   "created": "2026-12-01",
+   "triangles": 19696
+  },
+  "wolf": {
+   "slug": "gray-wolf",
+   "name": "Gray Wolf",
+   "page": "https://mint.gg/free-3d-models/gray-wolf",
+   "download": "https://mint.gg/free-3d-models/download/gray-wolf",
+   "created": "2026-11-24",
+   "triangles": 19450
+  },
+  "boar": {
+   "slug": "farm-boar",
+   "name": "Farm Boar",
+   "page": "https://mint.gg/free-3d-models/farm-boar",
+   "download": "https://mint.gg/free-3d-models/download/farm-boar",
+   "created": "2026-12-02",
+   "triangles": 19928,
+   "size": 1.12
+  },
+  "cat": {
+   "slug": "amur-leopard",
+   "name": "Amur Leopard",
+   "page": "https://mint.gg/free-3d-models/amur-leopard",
+   "download": "https://mint.gg/free-3d-models/download/amur-leopard",
+   "created": "2026-12-05",
+   "triangles": 19428,
+   "size": 1.3
+  }
+ }
+}

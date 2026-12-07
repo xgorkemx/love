@@ -54,8 +54,9 @@ func setup(k: String, lvl: int, pos: Vector3, t: Terrain, seed_n := 0) -> void:
 	collision_mask = 1
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
-	cap.radius = 0.45 if def.model != "humanoid" else 0.35
-	cap.height = 1.2 if def.model != "humanoid" else 1.8
+	var size := CreatureModel.size_of(k, def)
+	cap.radius = clampf(float(size[1]), 0.3, 1.6)
+	cap.height = maxf(float(size[0]) * 0.95, cap.radius * 2.0 + 0.1)
 	cs.shape = cap
 	cs.position.y = cap.height / 2.0
 	add_child(cs)
@@ -69,7 +70,7 @@ func setup(k: String, lvl: int, pos: Vector3, t: Terrain, seed_n := 0) -> void:
 	nameplate.pixel_size = 0.0009
 	nameplate.font_size = 20
 	nameplate.outline_size = 6
-	nameplate.position.y = 1.4 if def.model != "humanoid" else 2.15
+	nameplate.position.y = float(size[0]) + 0.3
 	nameplate.text = "%s  Lv %d" % [def.name, level]
 	nameplate.modulate = _name_color()
 	nameplate.visibility_range_end = 45.0
@@ -94,6 +95,25 @@ func is_dead() -> bool:
 
 func head_pos() -> Vector3:
 	return global_position + Vector3(0, nameplate.position.y - 0.3, 0)
+
+
+const LOD_FAR := 150.0               # farther than this from the camera: not drawn, not animated
+var _lod_t := randf() * 0.5
+
+
+func _process(dt: float) -> void:
+	_lod_t -= dt
+	if _lod_t > 0.0 or Game.server_mode or not is_instance_valid(model):
+		return
+	_lod_t = 0.5
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var far := global_position.distance_squared_to(cam.global_position) > LOD_FAR * LOD_FAR
+	if model.visible == far:
+		model.visible = not far
+		if model.anim:
+			model.anim.active = not far
 
 
 func _physics_process(dt: float) -> void:

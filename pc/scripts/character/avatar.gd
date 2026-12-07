@@ -356,7 +356,40 @@ func set_weapons(main: PackedScene, off: PackedScene = null, main_plus := 0, off
 		n.set_meta("plus", e[2])
 		if e[2] > 0 or Gfx.ultra():
 			WeaponGlow.apply(n, e[2])
+	_setup_bow_draw()
 	_apply_infusion()
+
+
+var bow_drawer: BowDraw
+
+
+## A bow in the left hand gets the draw modifier (see BowDraw).
+func _setup_bow_draw() -> void:
+	if bow_drawer:
+		bow_drawer.queue_free()
+		bow_drawer = null
+	for n in left_hand.get_children():
+		if n.is_queued_for_deletion() or not n is Node3D or not n.has_meta("plus"):
+			continue
+		if n.scene_file_path.get_file().begins_with("bow"):
+			bow_drawer = BowDraw.new()
+			bow_drawer.name = "BowDraw"
+			skeleton.add_child(bow_drawer)
+			bow_drawer.setup(skeleton, n)
+
+
+## Draw the held bow for `dur` seconds (an arrow of colour `look` in the right
+## hand) and let go; the caller releases the projectile at the end.
+func bow_draw(dur: float, look := "arrow") -> void:
+	if bow_drawer:
+		bow_drawer.shoot(dur, look)
+
+
+## Where shot arrows leave from (the bow hand), or null without a bow.
+func bow_point() -> Variant:
+	if bow_drawer and is_instance_valid(bow_drawer.bow):
+		return bow_drawer.bow.global_position
+	return null
 
 
 ## Rebuild the body and weapon materials after the graphics level changed

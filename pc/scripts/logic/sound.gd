@@ -88,6 +88,22 @@ static func play(name: String, pitch := 1.0, volume_db := 0.0) -> void:
 	p.play()
 
 
+## Play a sound file from res://assets/audio (sounds named in settings, such
+## as the alchemy window's in data/alchemy.json).
+static func play_file(file: String, pitch := 1.0, volume_db := 0.0) -> void:
+	if file == "" or not ResourceLoader.exists("res://assets/audio/" + file):
+		return
+	init()
+	var p := _pool[_next]
+	if not p.is_inside_tree():
+		return
+	_next = (_next + 1) % POOL
+	p.stream = _stream(file)
+	p.pitch_scale = pitch
+	p.volume_db = volume_db
+	p.play()
+
+
 static func music(on: bool) -> void:
 	init()
 	if on and not _music.playing:

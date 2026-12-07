@@ -286,6 +286,7 @@ func _handle(from: int, m: Dictionary) -> void:
 			if p:
 				p.net_skill(String(m.get("id", "")), _monster(int(m.get("m", -1))))
 		"act": _act(from, m)
+		"alch": _alchemy(from, m)
 		"chat":
 			var text := String(m.get("text", "")).strip_edges().left(200)
 			if text != "":
@@ -428,7 +429,7 @@ func _enter_world(from: int, cid: String) -> void:
 		if is_instance_valid(d) and d.is_in_group("drops"):
 			dl.append([did, d.key, d.amount, d.global_position])
 	send(from, {"t": "enter_ok", "id": from, "char": c, "pos": p.global_position, "yaw": yaw, "players": others,
-		"test": test_mode, "monsters": world.monsters.size(), "drops": dl})
+		"test": test_mode, "monsters": world.monsters.size(), "drops": dl, "alch": Alchemy.cfg()})
 	send_all({"t": "join", "player": _public(from)}, from)
 	_log("%s (%s) entered the world, %d playing" % [c.name, u, players.size()])
 
@@ -468,6 +469,52 @@ func _act(from: int, m: Dictionary) -> void:
 	_quiet = true
 	p.apply_act(op, a)
 	_quiet = false
+
+
+# ------------------------------------------------------------------ alchemy
+## One alchemy attempt. The server alone rolls (Alchemy.secure_roll) and
+## changes its own copy of the character; checks, materials and the piece
+## change in one step (Alchemy.resolve validates everything again and
+## changes nothing when a check fails). Rate-limited per player; the
+## character is saved at once so a disconnect cannot undo or repeat it.
+const ALCH_LOG := "user://logs/alchemy.log"
+
+
+func _alchemy(from: int, m: Dictionary) -> void:
+	var p := _proxy(from)
+	if not p:
+		return
+	var pl: Dictionary = players[from]
+	var rid := int(m.get("rid", 0)) if m.get("rid") is int or m.get("rid") is float else 0
+	var now := Time.get_ticks_msec() / 1000.0
+	var gap := float(Alchemy.cfg().get("request_cooldown", 0.6))
+	if now < float(pl.get("alch_t", 0.0)) + gap or trade_of.has(from):
+		var why := "Please wait a moment." if not trade_of.has(from) else "Finish the trade first."
+		send(from, {"t": "alch_result", "rid": rid, "res": {"ok": false, "msg": why}})
+		return
+	pl.alch_t = now
+	var req := Alchemy.clean(m.get("r"))
+	var before := Alchemy.piece(pl.char, int(req.get("idx", -1))).duplicate(true)
+	var res := p.net_alchemy(req)
+	if res.ok:
+		_store(from)                 # saved now: the result survives a disconnect
+		pl.dirty = true
+		_sync_characters()           # the new bag goes out before the result
+		_alch_log(pl, before, res)
+	send(from, {"t": "alch_result", "rid": rid, "res": res})
+
+
+func _alch_log(pl: Dictionary, before: Dictionary, res: Dictionary) -> void:
+	var line := "%s %s/%s %s %s +%d->+%d rate=%.1f roll=%.2f %s%s%s" % [Time.get_datetime_string_from_system(), String(pl.user), String(pl.name),
+		String(res.tab), String(before.get("key", "?")), int(res.get("plus_from", 0)), int(res.get("plus_to", 0)), float(res.rate), float(res.roll),
+		"SUCCESS" if res.success else "FAIL", " DESTROYED" if res.get("destroyed", false) else "",
+		(" %s=%d" % [String(res.opt), int(res.total)]) if res.has("opt") else ""]
+	_log("alchemy: " + line)
+	DirAccess.make_dir_recursive_absolute("user://logs")
+	var f := FileAccess.open(ALCH_LOG, FileAccess.READ_WRITE if FileAccess.file_exists(ALCH_LOG) else FileAccess.WRITE)
+	if f:
+		f.seek_end()
+		f.store_line(line)
 
 
 func _trade_hook(p: Player) -> void:

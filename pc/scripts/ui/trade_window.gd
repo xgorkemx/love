@@ -143,7 +143,7 @@ func _cell(e, cb: Callable, tip: String) -> Control:
 
 func _tip(e) -> String:
 	var plus := int(e.get("plus", 0))
-	var t := Items.tooltip(player.c, String(e.key), int(e.n), plus)
+	var t := Items.tooltip(player.c, String(e.key), int(e.n), plus, e.get("opts", {}))
 	return t if t != "" else String(e.key)
 
 

@@ -1,8 +1,12 @@
 class_name WorldMapWindow
 extends Control
 ## Full-screen illustrated world map (M). Shows the player's live position as a
-## small arrow pointing the way they face, plus coordinates and region.
-## Mouse wheel zooms, left-drag pans, the "centre" button recentres.
+## small arrow pointing the way they face, plus coordinates and region, and
+## where the monsters are: each hunting ground (the world's SPAWNS) as a shaded
+## circle coloured by difficulty for the player (as the name plates; the
+## map art writes the species and levels), bosses with a crown mark, and
+## every living monster as a red dot. Mouse wheel zooms, left-drag pans, the "centre" button recentres,
+## the "Monsters" button hides or shows the monster layer.
 
 var art: WorldMapArt
 var player: Player
@@ -12,6 +16,7 @@ var center := Vector2(0.5, 0.5)     # map UV at the middle of the view
 var _drag := false
 var _info: Label
 var _t := 0.0
+var show_monsters := true
 
 
 func setup(a: WorldMapArt, p: Player, w: Node3D) -> void:
@@ -30,6 +35,7 @@ func setup(a: WorldMapArt, p: Player, w: Node3D) -> void:
 	var p1 := UI.panel(_info, 0.85)
 	bar.add_child(p1)
 	bar.add_child(UI.button("Centre on me", func(): center = _player_uv(), 160))
+	bar.add_child(UI.button("Monsters", func(): show_monsters = not show_monsters, 130))
 	bar.add_child(UI.button("Close (M)", func(): visible = false, 130))
 	add_child(bar)
 
@@ -99,6 +105,8 @@ func _draw() -> void:
 	draw_texture_rect_region(art.get_texture(), vis, src)
 	draw_rect(vis, Color(0.55, 0.42, 0.22), false, 3.0)
 	art.draw_labels(self, r, vis)
+	if show_monsters:
+		_draw_monsters(r, clip)
 	# player arrow
 	var pos := r.position + _player_uv() * r.size
 	if clip.has_point(pos):
@@ -111,3 +119,52 @@ func _draw() -> void:
 		var tri := PackedVector2Array([pos + f * s * 1.5, pos - f * s * 0.8 + sd * s, pos - f * s * 0.3, pos - f * s * 0.8 - sd * s])
 		draw_colored_polygon(tri, Color(0.95, 0.2, 0.12))
 		draw_polyline(tri + PackedVector2Array([tri[0]]), Color(0.1, 0.05, 0.02), 2.0, true)
+
+
+## Colour of a monster level for this player (as the name plates).
+func _level_colour(lv: int) -> Color:
+	var diff: int = lv - int(Game.current.get("level", 1))
+	if diff >= 5: return Color(1.0, 0.3, 0.25)
+	if diff >= 2: return Color(1.0, 0.65, 0.25)
+	if diff >= -2: return Color(1.0, 0.95, 0.6)
+	if diff >= -6: return Color(0.45, 0.9, 0.4)
+	return Color(0.7, 0.7, 0.7)
+
+
+func _draw_monsters(r: Rect2, clip: Rect2) -> void:
+	var px := r.size.x / WorldMapArt.S                # screen pixels per map pixel
+	var m_per_uv := WorldMapArt.to_uv(1000.0, 0.0).x - WorldMapArt.to_uv(0.0, 0.0).x
+	var scale := r.size.x * m_per_uv / 1000.0          # screen pixels per metre
+	var spawns: Array = world.get_script().get_script_constant_map().get("SPAWNS", []) if world else []
+	for z in spawns:
+		var key: String = z[0]
+		var def: Dictionary = Game.data.monsters.get(key, {})
+		if def.is_empty():
+			continue
+		var c: Vector2 = z[1]
+		var pos := r.position + WorldMapArt.to_uv(c.x, c.y) * r.size
+		if not clip.grow(60).has_point(pos):
+			continue
+		var lv: Array = def.get("levels", [1, 1])
+		var col := _level_colour(int(lv[0]))
+		var boss := int(z[3]) == 1
+		var rad := maxf(float(z[2]) * scale, 5.0)
+		if boss:
+			pos.y -= 18.0                                  # above the map's label
+			var s := 9.0
+			draw_circle(pos, s + 3.0, Color(0.1, 0.03, 0.02, 0.85))
+			var crown := PackedVector2Array([pos + Vector2(-s, 4), pos + Vector2(-s, -4), pos + Vector2(-s * 0.5, 0),
+				pos + Vector2(0, -6), pos + Vector2(s * 0.5, 0), pos + Vector2(s, -4), pos + Vector2(s, 4)])
+			draw_colored_polygon(crown, col)
+		else:
+			draw_circle(pos, rad, Color(col, 0.16))
+			draw_arc(pos, rad, 0, TAU, 40, Color(col, 0.75), 2.0, true)
+	# live monsters
+	if world and "monsters" in world:
+		for m in world.monsters:
+			if not is_instance_valid(m) or m.is_dead():
+				continue
+			var p: Vector3 = m.global_position
+			var mp := r.position + WorldMapArt.to_uv(p.x, p.z) * r.size
+			if clip.has_point(mp):
+				draw_circle(mp, 2.6 + px * 2.0, Color(0.85, 0.12, 0.08, 0.95))

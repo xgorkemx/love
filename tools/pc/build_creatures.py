@@ -1,4 +1,4 @@
-"""Project-original animated quadruped creatures (boar, wolf) for the PC client.
+"""Project-original animated quadruped creatures (boar, wolf, cat) for the PC client.
 
 Each creature: a bone graph turned into a body with Blender's Skin modifier,
 smoothed, skinned to an armature with automatic weights, vertex-coloured fur
@@ -8,20 +8,28 @@ Facing -Y in Blender (= +Z in Godot), feet on z = 0, 1 unit = 1 m.
 
 Run: blender -b --factory-startup --python tools/pc/build_creatures.py
 """
-import bpy, bmesh, math, os, random
+import bpy, bmesh, math, os, random, sys
+from mathutils import noise
 from mathutils import Vector, Matrix, Euler
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, '..', '..', 'pc', 'assets', 'creatures')
 FPS = 30
+## Optional hook (tools/pc/rig_mint.py): called before export with
+## (name, armature, body) and may put another mesh on the rig.
+PRE_EXPORT = None
 
 SPECIES = {
     'boar': dict(len=1.2, height=0.86, girth=0.36, head=0.24, snout=0.26, neck=0.1, leg=0.075, tail=0.22,
                  radii=[0.02, 0.05, 0.3, 0.36, 0.4, 0.33, 0.24, 0.15, 0.1],
                  back=(0.16, 0.11, 0.08), belly=(0.32, 0.24, 0.17), tusks=True, ears=0.12, mane=True, gait=0.9),
     'wolf': dict(len=1.1, height=0.92, girth=0.22, head=0.14, snout=0.2, neck=0.26, leg=0.05, tail=0.5,
-                 radii=[0.05, 0.07, 0.19, 0.2, 0.25, 0.19, 0.14, 0.08, 0.045],
+                 radii=[0.05, 0.07, 0.19, 0.2, 0.25, 0.23, 0.14, 0.08, 0.045],
                  back=(0.28, 0.27, 0.25), belly=(0.62, 0.6, 0.55), tusks=False, ears=0.11, mane=False, gait=1.25),
+    # snow leopard / big cat: long low body, small round head, very long tail, rosettes
+    'cat': dict(len=1.25, height=0.8, girth=0.2, head=0.12, snout=0.07, neck=0.17, leg=0.052, tail=0.95,
+                radii=[0.045, 0.06, 0.17, 0.19, 0.21, 0.18, 0.125, 0.075, 0.05],
+                back=(0.74, 0.7, 0.62), belly=(0.93, 0.91, 0.86), tusks=False, ears=0.06, mane=False, gait=1.35, spots=True),
 }
 
 
@@ -89,11 +97,19 @@ def build(name, sp):
     muzzle = head_c.lerp(nose, 0.55) + Vector((0, 0, -0.02))
     body = [tail_end, t0, hip, hip.lerp(chest, 0.5), chest, neck_base, head_c, muzzle, nose]
     br = sp['radii']
-    s0 = chain(body, br)
+    # densify: a node between every two, for a smoother skin
+    dense, drad = [], []
+    for k in range(len(body)):
+        dense.append(body[k])
+        drad.append(br[k])
+        if k < len(body) - 1:
+            dense.append(body[k].lerp(body[k + 1], 0.5))
+            drad.append((br[k] + br[k + 1]) * 0.5)
+    s0 = chain(dense, drad)
     for n, (top, knee, ankle, toe) in legs.items():
-        root = s0 + (4 if n[0] == 'F' else 2)
+        root = s0 + (8 if n[0] == 'F' else 4)
         lr = sp['leg']
-        k = chain([top, knee, ankle, toe], [lr * 2.4, lr * 1.2, lr * 0.85, lr * 0.8])
+        k = chain([top, top.lerp(knee, 0.5), knee, ankle, toe], [lr * 2.4, lr * 1.9, lr * 1.2, lr * 0.85, lr * 0.8])
         edges.append((root, k))
     vs = [bm.verts.new(p) for p in pts]
     for a, b in edges:
@@ -106,7 +122,7 @@ def build(name, sp):
     sk.use_smooth_shade = True
     for v, r in zip(me.skin_vertices[0].data, radii):
         v.radius = (r, r * (1.15 if r > 0.15 else 1.0))
-    me.skin_vertices[0].data[s0 + 2].use_root = True
+    me.skin_vertices[0].data[s0 + 4].use_root = True
     sub = body_o.modifiers.new('sub', 'SUBSURF')
     sub.levels = 2
     bpy.context.view_layer.objects.active = body_o
@@ -145,26 +161,72 @@ def build(name, sp):
     for v in bm.verts:
         v.co = v.co * Vector((1.0, 0.5, 0.85)) + nose + Vector((0, -0.01, 0))
     extras.append(('nose', bm, 'head'))
-    # eyes
+    # eyes: a glossy eyeball and a pupil in front of it
     for sx in (1, -1):
+        ec = head_c + Vector((sx * sp['head'] * 0.62, -sp['head'] * 0.45, sp['head'] * 0.35))
         bm = bmesh.new()
-        bmesh.ops.create_uvsphere(bm, u_segments=8, v_segments=6, radius=0.022)
+        bmesh.ops.create_uvsphere(bm, u_segments=10, v_segments=8, radius=0.024)
         for v in bm.verts:
-            v.co += head_c + Vector((sx * sp['head'] * 0.62, -sp['head'] * 0.45, sp['head'] * 0.35))
+            v.co += ec
         extras.append(('eye', bm, 'head'))
+        bm = bmesh.new()
+        bmesh.ops.create_uvsphere(bm, u_segments=8, v_segments=6, radius=0.013)
+        for v in bm.verts:
+            v.co = v.co * Vector((0.6 if name == 'cat' else 1.0, 0.5, 1.0)) + ec + Vector((sx * 0.006, -0.017, 0.002))
+        extras.append(('pupil', bm, 'head'))
+    # hooves (boar) or claws (wolf, cat)
+    for n, (top, knee, ankle, toe) in legs.items():
+        if name == 'boar':
+            bm = bmesh.new()
+            bmesh.ops.create_uvsphere(bm, u_segments=10, v_segments=6, radius=1.0)
+            for v in bm.verts:
+                v.co = v.co * Vector((0.05, 0.06, 0.045)) + toe + Vector((0, -0.01, 0.025))
+                v.co.z = max(v.co.z, 0.0)
+            extras.append(('hoof', bm, 'foot' + n))
+        else:
+            for cx in (-0.025, 0.0, 0.025):
+                bm = bmesh.new()
+                base = toe + Vector((cx, -0.035, 0.02))
+                ring = [bm.verts.new(base + Vector((math.cos(i / 5 * 6.28) * 0.007, 0, math.sin(i / 5 * 6.28) * 0.007))) for i in range(5)]
+                tip = bm.verts.new(base + Vector((0, -0.04, -0.018)))
+                for i in range(5):
+                    bm.faces.new((ring[i], ring[(i + 1) % 5], tip))
+                extras.append(('claw', bm, 'foot' + n))
+    # the boar's bristle ridge along the back
+    if sp.get('mane'):
+        for i in range(9):
+            t = i / 8
+            p = neck_base.lerp(hip, t) + Vector((0, 0, sp['radii'][4] * (0.95 - 0.15 * abs(t - 0.4))))
+            bm = bmesh.new()
+            ring = [bm.verts.new(p + Vector((math.cos(j / 5 * 6.28) * 0.035, math.sin(j / 5 * 6.28) * 0.03, -0.02))) for j in range(5)]
+            tip = bm.verts.new(p + Vector((0, 0.05, 0.09 - 0.03 * abs(t - 0.3))))
+            for j in range(5):
+                bm.faces.new((ring[j], ring[(j + 1) % 5], tip))
+            extras.append(('bristle', bm, 'spine' if t < 0.6 else 'hips'))
     # ---------------- colours
     rnd = random.Random(7)
     col = body_o.data.color_attributes.new('Color', 'FLOAT_COLOR', 'POINT')
     back, belly = Vector(sp['back']), Vector(sp['belly'])
+    flank = back.lerp(belly, 0.45)
     for i, v in enumerate(body_o.data.vertices):
         n = v.normal
         k = max(0.0, min(1.0, 0.5 - n.z * 0.7))          # belly where normals point down
-        c = back.lerp(belly, k)
+        c = back.lerp(flank, min(1.0, k * 2.0)) if k < 0.5 else flank.lerp(belly, (k - 0.5) * 2.0)
+        if v.co.z < leg_top * 0.45:                        # darker lower legs
+            c = c * (0.75 + 0.25 * v.co.z / (leg_top * 0.45))
         if v.co.z < 0.18:                                  # dark hooves / paws
-            c = c * 0.35
+            c = c * (0.35 if name == 'boar' else 0.6)
         if name == 'wolf' and v.co.y < nose.y + 0.12:      # dark muzzle tip
             c = c * 0.5
-        c = c * (0.85 + rnd.random() * 0.3)
+        if name == 'wolf' and n.z > 0.55 and chest.y < v.co.y < hip.y:   # dark saddle
+            c = c * 0.7
+        if sp.get('spots') and v.co.z > 0.15:              # rosettes: dark rings with a tawny centre
+            r = noise.noise(v.co * 11.0)
+            if 0.18 < r < 0.42:
+                c = c * 0.32
+            elif r >= 0.42:
+                c = c * 0.85
+        c = c * (0.9 + noise.noise(v.co * 7.0) * 0.12 + rnd.random() * 0.08)
         col.data[i].color = (c.x, c.y, c.z, 1)
     fur = bpy.data.materials.new('Fur')
     fur.use_nodes = True
@@ -174,7 +236,7 @@ def build(name, sp):
     fur.node_tree.links.new(vc.outputs['Color'], bs.inputs['Base Color'])
     bs.inputs['Roughness'].default_value = 0.92
     body_o.data.materials.append(fur)
-    mats = {'ear': fur, 'tusk': None, 'nose': None, 'eye': None}
+    mats = {'ear': fur, 'tusk': None, 'nose': None, 'eye': None, 'pupil': None, 'hoof': None, 'claw': None, 'bristle': None}
 
     def flat(n, c, r):
         m = bpy.data.materials.new(n)
@@ -186,7 +248,11 @@ def build(name, sp):
 
     mats['tusk'] = flat('Ivory', (0.85, 0.8, 0.68), 0.4)
     mats['nose'] = flat('Nose', (0.08, 0.05, 0.05) if name == 'wolf' else (0.35, 0.22, 0.2), 0.5)
-    mats['eye'] = flat('Eye', (0.02, 0.01, 0.0), 0.1)
+    mats['eye'] = flat('Eye', (0.55, 0.35, 0.08) if name != 'boar' else (0.25, 0.12, 0.05), 0.08)
+    mats['pupil'] = flat('Pupil', (0.01, 0.01, 0.01), 0.05)
+    mats['hoof'] = flat('Hoof', (0.08, 0.06, 0.05), 0.45)
+    mats['claw'] = flat('Claw', (0.12, 0.1, 0.09), 0.35)
+    mats['bristle'] = flat('Bristle', tuple(back * 0.55), 0.95)
     mats['ear'] = flat('Ear', tuple(back * 0.9), 0.9)
     parts = [body_o]
     for kind, bm, bone_name in extras:
@@ -303,6 +369,8 @@ def build(name, sp):
     for tr in arm.animation_data.nla_tracks:
         tr.mute = False
     # ---------------- export
+    if PRE_EXPORT:
+        body_o = PRE_EXPORT(name, arm, body_o) or body_o
     os.makedirs(OUT, exist_ok=True)
     for o in bpy.context.scene.objects:
         o.select_set(o == arm or o.parent == arm)
@@ -314,5 +382,7 @@ def build(name, sp):
     print('CREATURE', name, tris, os.path.getsize(p), list(actions))
 
 
-for n, sp in SPECIES.items():
-    build(n, sp)
+if __name__ == '__main__':
+    want = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else list(SPECIES)
+    for n in want:
+        build(n, SPECIES[n])
