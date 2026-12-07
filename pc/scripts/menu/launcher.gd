@@ -12,6 +12,7 @@ extends Control
 ## (JC_TEST / JC_SCREEN) and with --no-launcher.
 
 const MAIN_SCENE := "res://scenes/main.tscn"
+const CLIENT_SCENE := "res://scenes/splash.tscn"
 const WIN := Vector2i(960, 560)
 const GOLD := Color("e9c46a")
 const GOLD_HI := Color("fff1b8")
@@ -82,7 +83,7 @@ func _window() -> void:
 func _build() -> void:
 	var bg := ColorRect.new()
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.material = _contour_material()
+	bg.material = contour_material()
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
 	# the hero lives in the middle band, behind the frames
@@ -232,7 +233,7 @@ func _frame() -> Control:
 
 ## Dark lacquer with slowly drifting gold contour lines (like a map of the
 ## dunes): an original procedural background.
-func _contour_material() -> ShaderMaterial:
+static func contour_material() -> ShaderMaterial:
 	var sh := Shader.new()
 	sh.code = """
 shader_type canvas_item;
@@ -436,15 +437,12 @@ func close() -> void:
 	get_tree().quit()
 
 
-## START: restore the game window (Settings) and open the menus.
+## START: open the client (a small loading window, then the full-screen
+## connect screen).
 func start_game() -> void:
 	Sound.play("click")
 	start_btn.disabled = true
-	if DisplayServer.get_name() != "headless":
-		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
-		Settings.apply_video()
-		get_window().title = String(ProjectSettings.get_setting("application/config/name", "Jade Caravan Online"))
-	get_tree().change_scene_to_file(MAIN_SCENE)
+	get_tree().change_scene_to_file(CLIENT_SCENE)
 
 
 func _on_top_input(e: InputEvent) -> void:

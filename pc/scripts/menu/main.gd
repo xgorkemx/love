@@ -40,7 +40,11 @@ func _ready() -> void:
 			net.list_characters()
 		else:
 			_offline()
-	if not Game.account.is_empty():
+	if Game.menu_start != "":
+		var first := Game.menu_start
+		Game.menu_start = ""
+		go(first)
+	elif not Game.account.is_empty():
 		go("select" if not Game.server.is_empty() else "servers")
 	else:
 		go(start if start != "" else "title")

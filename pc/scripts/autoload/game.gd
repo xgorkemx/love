@@ -46,6 +46,7 @@ var characters: Array = []
 var current: Dictionary = {}
 var online := false        # playing on a game server: it owns the characters
 var server_mode := false   # this process is the dedicated server
+var menu_start := ""       # a menu screen to open first (set by the connect screen)
 var net_enter := {}        # the server's answer when entering its world (position, drops...)
 var _fails := 0
 var _locked_until := 0.0

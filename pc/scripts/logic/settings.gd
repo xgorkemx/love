@@ -45,7 +45,7 @@ static func set_volume(bus: String, v: float) -> void:
 
 # ------------------------------------------------------------------ video
 static func window_mode() -> int:
-	return clampi(int(get_value("video", "window_mode", 0)), 0, WINDOW_MODES.size() - 1)
+	return clampi(int(get_value("video", "window_mode", 1)), 0, WINDOW_MODES.size() - 1)   # default: full screen (borderless)
 
 
 static func resolution() -> Vector2i:

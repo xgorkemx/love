@@ -528,8 +528,16 @@ it. The Char button in the menu at the bottom right also opens it.
 The game now opens in a small launcher window (960 × 560, borderless; drag
 the top bar to move it) before the menus:
 
-- **START** (or Enter) restores the game window from the settings and opens
-  the sign-in / realm / character screens as before.
+- **START** (or Enter) opens the client: first a small loading window (the
+  game's picture, the logo and a loading bar, about 6.5 s while the next
+  screen loads), then the game goes full screen on the **CONNECT** screen:
+  a looping flight over Dunhuang in the background (a video recorded in the
+  game, `assets/video/connect_loop.ogv`), the logo, and **ID / Password /
+  Server** with **Connect** and **Exit**. Connect signs in with the same
+  accounts as before and opens character selection on the chosen realm (or
+  the multiplayer server's own sign-in when a server address is set). Wrong
+  details, a full realm or one under maintenance are shown in a message box.
+  The game now starts full screen by default (Settings → window mode).
 - **✕** (or Esc) closes the launcher.
 - **Discord / Facebook / Home** open their links in the web browser.
 - **⚙ Settings**: graphics quality, game window mode, resolution, VSync,
