@@ -3,7 +3,7 @@ class_name Gfx
 ## card (integrated or software GPU -> Low; Ultra is never picked
 ## automatically) and changeable in the system menu (Esc).
 ## Ultra adds on top of High: SDFGI global illumination, SSIL, volumetric fog
-## with sun shafts, HDR bloom on emissive effects, auto exposure, TAA, longer
+## with sun shafts, HDR bloom on emissive effects, TAA, longer
 ## and softer (PCSS) shadows, a colour-grading LUT, optional depth of field and
 ## richer character / weapon materials (rim light, clearcoat metal, skin
 ## subsurface scattering).
@@ -128,10 +128,10 @@ static func apply_env(env: Environment) -> void:
 		env.sdfgi_use_occlusion = true
 		env.sdfgi_cascades = 4
 		env.sdfgi_min_cell_size = 0.25
-		env.sdfgi_energy = 0.7
+		env.sdfgi_energy = 1.0
 		env.sdfgi_bounce_feedback = 0.45
-		env.ssil_radius = 4.0
-		env.ssil_intensity = 0.8
+		env.ssil_radius = 2.5
+		env.ssil_intensity = 0.5
 		env.ssao_intensity = 2.2
 		env.ssao_detail = 0.6
 		env.volumetric_fog_density = 0.0011
@@ -159,22 +159,18 @@ static func apply_env(env: Environment) -> void:
 		env.adjustment_color_correction = grade_lut()
 
 
-## Ultra camera: auto exposure (eyes adapt between bright desert and dark halls)
-## and the optional depth of field. null below Ultra (fixed exposure).
+## Ultra camera: the optional depth of field (null otherwise). Auto exposure
+## was tried and left out: with the day / night cycle it turned dusk into
+## daylight and lit the night, so the exposure stays fixed as on High.
 static func camera_attributes() -> CameraAttributes:
-	if not ultra():
+	if not ultra() or not dof():
 		return null
 	var ca := CameraAttributesPractical.new()
-	ca.auto_exposure_enabled = true
-	ca.auto_exposure_scale = 0.35
-	ca.auto_exposure_speed = 0.6
-	ca.auto_exposure_min_sensitivity = 60.0
-	ca.auto_exposure_max_sensitivity = 140.0
-	if dof():
-		ca.dof_blur_far_enabled = true
-		ca.dof_blur_far_distance = 90.0
-		ca.dof_blur_far_transition = 70.0
-		ca.dof_blur_amount = 0.06
+	ca.auto_exposure_enabled = false
+	ca.dof_blur_far_enabled = true
+	ca.dof_blur_far_distance = 90.0
+	ca.dof_blur_far_transition = 70.0
+	ca.dof_blur_amount = 0.06
 	return ca
 
 

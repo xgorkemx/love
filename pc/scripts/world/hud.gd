@@ -268,7 +268,7 @@ func _build_menu() -> void:
 		Gfx.set_dof(not Gfx.dof())
 		dof_text.call()
 		world.apply_gfx())
-	gfx.tooltip_text = "Low: for older or laptop PCs (lower resolution, short shadows and draw distance).\nMedium: balanced.\nHigh: full quality.\nUltra: for strong graphics cards - global illumination, volumetric fog and sun shafts,\nHDR bloom, auto exposure, TAA, long soft shadows, colour grading, rich materials."
+	gfx.tooltip_text = "Low: for older or laptop PCs (lower resolution, short shadows and draw distance).\nMedium: balanced.\nHigh: full quality.\nUltra: for strong graphics cards - global illumination, volumetric fog and sun shafts,\nHDR bloom, TAA, long soft shadows, colour grading, rich materials."
 	v.add_child(gfx)
 	v.add_child(dof)
 	v.add_child(UI.button("Character Select", func(): world.leave_to_menu(), 220))

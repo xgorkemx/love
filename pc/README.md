@@ -340,8 +340,8 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
       sun shafts (the lanterns light the haze at night);
     - glow: HDR bloom with a threshold, so only what is brighter than white
       blooms (skill effects, infusion orbs, lanterns, enhanced weapons),
-      wide soft glow levels; auto exposure (the eye adapts between the
-      bright desert and dark places);
+      wide soft glow levels. (Auto exposure was tried and left out: with
+      the day / night cycle it turned dusk into daylight.)
     - image: TAA on top of 4x MSAA, 8192 px sun shadows out to 420 m with
       soft contact-hardening (PCSS) edges, a colour-grading LUT (warm
       highlights, slightly cool shadows, soft S-curve), optional depth of
