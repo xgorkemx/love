@@ -108,7 +108,26 @@ class Slot:
 		for i in Items.tooltip(win.player.c, e.key, int(e.n), plus).split("\n").slice(1):
 			var col := UI.RED if i.begins_with("Requires") or i.begins_with("Your class") else (UI.GREEN if i.contains("+") else UI.TEXT)
 			v.add_child(UI.label(i, 13, col))
+		if kind == "bag":
+			_add_compare(v, String(e.key))
 		return UI.panel(v, 0.95)
+
+	## "Compared with what you wear": the stat changes, green better, red worse.
+	func _add_compare(v: VBoxContainer, k: String) -> void:
+		var slot := Items.compare_slot(win.player.c, k)
+		if slot == "":
+			return
+		v.add_child(UI.divider())
+		if not win.player.c.equip.has(slot):
+			v.add_child(UI.label("Nothing worn in this slot: every stat is a gain.", 12, UI.GREEN))
+			return
+		var worn := Items.item(String(win.player.c.equip[slot]))
+		v.add_child(UI.label("Compared with your " + String(worn.get("name", "item")) + ":", 12, UI.MUTED))
+		var diff := Items.compare(win.player.c, k)
+		if diff.is_empty():
+			v.add_child(UI.label("Same stats.", 12, UI.MUTED))
+		for d: Dictionary in diff:
+			v.add_child(UI.label(("▲ " if d.delta > 0 else "▼ ") + d.text, 13, UI.GREEN if d.delta > 0 else UI.RED))
 
 	func refresh() -> void:
 		var e = entry()
@@ -167,6 +186,12 @@ func _build_bag() -> Control:
 		b.pressed.connect(_set_page.bind(i))
 		tabs.add_child(b)
 		_tabs.append(b)
+	var sort := Button.new()
+	sort.text = "Sort"
+	sort.focus_mode = Control.FOCUS_NONE
+	sort.custom_minimum_size = Vector2(56, 26)
+	sort.tooltip_text = "Sort all bag pages: equipment by slot and level, then\nAvatar items, potions and the rest; merges partial stacks."
+	sort.pressed.connect(sort_bag)
 	v.add_child(tabs)
 	var grid := GridContainer.new()
 	grid.columns = Items.PAGE_COLS
@@ -184,6 +209,7 @@ func _build_bag() -> Control:
 	var g := PanelContainer.new()
 	g.add_theme_stylebox_override("panel", _well_box())
 	var gh := UI.hbox(8)
+	gh.add_child(sort)
 	_gold = UI.label("0", 17, UI.PAPER, true)
 	_gold.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_gold.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -349,6 +375,11 @@ func _process(dt: float) -> void:
 
 
 # ------------------------------------------------------------------ logic
+func sort_bag() -> void:
+	Items.sort_bag(player.c)
+	_after_change(false)
+
+
 func _set_page(i: int) -> void:
 	page = i
 	refresh()

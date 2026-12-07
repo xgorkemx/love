@@ -268,3 +268,105 @@ static func tooltip(c: Dictionary, k: String, n := 1, plus := 0) -> String:
 	else:
 		lines.append("Sell value: %d gold" % int(it.get("value", 1)))
 	return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ sorting
+const _SLOT_ORDER := ["weapon", "shield", "head", "shoulders", "chest", "hands", "legs", "feet",
+	"earring", "necklace", "ring"]
+const _RARITY_ORDER := ["legendary", "epic", "rare", "fine", "common"]
+
+
+## Sort key: equipment (by slot, then level and rarity, highest first),
+## Avatar items, consumables, then everything else; by name inside a group.
+static func _sort_key(e: Dictionary) -> Array:
+	var it := item(String(e.key))
+	var kind: String = it.get("kind", "")
+	var group := 3
+	if kind == "equip":
+		group = 0
+	elif kind == "avatar":
+		group = 1
+	elif kind in ["potion", "consumable", "scroll"] or it.has("use") or it.has("heal"):
+		group = 2
+	var slot := _SLOT_ORDER.find(String(it.get("slot", "")))
+	var rar := _RARITY_ORDER.find(String(it.get("rarity", "common")))
+	return [group, slot if slot >= 0 else 99, -int(it.get("level", 0)), rar if rar >= 0 else 9,
+		-int(e.get("plus", 0)), String(it.get("name", e.key))]
+
+
+## Sort the whole bag (all pages): merge partial stacks, then order by
+## _sort_key and pack the items at the front. Enhanced (+) pieces never merge.
+static func sort_bag(c: Dictionary) -> void:
+	var items: Array = []
+	for e in c.inv:
+		if e == null:
+			continue
+		var merged := false
+		if int(e.get("plus", 0)) == 0 and max_stack(String(e.key)) > 1:
+			for o in items:
+				if o.key == e.key and int(o.get("plus", 0)) == 0 and int(o.n) < max_stack(String(o.key)):
+					var a := mini(int(e.n), max_stack(String(o.key)) - int(o.n))
+					o.n = int(o.n) + a
+					e = e.duplicate()
+					e.n = int(e.n) - a
+					if e.n <= 0:
+						merged = true
+						break
+		if not merged:
+			items.append(e.duplicate())
+	items.sort_custom(func(a, b): return _less(_sort_key(a), _sort_key(b)))
+	for i in c.inv.size():
+		c.inv[i] = items[i] if i < items.size() else null
+
+
+static func _less(a: Array, b: Array) -> bool:
+	for i in a.size():
+		if a[i] != b[i]:
+			return a[i] < b[i]
+	return false
+
+
+# ------------------------------------------------------------------ comparing
+const _CMP_STATS := [["atk", "Attack", 1.0], ["def", "Defence", 1.0], ["pdef", "Physical Def", 1.0],
+	["mdef", "Magical Def", 1.0], ["hp", "Max HP", 1.0], ["mp", "Max MP", 1.0],
+	["crit", "Critical", 100.0], ["speed", "Move speed", 100.0]]
+
+
+## The equipped piece item `k` would be compared with ("" if none / not equipment).
+static func compare_slot(c: Dictionary, k: String) -> String:
+	var it := item(k)
+	if it.get("kind", "") != "equip":
+		return ""
+	var s: String = it.get("slot", "")
+	if s == "ring":
+		# compare with the weaker ring (the one a new ring would replace)
+		if c.equip.has("ring") and c.equip.has("ring2"):
+			return "ring" if _power(item(String(c.equip.ring))) <= _power(item(String(c.equip.ring2))) else "ring2"
+		return "ring" if c.equip.has("ring") else ("ring2" if c.equip.has("ring2") else "ring")
+	return s
+
+
+static func _power(it: Dictionary) -> float:
+	var s: Dictionary = it.get("stats", {})
+	var p := 0.0
+	for st in _CMP_STATS:
+		p += float(s.get(st[0], 0)) * st[2]
+	return p
+
+
+## Stat changes if `k` replaced what is worn: [{label, delta, text}] with
+## delta > 0 better. Empty when nothing comparable is worn or nothing changes.
+static func compare(c: Dictionary, k: String) -> Array:
+	var slot := compare_slot(c, k)
+	if slot == "" or not c.get("equip", {}).has(slot):
+		return []
+	var a: Dictionary = item(k).get("stats", {})
+	var b: Dictionary = item(String(c.equip[slot])).get("stats", {})
+	var out: Array = []
+	for st in _CMP_STATS:
+		var d: float = (float(a.get(st[0], 0)) - float(b.get(st[0], 0))) * st[2]
+		if absf(d) < 0.001:
+			continue
+		var unit := "%" if st[2] > 1.0 else ""
+		out.append({"label": st[1], "delta": d, "text": "%s %s%d%s" % [st[1], "+" if d > 0 else "−", roundi(absf(d)), unit]})
+	return out
