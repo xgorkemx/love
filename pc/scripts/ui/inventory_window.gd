@@ -376,7 +376,7 @@ func _process(dt: float) -> void:
 
 # ------------------------------------------------------------------ logic
 func sort_bag() -> void:
-	Items.sort_bag(player.c)
+	player.act("sort")
 	_after_change(false)
 
 
@@ -415,52 +415,42 @@ static func _thousands(n: int) -> String:
 
 
 func _move(from: Slot, to: Slot) -> void:
-	var c := player.c
-	var why := ""
 	if from.kind == "avatar" or to.kind == "avatar":
 		_move_avatar(from, to)
 		return
+	# every change goes through Player.act (online the server checks it)
 	if from.kind == "bag" and to.kind == "bag":
-		Items.move(c, from.index, to.index)
+		player.act("move", [from.index, to.index])
 	elif from.kind == "bag" and to.kind == "equip":
-		why = Items.equip_from(c, from.index, to.eq)
+		player.act("equip", [from.index, to.eq])
 	elif from.kind == "equip" and to.kind == "bag":
-		why = Items.unequip(c, from.eq, to.index)
+		player.act("unequip", [from.eq, to.index])
 	else:
 		# equip -> equip: only the two ring slots can swap
-		if Items.EQUIP_SLOTS[from.eq].accepts == Items.EQUIP_SLOTS[to.eq].accepts:
-			var a = c.equip.get(from.eq)
-			var b = c.equip.get(to.eq)
-			c.equip.erase(from.eq)
-			c.equip.erase(to.eq)
-			if a: c.equip[to.eq] = a
-			if b: c.equip[from.eq] = b
-	if why != "":
-		player.message.emit(why, UI.RED)
+		player.act("ring_swap", [from.eq, to.eq])
 	_after_change(from.kind == "equip" or to.kind == "equip")
 
 
 ## Drag and drop with the Avatar slots: a bag item onto its own tab wears it,
 ## a worn item onto an empty bag slot takes it off there.
 func _move_avatar(from: Slot, to: Slot) -> void:
-	var c := player.c
 	if from.kind == "bag" and to.kind == "avatar":
 		var it := Items.item(from.entry().key)
 		if it.get("kind", "") != "avatar" or it.sub != to.eq:
 			player.message.emit("That does not go there.", UI.RED)
 			return
-		player.wear_costume(it.mall_id)
+		player.act("wear", [it.mall_id])
 	elif from.kind == "avatar" and to.kind == "bag":
 		var e = to.entry()
 		if e != null:
 			var it := Items.item(e.key)
 			if it.get("kind", "") == "avatar" and it.sub == from.eq:
-				player.wear_costume(it.mall_id)          # swap with the worn one
+				player.act("wear", [it.mall_id])          # swap with the worn one
 			else:
 				player.message.emit("Drop it on an empty slot.", UI.RED)
 				return
 		else:
-			player.wear_costume("", from.eq, to.index)
+			player.act("wear", ["", from.eq, to.index])
 	else:
 		player.message.emit("That does not go there.", UI.RED)
 		return
@@ -472,19 +462,18 @@ func _activate(s: Slot) -> void:
 	if s.entry() == null:
 		return
 	if s.kind == "avatar":
-		player.wear_costume("", s.eq)
+		player.act("wear", ["", s.eq])
 		_rebuild_avatar()
 		refresh()
 		return
 	if s.kind == "bag" and selling:
-		player.sell_bag_slot(s.index)          # a shop is open: right-click sells
+		player.act("sell", [s.index])          # a shop is open: right-click sells
 		refresh()
 		return
 	if s.kind == "bag":
-		player.use_bag_slot(s.index)
+		player.act("use", [s.index])
 	else:
-		var why := Items.unequip(player.c, s.eq)
-		player.message.emit(why if why != "" else "Unequipped.", UI.RED if why != "" else UI.MUTED)
+		player.act("unequip", [s.eq, -1])
 	_after_change(true)
 
 

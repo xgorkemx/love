@@ -154,11 +154,7 @@ func open_npc(n: Node3D) -> void:
 	_npc = n
 	_npc_id = String(n.get_meta("npc_id", ""))
 	player.pending_npc = null
-	var met := Quests.on_talk(player.c, _npc_id)
-	for id in met:
-		hud.log_msg("Quest updated: %s" % Quests.data(id).title, UI.GOLD)
-	if not met.is_empty():
-		player.save()
+	player.act("q_talk", [_npc_id])
 	_sel = ""
 	_title.text = String(n.get_meta("npc_name", "Stranger"))
 	dialog.visible = true
@@ -250,42 +246,24 @@ func _fill_detail(box: VBoxContainer, id: String, at_npc: bool) -> void:
 
 
 func _accept(id: String) -> void:
-	var why := Quests.accept(player.c, id)
-	if why != "":
-		hud.log_msg(why, UI.RED)
+	if player.act("q_accept", [id]) != "":
 		return
-	hud.log_msg("Quest accepted: %s" % Quests.data(id).title, UI.GOLD)
-	Sound.play("quest_accept")
-	player.save()
 	_sel = id
 	_refresh_dialog()
 	refresh()
 
 
 func _complete(id: String) -> void:
-	var old_lv := int(player.c.level)
-	var r := Quests.turn_in(player.c, id)
-	if r.error != "":
-		hud.log_msg(r.error, UI.RED)
+	var r: Dictionary = player.act("q_turnin", [id])
+	if String(r.get("error", "")) != "":
 		return
-	var names := PackedStringArray()
-	for e in r.items:
-		names.append(String(Items.item(e[0]).get("name", e[0])))
-	hud.log_msg("Quest complete: %s  +%d EXP, +%d gold%s" % [Quests.data(id).title, r.exp, r.gold,
-		(", " + ", ".join(names)) if not names.is_empty() else ""], UI.GOLD)
-	Sound.play("quest_done")
-	player.after_exp_gain(old_lv, int(r.levels))
-	SkillFx.burst(player.get_parent(), player.global_position + Vector3(0, 1, 0), Color(1.0, 0.85, 0.4), 1.4)
-	player.save()
 	_sel = ""
 	_refresh_dialog()
 	refresh()
 
 
 func _abandon(id: String) -> void:
-	Quests.abandon(player.c, id)
-	hud.log_msg("Quest abandoned: %s" % Quests.data(id).title, UI.MUTED)
-	player.save()
+	player.act("q_abandon", [id])
 	_log_sel = ""
 	refresh()
 

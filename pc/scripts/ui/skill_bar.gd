@@ -380,7 +380,7 @@ func activate(i: int) -> void:
 	match String(e.t):
 		"skill": player.use_skill(e.id)
 		"attack": player.start_attack()
-		"item": player.use_potion(e.key)
+		"item": player.act("potion", [e.key])
 	var s: Control = _slots[i]
 	s.pivot_offset = s.size / 2.0
 	s.scale = Vector2(0.9, 0.9)

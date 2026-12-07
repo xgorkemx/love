@@ -44,6 +44,9 @@ var account := ""         # logged-in account id ("" = none)
 var server := {}
 var characters: Array = []
 var current: Dictionary = {}
+var online := false        # playing on a game server: it owns the characters
+var server_mode := false   # this process is the dedicated server
+var net_enter := {}        # the server's answer when entering its world (position, drops...)
 var _fails := 0
 var _locked_until := 0.0
 
@@ -133,7 +136,8 @@ func load_characters() -> void:
 
 
 func save_characters() -> void:
-	if account.is_empty() or server.is_empty():
+	# online the server stores the characters; the local save is never written
+	if account.is_empty() or server.is_empty() or online:
 		return
 	if not current.is_empty():
 		for i in characters.size():
@@ -157,7 +161,18 @@ func name_error(n: String) -> String:
 
 
 func create_character(app: Dictionary, char_name: String) -> Dictionary:
-	var c := app.duplicate()
+	var c := new_character(app, char_name)
+	characters.append(c)
+	save_characters()
+	return c
+
+
+## A new level-1 character record (also used by the game server).
+static func new_character(app: Dictionary, char_name: String) -> Dictionary:
+	var c := {}
+	for k in ["archetype", "gender", "hair", "hairColor", "skin", "outfit", "hat"]:
+		if app.has(k):
+			c[k] = app[k]
 	c.id = "c%d" % Time.get_ticks_usec()
 	c.name = char_name.strip_edges()
 	c.level = 1
@@ -171,8 +186,6 @@ func create_character(app: Dictionary, char_name: String) -> Dictionary:
 	Items.ensure(c)
 	SkillBook.ensure(c)
 	CharacterStats.ensure(c)
-	characters.append(c)
-	save_characters()
 	return c
 
 

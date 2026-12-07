@@ -94,7 +94,10 @@ func setup(p: Player, w: Node3D) -> void:
 	skill_bar.snap()
 	_on_target(null)
 	chat.post("system", "Welcome to %s, %s." % [Game.server.get("name", "the realm"), p.c.name], UI.GOLD)
-	chat.post("system", "Multiplayer: set a server on the realm screen, press P or type /connect <ip>. Without a server you play alone.", UI.MUTED)
+	if Game.online:
+		chat.post("system", "Online: the game server runs this world and keeps your character. P: party · /who · /invite <name> · /trade <name>", UI.MUTED)
+	else:
+		chat.post("system", "Single player: your character is saved on this PC. To play together, enter a game server address on the realm screen and sign in there.", UI.MUTED)
 	chat.post("system", "Left-click: move / target • double-click or F: attack • 1-0, Q, E: skill bar (` switches page) • S: skills (hold S to walk back) • Tab: next target • right-drag: camera • I: inventory • M: map • G: talk • L: quests • P: party • Enter: chat", UI.MUTED)
 	if Economy.TEST_MODE:
 		chat.post("system", "Test mode: unlimited gold and skill points. /level <1-24> sets your level, /sp shows your real points.", UI.MUTED)
@@ -205,7 +208,7 @@ func _chat_command(t: String) -> void:
 	var cmd := parts[0].to_lower() if parts.size() > 0 else ""
 	match cmd:
 		"help", "?":
-			chat.post("system", "Commands: /help  /clear  /pos  /time  /who  /invite <name>  /trade <name>  /leave  /connect <ip>  /disconnect", UI.GOLD)
+			chat.post("system", "Commands: /help  /clear  /pos  /time  /who  /invite <name>  /trade <name>  /leave  /disconnect", UI.GOLD)
 			chat.post("system", "Enter opens the chat, Enter sends, Esc cancels. Tabs filter the lines.", UI.MUTED)
 		"clear":
 			chat.clear()
@@ -222,7 +225,7 @@ func _chat_command(t: String) -> void:
 					names.append("%s (Lv %d)" % [net.players[id].name, int(net.players[id].level)])
 				chat.post("system", "Online (%d): %s" % [names.size(), ", ".join(names)], UI.GOLD)
 			else:
-				chat.post("system", "Not connected to a game server: only you are here. /connect <ip> or press P.", UI.MUTED)
+				chat.post("system", "Not on a game server: only you are here (choose a server on the realm screen).", UI.MUTED)
 		"invite", "trade":
 			var net := NetClient.peek()
 			var who := " ".join(parts.slice(1)).strip_edges()
@@ -251,14 +254,7 @@ func _chat_command(t: String) -> void:
 			if not Economy.TEST_MODE:
 				chat.post("system", "/level is only available in test mode.", UI.RED)
 				return
-			var lv := clampi(int(parts[1]) if parts.size() > 1 else 1, 1, Game.level_cap())
-			var old := int(player.c.level)
-			player.c.level = lv
-			player.c.exp = 0
-			if lv > old:
-				SkillBook.on_level_up(player.c, old, lv)
-			SkillBook.ensure(player.c)
-			player._after_skill_change({"ok": true, "msg": "Test mode: level set to %d." % lv})
+			player.act("test_level", [int(parts[1]) if parts.size() > 1 else 1])
 		"sp":
 			chat.post("system", "Skill points: %s real (saved)%s." % [Economy.fmt(int(player.c.get("sp", 0))), ", unlimited while test mode is on" if SkillBook.test_mode() else ""], UI.GOLD)
 		_:

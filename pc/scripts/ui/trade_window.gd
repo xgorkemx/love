@@ -3,8 +3,11 @@ extends PanelContainer
 ## The trade window between two players. Click a bag item to put it in your
 ## offer (up to 8 stacks), click an offered item to take it back, set gold.
 ## Both players Lock their offers, then both Confirm; any change unlocks both.
-## The server does the exchange; offered goods wait in an escrow (TradeLogic)
-## so they cannot be sold or used meanwhile, and come back if it is cancelled.
+## Every step is an action the server checks and applies to its own copy:
+## offered goods wait in an escrow (TradeLogic) on the server so they cannot be
+## sold or used meanwhile, the server swaps the escrows when both confirmed,
+## and gives them back if the trade is cancelled. The window shows the
+## character record the server sends back.
 
 const CELL := 46
 
@@ -89,7 +92,7 @@ func setup(p: Player, n: NetClient, h: Hud) -> void:
 	sc.add_child(_bag)
 	v.add_child(sc)
 	var bh := UI.hbox(10)
-	_lock = UI.button("Lock offer", func(): net.trade_lock(Items.free_slots(player.c)), 150)
+	_lock = UI.button("Lock offer", func(): net.trade_lock(), 150)
 	_confirm = UI.button("Confirm trade", func(): net.trade_confirm(), 150)
 	bh.add_child(_lock)
 	bh.add_child(_confirm)
@@ -97,6 +100,7 @@ func setup(p: Player, n: NetClient, h: Hud) -> void:
 	v.add_child(bh)
 	_msg = UI.label("", 13, UI.MUTED)
 	v.add_child(_msg)
+	player.changed.connect(on_character)
 	net.trade_opened.connect(_on_open)
 	net.trade_state.connect(_on_state)
 	net.trade_closed.connect(_on_closed)
@@ -161,21 +165,20 @@ func _on_state(st: Dictionary) -> void:
 	_rebuild()
 
 
+## The server's copy of the character changed (escrow, bag): redraw.
+func on_character() -> void:
+	if visible:
+		_rebuild()
+
+
 func _on_closed(text: String) -> void:
-	var lost := TradeLogic.restore(player.c)
-	for it in lost:
-		player.spawn_drops(player.global_position, 0, [[String(it.key), int(it.n)]])
+	# the server gives the escrow back; its character update follows
 	visible = false
 	hud.chat.post("system", text, UI.MUTED)
-	player.changed.emit()
-	player.save()
 
 
 func _on_done(m: Dictionary) -> void:
 	var got: Dictionary = m.get("get", {})
-	var left := TradeLogic.complete(player.c, got)
-	for it in left:
-		player.spawn_drops(player.global_position, 0, [[String(it.key), int(it.n)]])
 	visible = false
 	var parts: PackedStringArray = []
 	for it in got.get("items", []):
@@ -184,41 +187,28 @@ func _on_done(m: Dictionary) -> void:
 		parts.append("%s gold" % Economy.fmt(int(got.gold)))
 	hud.chat.post("system", "Trade with %s done. You received: %s." % [m.get("with", "?"), ", ".join(parts) if not parts.is_empty() else "nothing"], UI.GREEN)
 	Sound.play("coin")
-	player.changed.emit()
-	player.save()
 
 
 # ------------------------------------------------------------------ actions
-func _send() -> void:
-	var o := TradeLogic.offer(player.c)
-	net.trade_offer(o.items, int(o.gold))
+func _result(err) -> void:
+	if err is String and err != "":
+		_msg.text = err
 	_rebuild()
-	player.changed.emit()
 
 
 func _put(idx: int) -> void:
-	var err := TradeLogic.put_item(player.c, idx)
-	if err != "":
-		_msg.text = err
-		return
-	_send()
+	_result(player.act("t_put", [idx]))
 
 
 func _take(i: int) -> void:
-	var err := TradeLogic.take_item(player.c, i)
-	if err != "":
-		_msg.text = err
-		return
-	_send()
+	_result(player.act("t_take", [i]))
 
 
 func _set_gold() -> void:
-	var err := TradeLogic.set_gold(player.c, int(_gold.value))
-	if err != "":
-		_msg.text = err
+	var err = player.act("t_gold", [int(_gold.value)])
+	if err is String and err != "":
 		_gold.value = int(TradeLogic.escrow(player.c).gold)
-		return
-	_send()
+	_result(err)
 
 
 func _rebuild() -> void:

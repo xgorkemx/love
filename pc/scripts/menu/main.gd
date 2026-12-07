@@ -32,6 +32,14 @@ func _ready() -> void:
 	root.theme = UI.theme()
 	ui.add_child(root)
 	var start: String = OS.get_environment("JC_SCREEN")
+	var net := NetClient.peek()
+	if Game.online:
+		if net and net.connected and net.user != "":
+			# back from a server world: the server has the up-to-date roster
+			net.roster.connect(_on_roster)
+			net.list_characters()
+		else:
+			_offline()
 	if not Game.account.is_empty():
 		go("select" if not Game.server.is_empty() else "servers")
 	else:
@@ -49,10 +57,14 @@ func _server_mode() -> bool:
 		if a.begins_with("--port="):
 			port = int(a.trim_prefix("--port="))
 	Engine.max_fps = 60
+	var data := "user://server_data/"
+	for a in args:
+		if a.begins_with("--data="):
+			data = a.trim_prefix("--data=")
 	var srv := GameServer.new()
 	srv.name = "GameServer"
 	add_child(srv)
-	if srv.start(port) != OK:
+	if srv.start(port, data, true, "--test-mode" in args) != OK:
 		get_tree().quit(1)
 	return true
 
@@ -65,6 +77,7 @@ func go(name: String) -> void:
 		"title": _title()
 		"login": _login()
 		"servers": _servers()
+		"netlogin": _net_login()
 		"select": _select()
 		"create": _create()
 
@@ -258,6 +271,12 @@ func _servers() -> void:
 func _connect(s: Dictionary, detail: Label) -> void:
 	if s.is_empty() or _busy:
 		return
+	var addr := String(Settings.get_value("net", "address", "")).strip_edges()
+	if addr != "":
+		Game.server = s
+		go("netlogin")
+		return
+	_offline()
 	_busy = true
 	detail.text = "Connecting to %s…" % s.name
 	await get_tree().create_timer(0.6).timeout
@@ -265,6 +284,129 @@ func _connect(s: Dictionary, detail: Label) -> void:
 	Game.select_server(s)
 	_sel = 0
 	go("select")
+
+
+# ------------------------------------------------------------------ server account
+## Sign in to (or create) an account on a multiplayer game server. The server
+## keeps that account's characters; the password never leaves this PC.
+func _net_login() -> void:
+	stage.shot("login")
+	var addr := String(Settings.get_value("net", "address", "")).strip_edges()
+	var net := NetClient.get_or_make()
+	var c := _full()
+	_brand(c)
+	var v := UI.vbox(12)
+	v.custom_minimum_size.x = 400
+	v.add_child(UI.label("Server account", 30, UI.GOLD, true))
+	var st := UI.wrap("Connecting to %s…" % addr, 13, UI.MUTED)
+	v.add_child(st)
+	v.add_child(UI.divider())
+	var user := LineEdit.new()
+	user.placeholder_text = "Account ID on this server"
+	user.max_length = 16
+	user.text = Game.account
+	var pw := LineEdit.new()
+	pw.placeholder_text = "Password"
+	pw.secret = true
+	pw.max_length = 64
+	var msg := UI.wrap("", 14, UI.RED)
+	var signin := UI.button("Sign in", func(): _net_auth(net, user, pw, msg, false))
+	var make := UI.button("Create account", func(): _net_auth(net, user, pw, msg, true))
+	signin.disabled = true
+	make.disabled = true
+	user.text_submitted.connect(func(_t): pw.grab_focus())
+	pw.text_submitted.connect(func(_t): if not signin.disabled: _net_auth(net, user, pw, msg, false))
+	for w in [UI.label("Account ID", 13, UI.MUTED), user, UI.label("Password", 13, UI.MUTED), pw, msg]:
+		v.add_child(w)
+	var h := UI.hbox()
+	h.add_child(UI.button("Back", func():
+		_offline()
+		go("servers")))
+	h.add_child(make)
+	h.add_child(signin)
+	v.add_child(h)
+	v.add_child(UI.wrap("Server accounts are separate from this PC's login. The server keeps the characters and runs the game; your password is never sent (only a one-time proof).", 12, UI.MUTED))
+	var p := UI.panel(v)
+	p.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+	p.position = Vector2(-540, -280)
+	c.add_child(p)
+	var ok := func():
+		st.text = "Connected to %s%s" % [net.host, " · test economy" if net.test_mode else ""]
+		st.add_theme_color_override("font_color", UI.GREEN)
+		signin.disabled = false
+		make.disabled = false
+	net.server_ready.connect(func(_t): if is_instance_valid(st): ok.call())
+	net.status_changed.connect(func(s: String):
+		if is_instance_valid(st) and not net.server_ok:
+			st.text = s
+			st.add_theme_color_override("font_color", UI.RED if not s.begins_with("Connecting") else UI.MUTED))
+	net.auth_failed.connect(func(t: String):
+		_busy = false
+		if is_instance_valid(msg):
+			msg.add_theme_color_override("font_color", UI.RED)
+			msg.text = t)
+	net.authed.connect(func(_u: String, list: Array):
+		_busy = false
+		Game.online = true
+		if not net.roster.is_connected(_on_roster):
+			net.roster.connect(_on_roster)
+		_on_roster(list)
+		_sel = 0
+		go("select"))
+	if net.server_ok and net.user == "":
+		ok.call()
+	else:
+		var err := net.connect_to(addr)
+		if err != "":
+			st.text = err
+	(pw if user.text != "" else user).call_deferred("grab_focus")
+
+
+func _net_auth(net: NetClient, user: LineEdit, pw: LineEdit, msg: Label, create: bool) -> void:
+	if _busy:
+		return
+	var u := user.text.strip_edges().to_lower()
+	var why := AccountDB.valid_user(u)
+	if why == "" and pw.text.length() < 6:
+		why = "Passwords are at least 6 characters long."
+	if why != "":
+		msg.add_theme_color_override("font_color", UI.RED)
+		msg.text = why
+		return
+	_busy = true
+	msg.add_theme_color_override("font_color", UI.GREEN)
+	msg.text = "Creating the account…" if create else "Signing in…"
+	await get_tree().process_frame
+	if create:
+		net.register(u, pw.text)
+	else:
+		net.login(u, pw.text)
+	pw.text = ""                       # never keep the password around
+
+
+## The server's character list for this account.
+func _on_roster(list: Array) -> void:
+	Game.characters = []
+	for ch in list:
+		if ch is Dictionary and Game.ARCHETYPES.has(String(ch.get("archetype", ""))):
+			Items.ensure(ch)
+			SkillBook.ensure(ch)
+			CharacterStats.ensure(ch)
+			Game.characters.append(ch)
+	if screen == "select":
+		go("select")
+
+
+## Back to single player: leave the server.
+func _offline() -> void:
+	var net := NetClient.peek()
+	if net:
+		net.disconnect_now()
+	if Game.online:
+		Game.online = false
+		Game.characters = []
+		if not Game.server.is_empty():
+			Game.select_server(Game.server)
 
 
 # ------------------------------------------------------------------ select
@@ -308,7 +450,7 @@ func _select() -> void:
 			_sel = i2
 			stage.highlight(_sel)
 			fill.call(), 130))
-	if chars.size() < Game.MAX_SLOTS:
+	if chars.size() < (AccountDB.MAX_CHARS if Game.online else Game.MAX_SLOTS):
 		bar.add_child(UI.button("+ Create", func(): go("create"), 130))
 	c.add_child(bar)
 	var right := UI.vbox(10)
@@ -322,13 +464,20 @@ func _select() -> void:
 	var del := UI.button("Delete", func(): _confirm_delete(c))
 	del.disabled = chars.is_empty()
 	right.add_child(del)
-	right.add_child(UI.button("Change Realm", func(): go("servers")))
+	right.add_child(UI.button("Change Realm", func():
+		_offline()
+		go("servers")))
 	right.add_child(UI.button("Logout", func():
+		_offline()
 		Game.logout()
 		stage.clear_avatars()
 		go("login")))
 	c.add_child(right)
-	_footer(c, "Realm: %s · %d/%d character slots" % [Game.server.name, chars.size(), Game.MAX_SLOTS])
+	var net := NetClient.peek()
+	if Game.online and net:
+		_footer(c, "Game server %s · account %s · %d/%d character slots (kept on the server)" % [net.host, net.user, chars.size(), AccountDB.MAX_CHARS])
+	else:
+		_footer(c, "Realm: %s · %d/%d character slots" % [Game.server.name, chars.size(), Game.MAX_SLOTS])
 
 
 func _confirm_delete(c: Control) -> void:
@@ -343,7 +492,11 @@ func _confirm_delete(c: Control) -> void:
 	h.add_child(UI.button("Cancel", func(): p.queue_free()))
 	h.add_child(UI.button("Delete", func():
 		if le.text.strip_edges() == ch.name:
-			Game.delete_character(ch.id)
+			if Game.online:
+				NetClient.peek().delete_character(String(ch.id))
+				Game.characters.erase(ch)
+			else:
+				Game.delete_character(ch.id)
 			_sel = 0
 			go("select")))
 	v.add_child(h)
@@ -358,9 +511,38 @@ func _enter_world() -> void:
 	if Game.characters.is_empty() or _busy:
 		return
 	_busy = true
-	Game.current = Game.characters[_sel]
-	Game.current.lastPlayed = Time.get_unix_time_from_system()
-	Game.save_characters()
+	if Game.online:
+		var net := NetClient.peek()
+		if not net or not net.connected:
+			_busy = false
+			_offline()
+			go("servers")
+			return
+		net.enter(String(Game.characters[_sel].id))
+		var res: Array = []
+		var ok := func(m: Dictionary): res.append(m)
+		var bad := func(t: String): res.append(t)
+		net.entered.connect(ok)
+		net.enter_failed.connect(bad)
+		while res.is_empty() and net.connected:
+			await get_tree().process_frame
+		net.entered.disconnect(ok)
+		net.enter_failed.disconnect(bad)
+		if res.is_empty() or not res[0] is Dictionary:
+			_busy = false
+			_footer(root.get_child(0), String(res[0]) if not res.is_empty() else "Lost the connection to the server.")
+			return
+		var m: Dictionary = res[0]
+		Game.current = m.char
+		Items.ensure(Game.current)
+		SkillBook.ensure(Game.current)
+		CharacterStats.ensure(Game.current)
+		Game.net_enter = m
+		Economy.TEST_MODE = bool(m.get("test", false))
+	else:
+		Game.current = Game.characters[_sel]
+		Game.current.lastPlayed = Time.get_unix_time_from_system()
+		Game.save_characters()
 	var fade := ColorRect.new()
 	fade.color = Color(0, 0, 0, 0)
 	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -461,10 +643,13 @@ func _create() -> void:
 		go("create")))
 	var create_btn := UI.button("Create", func():
 		var err := Game.name_error(name_edit.text)
-		if Game.characters.size() >= Game.MAX_SLOTS:
+		if Game.characters.size() >= (AccountDB.MAX_CHARS if Game.online else Game.MAX_SLOTS):
 			err = "All character slots are in use."
 		if err != "":
 			msg.text = err
+			return
+		if Game.online:
+			_net_create(name_edit.text, msg)
 			return
 		var ch := Game.create_character(_app, name_edit.text)
 		_sel = Game.characters.find(ch)
@@ -483,6 +668,32 @@ func _create() -> void:
 	c.add_child(tip)
 	var a: Dictionary = Game.ARCHETYPES[_app.archetype]
 	desc.text = "%s — %s, %s\n%s" % [a.name, a.race, a.faction, a.desc]
+
+
+func _net_create(n: String, msg: Label) -> void:
+	if _busy:
+		return
+	var net := NetClient.peek()
+	if not net or not net.connected:
+		msg.text = "Lost the connection to the server."
+		return
+	_busy = true
+	msg.add_theme_color_override("font_color", UI.GREEN)
+	msg.text = "Creating on the server…"
+	net.create_character(_app, n.strip_edges())
+	var res: Array = await net.char_created
+	_busy = false
+	if not bool(res[0]):
+		if is_instance_valid(msg):
+			msg.add_theme_color_override("font_color", UI.RED)
+			msg.text = String(res[1])
+		return
+	for i in Game.characters.size():
+		if String(Game.characters[i].id) == String(res[2]):
+			_sel = i
+	_app = {}
+	_draft_name = ""
+	go("select")
 
 
 func _cycler(title: String, value: Callable, change: Callable) -> Control:

@@ -175,19 +175,9 @@ func refresh() -> void:
 	_status.text = net.status
 	if not net.is_online():
 		_title.text = "Party"
-		_body.add_child(_wrap("You are not connected to a game server. Parties, shared exp and loot, and trades work between players on the same server.", 14, UI.TEXT))
-		var h := UI.hbox(8)
-		var addr := LineEdit.new()
-		addr.placeholder_text = "Server IP or host"
-		addr.text = String(Settings.get_value("net", "address", ""))
-		addr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		h.add_child(addr)
-		h.add_child(UI.button("Connect", func():
-			var err := online.connect_now(addr.text)
-			if err != "":
-				_status.text = err))
-		_body.add_child(h)
-		_body.add_child(_wrap("A friend starts the server with  JadeCaravan.exe --headless --server  (UDP %d must be reachable)." % NetProto.PORT, 12, UI.MUTED))
+		_body.add_child(_wrap("You are playing alone. Parties, shared exp and loot, and trades work between players on the same game server.", 14, UI.TEXT))
+		_body.add_child(_wrap("To play together: leave to the character screen, choose Change Realm, enter the server address and sign in to your account on that server (the server keeps those characters).", 13, UI.MUTED))
+		_body.add_child(_wrap("A friend starts a server with  JadeCaravan.exe --headless --server  (UDP %d must be reachable)." % NetProto.PORT, 12, UI.MUTED))
 		return
 	var members: Array = net.party.members
 	_title.text = "Party (%d/%d)" % [maxi(1, members.size()), NetProto.PARTY_MAX]

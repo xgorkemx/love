@@ -332,16 +332,16 @@ func _do_buy(wear: bool) -> void:
 	var k: String = _st().sel
 	if k == "":
 		return
-	var r := player.buy_item(shop, k, wear)
+	var r: Dictionary = player.act("buy", [shop, k, wear])
 	_result(r)
 
 
 func _buy_back(i: int) -> void:
-	_result(player.buy_back(i))
+	_result(player.act("buy_back", [i]))
 
 
 func sell(idx: int) -> void:
-	_result(player.sell_bag_slot(idx))
+	_result(player.act("sell", [idx]))
 
 
 func _result(r: Dictionary) -> void:

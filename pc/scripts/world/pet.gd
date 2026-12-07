@@ -184,6 +184,8 @@ func _fight_target() -> Monster:
 func _bite(m: Monster) -> void:
 	_bite_cd = BITE_CD
 	model.play("act", 1.4, 0.1)
+	if m.remote:
+		return            # online: the server's copy of this pet bites
 	var r := Rules.roll_damage({"atk": int(player.stats.atk * BITE_MULT) + int(player.stats.level) * 2, "hit": player.stats.hit,
 		"level": player.stats.level, "critChance": 0.05}, {"def": m.stats.def, "parry": m.stats.parry, "level": m.level}, 1.0)
 	if r.miss:

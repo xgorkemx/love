@@ -601,19 +601,19 @@ func _on_buy() -> void:
 	var it := ItemMall.item(c.get("gender", "male"), _sel)
 	if not ItemMall.pet(_sel).is_empty():
 		if ItemMall.owns(c, _sel):
-			r = player.toggle_pet(_sel)
+			r = player.act("pet", [_sel])
 		else:
-			r = player.buy_from_mall(_sel)
+			r = player.act("mall_buy", [_sel])
 	elif _sel != "" and it.is_empty():
-		r = player.buy_from_mall(_sel)        # the other body's item: refused with a reason
+		r = player.act("mall_buy", [_sel])        # the other body's item: refused with a reason
 	elif it.is_empty():
-		r = player.wear_costume("", "")
+		r = player.act("wear", ["", ""])
 	elif ItemMall.worn_id(c, it.sub) == _sel:
-		r = player.wear_costume("", it.sub)
+		r = player.act("wear", ["", it.sub])
 	elif ItemMall.owns(c, _sel):
-		r = player.wear_costume(_sel)
+		r = player.act("wear", [_sel])
 	else:
-		r = player.buy_from_mall(_sel)
+		r = player.act("mall_buy", [_sel])
 	_msg.text = r.msg
 	_msg.add_theme_color_override("font_color", UI.GOLD if r.ok else UI.RED)
 	_preview_app(_sel)

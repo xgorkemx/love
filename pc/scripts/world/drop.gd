@@ -5,7 +5,10 @@ extends StaticBody3D
 ## It disappears after LIFETIME seconds. Collision layer 8 (clicks only: the
 ## player and monsters do not collide with it).
 ##
-## Runs locally — this is the single-player preview; a server would own drops.
+## Single player: runs locally. Online the game server owns the drops and the
+## client only shows them (Online adds / removes them as the server says).
+
+signal picked(to: Vector3)
 
 const LIFETIME := 120.0
 const LAYER := 8
@@ -117,6 +120,7 @@ func _process(dt: float) -> void:
 ## Fly toward `to` and vanish (picked up).
 func vanish_to(to: Vector3) -> void:
 	remove_from_group("drops")
+	picked.emit(to)
 	collision_layer = 0
 	set_process(false)
 	var tw := create_tween()

@@ -590,7 +590,7 @@ func select(id: String) -> void:
 func do_learn(id: String) -> void:
 	if id == "":
 		return
-	var r := player.learn_skill(id)
+	var r: Dictionary = player.act("learn", [id])
 	if r.ok:
 		_flash(id)
 	if tooltip.shown_for() == id:
@@ -606,7 +606,7 @@ func _flash(id: String) -> void:
 
 
 func _raise() -> void:
-	player.raise_mastery(tab)
+	player.act("mastery", [tab])
 
 
 func _light_refresh() -> void:
@@ -773,7 +773,7 @@ func _ask_build(b: String) -> void:
 		_confirm.visible = false
 		if _chooser:
 			_chooser.visible = false
-		var r := player.change_build(b)
+		var r: Dictionary = player.act("build", [b])
 		if r.ok:
 			set_tab(SkillData.build(b).primary), 120))
 	h.add_child(UI.button("Cancel", func(): _confirm.visible = false, 120))

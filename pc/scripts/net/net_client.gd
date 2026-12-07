@@ -1,8 +1,11 @@
 class_name NetClient
 extends Node
-## The client side of the game server: connects (Settings → Network, or the
-## command line `--connect=HOST`), sends this player's position and stats,
-## shows the other players, and carries the party and trade messages.
+## The client side of the game server. The realm screen connects (or the
+## command line `--connect=HOST`), then the player signs in to their server
+## account (the password never leaves this PC, see Auth), picks or creates a
+## character the server stores, and enters the world. In the world it carries
+## what the player does to the server and the server's answers back: own
+## HP / MP, character updates, monsters, drops, other players, party, trade.
 ## One instance lives under the scene tree root (NetClient.get_or_make()).
 
 signal status_changed(text: String)
@@ -15,15 +18,33 @@ signal trade_state(state: Dictionary)
 signal trade_closed(text: String)
 signal trade_done(msg: Dictionary)
 signal info(text: String)
-signal exp_shared(msg: Dictionary)
-signal loot_received(msg: Dictionary)
-signal loot_free(kid: int)
+signal server_ready(test_mode: bool)
+signal authed(user: String, roster: Array)
+signal auth_failed(text: String)
+signal roster(list: Array)
+signal char_created(ok: bool, text: String, id: String)
+signal entered(msg: Dictionary)
+signal enter_failed(text: String)
+signal me(hp: int, mp: int, dead: bool)
+signal pos_fix(pos: Vector3)
+signal char_sync(c: Dictionary, ack: int)
+signal monsters(list: Array)
+signal server_msg(text: String, col: Color)
+signal server_float(at: Vector3, text: String, col: Color)
+signal drop_added(id: int, key: String, n: int, pos: Vector3)
+signal drop_taken(id: int, to: Vector3)
+signal drop_gone(id: int)
 signal look_changed(id: int)
 signal chat(from: String, text: String)
 
 var peer: ENetMultiplayerPeer
 var my_id := 0
 var connected := false
+var server_ok := false          # the server answered hello
+var user := ""               # signed-in server account ("" = not yet)
+var in_world := false
+var test_mode := false
+var _auth := {}              # pending sign-in: {user, pw, new} (cleared at once)
 var host := ""
 var players := {}            # id -> {name, level, arch, look, pos, yaw, anim}
 var party := {"party": 0, "leader": 0, "loot": "", "members": []}
@@ -59,7 +80,7 @@ static func address() -> String:
 	return String(Settings.get_value("net", "address", ""))
 
 
-func connect_to(addr: String, hello: Dictionary) -> String:
+func connect_to(addr: String, hello := {}) -> String:
 	disconnect_now()
 	addr = addr.strip_edges()
 	if addr == "":
@@ -85,6 +106,10 @@ func disconnect_now() -> void:
 		peer.close()
 	peer = null
 	connected = false
+	server_ok = false
+	user = ""
+	in_world = false
+	_auth = {}
 	my_id = 0
 	players.clear()
 	party = {"party": 0, "leader": 0, "loot": "", "members": []}
@@ -105,8 +130,9 @@ func _online_status(announce := true) -> void:
 		status_changed.emit(status)
 
 
+## In the world on a server.
 func is_online() -> bool:
-	return connected and my_id != 0
+	return connected and in_world and my_id != 0
 
 
 func in_party() -> bool:
@@ -133,6 +159,8 @@ func _process(_dt: float) -> void:
 	var st := peer.get_connection_status()
 	if st == MultiplayerPeer.CONNECTION_CONNECTED and not connected:
 		connected = true
+		# loading the world blocks for a while on slow PCs: keep the link alive
+		peer.get_peer(1).set_timeout(32, NetProto.TIMEOUT_MIN, NetProto.TIMEOUT_MAX)
 		var h := _hello.duplicate()
 		h.t = "hello"
 		h.v = NetProto.VERSION
@@ -150,13 +178,55 @@ func _process(_dt: float) -> void:
 
 func _handle(m: Dictionary) -> void:
 	match String(m.t):
-		"welcome":
+		"hello_ok":
+			server_ok = true
+			test_mode = bool(m.get("test", false))
+			_set_status("Connected to %s" % host)
+			server_ready.emit(test_mode)
+		"salt": _on_salt(m)
+		"auth_ok":
+			_auth = {}
+			user = String(m.user)
+			test_mode = bool(m.get("test", false))
+			authed.emit(user, m.list)
+		"auth_fail":
+			_auth = {}
+			auth_failed.emit(String(m.text))
+		"chars":
+			roster.emit(m.list)
+		"char_created":
+			roster.emit(m.list)
+			char_created.emit(bool(m.ok), String(m.msg), String(m.id))
+		"enter_ok":
 			my_id = int(m.id)
+			in_world = true
+			test_mode = bool(m.get("test", false))
 			players.clear()
 			for p in m.players:
 				players[int(p.id)] = p
 			_online_status()
+			entered.emit(m)
 			players_changed.emit()
+		"enter_fail":
+			enter_failed.emit(String(m.text))
+		"me":
+			me.emit(int(m.hp), int(m.mp), bool(m.d))
+		"pos_fix":
+			pos_fix.emit(m.p)
+		"csync":
+			char_sync.emit(m.c, int(m.ack))
+		"mons":
+			monsters.emit(m.list)
+		"msg":
+			server_msg.emit(String(m.text), Color.html(String(m.col)))
+		"float":
+			server_float.emit(m.p, String(m.text), Color.html(String(m.col)))
+		"drop_add":
+			drop_added.emit(int(m.id), String(m.k), int(m.n), m.p)
+		"drop_take":
+			drop_taken.emit(int(m.id), m.to)
+		"drop_del":
+			drop_gone.emit(int(m.id))
 		"error":
 			info.emit(String(m.text))
 			_set_status(String(m.text))
@@ -189,12 +259,6 @@ func _handle(m: Dictionary) -> void:
 		"party_invite":
 			_pending_invite = {"from": int(m.from), "name": String(m.name)}
 			party_invited.emit(int(m.from), String(m.name))
-		"exp_share":
-			exp_shared.emit(m)
-		"loot":
-			loot_received.emit(m)
-		"loot_free":
-			loot_free.emit(int(m.get("kid", 0)))
 		"look":
 			var id := int(m.id)
 			if players.has(id):
@@ -223,10 +287,56 @@ func send_position(pos: Vector3, yaw: float, anim: String) -> void:
 	send({"t": "pos", "p": pos, "r": yaw, "a": anim}, false)
 
 
-func send_stats(d: Dictionary) -> void:
-	var m := d.duplicate()
-	m.t = "stats"
-	send(m)
+# ------------------------------------------------------------------ account
+## Sign in: the server sends the salt and a one-time nonce, we answer with a
+## proof derived from the password (the password itself is never sent).
+func login(u: String, pw: String) -> void:
+	u = u.strip_edges().to_lower()
+	_auth = {"user": u, "pw": pw, "new": false}
+	send({"t": "auth_salt", "user": u})
+
+
+## Create an account: the server picks a salt, we send only the verifier.
+func register(u: String, pw: String) -> void:
+	u = u.strip_edges().to_lower()
+	_auth = {"user": u, "pw": pw, "new": true}
+	send({"t": "auth_salt", "user": u, "new": true})
+
+
+func _on_salt(m: Dictionary) -> void:
+	if _auth.is_empty() or String(m.user) != String(_auth.user) or bool(m.new) != bool(_auth.new):
+		return
+	var v := Auth.verifier(String(_auth.user), String(_auth.pw), String(m.salt))
+	_auth.pw = ""                       # not kept in memory any longer
+	if bool(m.new):
+		send({"t": "auth_register", "user": String(_auth.user), "verifier": v})
+	else:
+		send({"t": "auth_login", "proof": Auth.proof(v, String(m.nonce))})
+
+
+func list_characters() -> void:
+	send({"t": "chars"})
+
+
+func create_character(app: Dictionary, n: String) -> void:
+	send({"t": "char_create", "app": app, "name": n})
+
+
+func delete_character(id: String) -> void:
+	send({"t": "char_delete", "id": id})
+
+
+func enter(id: String) -> void:
+	send({"t": "enter", "id": id})
+
+
+func leave_world() -> void:
+	if in_world:
+		send({"t": "leave_world"})
+	in_world = false
+	players.clear()
+	party = {"party": 0, "leader": 0, "loot": "", "members": []}
+	trade = {}
 
 
 func invite(id: int) -> void:
@@ -254,10 +364,6 @@ func set_loot(mode: String) -> void:
 	send({"t": "party_loot", "mode": mode})
 
 
-func report_kill(key: String, name: String, exp: int, pos: Vector3, gold: int, items: Array, kid := 0) -> void:
-	send({"t": "kill", "key": key, "name": name, "exp": exp, "pos": pos, "gold": gold, "items": items, "kid": kid})
-
-
 func request_trade(id: int) -> void:
 	send({"t": "trade_request", "id": id})
 
@@ -270,12 +376,8 @@ func answer_trade(yes: bool) -> void:
 	send({"t": "trade_answer", "yes": yes})
 
 
-func trade_offer(items: Array, gold: int) -> void:
-	send({"t": "trade_offer", "items": items, "gold": gold})
-
-
-func trade_lock(free_slots: int) -> void:
-	send({"t": "trade_lock", "free": free_slots})
+func trade_lock() -> void:
+	send({"t": "trade_lock"})
 
 
 func trade_confirm() -> void:

@@ -153,6 +153,8 @@ static func status_resist(m: Node3D, lv: int) -> float:
 static func resolve(p: Node3D, m: Node3D, pts: Array, crit_bonus: float, sts: Array) -> int:
 	if not is_instance_valid(m) or m.is_dead():
 		return 0
+	if m.get("remote"):
+		return 0          # online: the game server rolls the hit and sends the numbers
 	var st: Dictionary = p.stats
 	var lv_diff: int = int(st.level) - int(m.level)
 	var physical := false

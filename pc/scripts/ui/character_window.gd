@@ -434,7 +434,7 @@ func _section(col: VBoxContainer, title: String, rows: Array) -> void:
 func _on_plus(which: String) -> void:
 	var n := 5 if Input.is_key_pressed(KEY_SHIFT) else 1
 	n = mini(n, CharacterStats.unspent(player.c))
-	var why := player.add_attribute(which, maxi(n, 1))
+	var why: String = player.act("attr", [which, maxi(n, 1)])
 	_msg.text = why if why != "" else "+%d %s" % [n, which.to_upper()]
 	_msg.add_theme_color_override("font_color", UI.RED if why != "" else UI.GREEN)
 	refresh()
@@ -456,7 +456,7 @@ func _on_auto() -> void:
 		_msg.text = "Choose an automatic mode first."
 		_msg.add_theme_color_override("font_color", UI.RED)
 		return
-	var r := player.auto_attributes(m)
+	var r: Dictionary = player.act("attr_auto", [m])
 	_msg.text = "Distributed: +%d STR, +%d INT" % [r.str, r.int]
 	_msg.add_theme_color_override("font_color", UI.GREEN)
 	refresh()

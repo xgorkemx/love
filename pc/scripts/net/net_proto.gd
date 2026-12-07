@@ -11,6 +11,8 @@ const SHARE_RANGE := 60.0           # party members closer than this share exp /
 const PARTY_BONUS := 0.1            # +10 % exp per extra member in range
 const TRADE_SLOTS := 8
 const POS_RATE := 0.1               # seconds between position updates
+const TIMEOUT_MIN := 60000          # ms: a client loading the world (no polling) stays connected
+const TIMEOUT_MAX := 120000
 
 
 static func encode(d: Dictionary) -> PackedByteArray:

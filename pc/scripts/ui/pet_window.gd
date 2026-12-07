@@ -84,8 +84,7 @@ class Slot:
 	func _drop_data(_pos: Vector2, d: Variant) -> void:
 		var pt := win.pet()
 		if pt:
-			PetStore.move(win.player.c, pt.id, d.pet_from, index)
-			win.player.save()
+			win.player.act("pet_move", [pt.id, d.pet_from, index])
 			win.refresh()
 
 	func _gui_input(e: InputEvent) -> void:
@@ -174,7 +173,7 @@ func _build_info() -> Control:
 	v.add_child(UI.button("Send back", func():
 		var pt := pet()
 		if pt:
-			player.toggle_pet(pt.id), 160))
+			player.act("pet", [pt.id]), 160))
 	h.add_child(v)
 	return h
 
@@ -216,8 +215,7 @@ func _build_storage() -> Control:
 	bottom.add_child(UI.button("Auto Sort", func():
 		var pt := pet()
 		if pt:
-			PetStore.sort(player.c, pt.id)
-			player.save()
+			player.act("pet_sort", [pt.id])
 			refresh()))
 	v.add_child(bottom)
 	return v
@@ -395,12 +393,7 @@ func _take(i: int) -> void:
 	var pt := pet()
 	if not pt:
 		return
-	var why := PetStore.take(player.c, pt.id, i)
-	if why != "":
-		player.message.emit(why, UI.RED)
-	player.changed.emit()
-	player.pets_changed.emit()
-	player.save()
+	player.act("pet_take", [pt.id, i])
 	refresh()
 
 
@@ -408,13 +401,10 @@ func _take_all() -> void:
 	var pt := pet()
 	if not pt:
 		return
-	var n := PetStore.take_all(player.c, pt.id)
+	var n: int = player.act("pet_take_all", [pt.id])
 	var left := PetStore.used(player.c, pt.id)
 	player.message.emit("Took %d slot%s from %s.%s" % [n, "" if n == 1 else "s", pt.def.name,
 		(" %d left: your inventory is full." % left) if left > 0 else ""], UI.GOLD if left == 0 else UI.RED)
-	player.changed.emit()
-	player.pets_changed.emit()
-	player.save()
 	refresh()
 
 

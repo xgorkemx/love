@@ -53,9 +53,9 @@ var _rmb := false
 var pets := {}                # "pickup" / "attack" -> Pet
 
 
-func setup(t: Terrain, pos: Vector3, yaw: float) -> void:
+func setup(t: Terrain, pos: Vector3, yaw: float, record := {}) -> void:
 	terrain = t
-	c = Game.current
+	c = record if proxy else Game.current
 	Items.ensure(c)
 	ItemMall.ensure(c)
 	# goods left in a trade window when the game closed come back
@@ -96,7 +96,8 @@ func setup(t: Terrain, pos: Vector3, yaw: float) -> void:
 	position = pos
 	rotation.y = yaw
 	cam_yaw = yaw + PI
-	_build_camera()
+	if not proxy:
+		_build_camera()
 	avatar.play_base(_idle_anim())
 
 
@@ -279,6 +280,8 @@ func start_attack() -> void:
 ## Buy one item from a shop. Gold rules live in Economy; the item goes into
 ## the bag. With `wear` it is equipped at once if the level and class allow.
 func buy_item(shop: String, k: String, wear := false) -> Dictionary:
+	if not near_npc("", shop):
+		return _far("merchant")
 	var r := Economy.buy(c, shop, k)
 	if not r.ok:
 		message.emit(r.msg, UI.RED)
@@ -328,6 +331,8 @@ func _after_mall(r: Dictionary) -> void:
 
 ## Sell bag slot `i` to the merchant (only while a shop is open).
 func sell_bag_slot(i: int) -> Dictionary:
+	if not near_npc():
+		return _far("merchant")
 	var r := Economy.sell(c, i)
 	message.emit(r.msg, UI.GOLD if r.ok else UI.RED)
 	if r.ok:
@@ -337,6 +342,8 @@ func sell_bag_slot(i: int) -> Dictionary:
 
 
 func buy_back(i: int) -> Dictionary:
+	if not near_npc():
+		return _far("merchant")
 	var r := Economy.buy_back(c, i)
 	message.emit(r.msg, UI.GOLD if r.ok else UI.RED)
 	if r.ok:
@@ -371,6 +378,11 @@ func target_nearest() -> void:
 # ------------------------------------------------------------------ frame
 func _physics_process(dt: float) -> void:
 	_tick_timers(dt)
+	if proxy:
+		_proxy_physics(dt)
+		return
+	if online():
+		_net_combat_state()
 	if _dead:
 		velocity = Vector3(0, velocity.y - 30.0 * dt, 0)
 		move_and_slide()
@@ -435,9 +447,10 @@ func _physics_process(dt: float) -> void:
 	var gy := terrain.height_at(global_position.x, global_position.z)
 	if global_position.y < gy - 0.05:
 		global_position.y = gy
-	for d: Drop in get_tree().get_nodes_in_group("drops"):
-		if _flat(d.global_position) < 0.9 and absf(d.global_position.y - global_position.y) < 1.5 and can_pick(d):
-			pick_up(d)
+	if not online():          # online the server picks up (drops are only shown here)
+		for d: Drop in get_tree().get_nodes_in_group("drops"):
+			if _flat(d.global_position) < 0.9 and absf(d.global_position.y - global_position.y) < 1.5 and can_pick(d):
+				pick_up(d)
 	_update_camera(dt)
 
 
@@ -469,7 +482,7 @@ func _tick_timers(dt: float) -> void:
 	if effects.changed:
 		effects.changed = false
 		on_effects_changed()
-	if _dead:
+	if _dead or online():     # online HP / MP come from the server
 		return
 	# regeneration, faster out of combat
 	_regen_acc += dt
@@ -567,6 +580,8 @@ func _cast(id: String) -> void:
 	var t := target
 	if needs_target(id) and (not is_instance_valid(t) or t.is_dead()):
 		return
+	if online():
+		net_sink.call({"t": "skill", "id": id, "m": t.net_id if is_instance_valid(t) else -1})
 	# pay first: MP and cooldown
 	mp -= SkillCombat.mp_of(id, lv)
 	cooldowns[id] = SkillCombat.cooldown_of(id, lv)
@@ -715,15 +730,9 @@ func on_monster_died(m: Monster) -> void:
 	var items: Array = []
 	for k: String in loot.items:
 		items.append([k, int(loot.items[k])])
-	var net := NetClient.peek()
-	if net and net.is_online() and net.in_party():
-		# in a party the game server shares the exp (and, with round-robin
-		# loot, the drops) among the members near the kill
-		_kill_seq += 1
-		_party_kills[_kill_seq] = {"pos": m.global_position, "gold": int(loot.gold), "items": items}
-		if _party_kills.size() > 40:
-			_party_kills.erase(_party_kills.keys()[0])
-		net.report_kill(m.key, m.def.name, gain, m.global_position, int(loot.gold), items, _kill_seq)
+	if kill_hook.is_valid():
+		# on the game server: exp and loot are shared with the party
+		kill_hook.call(self, m, gain, int(loot.gold), items)
 	else:
 		gain_exp(gain, "%s defeated" % m.def.name)
 		spawn_drops(m.global_position, int(loot.gold), items)
@@ -732,8 +741,6 @@ func on_monster_died(m: Monster) -> void:
 		set_target(null)
 
 
-var _kill_seq := 0
-var _party_kills := {}         # kill id -> {pos, gold, items} until the server answers
 
 
 ## Exp from a kill (alone, or this player's party share); `what` starts the
@@ -772,39 +779,14 @@ func spawn_drops(at: Vector3, gold: int, items: Array) -> void:
 		Drop.spawn(get_parent(), p, drops[i][0], drops[i][1])
 
 
-## The server says: free-for-all loot, so this kill's drops fall as usual.
-func on_party_loot_free(kid: int) -> void:
-	var k: Dictionary = _party_kills.get(kid, {})
-	_party_kills.erase(kid)
-	if not k.is_empty():
-		spawn_drops(k.pos, int(k.gold), k.items)
-
-
-## Round-robin loot: this player's share goes straight into the bag.
-func on_party_loot(msg: Dictionary) -> void:
-	_party_kills.erase(int(msg.get("kid", 0)))
-	var gold := int(msg.get("gold", 0))
-	var parts: PackedStringArray = []
-	if gold > 0:
-		Economy.earn(c, gold)
-		Sound.play("coin")
-		parts.append("%s gold" % Economy.fmt(gold))
-	for it in msg.get("items", []):
-		var k := String(it[0])
-		var n := int(it[1])
-		var rest := Items.add(c, k, n)
-		if rest > 0:
-			spawn_drops(global_position, 0, [[k, rest]])
-		parts.append("%s ×%d" % [Items.item(k).get("name", k), n])
-	if not parts.is_empty():
-		message.emit("Party loot (%s): %s" % [msg.get("monster", ""), ", ".join(parts)], UI.GREEN)
-	changed.emit()
-
-
 # ------------------------------------------------------------------ inventory
 # ------------------------------------------------------------------ drops and pets
 ## True when drop `d` would fit (gold always does).
 func can_pick(d: Drop) -> bool:
+	if online():
+		return false
+	if proxy and d.has_meta("owners") and Time.get_ticks_msec() < int(d.get_meta("owners_until", 0)) and not net_id in d.get_meta("owners"):
+		return false
 	if d.key == "":
 		return true
 	for e in c.inv:
@@ -835,6 +817,8 @@ func pick_up(d: Drop, by: Node3D = null) -> bool:
 
 ## True when pickup pet `pet` wants drop `d` (pick filter) and has room for it.
 func pet_can_take(d: Drop, pet: Node3D) -> bool:
+	if online() or not can_pick(d):
+		return false
 	var k := PetStore.GOLD if d.key == "" else d.key
 	return PetStore.wanted(c, k) and PetStore.fits(c, pet.id, k, d.amount)
 
@@ -915,6 +899,8 @@ func use_potion(k: String) -> void:
 
 ## Use / equip the item in a bag slot (double- or right-click in the bag).
 func use_bag_slot(i: int) -> void:
+	if i < 0 or i >= c.inv.size():
+		return
 	var e = c.inv[i]
 	if e == null or _dead:
 		return
@@ -971,6 +957,9 @@ func after_exp_gain(old_lv: int, ups: int) -> void:
 
 
 func save() -> void:
+	if online():
+		_net_prefs()
+		return
 	c.hp = hp
 	c.mp = mp
 	var now := Time.get_unix_time_from_system()
@@ -979,3 +968,503 @@ func save() -> void:
 		c.skill_cd[id] = now + float(cooldowns[id])
 	c.lastPlayed = Time.get_unix_time_from_system()
 	Game.save_characters()
+
+
+# ================================================================== network
+# A Player is one of three things:
+#  - single player (default): everything runs here and is saved locally;
+#  - online client (net_sink set): movement, camera, animations and effects
+#    run here, but every change to the character goes to the game server
+#    (act), combat is resolved there, and the record follows its snapshots;
+#  - server proxy (proxy = true): the server's copy of a connected player.
+#    It has no camera or input; it moves where its client says (checked),
+#    fights with the same rules and owns the character record.
+
+var proxy := false
+var net_id := 0                    # server: the client's peer id
+var npcs: Array = []               # server: NPCs for the range checks
+var kill_hook: Callable            # server: party exp and loot sharing
+var trade_hook: Callable           # server: the trade offer changed
+var net_sink: Callable             # client: sends a message to the server
+var _act_seq := 0
+var _sent_combat := ""
+var _net_t := 0
+
+
+func online() -> bool:
+	return net_sink.is_valid()
+
+
+## Everything the UI changes on the character goes through here: applied at
+## once (and, online, sent to the server, which applies the same rules to
+## its own copy and sends the result back).
+func act(op: String, args := []) -> Variant:
+	if online():
+		_act_seq += 1
+		net_sink.call({"t": "act", "op": op, "a": args, "seq": _act_seq})
+	return apply_act(op, args)
+
+
+func last_act_seq() -> int:
+	return _act_seq
+
+
+func _s(a: Array, i: int, d := "") -> String:
+	return String(a[i]) if i < a.size() and (a[i] is String or a[i] is StringName) else d
+
+
+func _i(a: Array, i: int, d := 0) -> int:
+	return int(a[i]) if i < a.size() and (a[i] is int or a[i] is float) else d
+
+
+func apply_act(op: String, a: Array) -> Variant:
+	match op:
+		"buy": return buy_item(_s(a, 0), _s(a, 1), a.size() > 2 and bool(a[2]))
+		"sell": return sell_bag_slot(_i(a, 0, -1))
+		"buy_back": return buy_back(_i(a, 0, -1))
+		"mall_buy": return buy_from_mall(_s(a, 0))
+		"wear": return wear_costume(_s(a, 0), _s(a, 1, "dress"), _i(a, 2, -1))
+		"use":
+			use_bag_slot(_i(a, 0, -1))
+			return {"ok": true}
+		"potion":
+			use_potion(_s(a, 0))
+			return {"ok": true}
+		"pet": return toggle_pet(_s(a, 0))
+		"learn": return learn_skill(_s(a, 0))
+		"mastery": return raise_mastery(_s(a, 0))
+		"build": return change_build(_s(a, 0))
+		"attr": return add_attribute(_s(a, 0), clampi(_i(a, 1, 1), 1, 1000))
+		"attr_auto": return auto_attributes(_s(a, 0))
+		"move": return bag_move(_i(a, 0, -1), _i(a, 1, -1))
+		"equip": return equip_slot(_i(a, 0, -1), _s(a, 1))
+		"unequip": return unequip_slot(_s(a, 0), _i(a, 1, -1))
+		"ring_swap": return ring_swap(_s(a, 0), _s(a, 1))
+		"sort": return sort_bag()
+		"q_talk": return quest_talk(_s(a, 0))
+		"q_accept": return quest_accept(_s(a, 0))
+		"q_turnin": return quest_turn_in(_s(a, 0))
+		"q_abandon": return quest_abandon(_s(a, 0))
+		"pet_move": return pet_store_move(_s(a, 0), _i(a, 1, -1), _i(a, 2, -1))
+		"pet_sort": return pet_store_sort(_s(a, 0))
+		"pet_take": return pet_take(_s(a, 0), _i(a, 1, -1))
+		"pet_take_all": return pet_take_all(_s(a, 0))
+		"t_put": return trade_put(_i(a, 0, -1))
+		"t_take": return trade_take(_i(a, 0, -1))
+		"t_gold": return trade_gold(_i(a, 0, 0))
+		"prefs": return set_prefs(a[0] if a.size() > 0 and a[0] is Dictionary else {})
+		"test_level": return test_level(_i(a, 0, 1))
+	return {"ok": false, "msg": "Unknown action."}
+
+
+## Test mode only (the server's setting when online): jump to a level.
+func test_level(lv: int) -> Dictionary:
+	if not Economy.TEST_MODE:
+		return {"ok": false}
+	lv = clampi(lv, 1, Game.level_cap())
+	var old := int(c.level)
+	c.level = lv
+	c.exp = 0
+	if lv > old:
+		SkillBook.on_level_up(c, old, lv)
+	SkillBook.ensure(c)
+	return _after_skill_change({"ok": true, "msg": "Test mode: level set to %d." % lv})
+
+
+## Server: is this player close to an NPC (by role id, or any shop / one shop)?
+func near_npc(npc_id := "", shop := "*") -> bool:
+	if not proxy:
+		return true
+	for n in npcs:
+		if not is_instance_valid(n) or n.global_position.distance_to(global_position) > 9.0:
+			continue
+		if npc_id != "" and String(n.get_meta("npc_id", "")) == npc_id:
+			return true
+		if npc_id == "" and n.has_meta("shop") and (shop == "*" or String(n.get_meta("shop")) == shop):
+			return true
+	return false
+
+
+func _far(what: String) -> Dictionary:
+	var r := {"ok": false, "msg": "You are too far from the %s." % what, "error": "far"}
+	message.emit(r.msg, UI.RED)
+	return r
+
+
+# ------------------------------------------------------------------ bag and equipment
+func bag_move(from: int, to: int) -> Dictionary:
+	if from < 0 or to < 0 or from >= c.inv.size() or to >= c.inv.size():
+		return {"ok": false}
+	Items.move(c, from, to)
+	changed.emit()
+	save()
+	return {"ok": true}
+
+
+func equip_slot(idx: int, slot := "") -> String:
+	if idx < 0 or idx >= c.inv.size():
+		return "Nothing there."
+	var why := Items.equip_from(c, idx, slot)
+	if why != "":
+		message.emit(why, UI.RED)
+	equipment_changed()
+	save()
+	return why
+
+
+func unequip_slot(slot: String, idx := -1) -> String:
+	if not Items.EQUIP_SLOTS.has(slot):
+		return "Nothing there."
+	var why := Items.unequip(c, slot, idx)
+	message.emit(why if why != "" else "Unequipped.", UI.RED if why != "" else UI.MUTED)
+	equipment_changed()
+	save()
+	return why
+
+
+## The two ring slots (or any two slots taking the same kind) swap.
+func ring_swap(a: String, b: String) -> Dictionary:
+	if not Items.EQUIP_SLOTS.has(a) or not Items.EQUIP_SLOTS.has(b) or Items.EQUIP_SLOTS[a].accepts != Items.EQUIP_SLOTS[b].accepts:
+		return {"ok": false}
+	var x = c.equip.get(a)
+	var y = c.equip.get(b)
+	c.equip.erase(a)
+	c.equip.erase(b)
+	if x: c.equip[b] = x
+	if y: c.equip[a] = y
+	equipment_changed()
+	save()
+	return {"ok": true}
+
+
+func sort_bag() -> Dictionary:
+	Items.sort_bag(c)
+	changed.emit()
+	save()
+	return {"ok": true}
+
+
+# ------------------------------------------------------------------ quests
+func quest_talk(npc: String) -> Array:
+	if not near_npc(npc):
+		return []
+	var met := Quests.on_talk(c, npc)
+	for id in met:
+		message.emit("Quest updated: %s" % Quests.data(id).title, UI.GOLD)
+	if not met.is_empty():
+		save()
+	return met
+
+
+func quest_accept(id: String) -> String:
+	var q := Quests.data(id)
+	if q.is_empty():
+		return "Unknown quest."
+	if not near_npc(String(q.giver)):
+		return _far(Quests.NPC_NAMES.get(q.giver, "quest giver")).msg
+	var why := Quests.accept(c, id)
+	if why != "":
+		message.emit(why, UI.RED)
+		return why
+	message.emit("Quest accepted: %s" % q.title, UI.GOLD)
+	Sound.play("quest_accept")
+	changed.emit()
+	save()
+	return ""
+
+
+func quest_turn_in(id: String) -> Dictionary:
+	var q := Quests.data(id)
+	if q.is_empty():
+		return {"error": "Unknown quest."}
+	if not near_npc(Quests.turn_in_npc(id)):
+		return {"error": _far(Quests.NPC_NAMES.get(Quests.turn_in_npc(id), "quest giver")).msg}
+	var old_lv := int(c.level)
+	var r := Quests.turn_in(c, id)
+	if r.error != "":
+		message.emit(r.error, UI.RED)
+		return r
+	var names := PackedStringArray()
+	for e in r.items:
+		names.append(String(Items.item(e[0]).get("name", e[0])))
+	message.emit("Quest complete: %s  +%d EXP, +%d gold%s" % [q.title, r.exp, r.gold,
+		(", " + ", ".join(names)) if not names.is_empty() else ""], UI.GOLD)
+	Sound.play("quest_done")
+	after_exp_gain(old_lv, int(r.levels))
+	if not proxy:
+		SkillFx.burst(get_parent(), global_position + Vector3(0, 1, 0), Color(1.0, 0.85, 0.4), 1.4)
+	save()
+	return r
+
+
+func quest_abandon(id: String) -> Dictionary:
+	if Quests.data(id).is_empty():
+		return {"ok": false}
+	Quests.abandon(c, id)
+	message.emit("Quest abandoned: %s" % Quests.data(id).title, UI.MUTED)
+	changed.emit()
+	save()
+	return {"ok": true}
+
+
+# ------------------------------------------------------------------ pet storage
+func _pet_ok(pet: String) -> bool:
+	return ItemMall.pet(pet).size() > 0 and ItemMall.owns(c, pet)
+
+
+func pet_store_move(pet: String, a: int, b: int) -> Dictionary:
+	if not _pet_ok(pet):
+		return {"ok": false}
+	PetStore.move(c, pet, a, b)
+	pets_changed.emit()
+	save()
+	return {"ok": true}
+
+
+func pet_store_sort(pet: String) -> Dictionary:
+	if not _pet_ok(pet):
+		return {"ok": false}
+	PetStore.sort(c, pet)
+	pets_changed.emit()
+	save()
+	return {"ok": true}
+
+
+func pet_take(pet: String, i: int) -> String:
+	if not _pet_ok(pet):
+		return "No such pet."
+	var why := PetStore.take(c, pet, i)
+	if why != "":
+		message.emit(why, UI.RED)
+	changed.emit()
+	pets_changed.emit()
+	save()
+	return why
+
+
+func pet_take_all(pet: String) -> int:
+	if not _pet_ok(pet):
+		return 0
+	var n := PetStore.take_all(c, pet)
+	changed.emit()
+	pets_changed.emit()
+	save()
+	return n
+
+
+# ------------------------------------------------------------------ trade escrow
+func trade_put(idx: int) -> String:
+	var why := TradeLogic.put_item(c, idx)
+	_after_trade_change()
+	return why
+
+
+func trade_take(i: int) -> String:
+	var why := TradeLogic.take_item(c, i)
+	_after_trade_change()
+	return why
+
+
+func trade_gold(n: int) -> String:
+	var why := TradeLogic.set_gold(c, n)
+	_after_trade_change()
+	return why
+
+
+func _after_trade_change() -> void:
+	if trade_hook.is_valid():
+		trade_hook.call(self)
+	changed.emit()
+
+
+# ------------------------------------------------------------------ preferences
+## Hotbar, pick filter and attribute mode: harmless settings the client may
+## send freely (checked for their shape).
+func set_prefs(d: Dictionary) -> Dictionary:
+	if d.get("hotbar") is Dictionary and d.hotbar.get("pages") is Array and d.hotbar.pages.size() == SkillBook.HOTBAR_PAGES:
+		var pages: Array = []
+		for pg in d.hotbar.pages:
+			if not pg is Array or pg.size() != SkillBook.HOTBAR_SLOTS:
+				return {"ok": false}
+			var row: Array = []
+			for e in pg:
+				if e is Dictionary and String(e.get("t", "")) in ["skill", "item", "attack"]:
+					row.append(_clean_slot(e))
+				else:
+					row.append(null)
+			pages.append(row)
+		var hb: Dictionary = d.hotbar.duplicate()
+		hb.pages = pages
+		c.hotbar = hb
+	if d.get("pick_filter") is Dictionary:
+		c.pick_filter = d.pick_filter.duplicate(true)
+	if d.has("attr_mode"):
+		CharacterStats.set_mode(c, String(d.attr_mode))
+	return {"ok": true}
+
+
+static func _clean_slot(e: Dictionary) -> Dictionary:
+	var out := {"t": String(e.t)}
+	if e.has("id"):
+		out.id = String(e.id)
+	if e.has("key"):
+		out.key = String(e.key)
+	return out
+
+
+func _net_prefs() -> void:
+	net_sink.call({"t": "act", "op": "prefs", "a": [{"hotbar": c.get("hotbar", {}), "pick_filter": c.get("pick_filter", {}),
+		"attr_mode": c.get("attr_mode", "")}], "seq": _act_seq})
+
+
+# ------------------------------------------------------------------ server proxy
+## Server: build this player for a connected client (no camera, no input).
+func setup_proxy(t: Terrain, record: Dictionary, pos: Vector3, yaw: float, peer: int, npc_list: Array) -> void:
+	proxy = true
+	net_id = peer
+	npcs = npc_list
+	set_process_unhandled_input(false)
+	setup(t, pos, yaw, record)
+	_net_t = Time.get_ticks_msec()
+
+
+func _proxy_physics(_dt: float) -> void:
+	if _dead:
+		return
+	if target and is_instance_valid(target) and target.is_dead():
+		_auto_attack = false
+		_pending_skill = {}
+	if not _pending_skill.is_empty() and Time.get_ticks_msec() - int(_pending_skill.get("at", 0)) > 4000:
+		_pending_skill = {}
+	if target and is_instance_valid(target) and not target.is_dead() and (_auto_attack or not _pending_skill.is_empty()):
+		# the client walks into range; its position reaches us a little late
+		var reach: float = float(_pending_skill.get("range", attack_range())) + 1.5
+		if _flat(target.global_position) <= reach:
+			_face(target.global_position, 1.0)
+			if not _pending_skill.is_empty():
+				var sk: Dictionary = _pending_skill
+				_pending_skill = {}
+				_cast(String(sk.id))
+			elif _attack_cd <= 0.0 and not avatar.is_busy():
+				_basic_attack()
+	for d: Drop in get_tree().get_nodes_in_group("drops"):
+		if _flat(d.global_position) < 1.4 and absf(d.global_position.y - global_position.y) < 2.0 and can_pick(d):
+			pick_up(d)
+
+
+## Server: the client moved. Refused (false) when faster than possible.
+func net_move(pos: Vector3, yaw: float) -> bool:
+	if _dead:
+		return false
+	var now := Time.get_ticks_msec()
+	var dt := clampf((now - _net_t) / 1000.0, 0.05, 2.0)
+	var flat := Vector2(pos.x - global_position.x, pos.z - global_position.z).length()
+	var maxd := WALK_SPEED * (1.0 + float(stats.get("speedBonus", 0))) * dt * 1.6 + 1.0
+	if flat > maxd:
+		return false
+	_net_t = now
+	var gy := terrain.height_at(pos.x, pos.z)
+	pos.y = clampf(pos.y, gy - 2.0, gy + 25.0)
+	global_position = pos
+	rotation.y = yaw
+	return true
+
+
+func net_attack(m: Monster) -> void:
+	if _dead or not m or m.is_dead():
+		return
+	set_target(m)
+	_auto_attack = true
+	_combat_timer = 6.0
+
+
+func net_stop() -> void:
+	_auto_attack = false
+	_pending_skill = {}
+
+
+func net_skill(id: String, m: Monster) -> void:
+	var why := skill_ready(id)
+	if why != "" or casting != "":
+		return
+	if not needs_target(id):
+		_cast(id)
+		return
+	if not m or m.is_dead():
+		return
+	set_target(m)
+	var lv := SkillBook.skill_level(c, id)
+	_pending_skill = {"id": id, "range": SkillCombat.skill_range(c, stats, id, lv), "at": Time.get_ticks_msec()}
+
+
+## Server: put the player somewhere (respawn); the client is told.
+func respawn_point() -> Vector3:
+	return _respawn_at
+
+
+# ------------------------------------------------------------------ online client
+## Client: tell the server what we are fighting (auto-attack on / off).
+func _net_combat_state() -> void:
+	var want := ""
+	if target and is_instance_valid(target) and not target.is_dead() and _auto_attack and not _dead:
+		want = "a%d" % target.net_id
+	if want != _sent_combat:
+		_sent_combat = want
+		net_sink.call({"t": "attack", "m": target.net_id} if want != "" else {"t": "stop"})
+
+
+## Client: HP / MP / death as the server has them.
+func net_state(new_hp: int, new_mp: int, dead: bool) -> void:
+	var was := [hp, mp]
+	hp = new_hp
+	mp = new_mp
+	if dead and not _dead:
+		_dead = true
+		casting = ""
+		_auto_attack = false
+		_pending_skill = {}
+		_move_to = Vector3.INF
+		avatar._oneshot = true
+		avatar.anim.play(&"Death01", 0.15)
+	elif not dead and _dead:
+		_dead = false
+		avatar._oneshot = false
+		set_target(null)
+		avatar.play_base(_idle_anim())
+	if was != [hp, mp] or dead != _dead:
+		changed.emit()
+
+
+func net_teleport(pos: Vector3) -> void:
+	global_position = pos
+	velocity = Vector3.ZERO
+	_move_to = Vector3.INF
+
+
+## Client: the server's copy of the character replaces ours.
+func net_sync(snap: Dictionary) -> void:
+	var old_equip: String = JSON.stringify([c.get("equip", {}), c.get("equip_plus", {})])
+	var old_pets: String = JSON.stringify(c.get("pets_out", []))
+	var old_look: String = JSON.stringify([c.get("avatar_hat"), c.get("avatar"), c.get("avatar_att")])
+	for k in c.keys():
+		if not snap.has(k):
+			c.erase(k)
+	for k in snap:
+		c[k] = snap[k]
+	Items.ensure(c)
+	_recalc()
+	if JSON.stringify([c.get("equip", {}), c.get("equip_plus", {})]) != old_equip:
+		equipment_changed()
+	if JSON.stringify([c.get("avatar_hat"), c.get("avatar"), c.get("avatar_att")]) != old_look:
+		for k: String in ItemMall.SLOT_KEY.values():
+			if c.has(k):
+				avatar.appearance[k] = c[k]
+			else:
+				avatar.appearance.erase(k)
+		avatar.apply_appearance()
+		look_changed.emit()
+	if JSON.stringify(c.get("pets_out", [])) != old_pets:
+		sync_pets()
+	pets_changed.emit()
+	skills_changed.emit()
+	changed.emit()

@@ -1,9 +1,12 @@
 class_name Online
 extends Node3D
-## The multiplayer side of the world scene: connects to the game server set
-## on the realm screen (or Settings → Network, or `--connect=HOST`), sends this
-## player's position and stats, shows the other players as characters with
-## name tags, and hands party exp / loot from the server to the Player.
+## The multiplayer side of the world scene. When the character was entered on
+## a game server (realm screen → server sign-in → character), the server runs
+## the game: this node sends the player's movement and actions, and applies
+## what the server answers: own HP / MP and death, the character record
+## (gold, items, exp, quests...), the monsters (shown as puppets), the drops,
+## the other players with name tags, and messages. Without a server it does
+## nothing and the game runs locally (single player).
 
 const LABEL_COL := Color(0.62, 0.86, 1.0)
 const PARTY_COL := Color(0.55, 1.0, 0.6)
@@ -13,10 +16,8 @@ var world: Node3D
 var player: Player
 var net: NetClient
 var remotes := {}                  # peer id -> {root: Node3D, avatar: Avatar, label: Label3D, to: Vector3, yaw: float, anim}
+var drops := {}                    # server drop id -> Drop (shown only)
 var _pos_t := 0.0
-var _stats_t := 0.0
-var _last_stats := {}
-var _last_sent_pos := Vector3.INF
 
 
 func setup(w: Node3D, p: Player) -> void:
@@ -27,64 +28,84 @@ func setup(w: Node3D, p: Player) -> void:
 	net.players_changed.connect(_sync_remotes)
 	net.look_changed.connect(_on_look)
 	net.party_changed.connect(_tint_labels)
-	net.exp_shared.connect(_on_exp_share)
-	net.loot_received.connect(player.on_party_loot)
-	net.loot_free.connect(player.on_party_loot_free)
-	player.look_changed.connect(func(): send_stats(true))
-	var addr := NetClient.address()
-	if net.is_online():
-		_sync_remotes()
-	elif addr != "":
-		net.connect_to(addr, hello())
+	if not (Game.online and net.is_online()):
+		return
+	player.net_sink = func(m: Dictionary): net.send(m)
+	net.me.connect(player.net_state)
+	net.pos_fix.connect(player.net_teleport)
+	net.char_sync.connect(_on_char)
+	net.monsters.connect(_on_monsters)
+	net.server_msg.connect(func(t: String, col: Color): player.message.emit(t, col))
+	net.server_float.connect(func(at: Vector3, t: String, col: Color): player.floating.emit(at, t, col))
+	net.drop_added.connect(_add_drop)
+	net.drop_taken.connect(_take_drop)
+	net.drop_gone.connect(_del_drop)
+	net.status_changed.connect(_on_status)
+	var e: Dictionary = Game.net_enter
+	if e.get("pos") is Vector3:
+		player.net_teleport(e.pos)
+	for d in e.get("drops", []):
+		_add_drop(int(d[0]), String(d[1]), int(d[2]), d[3])
+	_sync_remotes()
 
 
 func _exit_tree() -> void:
-	# leaving the world (menu / quit) leaves the server too
-	if net and is_instance_valid(net):
-		net.disconnect_now()
+	# leaving the world (menu / quit) leaves it on the server too
+	if net and is_instance_valid(net) and net.is_online():
+		net.leave_world()
 
 
+## Characters on a server are signed in from the realm screen.
 func connect_now(addr: String) -> String:
 	Settings.set_value("net", "address", addr.strip_edges())
 	if addr.strip_edges() == "":
-		net.disconnect_now()
+		if net.is_online():
+			net.disconnect_now()
 		return ""
-	return net.connect_to(addr, hello())
+	return "Server characters are kept on the server: leave to the character screen (Esc → Character select), choose \"Change Realm\" and sign in to %s there." % addr.strip_edges()
 
 
-## What the server and the other players need to know about this character.
-func look() -> Dictionary:
-	var c := player.c
-	var d := {}
-	for k in ["gender", "outfit", "hair", "skin", "hairColor", "hat", "archetype", "equip", "equip_plus",
-			"avatar_hat", "avatar", "avatar_att"]:
-		if c.has(k):
-			d[k] = c[k]
-	return d
+func _on_status(_s: String) -> void:
+	if Game.online and not net.connected:
+		player.net_sink = Callable()
+		player.message.emit("Connection to the server lost. Return to the character screen to sign in again; your progress is saved on the server.", UI.RED)
 
 
-func hello() -> Dictionary:
-	var d := _stats()
-	d.name = String(player.c.name)
-	d.arch = String(player.c.archetype)
-	d.look = look()
-	d.pos = player.global_position
-	return d
-
-
-func _stats() -> Dictionary:
-	return {"level": int(player.stats.level), "hp": player.hp, "maxhp": int(player.stats.maxHP),
-		"mp": player.mp, "maxmp": int(player.stats.maxMP), "free": Items.free_slots(player.c)}
-
-
-func send_stats(with_look := false) -> void:
-	var s := _stats()
-	if with_look:
-		s.look = look()
-	elif s == _last_stats:
+func _on_char(c: Dictionary, ack: int) -> void:
+	# a reply to an older action: the newer ones are still on their way
+	if ack < player.last_act_seq():
 		return
-	_last_stats = _stats()
-	net.send_stats(s)
+	player.net_sync(c)
+
+
+func _on_monsters(list: Array) -> void:
+	var ms: Array = world.monsters
+	for e in list:
+		var i := int(e[0])
+		if i >= 0 and i < ms.size():
+			ms[i].net_state(e[1], float(e[2]), int(e[3]), int(e[4]), int(e[5]), e[6])
+
+
+func _add_drop(id: int, k: String, n: int, at: Vector3) -> void:
+	if drops.has(id) and is_instance_valid(drops[id]):
+		return
+	drops[id] = Drop.spawn(world, at, k, n)
+
+
+func _take_drop(id: int, to: Vector3) -> void:
+	var d: Drop = drops.get(id)
+	drops.erase(id)
+	if d and is_instance_valid(d) and d.is_in_group("drops"):
+		d.vanish_to(to)
+		if to.distance_to(player.global_position) < 3.0:
+			Sound.play("coin" if d.key == "" else "click")
+
+
+func _del_drop(id: int) -> void:
+	var d: Drop = drops.get(id)
+	drops.erase(id)
+	if d and is_instance_valid(d) and d.is_in_group("drops"):
+		d.queue_free()
 
 
 func _process(dt: float) -> void:
@@ -96,10 +117,6 @@ func _process(dt: float) -> void:
 		var p := player.global_position
 		var a := String(player.avatar.anim.current_animation) if player.avatar.anim else "Idle"
 		net.send_position(p, player.avatar.global_rotation.y, a)
-	_stats_t -= dt
-	if _stats_t <= 0.0:
-		_stats_t = 0.5
-		send_stats()
 	_move_remotes(dt)
 
 
@@ -217,14 +234,3 @@ func nearby(dist := 40.0) -> Array:
 			out.append({"id": id, "name": p.name, "level": int(p.level), "dist": d})
 	out.sort_custom(func(a, b): return a.dist < b.dist)
 	return out
-
-
-# ------------------------------------------------------------------ party exp
-func _on_exp_share(m: Dictionary) -> void:
-	var n := int(m.get("n", 1))
-	var what := "%s defeated" % m.get("monster", "Monster")
-	if String(m.get("from", "")) != String(player.c.name):
-		what = "%s (by %s)" % [what, m.from]
-	if n > 1:
-		what += " · party ×%d" % n
-	player.gain_exp(int(m.exp), what)

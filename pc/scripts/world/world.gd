@@ -40,6 +40,8 @@ var nature: Nature
 var player: Player
 var hud: Hud
 var online: Online
+var monsters: Array[Monster] = []    # by net_id (the spawn order, the same everywhere)
+var on_monster_died: Callable        # server: who gets the kill
 var env: Environment
 var we: WorldEnvironment
 var _gfx_ultra := Gfx.ultra()
@@ -54,6 +56,9 @@ var _lod_t := 0.0
 
 
 func _ready() -> void:
+	if Game.server_mode:
+		_build_server_world()
+		return
 	if Game.current.is_empty():
 		# launched directly without logging in: back to the login screens
 		get_tree().change_scene_to_file.call_deferred("res://scenes/main.tscn")
@@ -99,6 +104,23 @@ func is_ready() -> bool:
 	return _ready_done
 
 
+## The game server's world: terrain, city (walls and NPC positions), bridges
+## and the monsters with their AI. No sky, water, plants, sound or HUD.
+func _build_server_world() -> void:
+	var t0 := Time.get_ticks_msec()
+	terrain = Terrain.new()
+	add_child(terrain)
+	terrain.build()
+	_build_bridges()
+	city = City.new()
+	add_child(city)
+	city.build(terrain)
+	_spawn_npcs()
+	_spawn_monsters()
+	print("server world ready in %d ms: %d monsters, %d NPCs" % [Time.get_ticks_msec() - t0, monsters.size(), npcs.size()])
+	_ready_done = true
+
+
 # ------------------------------------------------------------------ environment
 func _build_environment() -> void:
 	we = WorldEnvironment.new()
@@ -141,7 +163,7 @@ func _build_environment() -> void:
 
 
 func _process(dt: float) -> void:
-	if not _ready_done:
+	if not _ready_done or Game.server_mode:
 		return
 	time_of_day = fmod(time_of_day + dt * 24.0 / (DAY_MINUTES * 60.0), 24.0)
 	_apply_time()
@@ -518,11 +540,17 @@ func _spawn_monsters() -> void:
 			if Terrain.line_dist(p, Terrain.RIVER) < Terrain.RIVER_W or terrain.height_at(p.x, p.y) < Terrain.RIVER_Y + 0.4:
 				continue
 			var m := Monster.new()
+			m.net_id = monsters.size()
+			m.remote = Game.online
 			add_child(m)
 			m.add_to_group("monsters")
+			monsters.append(m)
 			var lvl := rng.randi_range(int(def.levels[0]), int(def.levels[1]))
 			m.setup(key, lvl, Vector3(p.x, terrain.height_at(p.x, p.y), p.y), terrain, i)
-			m.died.connect(player.on_monster_died)
+			if Game.server_mode:
+				m.died.connect(func(x: Monster): if on_monster_died.is_valid(): on_monster_died.call(x))
+			elif not Game.online:
+				m.died.connect(player.on_monster_died)
 			count += 1
 	print("monsters spawned: ", count)
 

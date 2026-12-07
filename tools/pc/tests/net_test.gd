@@ -1,19 +1,24 @@
 extends SceneTree
-## Multiplayer test over real UDP (ENet on localhost): one GameServer and nine
-## NetClients in this process. Covers joining, unique names, the party limit
-## (8), leader rules, exp sharing in range, round-robin and free loot, kick /
-## leave / leader hand-over, a full trade with escrow, trade refusals and
-## disconnect clean-up. No save file is touched.
+## Multiplayer test over real UDP (ENet on localhost): one GameServer with its
+## world (monsters with AI) and up to eleven NetClients in this process.
+## Covers: server accounts (create, wrong password, lock-out, re-login, the
+## password never stored), server-side characters (create, unique names,
+## enter), the server refusing cheats (buying away from a shop, impossible
+## moves, client "stats"), server-simulated combat (a client attacks, the
+## server's monster takes damage and dies, exp lands on the server's record),
+## party (limit 8, shared exp in range), a full trade with the server's
+## escrow, and that the character is saved in the server's database.
+## Uses a temporary data folder; no player save is touched.
 ##   godot --headless --path pc -s ../tools/pc/tests/net_test.gd
 
 const PORT := 24631
+const PW := "test-pass-123"
 var fails := 0
 var passes := 0
-var server: GameServer
+var server
 var cl: Array = []                 # NetClient
-var IT = null                      # Items / TradeLogic loaded at run time (they use autoloads)
-var TL = null
 var got := {}                      # client index -> Array of received messages (by signal)
+var data_dir := ""
 
 
 func _initialize() -> void:
@@ -28,12 +33,7 @@ func check(n: int, what: String, ok: bool, info := "") -> void:
 	printerr("%s  #%d %s %s" % ["PASS" if ok else "FAIL", n, what, info])
 
 
-func pump(frames := 6) -> void:
-	for i in frames:
-		await process_frame
-
-
-func until(cond: Callable, max_frames := 300) -> bool:
+func until(cond: Callable, max_frames := 600) -> bool:
 	for i in max_frames:
 		if cond.call():
 			return true
@@ -41,21 +41,30 @@ func until(cond: Callable, max_frames := 300) -> bool:
 	return cond.call()
 
 
-func _client(i: int, name: String, pos: Vector3) -> NetClient:
+func pump(frames := 10) -> void:
+	for i in frames:
+		await process_frame
+
+
+func _client(i: int) -> NetClient:
 	var c := NetClient.new()
 	c.name = "Client%d" % i
 	root.add_child(c)
 	got[i] = []
-	c.exp_shared.connect(func(m): got[i].append(["exp", m]))
-	c.loot_received.connect(func(m): got[i].append(["loot", m]))
-	c.loot_free.connect(func(k): got[i].append(["free", k]))
 	c.info.connect(func(t): got[i].append(["info", t]))
+	c.authed.connect(func(_u, l): got[i].append(["authed", l]))
+	c.auth_failed.connect(func(t): got[i].append(["authfail", t]))
+	c.char_created.connect(func(ok, t, id): got[i].append(["created", [ok, t, id]]))
+	c.entered.connect(func(m): got[i].append(["entered", m]))
 	c.party_invited.connect(func(_f, n): got[i].append(["invite", n]))
-	c.trade_requested.connect(func(_f, n): got[i].append(["treq", n]))
+	c.trade_opened.connect(func(_w, n): got[i].append(["topen", n]))
 	c.trade_done.connect(func(m): got[i].append(["tdone", m]))
 	c.trade_closed.connect(func(t): got[i].append(["tclosed", t]))
-	c.connect_to("127.0.0.1:%d" % PORT, {"name": name, "level": 10 + i, "arch": "western", "look": {"gender": "male"},
-		"pos": pos, "hp": 100, "maxhp": 100, "mp": 50, "maxmp": 50, "free": 10})
+	c.pos_fix.connect(func(p): got[i].append(["posfix", p]))
+	c.me.connect(func(hp, mp, d): got[i].append(["me", [hp, mp, d]]))
+	c.monsters.connect(func(l): got[i].append(["mons", l]))
+	c.char_sync.connect(func(ch, _ack): got[i].append(["csync", ch]))
+	c.connect_to("127.0.0.1:%d" % PORT)
 	return c
 
 
@@ -66,204 +75,247 @@ func _has(i: int, kind: String, text := "") -> bool:
 	return false
 
 
-func _first(i: int, kind: String):
-	for e in got[i]:
-		if e[0] == kind:
-			return e[1]
+func _last(i: int, kind: String):
+	for k in range(got[i].size() - 1, -1, -1):
+		if got[i][k][0] == kind:
+			return got[i][k][1]
 	return null
 
 
+func _count(i: int, kind: String) -> int:
+	return got[i].filter(func(e): return e[0] == kind).size()
+
+
+## Sign client i in (register or login) and wait for the answer.
+func _auth(i: int, user: String, pw: String, create: bool) -> bool:
+	var c: NetClient = cl[i]
+	await until(func(): return c.server_ok)
+	var before := _count(i, "authed") + _count(i, "authfail")
+	if create:
+		c.register(user, pw)
+	else:
+		c.login(user, pw)
+	await until(func(): return _count(i, "authed") + _count(i, "authfail") > before)
+	for k in range(got[i].size() - 1, -1, -1):
+		if got[i][k][0] in ["authed", "authfail"]:
+			return got[i][k][0] == "authed"
+	return false
+
+
+func _create(i: int, n: String, arch := "western") -> Array:
+	var before := _count(i, "created")
+	cl[i].create_character({"archetype": arch, "gender": "male", "hair": 1, "skin": 0, "outfit": 0, "hat": false}, n)
+	await until(func(): return _count(i, "created") > before)
+	var r = _last(i, "created")
+	return r if r is Array else [false, "no answer", ""]
+
+
+func _enter(i: int, id: String) -> Dictionary:
+	var before := _count(i, "entered")
+	cl[i].enter(id)
+	await until(func(): return _count(i, "entered") > before)
+	var m = _last(i, "entered")
+	return m if m is Dictionary else {}
+
+
+func _proxy(i: int):
+	return server.players[cl[i].my_id].proxy if server.players.has(cl[i].my_id) else null
+
+
+func _escrow(p) -> Dictionary:
+	return load("res://scripts/logic/trade_logic.gd").escrow(p.c)
+
+
 func _go() -> void:
-	IT = load("res://scripts/logic/items.gd")
-	TL = load("res://scripts/logic/trade_logic.gd")
-	server = GameServer.new()
+	data_dir = "user://net_test_%d/" % Time.get_ticks_usec()
+	server = load("res://scripts/net/game_server.gd").new()
+	server.name = "GameServer"
 	root.add_child(server)
-	check(1, "server listens", server.start(PORT) == OK)
-	for i in 9:
-		cl.append(_client(i, "Hero%d" % i, Vector3(i * 2.0, 0, 0)))
-	var all_in := await until(func():
-		for c in cl:
-			if not c.is_online():
-				return false
-		return server.players.size() == 9)
-	check(2, "nine players online", all_in, "server=%d" % server.players.size())
-	await until(func(): return cl[0].players.size() == 8)
-	check(3, "each client sees the other eight", cl[0].players.size() == 8 and cl[8].players.size() == 8,
-		"%d / %d" % [cl[0].players.size(), cl[8].players.size()])
-	# a duplicate name is refused
-	var dup := NetClient.new()
-	root.add_child(dup)
-	var dup_err := [""]
-	dup.info.connect(func(t): dup_err[0] = t)
-	dup.connect_to("127.0.0.1:%d" % PORT, {"name": "hero3", "level": 1})
-	await until(func(): return dup_err[0] != "")
-	check(4, "duplicate name refused", dup_err[0].contains("already online") and server.players.size() == 9, dup_err[0])
-	dup.queue_free()
-	# positions reach the others
-	cl[1].send_position(Vector3(5, 1, 7), 1.0, "Run")
-	await until(func(): return cl[0].players.get(cl[1].my_id, {}).get("pos", Vector3.ZERO) == Vector3(5, 1, 7))
-	check(5, "position synced through the server", cl[0].players[cl[1].my_id].pos == Vector3(5, 1, 7) and cl[0].players[cl[1].my_id].anim == "Run")
-	cl[1].send_position(Vector3(2, 0, 0), 0.0, "Idle")
+	var t0 := Time.get_ticks_msec()
+	check(1, "server starts with its world", server.start(PORT, data_dir, true, false) == OK and server.world != null)
+	await until(func(): return server.world.get("_ready_done") == true, 2000)
+	check(2, "server world has monsters and NPCs", server.world.monsters.size() > 50 and server.world.npcs.size() > 3,
+		"(%d monsters, %d NPCs, %d ms)" % [server.world.monsters.size(), server.world.npcs.size(), Time.get_ticks_msec() - t0])
 
-	# ---- party: Hero0 invites 1..7 -> 8 members
-	for i in range(1, 8):
-		cl[0].invite(cl[i].my_id)
-		await until(func(): return _has(i, "invite"))
-		cl[i].answer_invite(true)
-		await until(func(): return cl[i].in_party())
-	await until(func(): return cl[0].party.members.size() == 8)
-	check(6, "party of eight", cl[0].party.members.size() == 8 and cl[7].in_party(), "%d" % cl[0].party.members.size())
-	check(7, "Hero0 leads", cl[3].party.leader == cl[0].my_id and cl[0].is_leader())
-	cl[0].invite(cl[8].my_id)
-	await until(func(): return _has(0, "info", "full"))
-	check(8, "ninth member refused: party full", _has(0, "info", "full") and not _has(8, "invite"))
-	cl[2].invite(cl[8].my_id)
-	await until(func(): return _has(2, "info", "leader"))
-	check(9, "only the leader invites", _has(2, "info", "Only the party leader"))
+	# ---------------------------------------------------------------- accounts
+	cl.append(_client(0))
+	cl.append(_client(1))
+	check(3, "account created (alice)", await _auth(0, "alice", PW, true))
+	check(4, "account created (bobby)", await _auth(1, "bobby", PW, true))
+	cl.append(_client(2))
+	check(5, "a taken account ID is refused", not await _auth(2, "alice", "other-pass", true) and _has(2, "authfail", "taken"))
+	check(6, "a wrong password is refused", not await _auth(2, "alice", "wrong-pass", false) and _has(2, "authfail", "Invalid"))
+	check(7, "an unknown account gets the same answer", not await _auth(2, "nobody", PW, false) and String(_last(2, "authfail")).contains("Invalid"))
+	var f := FileAccess.open(data_dir + "accounts/alice.json", FileAccess.READ)
+	var raw := f.get_as_text() if f else ""
+	check(8, "the server stores a verifier, never the password", raw.contains("verifier") and not raw.contains(PW))
 
-	# ---- exp share: Hero7 far away
-	cl[7].send_position(Vector3(900, 0, 900), 0.0, "Idle")
+	# ---------------------------------------------------------------- characters
+	var r: Array = await _create(0, "Alicia")
+	check(9, "character created on the server", r[0] and server.db.character("alice", String(r[2])).get("name") == "Alicia")
+	var alicia := String(r[2])
+	r = await _create(1, "alicia")
+	check(10, "names are unique on the server (any account)", not r[0] and String(r[1]).contains("taken"))
+	r = await _create(1, "Bobor", "eastern")
+	var bobor := String(r[2])
+	check(11, "second character created", r[0])
+	r = await _create(1, "Xy")
+	check(12, "invalid names are refused by the server", not r[0])
+
+	# ---------------------------------------------------------------- world
+	var ea := await _enter(0, alicia)
+	check(13, "enter world: the server sends the stored character", ea.get("char", {}).get("name") == "Alicia" and int(ea.char.gold) == 120)
+	var eb := await _enter(1, bobor)
+	await until(func(): return cl[0].players.size() == 1)
+	check(14, "second player enters and sees the first", eb.get("players", []).size() == 1 and cl[0].players.size() == 1)
+	var pa = _proxy(0)
+	var pb = _proxy(1)
+	check(15, "a proxy player exists on the server per character", pa != null and pb != null and pa.proxy)
+
+	# ---------------------------------------------------------------- cheats
+	var shop_item := ""
+	var shops = load("res://scripts/logic/shops.gd")
+	cl[0].send({"t": "act", "op": "buy", "a": ["weapon", "sword_1", false], "seq": 1})
+	cl[0].send({"t": "stats", "gold": 999999, "level": 60})
 	await pump(20)
-	cl[0].report_kill("steppeBoar", "Steppe Boar", 100, Vector3(0, 0, 0), 0, [], 1)
-	await until(func(): return _has(1, "exp") and _has(0, "exp"))
-	await pump(10)
-	var e0 = _first(0, "exp")
-	var expect := NetProto.share_exp(100, 7)
-	check(10, "exp shared among the 7 in range (+bonus)", e0 != null and int(e0.exp) == expect and int(e0.n) == 7, "got %s want %d" % [e0.exp if e0 else "-", expect])
-	check(11, "member out of range gets nothing", not _has(7, "exp"))
-	var total := 0
-	for i in 7:
-		var e = _first(i, "exp")
-		total += int(e.exp) if e else 0
-	check(12, "everyone in range got the share", total == expect * 7, "%d" % total)
+	check(16, "buying away from a shop / fake stats are refused", int(pa.c.gold) == 120 and int(pa.c.level) == 1)
+	var at: Vector3 = pa.global_position
+	cl[0].send_position(at + Vector3(400, 0, 0), 0.0, "Idle")
+	await until(func(): return _has(0, "posfix"))
+	check(17, "an impossible move is refused (pos_fix)", _has(0, "posfix") and pa.global_position.distance_to(at) < 5.0)
 
-	# ---- round-robin loot
-	for i in 9:
-		got[i].clear()
-	cl[3].report_kill("steppeBoar", "Steppe Boar", 50, Vector3(0, 0, 0), 71,
-		[["hpPotion", 2], ["jackalPelt", 1], ["mpPotion", 1], ["boarTusk", 3]], 55)
+	# ---------------------------------------------------------------- combat
+	var mon = null
+	var best := 1e9
+	for m in server.world.monsters:
+		var d: float = m.global_position.distance_to(at)
+		if int(m.level) <= 3 and d < best and not m.is_dead():
+			best = d
+			mon = m
+	check(18, "a low-level monster to fight", mon != null, "(Lv %d, %d m)" % [int(mon.level) if mon else 0, best])
+	# the test plays the client's legs: stand both players next to it
+	var spot: Vector3 = mon.global_position + Vector3(1.2, 0, 0)
+	for p in [pa, pb]:
+		p.global_position = spot
+		p._net_t = Time.get_ticks_msec()
+	await pump(5)
+	# party first, so the kill is shared
+	cl[0].invite_name("Bobor")
+	await until(func(): return _has(1, "invite"))
+	cl[1].answer_invite(true)
+	await until(func(): return cl[0].in_party() and cl[1].in_party())
+	check(19, "party formed (P)", cl[0].in_party() and cl[1].party.members.size() == 2)
+	var hp0 := int(mon.hp)
+	var exp_a := int(pa.c.exp)
+	var exp_b := int(pb.c.exp)
+	cl[0].send({"t": "attack", "m": int(mon.net_id)})
+	var hit := await until(func(): return int(mon.hp) < hp0, 600)
+	check(20, "the client's attack hurts the server's monster", hit, "(%d → %d)" % [hp0, int(mon.hp)])
+	var seen := await until(func():
+		for e in got[0]:
+			if e[0] == "mons":
+				for row in e[1]:
+					if int(row[0]) == int(mon.net_id) and int(row[4]) < hp0:
+						return true
+		return false, 120)
+	check(21, "the client is told the monster's HP", seen)
+	var died := await until(func(): return mon.is_dead(), 3000)
+	check(22, "the monster dies on the server", died)
+	await until(func(): return int(pa.c.exp) > exp_a and int(pb.c.exp) > exp_b, 120)
+	check(23, "exp lands on the server's records (killer + party member)", int(pa.c.exp) > exp_a and int(pb.c.exp) > exp_b,
+		"(+%d / +%d)" % [int(pa.c.exp) - exp_a, int(pb.c.exp) - exp_b])
 	await until(func():
-		var n := 0
-		for i in 7:
-			if _has(i, "loot"):
-				n += 1
-		return n == 7)
-	var items := 0
-	var gold := 0
-	var holders := 0
-	var kid_ok := false
-	for i in 7:
-		var l = _first(i, "loot")
-		if l:
-			gold += int(l.gold)
-			items += l.items.size()
-			holders += 1 if l.items.size() > 0 else 0
-			if i == 3:
-				kid_ok = int(l.kid) == 55
-	check(13, "round robin: 4 drops to 4 different members", items == 4 and holders == 4, "items=%d holders=%d" % [items, holders])
-	check(14, "gold split without loss", gold == 71, "%d" % gold)
-	check(15, "killer gets its kill id back", kid_ok)
-	check(16, "no free-loot message in round robin", not _has(3, "free"))
-	# free for all
-	cl[0].set_loot("free")
-	await until(func(): return cl[1].party.loot == "free")
-	cl[4].report_kill("steppeBoar", "Steppe Boar", 50, Vector3(0, 0, 0), 30, [["hpPotion", 1]], 77)
-	await until(func(): return _has(4, "free"))
-	check(17, "free for all: the killer drops its own loot", _first(4, "free") == 77)
-	cl[1].set_loot("round_robin")
+		var c = _last(0, "csync")
+		return c is Dictionary and int(c.exp) == int(pa.c.exp), 120)
+	var cs = _last(0, "csync")
+	check(24, "the client receives its updated character (csync)", cs is Dictionary and int(cs.exp) == int(pa.c.exp))
+	check(25, "the client gets its own HP from the server", _has(0, "me"))
+
+	# ---------------------------------------------------------------- trade
+	cl[0].send({"t": "act", "op": "t_gold", "a": [50], "seq": 2})
 	await pump(10)
-	check(18, "non-leader cannot change loot", cl[1].party.loot == "free")
-
-	# ---- kick, leave, leader hand-over
-	cl[0].kick(cl[7].my_id)
-	await until(func(): return not cl[7].in_party())
-	check(19, "leader kicks a member", not cl[7].in_party() and cl[0].party.members.size() == 7)
-	cl[0].leave_party()
-	await until(func(): return not cl[0].in_party() and cl[1].party.members.size() == 6)
-	check(20, "leader leaves, leadership passes on", cl[1].party.leader != cl[0].my_id and cl[1].party.leader != 0 and cl[1].party.members.size() == 6)
-
-	# ---- trade between Hero0 and Hero8 (escrow + server exchange)
-	var ca := {"archetype": "western", "level": 20, "gold": 1000, "inv": []}
-	var cb := {"archetype": "western", "level": 20, "gold": 50, "inv": []}
-	IT.ensure(ca)
-	IT.ensure(cb)
-	ca.inv[0] = {"key": "hpPotion", "n": 5}
-	ca.inv[1] = {"key": "western_weapon_3", "n": 1, "plus": 3}
-	cb.inv[0] = {"key": "jackalPelt", "n": 2}
-	cl[8].send_position(Vector3(400, 0, 0), 0.0, "Idle")
+	check(26, "gold goes into the escrow only while a trade is open", int(_escrow(pa).gold) == 0)
+	cl[0].request_trade_name("Bobor")
 	await pump(20)
-	for i in 9:
-		got[i].clear()
-	cl[0].request_trade(cl[8].my_id)
-	await until(func(): return _has(0, "info", "too far"))
-	check(21, "trade refused beyond 12 m", _has(0, "info", "too far") and not _has(8, "treq"))
-	cl[8].send_position(Vector3(3, 0, 0), 0.0, "Idle")
-	await pump(20)
-	cl[0].request_trade(cl[8].my_id)
-	await until(func(): return _has(8, "treq"))
-	cl[8].answer_trade(true)
-	await until(func(): return not cl[0].trade.is_empty() and not cl[8].trade.is_empty())
-	check(22, "trade window opens on both sides", not cl[0].trade.is_empty() and cl[8].trade.name == "Hero0")
-	check(23, "escrow: offered stack leaves the bag", TL.put_item(ca, 1) == "" and ca.inv[1] == null and TL.put_item(ca, 0) == "")
-	check(24, "escrow: gold leaves the wallet", TL.set_gold(ca, 300) == "" and int(ca.gold) == 700)
-	check(25, "cannot offer more gold than owned", TL.set_gold(cb, 51) != "" and int(cb.gold) == 50)
-	TL.put_item(cb, 0)
-	var oa: Dictionary = TL.offer(ca)
-	var ob: Dictionary = TL.offer(cb)
-	cl[0].trade_offer(oa.items, oa.gold)
-	cl[8].trade_offer(ob.items, ob.gold)
+	cl[1].answer_trade(true)
+	await until(func(): return _has(0, "topen") and _has(1, "topen"))
+	check(27, "trade window opens on both sides", _has(0, "topen") and _has(1, "topen"))
+	var gold_a := int(pa.c.gold)
+	var gold_b := int(pb.c.gold)
+	cl[0].send({"t": "act", "op": "t_gold", "a": [gold_a + 5000], "seq": 3})
 	await pump(15)
-	cl[0].trade_lock(IT.free_slots(ca))
-	cl[8].trade_lock(IT.free_slots(cb))
-	await until(func(): return cl[0].trade.state.get("their_lock", false) and cl[0].trade.state.get("my_lock", false))
-	# a locked offer cannot change; unlocking and changing it unlocks both
-	cl[8].trade_offer(ob.items, 0)
-	await until(func(): return _has(8, "info", "Unlock your offer first"))
-	cl[8].trade_lock(IT.free_slots(cb))
-	await pump(6)
-	cl[8].trade_offer(ob.items, 0)
-	await until(func(): return not cl[0].trade.state.get("my_lock", true))
-	check(26, "changing an offer unlocks both sides", not cl[0].trade.state.my_lock and not cl[8].trade.state.my_lock)
-	cl[8].trade_offer(ob.items, ob.gold)
-	await pump(10)
-	cl[0].trade_lock(IT.free_slots(ca))
-	cl[8].trade_lock(IT.free_slots(cb))
-	await until(func(): return cl[8].trade.state.get("their_lock", false) and cl[8].trade.state.get("my_lock", false))
+	check(28, "cannot offer more gold than owned", int(_escrow(pa).gold) == 0)
+	cl[0].send({"t": "act", "op": "t_gold", "a": [50], "seq": 4})
+	await until(func(): return int(_escrow(pa).gold) == 50)
+	check(29, "the offer sits in the server's escrow", int(_escrow(pa).gold) == 50 and int(pa.c.gold) == gold_a - 50)
+	cl[0].trade_lock()
+	cl[1].trade_lock()
+	await pump(15)
 	cl[0].trade_confirm()
-	await pump(10)
-	check(27, "one confirmation is not enough", not _has(0, "tdone") and not _has(8, "tdone"))
-	cl[8].trade_confirm()
-	await until(func(): return _has(0, "tdone") and _has(8, "tdone"))
-	check(28, "trade completes on both sides", _has(0, "tdone") and _has(8, "tdone"))
-	var da = _first(0, "tdone")
-	var db = _first(8, "tdone")
-	TL.complete(ca, da.get)
-	TL.complete(cb, db.get)
-	check(29, "Hero0 got the pelts, kept 700 gold", IT.count(ca, "jackalPelt") == 2 and int(ca.gold) == 700 and IT.count(ca, "hpPotion") == 0)
-	var plus_ok := false
-	for e in cb.inv:
-		if e != null and e.key == "western_weapon_3" and int(e.get("plus", 0)) == 3:
-			plus_ok = true
-	check(30, "Hero8 got potions, the +3 sword and 300 gold", IT.count(cb, "hpPotion") == 5 and plus_ok and int(cb.gold) == 350 and IT.count(cb, "jackalPelt") == 0)
-	check(31, "escrows cleared", not ca.has("trade_escrow") and not cb.has("trade_escrow"))
-	# cancelled trade gives everything back
-	cl[0].request_trade(cl[8].my_id)
-	await until(func(): return _has(8, "treq"))
-	got[8].clear()
-	cl[8].answer_trade(true)
-	await until(func(): return not cl[0].trade.is_empty())
-	TL.put_item(ca, ca.inv.find({"key": "jackalPelt", "n": 2}))
-	TL.set_gold(ca, 100)
-	cl[8].trade_cancel()
-	await until(func(): return _has(0, "tclosed"))
-	TL.restore(ca)
-	check(32, "cancel returns items and gold", _has(0, "tclosed") and IT.count(ca, "jackalPelt") == 2 and int(ca.gold) == 700 and cl[0].trade.is_empty())
+	cl[1].trade_confirm()
+	await until(func(): return _has(0, "tdone") and _has(1, "tdone"))
+	check(30, "trade done: gold moved on the server", int(pa.c.gold) == gold_a - 50 and int(pb.c.gold) == gold_b + 50,
+		"(%d, %d)" % [int(pa.c.gold), int(pb.c.gold)])
 
-	# ---- disconnect clean-up
-	var gone: int = cl[2].my_id
+	# ---------------------------------------------------------------- party limit
+	var names: Array = []
+	for i in range(3, 10):
+		cl.append(_client(i))
+		await _auth(i, "user%d" % i, PW, true)
+		var cr: Array = await _create(i, "Member%s" % char(65 + i))
+		await _enter(i, String(cr[2]))
+		names.append("Member%s" % char(65 + i))
+	for n in names:
+		cl[0].invite_name(n)
+		await pump(6)
+	for i in range(3, 10):
+		cl[i].answer_invite(true)
+		await pump(6)
+	await pump(20)
+	check(31, "party is limited to 8", cl[0].party.members.size() == 8 and not cl[9].in_party(), "(%d)" % cl[0].party.members.size())
+
+	# ---------------------------------------------------------------- saving
+	var exp_saved := int(pa.c.exp)
+	var gold_saved := int(pa.c.gold)
+	var aid: int = cl[0].my_id
+	cl[0].leave_world()
+	await until(func(): return not server.players.has(aid))
+	await pump(10)
+	var db2 = load("res://scripts/net/account_db.gd").new()
+	db2.open(data_dir)
+	var saved: Dictionary = db2.character("alice", alicia)
+	check(32, "leaving saves the character in the server database", int(saved.get("exp", -1)) == exp_saved and int(saved.get("gold", -1)) == gold_saved,
+		"(exp %d, gold %d)" % [int(saved.get("exp", -1)), int(saved.get("gold", -1))])
 	cl[2].disconnect_now()
-	await until(func(): return not cl[1].players.has(gone) and cl[1].party.members.size() == 5)
-	check(33, "disconnect: others see the player leave", not cl[1].players.has(gone) and server.players.size() == 8)
-	check(34, "disconnect: the party shrinks", cl[1].party.members.size() == 5, "%d" % cl[1].party.members.size())
-	printerr("NET TEST: %d passed, %d failed" % [passes, fails])
+	cl[2].connect_to("127.0.0.1:%d" % PORT)
+	var relog := await _auth(2, "alice", PW, false)
+	check(33, "signing in again (new connection) works", relog and _last(2, "authed").size() == 1)
+	await until(func(): return not cl[0].connected, 300)
+	check(34, "one session per account: the older connection is closed", not cl[0].connected)
+	var en := await _enter(2, alicia)
+	check(35, "re-entering restores the saved character", int(en.get("char", {}).get("exp", -1)) == exp_saved)
+
+	# ---------------------------------------------------------------- lock-out
+	cl.append(_client(10))
+	for k in 5:
+		await _auth(10, "bobby", "bad-pass-%d" % k, false)
+	var locked := not await _auth(10, "bobby", PW, false)
+	check(36, "too many wrong passwords lock the account for a while", locked and String(_last(10, "authfail")).contains("Too many"))
+
+	for c in cl:
+		c.disconnect_now()
+	await pump(10)
+	_rm(ProjectSettings.globalize_path(data_dir))
+	printerr("\nNET TEST: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
+
+
+func _rm(path: String) -> void:
+	var d := DirAccess.open(path)
+	if not d:
+		return
+	for sub in d.get_directories():
+		_rm(path.path_join(sub))
+	for f in d.get_files():
+		DirAccess.remove_absolute(path.path_join(f))
+	DirAccess.remove_absolute(path)

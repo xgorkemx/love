@@ -551,17 +551,50 @@ it. The Char button in the menu at the bottom right also opens it.
 The same exe is also the dedicated server:
 
 ```
-JadeCaravan.exe --headless --server            (UDP 24600)
+JadeCaravan.exe --headless --server                      (UDP 24600, real economy)
 JadeCaravan.exe --headless --server --port=25000
+JadeCaravan.exe --headless --server --data=D:\jc-data     (where accounts are kept)
+JadeCaravan.exe --headless --server --test-mode          (test economy for everyone)
 ```
 
-- The host opens / forwards **UDP 24600**. Players enter the host's IP (or
-  `ip:port`) in **Multiplayer server** on the realm screen. They can also
-  press P and Connect, or type `/connect <ip>` in the chat.
-- An empty address means you play alone, as before.
-- The server holds who is online and where each player is, and runs chat,
-  parties, exp / loot sharing and trades. Clients never change each other
-  directly.
+The host opens / forwards **UDP 24600**. An empty server address on the
+realm screen means you play alone, exactly as before (characters saved on
+this PC).
+
+**The server runs the game.** It is not a relay between clients:
+- **Accounts and characters live on the server** (`--data`, default the
+  user data folder → `server_data/accounts/<id>.json`, one file per
+  account, written atomically). Up to 4 characters per account; character
+  names are unique on the server. Local single-player saves are never
+  touched, and server characters are never saved on the PC.
+- **Sign-in without sending the password:** realm screen → server address →
+  Connect → *Server account* → **Create account** or **Sign in**. When the
+  account is created the server picks a random salt and the client sends
+  only a salted, 20 000-times hashed verifier. At every sign-in the server
+  sends a fresh one-time challenge and the client answers with an HMAC of
+  it, so a recorded sign-in cannot be replayed. Wrong passwords: the same
+  answer for unknown accounts, and 5 failures lock that account for 30 s.
+  One session per account (a new sign-in closes the old one).
+- **Monsters are simulated on the server** with the same AI and combat rules
+  as single player. Everybody sees the same monsters (positions, HP, attacks,
+  status effects, deaths and respawns); clients only show them.
+- **Combat is server-side:** the client says "attack monster 12" or "cast
+  skill X on monster 12"; the server's copy of your character walks the
+  rules (range, cooldowns, MP, damage, crits, effects), and sends back your
+  HP / MP / death and the damage numbers.
+- **Every change to a character is checked by the server:** buying and
+  selling (only next to the right shop), Item Mall, equipping, moving and
+  sorting the bag, potions, pets and pet storage, skills, masteries, builds,
+  STR / INT points, quests (accept / hand in at the right NPC), trades. The
+  client applies the action at once for a quick response and the server
+  sends back its own copy of the character, which always wins. A client
+  cannot give itself gold, items, exp or levels.
+- **Movement is checked:** moves faster than the character can run are
+  refused and the player is put back.
+- **Drops** are the server's: walking over them picks them up on the
+  server. For 30 s only the killer (and their party) may take them.
+- Characters are saved when leaving, on disconnect, after trades and every
+  30 seconds.
 
 **Other players:** on the same server you see each other with name tags,
 movement, animation, armour and costumes. `/who` lists who is online, and
@@ -571,15 +604,14 @@ chat lines go to everyone.
 - Invite players from the nearby list, by name, or with `/invite <name>`.
 - The leader can kick members, set the loot mode and pass the lead by
   leaving.
-- Members appear under your character frame with HP / MP. Members in range
-  are shown bright, those out of range grey.
+- Members appear under your character frame with HP / MP.
 - **Shared exp:** a kill's exp is split among the members within 60 m, with
   +10 % per extra member. For example, 100 exp with 3 members gives
   ceil(120 / 3) = 40 each.
 - **Loot:**
   - *Round robin:* the drops go in turn straight into the bags of the
     members in range, and the gold is split.
-  - *Free for all:* the killer's drops fall on the ground as usual.
+  - *Free for all:* the killer's drops fall on the ground.
 
 **Trade:**
 - Use the Trade button in P next to a nearby player (within 12 m), or
@@ -587,27 +619,35 @@ chat lines go to everyone.
 - Click bag items to offer them (up to 8 stacks) and set an amount of gold.
 - Both players **Lock**, then both **Confirm**. Changing an offer unlocks
   both sides.
-- Offered goods leave the bag into an escrow, so they cannot be sold or used
-  during the trade. A cancelled trade (or a crash) gives them back.
-- Gold always uses the real saved wallet, even in test mode.
+- Offered goods wait in an escrow on the server, so they cannot be sold or
+  used during the trade. The server swaps the two escrows; a cancelled
+  trade (or a disconnect) gives them back.
 
 **Tests:**
-- `tools/pc/tests/net_test.gd`: a real server and 9 clients over UDP. It
-  covers the party limit of 8, leader rules, exp sharing in range, round
-  robin and free loot, kick / leave, a full trade with escrow,
-  refusals and disconnects. Result: 34 / 34.
+- `tools/pc/tests/net_test.gd`: a real server with its world and 11 clients
+  over UDP: accounts (create, taken IDs, wrong password, same answer for
+  unknown accounts, lock-out, re-login, the password never stored), server
+  characters (unique names), cheats refused (buying away from a shop, fake
+  stats, impossible moves), a client's attack killing the server's monster
+  with exp shared to a party member, the party limit of 8, a trade through
+  the server's escrow, and the character saved in the server's database.
+  Result: 36 / 36.
+- A rendered end-to-end run against a server in a separate process: sign
+  in, create, enter, walk to a monster, fight it, see it die, get the exp,
+  walk over the drops, a second player, party, trade: 18 / 18.
 
 ## What is NOT done yet (honest list)
 
 - **Multiplayer limits:**
-  - Monsters are still simulated on each PC. Two players see their own
-    copies of the monsters, so a kill is not shared on screen. The server
-    shares the exp and loot of a party kill.
-  - Characters and saves stay on each player's own PC (there is no server
-    database or login yet), and the server trusts what the clients report.
-    This suits friends playing together. A public server would need
-    server-side accounts and monster simulation.
-- **Missing game systems:** guilds and a server-side character database.
+  - ENet traffic is not encrypted. The password is never sent, but the
+    verifier sent once when an account is created would let someone who
+    recorded that one packet sign in as that account. Create accounts on a
+    trusted network.
+  - One world per server (no channels / instances), up to 64 players.
+  - The server checks speed, not walls: a modified client could walk
+    through a wall (never faster than running).
+  - Other players' pets are not shown (each player sees only their own).
+- **Missing game systems:** guilds.
 - **Missing content:** the second (Western) city, Caravanserai of Merv, and
   the zones above Lv 12. Western characters also start in Dunhuang Gate for now.
 - **Monster models:**

@@ -3,7 +3,10 @@ extends CharacterBody3D
 ## A field monster: wanders around its spawn slot, notices the player (aggressive
 ## species), chases, attacks with the shared combat rules, leashes back home,
 ## dies with loot and EXP, and respawns after the configured delay.
-## Runs locally — this is the single-player preview; a server would own this state.
+## Alone it runs here. On a game server the server runs it (with every
+## connected player as a possible target) and the clients only show it:
+## `remote` monsters follow the server's state (net_state) and never decide
+## anything themselves.
 
 signal died(m: Monster)
 
@@ -27,6 +30,15 @@ var nameplate: Label3D
 var _hp_bar: Sprite3D
 var effects := StatusEffects.new()     # burn, bleed, slow, freeze, stun
 var _frozen_anim := false
+var net_id := -1                       # index in the spawn list (same on server and clients)
+var last_hit_by: Node3D                # who dealt the last blow (the server rewards them)
+var remote := false                    # client of a game server: a puppet of the server's monster
+var attacks := 0                       # server: counts attacks (clients play the swing)
+var _net_pos := Vector3.ZERO
+var _net_yaw := 0.0
+var _net_state := 0
+var _net_attacks := 0
+var _net_seen := false                 # a state came from the server (until then: stand at the spawn)
 
 
 func setup(k: String, lvl: int, pos: Vector3, t: Terrain, seed_n := 0) -> void:
@@ -85,6 +97,9 @@ func head_pos() -> Vector3:
 
 
 func _physics_process(dt: float) -> void:
+	if remote:
+		_puppet(dt)
+		return
 	if state == S.DEAD:
 		_timer -= dt
 		if _timer <= 0.0:
@@ -152,6 +167,7 @@ func _physics_process(dt: float) -> void:
 					state = S.CHASE
 				elif _attack_cd <= 0.0:
 					_attack_cd = def.get("attackCd", 1.8)
+					attacks += 1
 					model.play_once(&"Attack")
 					_hit_target_later()
 				else:
@@ -179,9 +195,18 @@ func _valid_target() -> bool:
 func _look_for_player() -> void:
 	if not def.get("aggressive", false):
 		return
-	var p: Node3D = get_tree().get_first_node_in_group("player")
-	if p and not p.is_dead() and _flat_dist(p.global_position) < def.get("aggroRange", 10.0):
-		target = p
+	# the nearest living player (on a server every connected player counts)
+	var best: Node3D = null
+	var bd: float = def.get("aggroRange", 10.0)
+	for p in get_tree().get_nodes_in_group("player"):
+		if p.is_dead():
+			continue
+		var d := _flat_dist(p.global_position)
+		if d < bd:
+			bd = d
+			best = p
+	if best:
+		target = best
 		state = S.CHASE
 
 
@@ -221,8 +246,12 @@ func _hit_target_later() -> void:
 func take_damage(amount: int, attacker: Node3D) -> void:
 	if attacker is Player and amount > 0:
 		Sound.play("hit", randf_range(0.9, 1.1), -4.0)
+	if remote:
+		return                         # the server decides
 	if state == S.DEAD:
 		return
+	if attacker and amount >= 0:
+		last_hit_by = attacker
 	hp -= amount
 	if hp <= 0:
 		_die()
@@ -265,3 +294,81 @@ func _revive() -> void:
 	model = CreatureModel.new()
 	add_child(model)
 	model.setup(key, def, randi() % 7)
+
+
+# ------------------------------------------------------------------ server state
+## Server: the compact state sent to the clients near this monster.
+func net_pack() -> Array:
+	var fx: Array = []
+	for e in effects.list:
+		if not String(e.type) in fx:
+			fx.append(String(e.type))
+	return [net_id, global_position, rotation.y, int(state), hp, attacks, fx]
+
+
+## Client: the server's state for this puppet.
+func net_state(pos: Vector3, yaw: float, st: int, new_hp: int, atk: int, fx: Array) -> void:
+	_net_pos = pos
+	_net_yaw = yaw
+	hp = new_hp
+	if not _net_seen:
+		_net_seen = true
+		global_position = pos
+	if st == S.DEAD and state != S.DEAD:
+		state = S.DEAD
+		_die_visual()
+	elif st != S.DEAD and state == S.DEAD:
+		_revive()
+		global_position = pos
+		_net_attacks = atk
+	elif global_position.distance_to(pos) > 20.0:
+		global_position = pos               # first state, or a long way off
+	_net_state = st
+	state = st
+	if atk != _net_attacks:
+		_net_attacks = atk
+		if st != S.DEAD and model:
+			model.play_once(&"Attack")
+	# status effects (freeze / stun / burn...) are shown, not simulated
+	var cur: Array = []
+	for e in effects.list:
+		cur.append(String(e.type))
+	cur.sort()
+	var want := fx.duplicate()
+	want.sort()
+	if cur != want:
+		effects.list.clear()
+		for t in want:
+			effects.list.append({"type": String(t), "dur": 99.0})
+		SkillFx.sync_status(self, effects, nameplate.position.y - 0.3)
+	var frozen := effects.has("freeze")
+	if frozen != _frozen_anim and model and model.anim:
+		_frozen_anim = frozen
+		model.anim.speed_scale = 0.0 if frozen else 1.0
+
+
+func _puppet(dt: float) -> void:
+	if state == S.DEAD or not _net_seen:
+		return
+	var before := global_position
+	global_position = global_position.lerp(_net_pos, clampf(dt * 8.0, 0.0, 1.0))
+	rotation.y = lerp_angle(rotation.y, _net_yaw, clampf(dt * 10.0, 0.0, 1.0))
+	var moving := Vector2(global_position.x - before.x, global_position.z - before.z).length() / maxf(dt, 0.001)
+	if model and not effects.disabled():
+		model.play(&"Run" if moving > 3.0 else (&"Walk" if moving > 0.4 else &"Idle"))
+
+
+## Death as seen by a client (the server already rewarded the killer).
+func _die_visual() -> void:
+	hp = 0
+	effects.clear()
+	SkillFx.sync_status(self, effects, 1.0)
+	if model and model.anim:
+		model.anim.speed_scale = 1.0
+	_frozen_anim = false
+	model.play_death()
+	collision_layer = 0
+	nameplate.visible = false
+	var tw := create_tween()
+	tw.tween_interval(2.6)
+	tw.tween_property(model, "position:y", -1.2, 0.6)

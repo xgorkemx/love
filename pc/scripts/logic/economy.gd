@@ -9,8 +9,10 @@ class_name Economy
 ##   false -> purchases deduct the price from c.gold and are refused when the
 ##            character cannot afford them.
 ## Turning TEST_MODE off therefore goes straight back to the real balance.
+## On a multiplayer server the server decides (default: off, real economy;
+## `--test-mode` turns it on) and the connected clients follow it.
 
-const TEST_MODE := true
+static var TEST_MODE := true
 const TEST_BALANCE := 999_999_999
 
 
