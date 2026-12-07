@@ -217,10 +217,12 @@ func _build_minimap() -> void:
 	_minimap = RoundMinimap.new()
 	_minimap.setup(map_art, player, world)
 	v.add_child(_minimap)
-	_clock = UI.label("", 12, UI.MUTED)
+	_clock = UI.label("", 11, UI.PAPER)
 	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_clock.add_theme_constant_override("outline_size", 4)
+	_clock.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
 	v.add_child(_clock)
-	var p := UI.panel(v, 0.6)
+	var p := v                     # no panel behind the minimap: just the round map
 	# summoned pets' portraits sit left of the minimap
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 10)
