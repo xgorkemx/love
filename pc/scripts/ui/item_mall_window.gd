@@ -380,7 +380,8 @@ func _preview_app(id: String) -> void:
 
 func _process(dt: float) -> void:
 	if _mall and _mall.visible and _pv_pivot:
-		_spin += dt * 0.35
+		# no automatic turning: the model faces the front and turns only when
+		# dragged with the left mouse button
 		_pv_pivot.rotation.y = lerp_angle(_pv_pivot.rotation.y, _spin, minf(1.0, dt * 10.0))
 
 
