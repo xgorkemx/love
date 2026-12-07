@@ -629,7 +629,7 @@ static func buff_charge(who: Node3D, c: Color, dur: float) -> void:
 	var q := QuadMesh.new()
 	q.size = Vector2(3.2, 3.2)
 	q.orientation = PlaneMesh.FACE_Y
-	var mat := _add_mat(rune_tex(), c, 2.2)
+	var mat := _add_mat(rune_tex(), c.darkened(0.1), 1.25)
 	var circle := MeshInstance3D.new()
 	circle.mesh = q
 	circle.material_override = mat
@@ -660,8 +660,8 @@ static func buff_charge(who: Node3D, c: Color, dur: float) -> void:
 	p.mesh = sq
 	var g := Gradient.new()
 	g.set_color(0, Color(c, 0.0))
-	g.add_point(0.4, Color(c.lerp(Color.WHITE, 0.4), 1.0))
-	g.set_color(g.get_point_count() - 1, Color(Color.WHITE, 1.0))
+	g.add_point(0.4, Color(c, 1.0))
+	g.set_color(g.get_point_count() - 1, Color(c.lerp(Color.WHITE, 0.4), 1.0))
 	p.color_ramp = g
 	root.add_child(p)
 	# a glow building up in the chest
@@ -703,7 +703,7 @@ static func buff_release(who: Node3D, c: Color) -> void:
 	cyl.radial_segments = 24
 	cyl.cap_top = false
 	cyl.cap_bottom = false
-	var pm := _fade_mat(Color(c.lerp(Color.WHITE, 0.25), 0.75), 2.2)
+	var pm := _fade_mat(Color(c, 0.4), 1.6)
 	var pillar := MeshInstance3D.new()
 	pillar.mesh = cyl
 	pillar.material_override = pm
@@ -721,7 +721,7 @@ static func buff_release(who: Node3D, c: Color) -> void:
 	fq.size = Vector2(1, 1)
 	var fm := particle_mat(BaseMaterial3D.BILLBOARD_ENABLED)
 	fm.vertex_color_use_as_albedo = false
-	fm.albedo_color = Color(c.lerp(Color.WHITE, 0.5), 1.0)
+	fm.albedo_color = Color(c.lerp(Color.WHITE, 0.2), 0.8)
 	fq.material = fm
 	var flash := MeshInstance3D.new()
 	flash.mesh = fq
