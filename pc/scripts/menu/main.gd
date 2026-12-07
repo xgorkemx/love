@@ -17,7 +17,12 @@ var _dragging := false
 
 
 func _ready() -> void:
+	if _server_mode():
+		return
 	Gfx.apply_viewport(get_viewport())
+	Settings.apply_video()
+	Sound.init()
+	Sound.music.call_deferred(true)
 	stage = LobbyStage.new()
 	add_child(stage)
 	ui = CanvasLayer.new()
@@ -31,6 +36,25 @@ func _ready() -> void:
 		go("select" if not Game.server.is_empty() else "servers")
 	else:
 		go(start if start != "" else "title")
+
+
+## `JadeCaravan.exe --headless --server [--port=24600]`: run the dedicated
+## multiplayer server instead of the game (no window, no menus).
+func _server_mode() -> bool:
+	var args := OS.get_cmdline_args() + OS.get_cmdline_user_args()
+	if not "--server" in args:
+		return false
+	var port := NetProto.PORT
+	for a in args:
+		if a.begins_with("--port="):
+			port = int(a.trim_prefix("--port="))
+	Engine.max_fps = 60
+	var srv := GameServer.new()
+	srv.name = "GameServer"
+	add_child(srv)
+	if srv.start(port) != OK:
+		get_tree().quit(1)
+	return true
 
 
 func go(name: String) -> void:
@@ -205,6 +229,20 @@ func _servers() -> void:
 			row.button_pressed = true
 	v.add_child(UI.divider())
 	v.add_child(detail)
+	var net := UI.hbox(8)
+	var nl := UI.label("Multiplayer server", 14, UI.TEXT)
+	nl.custom_minimum_size.x = 170
+	net.add_child(nl)
+	var addr := LineEdit.new()
+	addr.placeholder_text = "IP or host (empty = play alone)"
+	addr.text = String(Settings.get_value("net", "address", ""))
+	addr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	addr.text_changed.connect(func(t: String): Settings.set_value("net", "address", t.strip_edges()))
+	net.add_child(addr)
+	v.add_child(net)
+	var nh := UI.wrap("Friends who enter the same server see each other and can party (P) and trade. Start one with: JadeCaravan.exe --headless --server  (UDP %d)." % NetProto.PORT, 12, UI.MUTED)
+	nh.custom_minimum_size.x = 600
+	v.add_child(nh)
 	var h := UI.hbox()
 	h.add_child(UI.button("Back", func():
 		Game.logout()

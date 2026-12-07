@@ -81,6 +81,9 @@ func _ready() -> void:
 	add_child(hud)
 	hud.setup(player, self)
 	apply_gfx()
+	Sound.init()
+	Sound.music.call_deferred(true)
+	Sound.ambient.call_deferred(true)
 	print("world ready in ", Time.get_ticks_msec() - t0, " ms")
 	_apply_time()
 	await get_tree().process_frame
@@ -355,14 +358,44 @@ func _spawn_npcs() -> void:
 		cs.position.y = 0.9
 		body.add_child(cs)
 		n.add_child(body)
-		if look.has("shop"):
-			n.set_meta("shop", look.shop)
+		if Quests.NPC_NAMES.has(role):
+			# a named NPC: talk (quests) by clicking it or G
+			n.set_meta("npc_id", role)
 			n.set_meta("npc_name", lbl.text)
 			body.set_meta("npc", n)
+			var mark := Label3D.new()
+			mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			mark.fixed_size = true
+			mark.pixel_size = 0.0016
+			mark.font_size = 40
+			mark.outline_size = 10
+			mark.modulate = Color(1.0, 0.82, 0.25)
+			mark.position.y = 2.55 if not look.has("model") else 2.7
+			mark.visibility_range_end = 60.0
+			mark.no_depth_test = true
+			n.add_child(mark)
+			n.set_meta("qmark", mark)
+		if look.has("shop"):
+			n.set_meta("shop", look.shop)
 			lbl.text += "\n[%s]" % Shops.title(look.shop)
 			lbl.modulate = Color(1.0, 0.85, 0.45)
 		npcs.append(n)
 	_spawn_vendors()
+
+
+## The "!" (quest to take) and "?" (quest to hand in) over the NPCs' heads.
+func update_quest_markers() -> void:
+	if not player:
+		return
+	var cache := {}
+	for n in npcs:
+		if n.has_meta("qmark"):
+			var id := String(n.get_meta("npc_id"))
+			if not cache.has(id):
+				cache[id] = Quests.marker(player.c, id)
+			var m: Label3D = n.get_meta("qmark")
+			m.text = cache[id]
+			m.modulate = Color(0.45, 1.0, 0.55) if cache[id] == "?" else Color(1.0, 0.82, 0.25)
 
 
 ## The market stalls' sellers: decoration only (no name, no click, not solid to

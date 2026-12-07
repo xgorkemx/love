@@ -1,0 +1,106 @@
+class_name Sound
+## Audio: four buses (Master, Music, SFX, Ambient) whose volumes come from
+## Settings, a pool of effect players, the music loop and the wind ambience.
+## The sounds are original, synthesised by tools/pc/build_sounds.py.
+
+const BUSES := ["Music", "SFX", "Ambient"]
+const SFX := {
+	"click": "ui_click.wav", "hit": "hit.wav", "swing": "swing.wav", "coin": "coin.wav",
+	"levelup": "levelup.wav", "quest_accept": "quest_accept.wav", "quest_done": "quest_done.wav",
+	"cast": "cast.wav",
+}
+const POOL := 8
+
+static var _node: Node
+static var _pool: Array[AudioStreamPlayer] = []
+static var _next := 0
+static var _music: AudioStreamPlayer
+static var _ambient: AudioStreamPlayer
+static var _streams := {}
+
+
+static func _ensure_buses() -> void:
+	for b in BUSES:
+		if AudioServer.get_bus_index(b) < 0:
+			AudioServer.add_bus()
+			var i := AudioServer.bus_count - 1
+			AudioServer.set_bus_name(i, b)
+			AudioServer.set_bus_send(i, "Master")
+
+
+static func apply_volumes() -> void:
+	_ensure_buses()
+	for b in ["Master"] + BUSES:
+		var v := Settings.volume(b.to_lower())
+		var i := AudioServer.get_bus_index(b)
+		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v, 0.0001)))
+		AudioServer.set_bus_mute(i, v <= 0.001)
+
+
+static func _stream(file: String, loop := false) -> AudioStream:
+	if _streams.has(file):
+		return _streams[file]
+	var s: AudioStream = load("res://assets/audio/" + file)
+	if loop and s is AudioStreamWAV:
+		s = s.duplicate()
+		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		s.loop_begin = 0
+		s.loop_end = s.data.size() / 2          # 16-bit mono frames
+	_streams[file] = s
+	return s
+
+
+## Create the players under the scene tree root (once).
+static func init() -> void:
+	if _node and is_instance_valid(_node):
+		return
+	apply_volumes()
+	var tree := Engine.get_main_loop() as SceneTree
+	_node = Node.new()
+	_node.name = "Sound"
+	_node.process_mode = Node.PROCESS_MODE_ALWAYS
+	tree.root.add_child.call_deferred(_node)
+	_pool.clear()
+	for i in POOL:
+		var p := AudioStreamPlayer.new()
+		p.bus = "SFX"
+		_node.add_child(p)
+		_pool.append(p)
+	_music = AudioStreamPlayer.new()
+	_music.bus = "Music"
+	_node.add_child(_music)
+	_ambient = AudioStreamPlayer.new()
+	_ambient.bus = "Ambient"
+	_node.add_child(_ambient)
+
+
+static func play(name: String, pitch := 1.0, volume_db := 0.0) -> void:
+	if not SFX.has(name):
+		return
+	init()
+	var p := _pool[_next]
+	if not p.is_inside_tree():
+		return
+	_next = (_next + 1) % POOL
+	p.stream = _stream(SFX[name])
+	p.pitch_scale = pitch * randf_range(0.96, 1.04)
+	p.volume_db = volume_db
+	p.play()
+
+
+static func music(on: bool) -> void:
+	init()
+	if on and not _music.playing:
+		_music.stream = _stream("music_caravan.wav", true)
+		_music.play()
+	elif not on:
+		_music.stop()
+
+
+static func ambient(on: bool) -> void:
+	init()
+	if on and not _ambient.playing:
+		_ambient.stream = _stream("ambient_wind.wav", true)
+		_ambient.play()
+	elif not on:
+		_ambient.stop()

@@ -58,6 +58,10 @@ func setup(t: Terrain, pos: Vector3, yaw: float) -> void:
 	c = Game.current
 	Items.ensure(c)
 	ItemMall.ensure(c)
+	# goods left in a trade window when the game closed come back
+	var lost := TradeLogic.restore(c) if TradeLogic.has_escrow(c) else []
+	for it in lost:
+		Items.add(c, String(it.key), int(it.n))
 	sync_pets.call_deferred()
 	add_to_group("player")
 	collision_layer = 2
@@ -76,6 +80,7 @@ func setup(t: Terrain, pos: Vector3, yaw: float) -> void:
 	avatar.setup(c)
 	avatar.hold_equipment(c)
 	SkillBook.ensure(c)
+	Quests.ensure(c)
 	CharacterStats.ensure(c)
 	var now := Time.get_unix_time_from_system()
 	for id in c.skill_cd:
@@ -215,13 +220,14 @@ func _unhandled_input(e: InputEvent) -> void:
 		cam_yaw -= e.relative.x * 0.005
 		cam_pitch = clampf(cam_pitch - e.relative.y * 0.004, -1.2, 0.25)
 	elif e is InputEventKey and e.pressed and not e.echo and not _dead:
-		match e.keycode:
-			KEY_TAB:
-				target_nearest()
-			KEY_F:
-				if target: _auto_attack = true
-			KEY_ESCAPE:
-				set_target(null)
+		if Keys.is_action(e, "target"):
+			target_nearest()
+		elif Keys.is_action(e, "attack"):
+			if target: _auto_attack = true
+		elif e.keycode == KEY_ESCAPE:
+			set_target(null)
+		elif Keys.is_action(e, "skills") and Keys.key("skills") != Keys.key("back"):
+			skill_window_toggle.emit()
 
 
 func _click(screen: Vector2, double: bool) -> void:
@@ -372,15 +378,18 @@ func _physics_process(dt: float) -> void:
 		return
 	var input := Vector2(Input.get_axis(&"ui_left", &"ui_right"), Input.get_axis(&"ui_up", &"ui_down"))
 	# S: a tap opens the Skill Window, holding it walks backwards
-	var s_down := Input.is_physical_key_pressed(KEY_S) and not typing()
+	# (when "skills" and "back" share a key, the default S)
+	var shared := Keys.key("skills") == Keys.key("back")
+	var s_down := Keys.held("back") and not typing()
 	if s_down:
 		_s_held = maxf(_s_held, 0.0) + dt
 	elif _s_held >= 0.0:
-		if _s_held < S_TAP:
+		if _s_held < S_TAP and shared:
 			skill_window_toggle.emit()
 		_s_held = -1.0
-	input += Vector2(float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)),
-		float(s_down and _s_held >= S_TAP) - float(Input.is_physical_key_pressed(KEY_W)))
+	var back := s_down and (_s_held >= S_TAP or not shared)
+	input += Vector2(float(Keys.held("right")) - float(Keys.held("left")),
+		float(back) - float(Keys.held("forward")))
 	input = input.limit_length(1.0)
 	if typing():
 		input = Vector2.ZERO
@@ -550,6 +559,7 @@ func use_skill(id: String) -> void:
 
 
 func _cast(id: String) -> void:
+	Sound.play("cast", 1.0, -6.0)
 	if skill_ready(id) != "" or casting != "":
 		return
 	var s := SkillData.skill(id)
@@ -699,6 +709,36 @@ func on_monster_died(m: Monster) -> void:
 	if target == m:
 		_auto_attack = false
 	var gain := Rules.exp_for_kill(float(m.def.exp), m.level, stats.level)
+	for id in Quests.on_kill(c, m.key):
+		message.emit("Quest updated: %s" % Quests.data(id).title, UI.GOLD)
+	var loot := Rules.roll_loot(m.key)
+	var items: Array = []
+	for k: String in loot.items:
+		items.append([k, int(loot.items[k])])
+	var net := NetClient.peek()
+	if net and net.is_online() and net.in_party():
+		# in a party the game server shares the exp (and, with round-robin
+		# loot, the drops) among the members near the kill
+		_kill_seq += 1
+		_party_kills[_kill_seq] = {"pos": m.global_position, "gold": int(loot.gold), "items": items}
+		if _party_kills.size() > 40:
+			_party_kills.erase(_party_kills.keys()[0])
+		net.report_kill(m.key, m.def.name, gain, m.global_position, int(loot.gold), items, _kill_seq)
+	else:
+		gain_exp(gain, "%s defeated" % m.def.name)
+		spawn_drops(m.global_position, int(loot.gold), items)
+	await get_tree().create_timer(1.2).timeout
+	if target == m:
+		set_target(null)
+
+
+var _kill_seq := 0
+var _party_kills := {}         # kill id -> {pos, gold, items} until the server answers
+
+
+## Exp from a kill (alone, or this player's party share); `what` starts the
+## log line ("Gray Wolf defeated").
+func gain_exp(gain: int, what: String) -> void:
 	var old_lv := int(c.level)
 	var ups := Game.grant_exp(c, gain)
 	var sp_gain := SkillData.sp_for_kill(gain) if old_lv < Game.level_cap() else 0
@@ -707,31 +747,58 @@ func on_monster_died(m: Monster) -> void:
 		sp_gain += SkillBook.on_level_up(c, old_lv, int(c.level))
 		CharacterStats.on_level_up(c)
 	skills_changed.emit()
-	var loot := Rules.roll_loot(m.key)
-	message.emit("%s defeated: +%d EXP, +%d SP" % [m.def.name, gain, sp_gain], UI.GOLD)
-	# gold and items fall on the ground around the body
-	var drops := []
-	if int(loot.gold) > 0:
-		drops.append(["", int(loot.gold)])
-	for k: String in loot.items:
-		drops.append([k, int(loot.items[k])])
-	for i in drops.size():
-		var a := TAU * i / maxf(1.0, drops.size()) + randf() * 0.6
-		var p := m.global_position + Vector3(cos(a), 0, sin(a)) * randf_range(0.6, 1.3)
-		p.y = terrain.height_at(p.x, p.z)
-		Drop.spawn(get_parent(), p, drops[i][0], drops[i][1])
+	message.emit("%s: +%d EXP, +%d SP" % [what, gain, sp_gain], UI.GOLD)
+	_recalc()
 	if ups > 0:
-		_recalc()
 		hp = stats.maxHP
 		mp = stats.maxMP
+		Sound.play("levelup")
 		message.emit("Level up! You are now level %d." % stats.level, UI.GOLD)
 		SkillFx.burst(get_parent(), global_position + Vector3(0, 1, 0), Color(1.0, 0.85, 0.4), 2.0)
-	else:
-		_recalc()
 	changed.emit()
-	await get_tree().create_timer(1.2).timeout
-	if target == m:
-		set_target(null)
+
+
+## Gold and items fall on the ground around `at`.
+func spawn_drops(at: Vector3, gold: int, items: Array) -> void:
+	var drops := []
+	if gold > 0:
+		drops.append(["", gold])
+	for it in items:
+		drops.append([String(it[0]), int(it[1])])
+	for i in drops.size():
+		var a := TAU * i / maxf(1.0, drops.size()) + randf() * 0.6
+		var p := at + Vector3(cos(a), 0, sin(a)) * randf_range(0.6, 1.3)
+		p.y = terrain.height_at(p.x, p.z)
+		Drop.spawn(get_parent(), p, drops[i][0], drops[i][1])
+
+
+## The server says: free-for-all loot, so this kill's drops fall as usual.
+func on_party_loot_free(kid: int) -> void:
+	var k: Dictionary = _party_kills.get(kid, {})
+	_party_kills.erase(kid)
+	if not k.is_empty():
+		spawn_drops(k.pos, int(k.gold), k.items)
+
+
+## Round-robin loot: this player's share goes straight into the bag.
+func on_party_loot(msg: Dictionary) -> void:
+	_party_kills.erase(int(msg.get("kid", 0)))
+	var gold := int(msg.get("gold", 0))
+	var parts: PackedStringArray = []
+	if gold > 0:
+		Economy.earn(c, gold)
+		Sound.play("coin")
+		parts.append("%s gold" % Economy.fmt(gold))
+	for it in msg.get("items", []):
+		var k := String(it[0])
+		var n := int(it[1])
+		var rest := Items.add(c, k, n)
+		if rest > 0:
+			spawn_drops(global_position, 0, [[k, rest]])
+		parts.append("%s ×%d" % [Items.item(k).get("name", k), n])
+	if not parts.is_empty():
+		message.emit("Party loot (%s): %s" % [msg.get("monster", ""), ", ".join(parts)], UI.GREEN)
+	changed.emit()
 
 
 # ------------------------------------------------------------------ inventory
@@ -752,6 +819,7 @@ func pick_up(d: Drop, by: Node3D = null) -> bool:
 		return false
 	if d.key == "":
 		Economy.earn(c, d.amount)
+		Sound.play("coin")
 		message.emit("Picked up %s gold%s" % [Economy.fmt(d.amount), (" (%s)" % by.def.name) if by else ""], UI.GOLD)
 	else:
 		if not can_pick(d):
@@ -884,6 +952,21 @@ func equipment_changed() -> void:
 	_recalc()
 	hp = mini(hp, stats.maxHP)
 	mp = mini(mp, stats.maxMP)
+	changed.emit()
+
+
+## After exp came from somewhere else than a kill (quest rewards): the skill
+## points and attribute points of the levels gained, full HP / MP.
+func after_exp_gain(old_lv: int, ups: int) -> void:
+	if ups > 0:
+		SkillBook.on_level_up(c, old_lv, int(c.level))
+		CharacterStats.on_level_up(c)
+		_recalc()
+		hp = stats.maxHP
+		mp = stats.maxMP
+		Sound.play("levelup")
+		message.emit("Level up! You are now level %d." % stats.level, UI.GOLD)
+	skills_changed.emit()
 	changed.emit()
 
 

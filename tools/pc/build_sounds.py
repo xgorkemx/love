@@ -1,0 +1,143 @@
+"""Original sound effects, ambience and a music loop for the PC client,
+synthesised from scratch (no samples, no third-party audio): written as
+16-bit mono WAV files to pc/assets/audio/.
+
+    python3 tools/pc/build_sounds.py
+"""
+import os
+import wave
+
+import numpy as np
+
+SR = 22050
+OUT = os.path.join(os.path.dirname(__file__), "..", "..", "pc", "assets", "audio")
+rng = np.random.default_rng(7)
+
+
+def t(sec):
+    return np.arange(int(SR * sec)) / SR
+
+
+def env(n, a=0.005, d=0.2, curve=4.0):
+    x = np.arange(n) / SR
+    e = np.minimum(1.0, x / max(a, 1e-4)) * np.exp(-np.maximum(0, x - a) * curve / max(d, 1e-4))
+    return e
+
+
+def lowpass(x, k):
+    # one-pole low-pass, k in (0, 1): smaller = darker
+    y = np.empty_like(x)
+    acc = 0.0
+    for i, v in enumerate(x):
+        acc += k * (v - acc)
+        y[i] = acc
+    return y
+
+
+def pluck(freq, sec, bright=0.5):
+    """A plucked string (Karplus-Strong): a lute-like note."""
+    n = int(SR * sec)
+    period = max(2, int(SR / freq))
+    buf = rng.uniform(-1, 1, period)
+    out = np.empty(n)
+    for i in range(n):
+        v = buf[i % period]
+        out[i] = v
+        buf[i % period] = 0.5 * (v + buf[(i + 1) % period]) * (0.994 + 0.005 * bright)
+    return out * env(n, 0.002, sec * 0.6, 2.5)
+
+
+def chime(freq, sec):
+    x = t(sec)
+    s = (np.sin(2 * np.pi * freq * x) + 0.4 * np.sin(2 * np.pi * freq * 2.76 * x)
+         + 0.2 * np.sin(2 * np.pi * freq * 5.4 * x))
+    return s * env(len(x), 0.003, sec * 0.5, 3.0)
+
+
+def mix(*parts):
+    n = max(len(p) for _, p in parts)
+    out = np.zeros(n)
+    for off, p in parts:
+        o = int(off * SR)
+        end = min(n, o + len(p))
+        if o < n:
+            out[o:end] += p[: end - o]
+    return out
+
+
+def write(name, x, peak=0.85, fade_loop=False):
+    x = x / (np.max(np.abs(x)) + 1e-9) * peak
+    if fade_loop:  # seamless loop: crossfade the tail into the head
+        f = int(SR * 1.0)
+        head = x[:f].copy()
+        x = x[f:].copy()
+        ramp = np.linspace(0, 1, f)
+        x[-f:] = x[-f:] * (1 - ramp) + head * ramp
+    data = (np.clip(x, -1, 1) * 32767).astype(np.int16)
+    os.makedirs(OUT, exist_ok=True)
+    with wave.open(os.path.join(OUT, name), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(SR)
+        w.writeframes(data.tobytes())
+    print("wrote", name, round(len(data) / SR, 2), "s")
+
+
+# ---------------------------------------------------------------- effects
+write("ui_click.wav", chime(1800, 0.06) * 0.6 + rng.uniform(-1, 1, int(SR * 0.06)) * env(int(SR * 0.06), 0.001, 0.01) * 0.3, 0.5)
+
+hit_n = int(SR * 0.22)
+hit = lowpass(rng.uniform(-1, 1, hit_n), 0.25) * env(hit_n, 0.001, 0.08, 4)
+hit += np.sin(2 * np.pi * 90 * t(0.22) * (1 - t(0.22))) * env(hit_n, 0.001, 0.12, 4) * 0.8
+write("hit.wav", hit, 0.8)
+
+sw_n = int(SR * 0.28)
+sweep = rng.uniform(-1, 1, sw_n)
+k = np.linspace(0.05, 0.6, sw_n)
+sw = np.empty(sw_n)
+acc = 0.0
+for i in range(sw_n):
+    acc += k[i] * (sweep[i] - acc)
+    sw[i] = acc
+write("swing.wav", sw * np.sin(np.linspace(0, np.pi, sw_n)) ** 2, 0.55)
+
+write("coin.wav", mix((0, chime(2093, 0.25)), (0.06, chime(2637, 0.35))), 0.55)
+write("levelup.wav", mix(*[(i * 0.11, chime(f, 1.2)) for i, f in enumerate([523, 659, 784, 1047, 1319])]), 0.8)
+write("quest_accept.wav", mix((0, pluck(392, 0.9)), (0.12, pluck(587, 1.1))), 0.75)
+write("quest_done.wav", mix((0, pluck(523, 1.0)), (0.1, pluck(659, 1.0)), (0.2, pluck(784, 1.2)), (0.32, chime(1047, 1.4))), 0.8)
+
+cast_n = int(SR * 0.7)
+cast = np.sin(2 * np.pi * (300 + 500 * t(0.7)) * t(0.7)) * env(cast_n, 0.05, 0.4, 3)
+cast += lowpass(rng.uniform(-1, 1, cast_n), 0.2) * env(cast_n, 0.1, 0.4, 3) * 0.6
+write("cast.wav", cast, 0.6)
+
+# ---------------------------------------------------------------- ambience
+wn = int(SR * 21)
+wind = lowpass(rng.uniform(-1, 1, wn), 0.03)
+gust = 0.55 + 0.45 * np.sin(2 * np.pi * t(21) / 7.0) * np.sin(2 * np.pi * t(21) / 3.0 + 1.0)
+write("ambient_wind.wav", wind * gust, 0.45, fade_loop=True)
+
+# ---------------------------------------------------------------- music
+# a slow caravan tune: D minor pentatonic plucks over a drone and a soft drum
+bpm = 84
+beat = 60.0 / bpm
+bars = 16
+total = bars * 4 * beat + 1.0
+scale = [146.83, 174.61, 196.0, 220.0, 261.63, 293.66, 349.23, 392.0, 440.0]
+melody_rng = np.random.default_rng(11)
+parts = []
+drone = 0.18 * (np.sin(2 * np.pi * 73.42 * t(total)) + 0.5 * np.sin(2 * np.pi * 110.0 * t(total)))
+parts.append((0, drone * (0.8 + 0.2 * np.sin(2 * np.pi * t(total) / 9))))
+idx = 4
+for b in range(bars * 4):
+    if b % 4 == 0:
+        dn = int(SR * 0.4)
+        drum = np.sin(2 * np.pi * 70 * t(0.4) * (1 - 0.6 * t(0.4))) * env(dn, 0.002, 0.15, 5)
+        parts.append((b * beat, drum * 0.9))
+    if b % 2 == 1:
+        parts.append((b * beat, lowpass(rng.uniform(-1, 1, int(SR * 0.08)), 0.5) * env(int(SR * 0.08), 0.001, 0.03) * 0.25))
+    for half in (0, 1):
+        if melody_rng.random() < (0.75 if half == 0 else 0.35):
+            idx = int(np.clip(idx + melody_rng.integers(-2, 3), 0, len(scale) - 1))
+            parts.append((b * beat + half * beat / 2, pluck(scale[idx] * 2, 1.6, 0.6) * 0.5))
+write("music_caravan.wav", mix(*parts), 0.7, fade_loop=True)

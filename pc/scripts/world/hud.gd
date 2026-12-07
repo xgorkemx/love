@@ -29,6 +29,9 @@ var _buffs: Label
 var root: Control
 var skill_window: SkillWindow
 var char_window: CharacterWindow
+var quests: QuestUI
+var settings: SettingsWindow
+var _fps: Label
 var skill_tip: SkillTooltip
 var _effect_bar: HBoxContainer          # the player's buffs / shield / infusion
 var _target_fx: HBoxContainer           # the target's status effects
@@ -65,6 +68,19 @@ func setup(p: Player, w: Node3D) -> void:
 	char_window = CharacterWindow.new()
 	root.add_child(char_window)
 	char_window.setup(player)
+	quests = QuestUI.new()
+	root.add_child(quests)
+	quests.setup(player, self)
+	settings = SettingsWindow.new()
+	root.add_child(settings)
+	settings.setup()
+	settings.gfx_changed.connect(world.apply_gfx)
+	_fps = UI.label("", 13, UI.GREEN)
+	_fps.add_theme_constant_override("outline_size", 4)
+	_fps.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	_fps.position = Vector2(370, 8)
+	_fps.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_fps)
 	root.add_child(pet_window)
 	pet_window.setup(player)
 	pet_bar.setup(player, pet_window)
@@ -252,25 +268,9 @@ func _build_menu() -> void:
 	var v := UI.vbox(8)
 	v.add_child(UI.label("Menu", 20, UI.GOLD, true))
 	v.add_child(UI.button("Resume", func(): _menu.visible = false, 220))
-	var gfx := UI.button("Graphics: " + Gfx.level_name(), func(): pass, 220)
-	var dof := UI.button("", func(): pass, 220)
-	var dof_text := func(): dof.text = "Depth of field: " + ("On" if Gfx.dof() else "Off")
-	dof_text.call()
-	dof.disabled = not Gfx.ultra()
-	dof.tooltip_text = "Ultra only: softly blurs distant scenery."
-	gfx.pressed.connect(func():
-		Gfx.set_level((Gfx.level() + 1) % Gfx.LEVELS.size())
-		gfx.text = "Graphics: " + Gfx.level_name()
-		dof.disabled = not Gfx.ultra()
-		world.apply_gfx()
-		log_msg("Graphics quality: %s." % Gfx.level_name(), UI.GOLD))
-	dof.pressed.connect(func():
-		Gfx.set_dof(not Gfx.dof())
-		dof_text.call()
-		world.apply_gfx())
-	gfx.tooltip_text = "Low: for older or laptop PCs (lower resolution, short shadows and draw distance).\nMedium: balanced.\nHigh: full quality.\nUltra: for strong graphics cards - global illumination, volumetric fog and sun shafts,\nHDR bloom, TAA, long soft shadows, colour grading, rich materials."
-	v.add_child(gfx)
-	v.add_child(dof)
+	v.add_child(UI.button("Settings", func():
+		_menu.visible = false
+		settings.open(), 220))
 	v.add_child(UI.button("Character Select", func(): world.leave_to_menu(), 220))
 	v.add_child(UI.button("Quit Game", func(): world.quit_game(), 220))
 	_menu = UI.panel(v, 0.92)
@@ -340,17 +340,26 @@ func _build_shop() -> void:
 const TALK_RANGE := 4.0
 
 
-## The nearest NPC with a shop within talking range, or null.
-func shop_npc_in_range() -> Node3D:
+## The nearest NPC one can talk to (quests and / or a shop) within range, or null.
+func talk_npc_in_range() -> Node3D:
 	var best: Node3D = null
 	var bd := TALK_RANGE
 	for n in world.npcs:
-		if n.has_meta("shop"):
+		if n.has_meta("npc_id") or n.has_meta("shop"):
 			var d: float = n.global_position.distance_to(player.global_position)
 			if d <= bd:
 				best = n
 				bd = d
 	return best
+
+
+## Talk to `n`: its quests (or greeting) first; a merchant with nothing to say
+## about quests opens the shop straight away (the dialog also has a Trade button).
+func talk_to(n: Node3D) -> void:
+	if n.has_meta("shop") and not quests.npc_has_quests(n):
+		open_shop(n)
+	else:
+		quests.open_npc(n)
 
 
 func open_shop(n: Node3D) -> void:
@@ -384,13 +393,13 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif e.keycode >= KEY_1 and e.keycode <= KEY_9 or e.keycode == KEY_0:
 			skill_bar.activate(9 if e.keycode == KEY_0 else e.keycode - KEY_1)
 			get_viewport().set_input_as_handled()
-		elif e.keycode == KEY_Q or e.keycode == KEY_E:
-			skill_bar.activate(10 if e.keycode == KEY_Q else 11)
+		elif Keys.is_action(e, "slot_11") or Keys.is_action(e, "slot_12"):
+			skill_bar.activate(10 if Keys.is_action(e, "slot_11") else 11)
 			get_viewport().set_input_as_handled()
-		elif e.keycode == KEY_QUOTELEFT:
+		elif Keys.is_action(e, "bar_page"):
 			skill_bar.set_page(skill_bar.page() + 1)
 			get_viewport().set_input_as_handled()
-		elif e.keycode == KEY_C:
+		elif Keys.is_action(e, "character"):
 			toggle_character()
 			get_viewport().set_input_as_handled()
 		elif e.keycode == KEY_ESCAPE and char_window.visible:
@@ -399,14 +408,28 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif e.keycode == KEY_ESCAPE and skill_window.visible:
 			skill_window.close()
 			get_viewport().set_input_as_handled()
-		elif e.keycode == KEY_G:
-			var n := shop_npc_in_range()
-			if n and not shop.visible:
-				open_shop(n)
-			elif shop.visible:
+		elif Keys.is_action(e, "talk"):
+			var n := talk_npc_in_range()
+			if shop.visible:
 				shop.close()
+			elif quests.dialog.visible:
+				quests.close_dialog()
+			elif n:
+				talk_to(n)
 			get_viewport().set_input_as_handled()
-		elif e.keycode == KEY_F10:
+		elif Keys.is_action(e, "quests"):
+			quests.toggle_log()
+			get_viewport().set_input_as_handled()
+		elif e.keycode == KEY_ESCAPE and settings.visible:
+			settings.close()
+			get_viewport().set_input_as_handled()
+		elif e.keycode == KEY_ESCAPE and quests.dialog.visible:
+			quests.close_dialog()
+			get_viewport().set_input_as_handled()
+		elif e.keycode == KEY_ESCAPE and quests.log_win.visible:
+			quests.log_win.visible = false
+			get_viewport().set_input_as_handled()
+		elif Keys.is_action(e, "mall"):
 			toggle_item_mall()
 			get_viewport().set_input_as_handled()
 		elif e.keycode == KEY_ESCAPE and mall.is_open():
@@ -415,7 +438,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif e.keycode == KEY_ESCAPE and shop.visible:
 			shop.close()
 			get_viewport().set_input_as_handled()
-		elif e.keycode == KEY_M:
+		elif Keys.is_action(e, "map"):
 			toggle_world_map()
 			get_viewport().set_input_as_handled()
 		elif e.keycode == KEY_ESCAPE and _world_map.visible:
@@ -430,7 +453,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif e.keycode == KEY_ESCAPE and not player.target:
 			_menu.visible = not _menu.visible
 			get_viewport().set_input_as_handled()
-		elif e.keycode == KEY_I or e.keycode == KEY_B:
+		elif Keys.is_action(e, "inventory") or e.keycode == KEY_B:
 			toggle_inventory()
 			get_viewport().set_input_as_handled()
 
@@ -564,12 +587,20 @@ func _process(dt: float) -> void:
 		f.label.position = cam.unproject_position(wp) - f.label.size / 2.0
 		f.label.modulate.a = 1.0 - maxf(0.0, f.t - 0.6) / 0.5
 	_clock.text = world.clock_text()
+	_fps.visible = Settings.show_fps()
+	if _fps.visible:
+		_fps.text = "%d FPS" % Engine.get_frames_per_second()
 	_inv.selling = shop.visible
 	# merchant interaction: prompt in range, open when we walked up after a click
-	var near := shop_npc_in_range()
-	_prompt.text = "[G] Talk to %s — %s" % [near.get_meta("npc_name"), Shops.title(String(near.get_meta("shop")))] if near and not shop.visible else ""
+	var near := talk_npc_in_range()
+	var busy := shop.visible or quests.dialog.visible
+	_prompt.text = ""
+	if near and not busy:
+		_prompt.text = "[G] Talk to %s" % near.get_meta("npc_name", "")
+		if near.has_meta("shop"):
+			_prompt.text += " — " + Shops.title(String(near.get_meta("shop")))
 	if player.pending_npc and player.pending_npc == near:
-		open_shop(near)
+		talk_to(near)
 
 
 func _spawn_float(pos: Vector3, text: String, col: Color) -> void:

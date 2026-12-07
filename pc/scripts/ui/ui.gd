@@ -144,6 +144,7 @@ static func button(text: String, cb: Callable, min_w := 0) -> Button:
 	b.text = text
 	b.custom_minimum_size.x = min_w
 	b.pressed.connect(cb)
+	b.pressed.connect(func(): Sound.play("click", 1.0, -8.0))
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	return b
 

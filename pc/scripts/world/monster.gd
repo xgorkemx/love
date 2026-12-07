@@ -219,6 +219,8 @@ func _hit_target_later() -> void:
 
 ## Called by the player's attacks. Returns the roll result.
 func take_damage(amount: int, attacker: Node3D) -> void:
+	if attacker is Player and amount > 0:
+		Sound.play("hit", randf_range(0.9, 1.1), -4.0)
 	if state == S.DEAD:
 		return
 	hp -= amount
