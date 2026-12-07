@@ -8,10 +8,13 @@ extends PanelContainer
 ## goes through Player -> SkillBook, which enforces the rules.
 ## Draggable by its title bar, resizable from the corner, scrolls.
 
-const NODE := 58.0
-const COL_W := 150.0
-const ROW_H := 112.0
-const LEFT := 118.0
+const NODE := 56.0
+const COL_W := 86.0              # one skill level step (tier) per column
+const ROW_H := 102.0             # one skill line per row
+const LEFT := 92.0               # row header icon on the left
+const LINES := 3
+const TIERS := 5
+const GROUPS := {"weapon": ["shadowblade", "arcanum", "marksman"], "force": ["inferno", "frostborn", "stormcaller"]}
 const MIN_SIZE := Vector2(780, 600)
 
 var player: Player
@@ -19,6 +22,10 @@ var tooltip: SkillTooltip
 var tab := ""
 var selected := ""
 var _tabs := {}
+var _groups := {}                # "weapon" / "force" -> Button
+var group := "weapon"
+var _sp_l: Label
+var _total_l: Label
 var _nodes := {}                 # skill id -> _Node
 var _tree: _Tree
 var _scroll: ScrollContainer
@@ -52,11 +59,25 @@ class _Tree:
 	func _draw() -> void:
 		var c: Dictionary = win.player.c
 		var mcol: Color = SkillData.mastery(win.tab).color
-		# tier rows
-		for r in SkillData.TIER_NAMES.size():
-			var y := 14.0 + r * SkillWindow.ROW_H
-			draw_rect(Rect2(Vector2(6, y - 6), Vector2(size.x - 12, SkillWindow.ROW_H - 10)), Color(1, 1, 1, 0.025 if r % 2 == 0 else 0.0))
-		# prerequisite connections
+		var used := {}
+		for id in win._nodes:
+			used[win._nodes[id].get_meta("cell")] = true
+		for line in SkillWindow.LINES:
+			var y := 8.0 + line * SkillWindow.ROW_H
+			# row band, header box and empty slots (like a grid of skill slots)
+			draw_rect(Rect2(Vector2(4, y - 4), Vector2(size.x - 8, SkillWindow.ROW_H - 6)), Color(1, 1, 1, 0.03 if line % 2 == 0 else 0.012))
+			var hr := Rect2(Vector2(14, y + 4), Vector2(SkillWindow.NODE, SkillWindow.NODE))
+			draw_rect(hr.grow(4), Color(0, 0, 0, 0.75))
+			draw_rect(hr.grow(2), mcol.darkened(0.45), false, 2.0)
+			for t in SkillWindow.TIERS:
+				if used.has(Vector2i(t, line)):
+					continue
+				var r := Rect2(Vector2(SkillWindow.LEFT + t * SkillWindow.COL_W, y), Vector2(SkillWindow.NODE, SkillWindow.NODE))
+				draw_rect(r, Color(0.06, 0.055, 0.05))
+				draw_rect(r, Color(0.2, 0.18, 0.15), false, 1.0)
+				var cen := r.get_center()
+				draw_colored_polygon(PackedVector2Array([cen + Vector2(0, -9), cen + Vector2(9, 0), cen + Vector2(0, 9), cen + Vector2(-9, 0)]), Color(0.16, 0.15, 0.13))
+		# prerequisite connections: left to right, with an elbow between lines
 		for id in win._nodes:
 			var n: Control = win._nodes[id]
 			for pre in SkillData.skill(id).pre:
@@ -64,15 +85,17 @@ class _Tree:
 					continue
 				var a: Control = win._nodes[pre]
 				var learned := SkillBook.knows(c, pre)
-				var col := mcol.lightened(0.35) if learned else Color(0.35, 0.33, 0.3)
+				var col := mcol.lightened(0.35) if learned else Color(0.4, 0.37, 0.32)
 				var w := 3.0 if learned else 2.0
-				var p0 := a.position + Vector2(SkillWindow.NODE / 2.0, SkillWindow.NODE)
-				var p1 := n.position + Vector2(SkillWindow.NODE / 2.0, 0)
-				var mid := (p0.y + p1.y) / 2.0 + 6.0
-				var pts := PackedVector2Array([p0, Vector2(p0.x, mid), Vector2(p1.x, mid), p1])
+				var p0 := a.position + Vector2(SkillWindow.NODE + 3, SkillWindow.NODE / 2.0)
+				var p1 := n.position + Vector2(-4, SkillWindow.NODE / 2.0)
+				var pts := PackedVector2Array([p0, p1])
+				if absf(p0.y - p1.y) > 1.0:
+					var mx := p1.x - 10.0
+					pts = PackedVector2Array([p0, Vector2(mx, p0.y), Vector2(mx, p1.y), p1])
 				draw_polyline(pts, Color(0, 0, 0, 0.6), w + 3.0)
 				draw_polyline(pts, col, w)
-				draw_colored_polygon(PackedVector2Array([p1, p1 + Vector2(-6, -9), p1 + Vector2(6, -9)]), col)
+				draw_colored_polygon(PackedVector2Array([p1 + Vector2(2, 0), p1 + Vector2(-7, -6), p1 + Vector2(-7, 6)]), col)
 
 
 class _Node:
@@ -102,8 +125,8 @@ class _Node:
 		badge.add_theme_constant_override("outline_size", 5)
 		badge.add_theme_color_override("font_outline_color", Color.BLACK)
 		badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		badge.position = Vector2(SkillWindow.NODE - 30, SkillWindow.NODE - 22)
-		badge.size = Vector2(26, 18)
+		badge.position = Vector2(SkillWindow.NODE - 24, SkillWindow.NODE - 20)
+		badge.size = Vector2(22, 18)
 		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(badge)
 		btn = Button.new()
@@ -177,6 +200,10 @@ class _Node:
 			"incompatible": frame = Color("7a2525")
 		draw_rect(r.grow(3), Color(0, 0, 0, 0.8))
 		draw_rect(r, frame, false, 3.0)
+		if badge.text != "":
+			var br := Rect2(Vector2(SkillWindow.NODE - 22, SkillWindow.NODE - 19), Vector2(22, 19))
+			draw_rect(br, Color(0.05, 0.05, 0.06, 0.92))
+			draw_rect(br, Color(0.55, 0.5, 0.42), false, 1.0)
 		if win.selected == id:
 			draw_rect(r.grow(5), Color("f2d48a"), false, 2.0)
 		if _hover:
@@ -243,12 +270,14 @@ func setup(p: Player, tip: SkillTooltip) -> void:
 	inner.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_tree = _Tree.new()
 	_tree.win = self
-	_tree.custom_minimum_size = Vector2(LEFT + COL_W * 3 + 20, ROW_H * 5 + 10)
+	_tree.custom_minimum_size = Vector2(LEFT + COL_W * TIERS + 10, ROW_H * LINES + 6)
+	_tree.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	inner.add_child(_tree)
 	_tree.resized.connect(_place_nodes)
 	_scroll.add_child(inner)
 	v.add_child(_scroll)
 	v.add_child(_detail_bar())
+	v.add_child(_status_strip())
 	var grip := Control.new()
 	grip.name = "Grip"
 	grip.custom_minimum_size = Vector2(16, 16)
@@ -326,8 +355,27 @@ func _build_strip() -> Control:
 
 
 func _tab_row() -> Control:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 0)
+	# top: Weapon | Force
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 3)
+	for g in ["weapon", "force"]:
+		var b := Button.new()
+		b.focus_mode = Control.FOCUS_NONE
+		b.text = "Weapon" if g == "weapon" else "Force"
+		b.add_theme_font_size_override("font_size", 16)
+		b.custom_minimum_size = Vector2(130, 32)
+		b.pressed.connect(func(): set_group(g))
+		top.add_child(b)
+		_groups[g] = b
+	v.add_child(top)
+	# below: the three masteries of the open group
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 4)
+	var pad := MarginContainer.new()
+	pad.add_theme_constant_override("margin_top", 6)
+	pad.add_child(h)
 	for m in SkillData.MASTERY_ORDER:
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE
@@ -335,13 +383,31 @@ func _tab_row() -> Control:
 		b.expand_icon = false
 		b.add_theme_constant_override("icon_max_width", 22)
 		b.text = SkillData.mastery(m).name
-		b.add_theme_font_size_override("font_size", 13)
+		b.add_theme_font_size_override("font_size", 14)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size.y = 34
+		b.custom_minimum_size.y = 36
 		b.pressed.connect(func(): set_tab(m))
 		h.add_child(b)
 		_tabs[m] = b
-	return h
+	v.add_child(pad)
+	return v
+
+
+static func group_of(m: String) -> String:
+	return "weapon" if m in GROUPS.weapon else "force"
+
+
+## Open the Weapon or Force page (its last / first mastery).
+func set_group(g: String) -> void:
+	if group == g and group_of(tab) == g:
+		return
+	var pick: String = GROUPS[g][0]
+	var c := player.c
+	for m in GROUPS[g]:                    # prefer a mastery the build can use
+		if SkillBook.mastery_compatible(c, m) == "":
+			pick = m
+			break
+	set_tab(pick)
 
 
 func _mastery_header() -> Control:
@@ -388,6 +454,27 @@ func _mastery_header() -> Control:
 	_m_raise = UI.button("Raise mastery", func(): _raise(), 140)
 	_m_raise.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(_m_raise)
+	p.add_child(h)
+	return p
+
+
+func _status_strip() -> Control:
+	var p := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.05, 0.045, 0.05)
+	sb.border_color = Color("4a3a22")
+	sb.set_border_width_all(1)
+	sb.content_margin_left = 12
+	sb.content_margin_right = 26
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 4
+	p.add_theme_stylebox_override("panel", sb)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 40)
+	_sp_l = UI.label("", 15, UI.GOLD)
+	_total_l = UI.label("", 15, Color("9cc4ff"))
+	h.add_child(_sp_l)
+	h.add_child(_total_l)
 	p.add_child(h)
 	return p
 
@@ -454,32 +541,42 @@ func close() -> void:
 		_confirm.visible = false
 
 
-## Centre the three skill columns in the space right of the tier labels.
+## Lines are rows (a skill chain), tiers are columns, left to right.
 func _place_nodes() -> void:
-	var x0 := LEFT + 24 + maxf(0.0, (_tree.size.x - LEFT - 20 - COL_W * 3) / 2.0)
 	for id in _nodes:
 		var n: Control = _nodes[id]
 		var cell: Vector2i = n.get_meta("cell")
-		n.position = Vector2(roundf(x0 + cell.x * COL_W), 14 + cell.y * ROW_H)
+		n.position = Vector2(LEFT + cell.x * COL_W, 8 + cell.y * ROW_H)
 	_tree.queue_redraw()
 
 
 func set_tab(m: String) -> void:
 	tab = m
+	group = group_of(m)
 	for ch in _tree.get_children():
 		ch.queue_free()
 	_nodes.clear()
+	var heads := {}
 	for id in SkillData.skills_of(m):
 		var s := SkillData.skill(id)
 		var n := _Node.new(self, id)
-		n.set_meta("cell", Vector2i(int(s.col), int(s.row)))
+		n.set_meta("cell", Vector2i(int(s.row), int(s.col)))     # tier -> column, line -> row
 		_tree.add_child(n)
 		_nodes[id] = n
-	for r in SkillData.TIER_NAMES.size():
-		var l := UI.label("%s\nTier %s" % [SkillData.TIER_NAMES[r], ["I", "II", "III", "IV", "V"][r]], 13, UI.MUTED, true)
-		l.position = Vector2(12, 26 + r * ROW_H)
-		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_tree.add_child(l)
+		if not heads.has(int(s.col)) or int(s.row) < int(SkillData.skill(heads[int(s.col)]).row):
+			heads[int(s.col)] = id
+	# row headers: the line's first skill, as in a mastery book
+	for line in heads:
+		var hid: String = heads[line]
+		var t := TextureRect.new()
+		t.texture = SkillData.icon(hid)
+		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		t.size = Vector2(NODE - 8, NODE - 8)
+		t.position = Vector2(18, 8 + line * ROW_H + 8)
+		t.modulate = Color(0.8, 0.75, 0.7)
+		t.tooltip_text = "%s line" % SkillData.skill(hid).name
+		_tree.add_child(t)
+	_place_nodes()
 	if selected == "" or SkillData.skill(selected).m != m:
 		selected = SkillData.skills_of(m)[0]
 	refresh()
@@ -533,8 +630,24 @@ func refresh() -> void:
 		return
 	_update_header()
 	var c := player.c
+	for g in _groups:
+		var gb: Button = _groups[g]
+		var on: bool = g == group
+		for st_name in ["normal", "hover", "pressed"]:
+			var gsb := StyleBoxFlat.new()
+			gsb.bg_color = Color("2d6f96") if on else (Color("2a2a2e") if st_name == "hover" else Color("18181b"))
+			gsb.border_color = Color("9fd2ef") if on else Color("4a4a50")
+			gsb.set_border_width_all(1)
+			gsb.set_corner_radius_all(3)
+			gsb.corner_radius_bottom_left = 0
+			gsb.corner_radius_bottom_right = 0
+			gb.add_theme_stylebox_override(st_name, gsb)
+		gb.add_theme_color_override("font_color", Color.WHITE if on else Color(0.7, 0.7, 0.72))
+	_sp_l.text = "Skill point   %s" % Economy.fmt(SkillBook.sp(c))
+	_total_l.text = "Mastery level total   %d / %d" % [SkillBook.total_mastery(c), SkillBook.mastery_cap_total(c)]
 	for m in _tabs:
 		var b: Button = _tabs[m]
+		b.visible = group_of(m) == group
 		var md := SkillData.mastery(m)
 		var ok := SkillBook.mastery_compatible(c, m) == ""
 		var ml := SkillBook.mastery_level(c, m)

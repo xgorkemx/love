@@ -391,9 +391,18 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
     portrait and in the target frame.
 - **Skill window (S):**
   - **Opening:** tap S to open or close it. Holding S still walks backwards.
-  - **Layout:** six mastery tabs, a skill tree with prerequisite lines, and
-    locked, available, learned and maxed states. It also shows the build,
-    your level and SP, and the mastery levels.
+  - **Tabs:**
+    - **Weapon:** Shadowblade, Arcanum and Phantom Marksman.
+    - **Force:** Inferno, Frostborn and Stormcaller.
+  - **Skill tree:**
+    - Each row is one skill line. The line's icon is on the left, and the
+      skills go up in level from left to right, with ADD / MAX under each
+      one.
+    - Arrows show the prerequisites, and empty slots are drawn as dark
+      frames.
+    - Skills show as locked, available, learned or maxed.
+  - **Also shown:** the build, your level, the mastery levels, and a bottom
+    bar with your skill points and the mastery level total.
   - **Buttons:** Raise mastery, Learn / Upgrade and Change Build.
   - **Window:** drag it by the title bar, resize it from the corner, and
     scroll the tree.

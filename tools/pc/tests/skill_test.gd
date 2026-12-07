@@ -232,6 +232,7 @@ func _go() -> void:
 	c.skills = {}
 	c.mastery = {}
 	SB.ensure(c)
+	SB.set_build(c, "arcane_destroyer")      # the in-world scenario plays the Arcane Destroyer kit
 	change_scene_to_file("res://scenes/world.tscn")
 	await wait(4)
 	while current_scene == null or not current_scene.is_ready():
@@ -257,10 +258,14 @@ func _go() -> void:
 	# 3 six tabs
 	hud.toggle_skills()
 	await wait(5)
-	var tabs_ok: bool = hud.skill_window._tabs.size() == 6
-	for m in hud.skill_window._tabs:
-		tabs_ok = tabs_ok and hud.skill_window._tabs[m].is_visible_in_tree()
-	check(3, "six mastery tabs visible", tabs_ok)
+	var sw = hud.skill_window
+	var tabs_ok: bool = sw._tabs.size() == 6 and sw._groups.size() == 2
+	for g in ["weapon", "force"]:
+		sw.set_group(g)
+		await wait(2)
+		for m in sw.GROUPS[g]:
+			tabs_ok = tabs_ok and sw._tabs[m].is_visible_in_tree()
+	check(3, "six mastery tabs (Weapon: 3, Force: 3) visible", tabs_ok)
 	# learn the Arcane Destroyer's kit through the player (test mode: free points)
 	var spread := {"arcanum": 16, "inferno": 24, "frostborn": 14, "stormcaller": 18}
 	for m in spread:
