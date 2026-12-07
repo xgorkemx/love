@@ -128,26 +128,26 @@ static func apply_env(env: Environment) -> void:
 		env.sdfgi_use_occlusion = true
 		env.sdfgi_cascades = 4
 		env.sdfgi_min_cell_size = 0.25
-		env.sdfgi_energy = 0.85
+		env.sdfgi_energy = 0.7
 		env.sdfgi_bounce_feedback = 0.45
 		env.ssil_radius = 4.0
 		env.ssil_intensity = 0.8
 		env.ssao_intensity = 2.2
 		env.ssao_detail = 0.6
-		env.volumetric_fog_density = 0.0045
-		env.volumetric_fog_albedo = Color(0.92, 0.88, 0.8)
+		env.volumetric_fog_density = 0.0011
+		env.volumetric_fog_albedo = Color(0.85, 0.82, 0.76)
 		env.volumetric_fog_anisotropy = 0.65          # forward scatter: sun shafts
 		env.volumetric_fog_length = 140.0
 		env.volumetric_fog_detail_spread = 2.0
-		env.volumetric_fog_ambient_inject = 0.15
+		env.volumetric_fog_ambient_inject = 0.05
 		env.volumetric_fog_sky_affect = 0.0
 		env.volumetric_fog_temporal_reprojection_enabled = true
-		env.fog_density = float(base.fog_density) * 0.7   # the volume carries part of it
+		env.fog_density = float(base.fog_density) * 0.85   # the volume carries part of it
 		# 2. HDR bloom: only what is brighter than white (emissive effects,
 		# infusions, lanterns, enhanced weapons) blooms, wide and soft
-		env.glow_hdr_threshold = 0.95
-		env.glow_hdr_scale = 2.2
-		env.glow_intensity = float(base.glow_intensity) * 1.35
+		env.glow_hdr_threshold = 1.15
+		env.glow_hdr_scale = 1.6
+		env.glow_intensity = float(base.glow_intensity) * 1.1
 		env.glow_bloom = 0.0
 		env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 		for i in 7:
@@ -166,10 +166,10 @@ static func camera_attributes() -> CameraAttributes:
 		return null
 	var ca := CameraAttributesPractical.new()
 	ca.auto_exposure_enabled = true
-	ca.auto_exposure_scale = 0.5
+	ca.auto_exposure_scale = 0.35
 	ca.auto_exposure_speed = 0.6
-	ca.auto_exposure_min_sensitivity = 70.0
-	ca.auto_exposure_max_sensitivity = 260.0
+	ca.auto_exposure_min_sensitivity = 60.0
+	ca.auto_exposure_max_sensitivity = 140.0
 	if dof():
 		ca.dof_blur_far_enabled = true
 		ca.dof_blur_far_distance = 90.0
