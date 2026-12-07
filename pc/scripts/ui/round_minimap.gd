@@ -74,7 +74,7 @@ void fragment() {
 		b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size = Vector2(18, 18)
 		b.add_theme_font_size_override("font_size", 11)
-		b.position = Vector2(custom_minimum_size.x - 16, 16 + R * 2 - 34 + (0 if d[1] < 0 else 21))
+		b.position = Vector2(0, 16 + R * 2 - 34 + (0 if d[1] < 0 else 21))
 		var dir: int = d[1]
 		b.pressed.connect(func(): span = clampf(span * (0.75 if dir < 0 else 1.33), 90.0, 600.0))
 		add_child(b)
