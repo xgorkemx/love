@@ -11,6 +11,39 @@ const COLORS := {
 }
 
 static var _mats := {}
+static var _soft: Texture2D
+
+
+## A soft round spot (white centre fading to transparent) for particles.
+static func soft_tex() -> Texture2D:
+	if _soft == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 1))
+		g.add_point(0.35, Color(1, 1, 1, 0.55))
+		g.set_color(g.get_point_count() - 1, Color(1, 1, 1, 0))
+		var t := GradientTexture2D.new()
+		t.gradient = g
+		t.fill = GradientTexture2D.FILL_RADIAL
+		t.fill_from = Vector2(0.5, 0.5)
+		t.fill_to = Vector2(1.0, 0.5)
+		t.width = 64
+		t.height = 64
+		_soft = t
+	return _soft
+
+
+## Additive particle material: soft spot texture tinted by the particle colour.
+static func particle_mat(billboard := BaseMaterial3D.BILLBOARD_PARTICLES) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.vertex_color_use_as_albedo = true
+	m.albedo_texture = soft_tex()
+	m.billboard_mode = billboard
+	m.billboard_keep_scale = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
 
 
 static func col(el: String) -> Color:
@@ -391,13 +424,16 @@ static func _status_node(t: String, h: float) -> Node3D:
 			p.scale_amount_max = 1.2
 			var q := QuadMesh.new()
 			q.size = Vector2(0.22, 0.22) if t == "burn" else Vector2(0.08, 0.12)
-			var m := glow_mat(Color(1.0, 0.5, 0.1) if t == "burn" else Color(0.8, 0.05, 0.05), 3.0 if t == "burn" else 1.5).duplicate()
-			m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-			q.material = m
+			q.material = particle_mat()
 			p.mesh = q
 			var g := Gradient.new()
-			g.set_color(0, Color(1, 1, 1, 1))
-			g.set_color(1, Color(1, 1, 1, 0))
+			if t == "burn":
+				g.set_color(0, Color(1.0, 0.75, 0.3, 0.95))
+				g.add_point(0.45, Color(1.0, 0.35, 0.05, 0.7))
+				g.set_color(g.get_point_count() - 1, Color(0.4, 0.05, 0.0, 0.0))
+			else:
+				g.set_color(0, Color(0.8, 0.05, 0.05, 0.9))
+				g.set_color(g.get_point_count() - 1, Color(0.4, 0.0, 0.0, 0.0))
 			p.color_ramp = g
 			p.position.y = h * 0.55
 			root.add_child(p)
@@ -456,74 +492,68 @@ static func _spin() -> GDScript:
 	return _spin_script
 
 
-## Elemental aura on a held weapon (Ember Brand, Rime Edge, Static Edge):
-## particles along the blade / bow and around the hand, plus a small light.
-## `hand` is the BoneAttachment3D holding the weapon. Returns the aura node.
+## Elemental glow in the weapon hand while an infusion (Ember Brand, Rime
+## Edge, Static Edge) is active: a small, bright, pulsing orb at the grip
+## with a white-hot core, a coloured halo, a few sparks and a little light.
+## `hand` is the BoneAttachment3D holding the weapon. Returns the orb node.
 static func weapon_aura(hand: Node3D, el: String) -> Node3D:
 	var root := Node3D.new()
 	root.name = "InfusionAura"
 	hand.add_child(root)
-	# the weapon's extent in hand space (blade or bow), from its meshes
-	var box := AABB(Vector3(-0.05, -0.05, -0.05), Vector3(0.1, 0.1, 0.1))
-	var first := true
-	var inv := hand.global_transform.affine_inverse()
-	for mi in hand.find_children("*", "MeshInstance3D", true, false):
-		if mi.is_ancestor_of(root) or root.is_ancestor_of(mi) or mi.mesh == null:
-			continue
-		var bb: AABB = (inv * (mi as MeshInstance3D).global_transform) * (mi as MeshInstance3D).mesh.get_aabb()
-		box = bb if first else box.merge(bb)
-		first = false
-	var c := col(el)
-	var specs := {
-		"fire": {"amount": 46, "life": 0.55, "size": 0.16, "grav": Vector3(0, 3.0, 0), "vel": [0.2, 0.7], "energy": 3.2},
-		"ice": {"amount": 30, "life": 0.9, "size": 0.07, "grav": Vector3(0, -0.6, 0), "vel": [0.05, 0.3], "energy": 2.6},
-		"light": {"amount": 40, "life": 0.22, "size": 0.08, "grav": Vector3.ZERO, "vel": [1.2, 2.6], "energy": 4.0},
-	}
-	var sp: Dictionary = specs.get(el, specs.fire)
-	for part in ["blade", "hand"]:
-		var p := CPUParticles3D.new()
-		p.local_coords = false                 # swings leave a short trail
-		p.amount = sp.amount if part == "blade" else int(sp.amount / 2)
-		p.lifetime = sp.life
-		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-		if part == "blade":
-			p.position = box.get_center()
-			p.emission_box_extents = (box.size / 2.0).max(Vector3(0.03, 0.03, 0.03))
-		else:
-			p.emission_box_extents = Vector3(0.07, 0.07, 0.07)
-		p.direction = Vector3.UP
-		p.spread = 180.0 if el == "light" else 35.0
-		p.gravity = sp.grav
-		p.initial_velocity_min = sp.vel[0]
-		p.initial_velocity_max = sp.vel[1]
-		p.scale_amount_min = 0.6
-		p.scale_amount_max = 1.3
+	# sit on the grip: the held weapon's origin is where the hand closes
+	for ch in hand.get_children():
+		if ch != root and ch is Node3D:
+			root.position = (ch as Node3D).position
+			break
+	var tint: Color = {"fire": Color(1.0, 0.5, 0.1), "ice": Color(0.35, 0.75, 1.0), "light": Color(0.6, 0.45, 1.0)}.get(el, Color(1.0, 0.5, 0.1))
+	# white-hot core
+	var core := MeshInstance3D.new()
+	core.mesh = _sphere(0.045)
+	core.material_override = glow_mat(tint.lerp(Color.WHITE, 0.75), 3.0)
+	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(core)
+	# halo and wide flare: soft round billboards
+	var layers := [[0.34, 0.95], [0.75, 0.38]]
+	for L in layers:
 		var q := QuadMesh.new()
-		q.size = Vector2(sp.size, sp.size * (2.2 if el == "light" else 1.0))
-		var m: StandardMaterial3D = glow_mat(Color.WHITE, sp.energy).duplicate()
-		m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES if el != "light" else BaseMaterial3D.BILLBOARD_ENABLED
-		m.vertex_color_use_as_albedo = true
+		q.size = Vector2(L[0], L[0])
+		var m := particle_mat(BaseMaterial3D.BILLBOARD_ENABLED)
+		m.vertex_color_use_as_albedo = false
+		m.albedo_color = Color(tint.lerp(Color.WHITE, 0.25), L[1])
 		q.material = m
-		p.mesh = q
-		var g := Gradient.new()
-		match el:
-			"fire":
-				g.set_color(0, Color(1.0, 0.9, 0.45, 1.0))
-				g.add_point(0.45, Color(1.0, 0.45, 0.08, 0.9))
-				g.set_color(g.get_point_count() - 1, Color(0.6, 0.1, 0.02, 0.0))
-			"ice":
-				g.set_color(0, Color(0.9, 0.98, 1.0, 1.0))
-				g.set_color(g.get_point_count() - 1, Color(c, 0.0))
-			_:
-				g.set_color(0, Color(1, 1, 1, 1))
-				g.set_color(g.get_point_count() - 1, Color(c, 0.0))
-		p.color_ramp = g
-		root.add_child(p)
+		var mi := MeshInstance3D.new()
+		mi.mesh = q
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(mi)
+		# slow pulse
+		var tw := mi.create_tween().set_loops()
+		var a: float = 0.85 if L[0] < 0.5 else 0.9
+		tw.tween_property(mi, "scale", Vector3.ONE * 1.15, 0.45 + L[0] * 0.3).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(mi, "scale", Vector3.ONE * a, 0.45 + L[0] * 0.3).set_trans(Tween.TRANS_SINE)
+	# a few sparks around the hand
+	var p := CPUParticles3D.new()
+	p.amount = 14
+	p.lifetime = 0.45 if el != "light" else 0.2
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.07
+	p.direction = Vector3.UP
+	p.spread = 180.0
+	p.gravity = Vector3(0, 1.5, 0) if el == "fire" else (Vector3(0, -0.6, 0) if el == "ice" else Vector3.ZERO)
+	p.initial_velocity_min = 0.15 if el != "light" else 0.8
+	p.initial_velocity_max = 0.5 if el != "light" else 1.8
+	var sq := QuadMesh.new()
+	sq.size = Vector2(0.05, 0.05)
+	sq.material = particle_mat()
+	p.mesh = sq
+	var g := Gradient.new()
+	g.set_color(0, Color(tint.lerp(Color.WHITE, 0.5), 1.0))
+	g.set_color(g.get_point_count() - 1, Color(tint, 0.0))
+	p.color_ramp = g
+	root.add_child(p)
 	var light := OmniLight3D.new()
-	light.light_color = c
-	light.light_energy = 1.6
-	light.omni_range = 2.6
+	light.light_color = tint
+	light.light_energy = 1.4
+	light.omni_range = 1.8
 	light.shadow_enabled = false
-	light.position = box.get_center()
 	root.add_child(light)
 	return root
