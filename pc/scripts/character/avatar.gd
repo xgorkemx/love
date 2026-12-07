@@ -302,22 +302,48 @@ static func _tinted(base: StandardMaterial3D, col: Color) -> StandardMaterial3D:
 	return m
 
 
+## How a held model sits in the hand bone's frame. The hand bones' axes:
+## +Y runs from the wrist along the fingers, +Z along the knuckles toward the
+## thumb, and the palm faces -X on the right hand, +X on the left (mirrored).
+## The models: grip at the origin, blade / limbs along +Y, blades flat in X;
+## shields face +Z with the handle behind along X; bow strings on +Z.
+##   blade:  the grip runs through the fist along the knuckles, blade out of
+##           the thumb side, edges in the fingers' plane
+##   shield: the handle in the fist, the inside against the forearm and the
+##           face out past the back of the hand, the top toward the elbow
+##   bow:    the grip in the fist, upper limb above the thumb, string on the
+##           back-of-hand side (toward the archer)
+const GRIP := 0.08            # wrist -> the middle of the closed fist (m)
+const PALM := 0.024           # from the bone line toward the palm
+static func mount(kind: String) -> Transform3D:
+	match kind:
+		"shield":
+			# handle 6.5 cm behind the face: put the face that far out past the fist
+			return Transform3D(Basis(Vector3(0, 0, -1), Vector3(0, -1, 0), Vector3(-1, 0, 0)), Vector3(PALM - 0.065, GRIP, 0))
+		"bow":
+			return Transform3D(Basis(Vector3(0, -1, 0), Vector3(0, 0, 1), Vector3(-1, 0, 0)), Vector3(PALM, GRIP, 0))
+	return Transform3D(Basis(Vector3(0, 1, 0), Vector3(0, 0, 1), Vector3(1, 0, 0)), Vector3(-PALM, GRIP, 0))
+
+
+static func held_kind(ps: PackedScene) -> String:
+	var f := ps.resource_path.get_file()
+	return "shield" if f.begins_with("shield") else ("bow" if f.begins_with("bow") else "blade")
+
+
 ## Hold weapons: scenes instanced on the hands (or cleared with null), each
-## with its enhancement glow (+0 = none).
+## mounted in the fist (mount()) with its enhancement glow (+0 = none).
 func set_weapons(main: PackedScene, off: PackedScene = null, main_plus := 0, off_plus := 0) -> void:
 	for h in [right_hand, left_hand]:
 		for c in h.get_children():
 			c.queue_free()
-	if main:
-		var n: Node3D = main.instantiate()
-		right_hand.add_child(n)
-		if main_plus > 0:
-			WeaponGlow.apply(n, main_plus)
-	if off:
-		var n: Node3D = off.instantiate()
-		left_hand.add_child(n)
-		if off_plus > 0:
-			WeaponGlow.apply(n, off_plus)
+	for e in [[main, right_hand, main_plus], [off, left_hand, off_plus]]:
+		if e[0] == null:
+			continue
+		var n: Node3D = (e[0] as PackedScene).instantiate()
+		n.transform = mount(held_kind(e[0]))
+		(e[1] as Node3D).add_child(n)
+		if e[2] > 0:
+			WeaponGlow.apply(n, e[2])
 
 
 ## Hold what character `c` wears (Props.held), glowing by its + levels.

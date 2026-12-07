@@ -207,6 +207,11 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
       the inventory preview); other weapons keep the class's default model
       (`Props.held`, `Avatar.hold_equipment`). Bag and shop icons are
       rendered from the models.
+    - Every held model sits in the fist (`Avatar.mount`, by kind from the
+      file name): a sword or jian is gripped at its hilt with the blade out of
+      the thumb side; a shield is held by its inner handle, the inside against
+      the forearm and the face pointing outward; a bow is held at its grip
+      with the string toward the archer.
     - The older G1–G6 weapons stay in the game as monster drops.
     - Buying, selling and buy-back work as in the armor shop (same window,
       `scripts/ui/shop_window.gd`; the shop list is in `scripts/logic/shops.gd`).
