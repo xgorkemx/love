@@ -97,13 +97,23 @@ func _go() -> void:
 	var home_d: float = Vector2(mon.global_position.x - mon.home.x, mon.global_position.z - mon.home.z).length()
 	check("a monster that cannot walk home is put back at its spawn", home_d < 2.0 and mon.state != S.RETURN, "%.1f m from home, state %d" % [home_d, mon.state])
 	block.queue_free()
-	# 5. wander into a wall gives up instead of walking forever
+	# 5. wander into a wall gives up instead of walking forever (a player
+	# within the active range, out of aggro range, keeps the monster awake)
+	p.global_position = at.call(40.0, 0.0)
+	await psecs(0.2)
 	mon.state = S.WANDER
 	mon._wander_to = at.call(-8.0, 0.0)
 	var block2 := _wall(w, at.call(-2.0, 0.0) + Vector3(0, 2.0, 0), Vector3(0.6, 8.0, 12.0))
 	await psecs(4.5)
-	check("a blocked wander gives up", mon.state == S.IDLE, "state %d" % mon.state)
+	check("a blocked wander gives up", mon.state == S.IDLE and mon.is_awake(), "state %d awake %s" % [mon.state, mon.is_awake()])
 	block2.queue_free()
+	# 5b. nobody near: the monster sleeps (no physics), wakes when a player comes
+	p.global_position = at.call(200.0, 0.0)
+	await secs(1.2)                      # the check runs every LOD_STEP (0.5 s)
+	check("a monster far from every player sleeps", not mon.is_awake() and not mon.is_physics_processing())
+	p.global_position = at.call(40.0, 0.0)
+	await secs(1.2)
+	check("and wakes when a player comes near", mon.is_awake() and mon.is_physics_processing())
 	# 6. perception is not every frame
 	check("perception runs at SENSE_HZ", is_equal_approx(load(MON).SENSE_HZ, 8.0))
 	mon.queue_free()

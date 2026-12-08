@@ -209,6 +209,9 @@ func apply_gfx() -> void:
 	Gfx.apply_viewport(get_viewport())
 	Gfx.apply_env(env)
 	Gfx.apply_sun(sun)
+	Gfx.apply_sky(env.sky)
+	if terrain and terrain.material:
+		terrain.material.set_shader_parameter("lite", Gfx.level() == 0)
 	we.camera_attributes = Gfx.camera_attributes()
 	if _gfx_ultra != Gfx.ultra():
 		_gfx_ultra = Gfx.ultra()
@@ -241,8 +244,11 @@ func _apply_time() -> void:
 	moon.rotation_degrees = Vector3(-50, 30, 0)
 	moon.light_energy = 0.45 * night
 	moon.visible = night > 0.01
-	var sky_e := lerpf(0.12, 1.0, clampf(day * 2.0 + 0.15, 0.0, 1.0))
-	sky_mat.energy_multiplier = sky_e
+	# any change to the sky material re-filters the whole sky reflection map
+	# (a large share of a weak GPU's frame): change it in steps, not per frame
+	var sky_e := snappedf(lerpf(0.12, 1.0, clampf(day * 2.0 + 0.15, 0.0, 1.0)), 0.02)
+	if not is_equal_approx(sky_mat.energy_multiplier, sky_e):
+		sky_mat.energy_multiplier = sky_e
 	env.ambient_light_energy = lerpf(0.55, 0.85, clampf(day * 2.0 + 0.15, 0.0, 1.0))
 	env.fog_light_color = Color(0.78, 0.74, 0.66).lerp(Color(0.9, 0.6, 0.4), warm * dl).lerp(Color(0.1, 0.12, 0.18), night)
 	var lamps := 1.0 - clampf(day * 4.0 + 0.2, 0.0, 1.0)

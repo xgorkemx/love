@@ -77,13 +77,16 @@ static func set_dof(on: bool) -> void:
 static func apply_viewport(vp: Viewport) -> void:
 	var l := level()
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if l == 0 else Viewport.SCALING_3D_MODE_BILINEAR
-	vp.scaling_3d_scale = [0.72, 0.9, 1.0, 1.0][l]
+	vp.scaling_3d_scale = [0.67, 0.9, 1.0, 1.0][l]
 	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_4X, Viewport.MSAA_4X][l]
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED if l >= 2 else Viewport.SCREEN_SPACE_AA_FXAA
 	# Ultra: temporal AA on top of MSAA (smooth foliage, thin edges, specular)
 	vp.use_taa = l == ULTRA
 	vp.mesh_lod_threshold = [4.0, 2.0, 1.0, 0.75][l]
 	Engine.max_fps = [60, 75, 0, 0][l]
+	# a slow frame runs at most this many physics steps to catch up (more
+	# would make the next frame slower still: the frame rate spirals down)
+	Engine.max_physics_steps_per_frame = [3, 4, 8, 8][l]
 	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096, 8192][l], true)
 	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD,
 		RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_HIGH,
@@ -91,6 +94,17 @@ static func apply_viewport(vp: Viewport) -> void:
 	RenderingServer.positional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD,
 		RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW,
 		RenderingServer.SHADOW_QUALITY_SOFT_HIGH][l])
+
+
+## The sky's reflection / ambient map: small and refreshed a slice per frame
+## on Low (a full re-filter is one of the most expensive passes on an
+## integrated GPU).
+static func apply_sky(sky: Sky) -> void:
+	if sky == null:
+		return
+	var l := level()
+	sky.radiance_size = [Sky.RADIANCE_SIZE_32, Sky.RADIANCE_SIZE_128, Sky.RADIANCE_SIZE_256, Sky.RADIANCE_SIZE_256][l]
+	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL if l == 0 else Sky.PROCESS_MODE_AUTOMATIC
 
 
 ## The scene's own look (set by whoever built the environment) is kept in a
@@ -214,9 +228,10 @@ static func grade_lut() -> ImageTexture3D:
 
 static func apply_sun(sun: DirectionalLight3D) -> void:
 	var l := level()
-	sun.directional_shadow_mode = [DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS,
+	# Low: one shadow map near the player (each split re-draws the scene)
+	sun.directional_shadow_mode = [DirectionalLight3D.SHADOW_ORTHOGONAL, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS,
 		DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS][l]
-	sun.directional_shadow_max_distance = [70.0, 140.0, 220.0, 420.0][l]
+	sun.directional_shadow_max_distance = [45.0, 140.0, 220.0, 420.0][l]
 	sun.shadow_blur = [0.0, 1.0, 1.5, 1.2][l]
 	# Ultra: soft contact-hardening shadows (PCSS) and sun shafts in the fog
 	sun.light_angular_distance = 0.6 if l == ULTRA else 0.0

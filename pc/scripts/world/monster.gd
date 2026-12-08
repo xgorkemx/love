@@ -118,11 +118,22 @@ const LOD_FAR := 150.0               # farther than this from the camera: not dr
 var _lod_t := randf() * 0.5
 
 
+## Farther than this from every player, an idle monster sleeps: no AI, no
+## physics (126 monsters moving every physics tick cost more than the rest of
+## the game together). It wakes up within LOD_STEP when a player comes near.
+const ACTIVE_RANGE := 90.0
+const LOD_STEP := 0.5
+var _awake := true
+
+
 func _process(dt: float) -> void:
 	_lod_t -= dt
-	if _lod_t > 0.0 or Game.server_mode or not is_instance_valid(model):
+	if _lod_t > 0.0 or not is_instance_valid(model):
 		return
-	_lod_t = 0.5
+	_lod_t = LOD_STEP
+	_update_awake()
+	if Game.server_mode:
+		return
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
 		return
@@ -131,6 +142,33 @@ func _process(dt: float) -> void:
 		model.visible = not far
 		if model.anim:
 			model.anim.active = not far
+
+
+## Sleep (no physics) far from every player while idle; a chase, a return,
+## a death or a status effect keeps the monster awake.
+func _update_awake() -> void:
+	if remote:
+		return                          # a puppet follows the server
+	var near := INF
+	for p in get_tree().get_nodes_in_group("player"):
+		near = minf(near, global_position.distance_squared_to((p as Node3D).global_position))
+	var busy := state in [S.CHASE, S.ATTACK, S.RETURN, S.DEAD] or not effects.list.is_empty()
+	var awake := busy or near < ACTIVE_RANGE * ACTIVE_RANGE
+	if not awake and state == S.WANDER:
+		state = S.IDLE                  # nobody near to see it wander
+		_timer = randf_range(2.0, 6.0)
+	if awake == _awake:
+		return
+	_awake = awake
+	set_physics_process(awake)
+	if not awake:
+		velocity = Vector3.ZERO
+		if model:
+			model.play(&"Idle")
+
+
+func is_awake() -> bool:
+	return _awake
 
 
 func _physics_process(dt: float) -> void:
@@ -218,6 +256,9 @@ func _physics_process(dt: float) -> void:
 				hp = stats.maxHp
 				_timer = 2.0
 	_stuck_guard(dt, vel)
+	if vel.length_squared() < 0.0001 and is_on_floor() and velocity.y <= 0.0:
+		velocity = Vector3.ZERO           # standing on the ground: nothing to move
+		return
 	velocity = Vector3(vel.x, velocity.y - 30.0 * dt, vel.z)
 	move_and_slide()
 	var gy := terrain.height_at(global_position.x, global_position.z)

@@ -421,10 +421,26 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
 - **Graphics quality** (system menu, Esc → Graphics: Low / Medium / High / Ultra),
   saved in `user://settings.cfg`. The first start picks Low on an integrated
   or software GPU, High on a discrete one (`scripts/logic/gfx.gd`).
-  - Low: 72 % render scale with FSR upscaling and FXAA, no SSAO or glow,
-    1024 px hard sun shadows out to 70 m, shorter grass / tree distance,
-    NPCs drawn within 45 m, lantern lights off (the lanterns still glow),
-    60 FPS cap.
+  - Low: 67 % render scale with FSR upscaling and FXAA, no SSAO or glow,
+    one 1024 px hard sun shadow map out to 45 m, a lighter terrain shader
+    (one texture read per ground layer instead of four, faint layers
+    skipped, no normal / roughness maps), a small sky reflection map
+    refreshed a slice per frame, shorter grass / tree distance, NPCs drawn
+    within 45 m, lantern lights off (the lanterns still glow), 60 FPS cap.
+  - **Weak-PC frame rate** (all levels):
+    - monsters farther than 90 m from every player sleep (no physics, no
+      wandering; a monster that is chasing, returning, dying or under an
+      effect stays awake), and a standing monster skips its physics step;
+    - a slow frame runs at most 3 physics steps on Low (4 on Medium), so a
+      slow frame no longer makes the next one slower still;
+    - the day / night cycle changes the sky's brightness in steps: every
+      change re-filters the whole sky reflection map, which it used to do
+      every frame.
+    - Measured in the software-renderer test at 1280x720 on Low: the city
+      went from 1.1 to 5.0 FPS, the hills from 1.3 to 6.6 FPS, the dunes
+      from 1.4 to 4.8 FPS; monster physics from 35–57 ms to 3–4 ms a frame.
+      (The software renderer draws on the CPU and is many times slower than
+      any real graphics card; on real hardware only the ratio carries over.)
   - Medium: 90 % scale, FXAA, glow, soft 2048 px shadows to 140 m, NPCs
     within 70 m.
   - High: the full picture (4x MSAA, SSAO, 4096 px shadows to 220 m).
