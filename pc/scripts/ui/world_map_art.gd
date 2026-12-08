@@ -22,13 +22,15 @@ static var S := 2048
 var terrain: Terrain
 var city: City
 var zones := []           # [text, Vector2(world x, z)]
+var outskirts: Outskirts
 var K := 1.6              # pixels per metre
 var u := 1.0              # stroke scale (1 at 2048 px)
 
 
-func build(t: Terrain, zone_list: Array, c: City = null) -> void:
+func build(t: Terrain, zone_list: Array, c: City = null, o: Outskirts = null) -> void:
 	terrain = t
 	city = c
+	outskirts = o
 	zones = zone_list
 	S = 3072 if Gfx.level() >= 1 else 2048
 	K = S / Terrain.SIZE
@@ -94,6 +96,7 @@ func _draw_ink(c: Control) -> void:
 			"tree": _tree(c, g[2], g[3])
 			"dune": _dune(c, g[2], g[3])
 			"tuft": _tuft(c, g[2], g[3])
+	_outskirts(c)
 	_city(c)
 	_compass(c, Vector2(S - 215 * u, S - 235 * u))
 	_frame(c)
@@ -131,7 +134,7 @@ func _mountains(glyphs: Array, rng: RandomNumberGenerator) -> void:
 			var pz := z + rng.randf_range(-5, 5)
 			z += step
 			var h := terrain.height_at(px, pz)
-			if h > 30.0 and not _in_city(px, pz, 40.0):
+			if h > 30.0 and not _in_city(px, pz, 40.0) and not Sites.clear_at(px, pz):
 				cands.append([h + rng.randf_range(0, 8), px, pz])
 		x += step
 	cands.sort_custom(func(a, b): return a[0] > b[0])
@@ -174,7 +177,7 @@ func _vegetation(glyphs: Array, rng: RandomNumberGenerator) -> void:
 			var px := x + rng.randf_range(-3.2, 3.2)
 			var pz := z + rng.randf_range(-3.2, 3.2)
 			z += step
-			if _in_city(px, pz, 6.0):
+			if _in_city(px, pz, 6.0) or Sites.clear_at(px, pz):
 				continue
 			var h := terrain.height_at(px, pz)
 			if h < Terrain.RIVER_Y + 0.6 or h > 75.0:
@@ -628,6 +631,226 @@ func _walls(c: Control, H: float) -> void:
 		c.draw_rect(way, Color(0.28, 0.2, 0.13, 0.55))
 
 
+# ------------------------------------------------------------------ the outskirts
+const EARTH := Color(0.74, 0.6, 0.42)
+const BONE := Color(0.9, 0.86, 0.74)
+const HIDE := Color(0.66, 0.52, 0.36)
+const WOOD := Color(0.45, 0.3, 0.18)
+
+
+## Corners (px) of a w x d (metres) rectangle at (x, z) turned by `yaw`
+## (the models' turn: local x runs to (cos, -sin), local z to (sin, cos)).
+func _corners(x: float, z: float, yaw: float, w: float, d: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for q in [Vector2(-w, -d), Vector2(w, -d), Vector2(w, d), Vector2(-w, d)]:
+		var lx: float = q.x * 0.5
+		var lz: float = q.y * 0.5
+		out.append(to_px(x + lx * cos(yaw) + lz * sin(yaw), z - lx * sin(yaw) + lz * cos(yaw)))
+	return out
+
+
+func _quad(c: Control, pts: PackedVector2Array, fill: Color, edge := 1.0) -> void:
+	_poly(c, pts, fill)
+	if edge > 0.0:
+		var line := PackedVector2Array(pts)
+		line.append(pts[0])
+		c.draw_polyline(line, Color(INK, 0.8), edge * u, true)
+
+
+## Point (px) at local (lx, lz) metres of a thing at (x, z) turned by `yaw`.
+func _at(x: float, z: float, yaw: float, lx: float, lz: float) -> Vector2:
+	return to_px(x + lx * cos(yaw) + lz * sin(yaw), z - lx * sin(yaw) + lz * cos(yaw))
+
+
+func _outskirts(c: Control) -> void:
+	if not outskirts:
+		return
+	# fields and pads first, then shadows, then everything standing
+	for f in outskirts.footprints:
+		if f[0] in ["field", "field_wheat"]:
+			_field(c, f)
+	for f in outskirts.footprints:
+		var sz: Array = Props.manifest()[f[0]].size
+		if f[0] in ["field", "field_wheat", "bones", "milestone", "signpost", "stone_lantern", "fence", "boat", "pier",
+				"campfire", "arena_wall", "palm", "column_broken", "column_fallen", "standing_stone", "lantern_post", "banner"]:
+			continue
+		var sh := _corners(f[1] + 1.6, f[2] + 2.0, f[3], sz[0] * 0.9, sz[2] * 0.9)
+		_poly(c, sh, SHADOW)
+	for f in outskirts.footprints:
+		_thing(c, f)
+
+
+func _field(c: Control, f: Array) -> void:
+	var sz: Array = Props.manifest()[f[0]].size
+	var x: float = f[1]
+	var z: float = f[2]
+	var yaw: float = f[3]
+	var wheat: bool = f[0] == "field_wheat"
+	_quad(c, _corners(x, z, yaw, sz[0], sz[2]), Color(0.62, 0.5, 0.33), 0.8)
+	var rows := 9
+	for r in rows:
+		var lz: float = -sz[2] * 0.42 + sz[2] * 0.84 * r / (rows - 1)
+		c.draw_line(_at(x, z, yaw, -sz[0] * 0.45, lz), _at(x, z, yaw, sz[0] * 0.45, lz),
+			Color(0.82, 0.68, 0.3) if wheat else Color(0.42, 0.55, 0.24), 1.1 * K, true)
+
+
+func _thing(c: Control, f: Array) -> void:
+	var kind: String = f[0]
+	var x: float = f[1]
+	var z: float = f[2]
+	var yaw: float = f[3]
+	var sz: Array = Props.manifest()[kind].size
+	var p := to_px(x, z)
+	match kind:
+		"field", "field_wheat", "banner", "lantern_post":
+			pass
+		"tent":
+			_quad(c, _corners(x, z, yaw, 3.4, 4.4), HIDE)
+			c.draw_line(_at(x, z, yaw, 0, -2.2), _at(x, z, yaw, 0, 2.2), Color(INK, 0.7), 1.0 * u)
+		"tent_big":
+			c.draw_circle(p, 3.9 * K, Color(0.7, 0.2, 0.14))
+			c.draw_arc(p, 3.9 * K, 0, TAU, 20, INK, 1.2 * u, true)
+			c.draw_circle(p, 0.8 * K, Color(0.3, 0.12, 0.08))
+		"palisade":
+			var a := _at(x, z, yaw, -4.0, 0)
+			var b := _at(x, z, yaw, 4.0, 0)
+			c.draw_line(a, b, WOOD, 1.4 * K, true)
+			for k in 9:
+				var q := a.lerp(b, k / 8.0)
+				c.draw_circle(q, 0.45 * K, WOOD.darkened(0.3))
+		"watchtower_wood", "beacon_tower":
+			var w: float = 3.6 if kind == "watchtower_wood" else 5.4
+			_quad(c, _corners(x, z, yaw, w, w), WOOD if kind == "watchtower_wood" else EARTH)
+			c.draw_circle(p, w * 0.22 * K, Color(0.75, 0.3, 0.1) if kind == "beacon_tower" else WOOD.darkened(0.4))
+		"campfire":
+			c.draw_circle(p, 1.6 * K, Color(1.0, 0.6, 0.2, 0.35))
+			c.draw_circle(p, 0.8 * K, Color(0.9, 0.38, 0.1))
+		"cart_wreck", "crates", "weapon_rack", "log_pile":
+			_quad(c, _corners(x, z, yaw, sz[0] * 0.7, sz[2] * 0.6), WOOD.lightened(0.15), 0.8)
+		"ruin_wall":
+			for k in 5:
+				if k == 3:
+					continue
+				var a := _at(x, z, yaw, -6.0 + k * 2.4, 0)
+				var b := _at(x, z, yaw, -6.0 + k * 2.4 + 2.2, 0)
+				c.draw_line(a, b, EARTH, 1.6 * K, true)
+				c.draw_line(a, b, Color(INK, 0.5), 0.5 * K)
+		"ruin_corner":
+			for seg in [[Vector2(-7.0, 0), Vector2(0.4, 0)], [Vector2(0.2, 0), Vector2(0.2, -7.4)]]:
+				var a := _at(x, z, yaw, seg[0].x, seg[0].y)
+				var b := _at(x, z, yaw, seg[1].x, seg[1].y)
+				c.draw_line(a, b, EARTH, 1.6 * K, true)
+				c.draw_line(a, b, Color(INK, 0.5), 0.5 * K)
+			c.draw_circle(_at(x, z, yaw, 0.5, 0.4), 2.0 * K, EARTH.darkened(0.1))
+		"ruin_gate":
+			for s in [-1.0, 1.0]:
+				_quad(c, _corners(_at_m(x, z, yaw, s * 5.6, 0).x, _at_m(x, z, yaw, s * 5.6, 0).y, yaw, 6.0, 6.0), EARTH)
+		"ruin_stupa":
+			_quad(c, _corners(x, z, yaw, 11.0, 11.0), EARTH.lightened(0.1))
+			_quad(c, _corners(x, z, yaw, 7.2, 7.2), EARTH)
+			c.draw_circle(p, 3.0 * K, EARTH.darkened(0.12))
+			c.draw_arc(p, 3.0 * K, 0, TAU, 20, INK, 1.0 * u, true)
+		"column_broken", "standing_stone":
+			c.draw_circle(p, 0.9 * K, STONE.darkened(0.35) if kind == "standing_stone" else STONE)
+			c.draw_arc(p, 0.9 * K, 0, TAU, 10, Color(INK, 0.7), 0.8 * u, true)
+		"column_fallen", "standing_stone_lintel":
+			c.draw_line(_at(x, z, yaw, -2.5 if kind == "standing_stone_lintel" else 0.0, 0),
+				_at(x, z, yaw, 2.5 if kind == "standing_stone_lintel" else 6.5, 0.3), STONE.darkened(0.2), 1.1 * K, true)
+		"palm":
+			for k in 7:
+				var a := k * TAU / 7.0 + yaw
+				c.draw_line(p, p + Vector2(cos(a), sin(a)) * 3.0 * K, Color(0.3, 0.45, 0.2), 0.7 * K, true)
+			c.draw_circle(p, 0.6 * K, Color(0.35, 0.25, 0.15))
+		"oasis_well", "well":
+			c.draw_circle(p, 1.1 * K, STONE)
+			c.draw_circle(p, 0.6 * K, Color(0.2, 0.32, 0.34))
+		"milestone", "stone_lantern":
+			c.draw_circle(p, 0.6 * K, STONE.darkened(0.25))
+		"signpost":
+			c.draw_line(p - Vector2(1.2, 0) * K, p + Vector2(1.2, 0) * K, WOOD, 0.5 * K)
+			c.draw_line(p - Vector2(0, 1.2) * K, p + Vector2(0, 1.2) * K, WOOD, 0.5 * K)
+		"waystation":
+			var r := _corners(x, z, yaw, 22.0, 16.0)
+			_poly(c, r, Color(0.84, 0.77, 0.62))
+			var line := PackedVector2Array(r)
+			line.append(r[0])
+			c.draw_polyline(line, STONE.darkened(0.25), 1.0 * K, true)
+			_quad(c, PackedVector2Array([_at(x, z, yaw, -8.5, -5.7), _at(x, z, yaw, 4.5, -5.7), _at(x, z, yaw, 4.5, -2.0), _at(x, z, yaw, -8.5, -2.0)]), ROOF_COL[""])
+		"shrine_ruin", "hut", "watermill":
+			var col := ROOF_COL["red"] if kind == "shrine_ruin" else (Color(0.5, 0.38, 0.26) if kind == "hut" else ROOF_COL[""])
+			var r := _corners(x, z, yaw, sz[0] * 0.75, sz[2] * 0.75)
+			_quad(c, r, col)
+			c.draw_line((r[0] + r[1]) * 0.5, (r[2] + r[3]) * 0.5, Color(INK, 0.6), 1.0 * u)
+			if kind == "shrine_ruin":                # the fallen corner
+				_poly(c, PackedVector2Array([r[2], r[2].lerp(r[1], 0.45), r[2].lerp(r[3], 0.4)]), Color(0.7, 0.6, 0.45))
+			if kind == "watermill":
+				c.draw_arc(_at(x, z, yaw, 4.4, 0), 1.6 * K, 0, TAU, 14, WOOD, 0.5 * K, true)
+		"pagoda_ruin":
+			var rad := 4.6 * K
+			var oct := PackedVector2Array()
+			for j in 8:
+				var a := PI / 8.0 + j * TAU / 8.0
+				oct.append(p + Vector2(cos(a), sin(a)) * rad)
+			_quad(c, oct, ROOF_COL["red"].lerp(STONE, 0.5))
+			c.draw_circle(p, rad * 0.35, Color(0.7, 0.62, 0.5))
+		"pier":
+			_quad(c, PackedVector2Array([_at(x, z, yaw, -1.3, 0), _at(x, z, yaw, 1.3, 0), _at(x, z, yaw, 1.3, 14), _at(x, z, yaw, -1.3, 14)]), WOOD.lightened(0.25), 0.7)
+		"boat":
+			c.draw_colored_polygon(_corners(x, z, yaw, 1.6, 6.4), WOOD)
+		"fence":
+			c.draw_line(_at(x, z, yaw, -3, 0), _at(x, z, yaw, 3, 0), WOOD, 0.35 * K)
+		"haystack":
+			c.draw_circle(p, 1.6 * K, Color(0.82, 0.68, 0.32))
+			c.draw_arc(p, 1.6 * K, 0, TAU, 12, Color(INK, 0.6), 0.8 * u, true)
+		"moon_altar":
+			for rr in [5.6, 4.4, 3.2]:
+				c.draw_circle(p, rr * K, STONE.lightened(0.05 * (5.6 - rr)))
+				c.draw_arc(p, rr * K, 0, TAU, 28, Color(INK, 0.5), 0.8 * u, true)
+			c.draw_circle(p, 1.0 * K, Color(0.55, 0.68, 0.9))
+		"ribcage":
+			for k in 7:
+				var lz := -3.4 + k * 1.1
+				var span := 2.6 * sin((k + 1) / 8.0 * PI) + 0.6
+				c.draw_line(_at(x, z, yaw, -span, lz), _at(x, z, yaw, span, lz + 0.3), BONE, 0.35 * K, true)
+			c.draw_line(_at(x, z, yaw, 0, -4), _at(x, z, yaw, 0, 4), BONE.darkened(0.15), 0.5 * K, true)
+		"skull_tusk":
+			c.draw_circle(p, 1.6 * K, BONE)
+			c.draw_arc(p, 1.6 * K, 0, TAU, 14, Color(INK, 0.7), 0.8 * u, true)
+			for s in [-1.0, 1.0]:
+				c.draw_line(_at(x, z, yaw, s * 0.7, 2.0), _at(x, z, yaw, s * 1.6, 3.4), BONE, 0.4 * K, true)
+		"bones":
+			for k in 4:
+				var q := _at(x, z, yaw, -2.0 + k * 1.3, (k % 2) * 1.4 - 0.7)
+				c.draw_line(q, q + Vector2(0.9, 0.4) * K, BONE, 0.25 * K)
+		"web_nest":
+			var ctr := _at(x, z, yaw, 0, -1.8)
+			for k in 8:
+				var a := k * TAU / 8.0
+				c.draw_line(ctr, ctr + Vector2(cos(a), sin(a)) * 4.0 * K, Color(0.95, 0.95, 0.92, 0.8), 0.18 * K)
+			for rr in [1.5, 2.8, 4.0]:
+				c.draw_arc(ctr, rr * K, 0, TAU, 8, Color(0.95, 0.95, 0.92, 0.7), 0.15 * K)
+		"arena_wall":
+			var mid := atan2(cos(yaw), sin(yaw))
+			c.draw_arc(p, 33.2 * K, mid - deg_to_rad(20), mid + deg_to_rad(20), 16, Color(0.8, 0.68, 0.48), 6.0 * K)
+			c.draw_arc(p, 30.0 * K, mid - deg_to_rad(20), mid + deg_to_rad(20), 16, Color(INK, 0.7), 1.0 * u)
+			c.draw_arc(p, 36.6 * K, mid - deg_to_rad(20), mid + deg_to_rad(20), 16, INK, 1.4 * u)
+			for k in 4:
+				var a := mid - deg_to_rad(20) + deg_to_rad(40) * (k + 0.5) / 4.0
+				c.draw_line(p + Vector2(cos(a), sin(a)) * 30.0 * K, p + Vector2(cos(a), sin(a)) * 36.6 * K, Color(INK, 0.35), 0.8 * u)
+		"statue_ruin":
+			_quad(c, _corners(_at_m(x, z, yaw, 0, 3.0).x, _at_m(x, z, yaw, 0, 3.0).y, yaw, 7.0, 4.6), Color(0.8, 0.7, 0.5))
+			c.draw_circle(_at(x, z, yaw, -2.2, -3.6), 2.0 * K, Color(0.78, 0.68, 0.48))
+			c.draw_arc(_at(x, z, yaw, -2.2, -3.6), 2.0 * K, 0, TAU, 14, INK, 1.0 * u, true)
+		_:
+			if Props.manifest().has(kind):
+				_building(c, kind, _rect(kind, x, z, yaw), String(f[4]), yaw)
+
+
+## World point (metres) at local (lx, lz) of a thing at (x, z) turned by `yaw`.
+static func _at_m(x: float, z: float, yaw: float, lx: float, lz: float) -> Vector2:
+	return Vector2(x + lx * cos(yaw) + lz * sin(yaw), z - lx * sin(yaw) + lz * cos(yaw))
+
+
 func _label(c: Control, text: String, p: Vector2, fs: int, col: Color, f: Font) -> void:
 	var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var pos := p - Vector2(w / 2.0, -fs * 0.35)
@@ -652,6 +875,9 @@ func draw_labels(c: Control, view: Rect2, clip: Rect2) -> void:
 		items.append([l[0], l[1], l[2], INK, title])
 	for z in zones:
 		items.append([z[0], z[1], 30, Color(0.45, 0.12, 0.08), body])
+	for st: Dictionary in Sites.SITES:
+		if st.name != "":
+			items.append([st.name, Vector2(st.x, st.z - float(st.r) * 0.72), 27, Color(0.3, 0.2, 0.1), body])
 	for it in items:
 		var wp: Vector2 = it[1]
 		var p := view.position + to_uv(wp.x, wp.y) * view.size

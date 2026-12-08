@@ -43,6 +43,14 @@ var _noise := FastNoiseLite.new()
 var _ridge := FastNoiseLite.new()
 var _detail := FastNoiseLite.new()
 var _warp := FastNoiseLite.new()   # bends the region borders so none runs straight
+var _site_h := PackedFloat32Array()  # pad height of each Outskirts site
+## Places the rim mountains must leave open (Vector3(x, z, radius)): monster
+## grounds and outskirts sites. Set before build(); the same on client and server.
+var clearings: Array = []
+
+## How far anything may walk: the rim mountains rise well inside this line and
+## an invisible wall (and the server) hold everyone inside it.
+const WALK_LIMIT := HALF - 36.0
 
 
 func build() -> void:
@@ -60,6 +68,7 @@ func build() -> void:
 	_warp.seed = 19
 	_warp.frequency = 0.0032
 	_warp.fractal_octaves = 3
+	_site_pads()
 	_bake()
 	print("terrain bake ", Time.get_ticks_msec() - t0, " ms")
 	_build_material()
@@ -82,7 +91,42 @@ static func line_dist(p: Vector2, pts: Array) -> float:
 	return d
 
 
-func _raw_height(x: float, z: float) -> Dictionary:
+## The level of each outskirts site: the land's mean height round it (never
+## below the water), or the site's own "y".
+func _site_pads() -> void:
+	_site_h.resize(Sites.SITES.size())
+	for k in Sites.SITES.size():
+		var s: Dictionary = Sites.SITES[k]
+		if s.has("y"):
+			_site_h[k] = s.y
+			continue
+		var sum := 0.0
+		for i in 9:
+			var o := Vector2.ZERO if i == 0 else Vector2(cos(i * TAU / 8.0), sin(i * TAU / 8.0)) * float(s.r) * 0.5
+			sum += _raw_height(s.x + o.x, s.z + o.y, false).h
+		_site_h[k] = maxf(sum / 9.0, Sites.PAD_MIN)
+
+
+## 0..1: how far into the rim mountains (x, z) lies. The inner foot of the
+## range wanders 120-200 m in and out with the bearing, the corners are
+## rounded off, and valleys stay open round every clearing, so neither the
+## land nor the map shows a square frame; only the last ~50 m are walled all
+## the way round, behind the walk limit.
+func rim(x: float, z: float, wx := 0.0, wz := 0.0) -> float:
+	var cheb := maxf(absf(x), absf(z))
+	var m := maxf(cheb, Vector2(x, z).length() * 0.82) + (wx + wz) * 0.35
+	var a := atan2(z, x)
+	var n := _warp.get_noise_2d(cos(a) * 230.0 + 900.0, sin(a) * 230.0 - 300.0)
+	var foot := HALF - 175.0 - n * 150.0
+	var e := smoothstep(foot, foot + 125.0, m)
+	if e > 0.0:
+		for c: Vector3 in clearings:
+			var d := Vector2(x - c.x, z - c.y).length()
+			e *= smoothstep(c.z, c.z + 70.0, d)
+	return maxf(e, smoothstep(HALF - 60.0, HALF - 8.0, cheb))
+
+
+func _raw_height(x: float, z: float, pads := true) -> Dictionary:
 	var p := Vector2(x, z)
 	var h := 6.0 + _noise.get_noise_2d(x, z) * 16.0 + _detail.get_noise_2d(x, z) * 0.6
 	# region borders wander (up to ~55 m) instead of following straight lines
@@ -90,7 +134,7 @@ func _raw_height(x: float, z: float) -> Dictionary:
 	var wz := _warp.get_noise_2d(x + 731.0, z - 419.0) * 55.0
 	# northern mountains and the rim of the region
 	var north := smoothstep(-200.0, -560.0, z + wz * 0.8)
-	var edge := smoothstep(HALF - 140.0, HALF - 10.0, maxf(absf(x), absf(z)) + (wx + wz) * 0.4)
+	var edge := rim(x, z, wx, wz)
 	var mount := maxf(north * 0.9, edge)
 	var r := (_ridge.get_noise_2d(x, z) * 0.5 + 0.5)
 	h += mount * (40.0 + r * 120.0)
@@ -126,8 +170,28 @@ func _raw_height(x: float, z: float) -> Dictionary:
 		smooth = lerpf(smooth, CITY_Y, city)
 		smooth = lerpf(smooth, maxf(smooth, RIVER_Y + 1.5), bank)
 		h = lerpf(h, maxf(smooth, RIVER_Y + 1.2), rw * 0.85)
+	# outskirts sites: level pads with uneven edges, their own ground, a pool
+	var site := 0.0
+	var site_layer := -1
+	if pads:
+		for k in Sites.SITES.size():
+			var s: Dictionary = Sites.SITES[k]
+			var sr: float = s.r
+			var d := p.distance_to(Vector2(s.x, s.z))
+			if d > sr * 1.25:
+				continue
+			d += _warp.get_noise_2d(x * 4.0, z * 4.0) * sr * 0.22
+			var w := (1.0 - smoothstep(sr * 0.55, sr, d)) * float(s.flat)
+			h = lerpf(h, _site_h[k], w)
+			if s.has("pond"):
+				var pr: float = s.pond
+				h = lerpf(h, RIVER_Y - 1.6, 1.0 - smoothstep(pr * 0.45, pr, d))
+			var g := 1.0 - smoothstep(sr * 0.4, sr * 0.85, d)
+			if int(s.ground) >= 0 and g > site:
+				site = g
+				site_layer = int(s.ground)
 	return {"h": h, "north": north, "edge": edge, "desert": desert, "meadow": meadow, "city": city, "inside": inside,
-		"road": rw, "bank": bank, "rd": rd, "canal": canal}
+		"road": rw, "bank": bank, "rd": rd, "canal": canal, "site": site, "site_layer": site_layer}
 
 
 func _bake() -> void:
@@ -165,6 +229,8 @@ func _bake() -> void:
 			w[4] = r.road * 4.0 * (1.0 - r.inside)
 			w[5] = r.inside * 8.0 * (1.0 - r.canal)
 			w[4] += r.canal * 10.0
+			if r.site_layer >= 0:
+				w[r.site_layer] += r.site * 6.0
 			var tot := 0.0
 			for k in 8:
 				tot += w[k]
@@ -275,10 +341,18 @@ func _chunk_mesh(ci: int, cj: int, step: int) -> ArrayMesh:
 	for b in range(n - 2, 0, -1):
 		border.append(b * n)
 	border.append(0)
+	# deep enough for the steep rim mountains, where a coarse neighbour can
+	# sit tens of metres off the fine edge
+	var lo := INF
+	var hi := -INF
+	for v in verts:
+		lo = minf(lo, v.y)
+		hi = maxf(hi, v.y)
+	var depth := 3.0 + (hi - lo) * 0.3
 	var base := verts.size()
 	for k in border.size():
 		var v := verts[border[k]]
-		verts.append(v - Vector3(0, 3.0, 0))
+		verts.append(v - Vector3(0, depth, 0))
 		norms.append(norms[border[k]])
 	for k in border.size() - 1:
 		var a1: int = border[k]
@@ -315,8 +389,8 @@ func _build_meshes() -> void:
 				mi.material_override = material
 				mi.visibility_range_begin = lod[1]
 				mi.visibility_range_end = lod[2]
-				mi.visibility_range_begin_margin = 10.0 if lod[1] > 0 else 0.0
-				mi.visibility_range_end_margin = 10.0 if lod[2] > 0 else 0.0
+				# no margins: with fading off a margin is hysteresis, and after a
+				# jump (a teleport, a respawn) both levels could stay hidden
 				mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if lod[0] > 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				add_child(mi)
@@ -329,6 +403,16 @@ func _build_meshes() -> void:
 		c.y = height_at(c.x, c.z)
 		mi.mesh = _offset_mesh(mi.mesh, -c)
 		mi.position = c
+	# both levels of a chunk share one box: visibility ranges are measured to
+	# the box, and on steep rim chunks the coarse mesh's own box sits so far
+	# from the fine one's that neither was drawn at the switch distance
+	var kids := get_children()
+	for k in range(0, kids.size() - 1, 2):
+		var a: MeshInstance3D = kids[k]
+		var b: MeshInstance3D = kids[k + 1]
+		var box := a.mesh.get_aabb().merge(b.mesh.get_aabb())
+		a.custom_aabb = box
+		b.custom_aabb = box
 
 
 static func _offset_mesh(m: ArrayMesh, off: Vector3) -> ArrayMesh:

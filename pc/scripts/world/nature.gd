@@ -31,6 +31,8 @@ func build(t: Terrain) -> void:
 		var z := _rng.randf_range(-H, H)
 		if maxf(absf(x), absf(z)) < Terrain.CITY_HALF + 6.0:
 			continue
+		if Sites.clear_at(x, z):     # camps, ruins, villages, lairs
+			continue
 		var layer := terrain.layer_at(x, z)
 		if layer == 4 or layer == 5:       # roads, paving
 			continue

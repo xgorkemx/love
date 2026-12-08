@@ -1960,5 +1960,1377 @@
   ],
   "license": "project-original",
   "source": "tools/pc/build_architecture.py"
+ },
+ "tent": {
+  "file": "tent.glb",
+  "size": [
+   3.4,
+   2.8,
+   7.2
+  ],
+  "tris": 173,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     1.2,
+     -0.0
+    ],
+    "size": [
+     3.4,
+     2.4,
+     4.4
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_architecture.py"
+ },
+ "tent_big": {
+  "file": "tent_big.glb",
+  "size": [
+   8.0,
+   7.5,
+   8.0
+  ],
+  "tris": 266,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     1.45,
+     -0.6
+    ],
+    "size": [
+     5.76,
+     2.9,
+     4.68
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_architecture.py"
+ },
+ "palisade": {
+  "file": "palisade.glb",
+  "size": [
+   8.0,
+   3.3,
+   1.9
+  ],
+  "tris": 460,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     1.3,
+     -0.0
+    ],
+    "size": [
+     8.0,
+     3.4,
+     0.7
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_architecture.py"
+ },
+ "watchtower_wood": {
+  "file": "watchtower_wood.glb",
+  "size": [
+   4.7,
+   10.1,
+   5.4
+  ],
+  "tris": 664,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     0.6,
+     -0.0
+    ],
+    "size": [
+     4.6,
+     2.0,
+     4.6
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     0.0,
+     4.55,
+     -0.0
+    ],
+    "size": [
+     3.2,
+     9.9,
+     3.2
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_architecture.py"
+ },
+ "campfire": {
+  "file": "campfire.glb",
+  "size": [
+   5.8,
+   1.5,
+   3.0
+  ],
+  "tris": 436,
+  "colliders": [],
+  "license": "project-original",
+  "source": "tools/pc/build_architecture.py"
+ },
+ "cart_wreck": {
+  "file": "cart_wreck.glb",
+  "size": [
+   6.2,
+   2.7,
+   6.5
+  ],
+  "tris": 778,
+  "colliders": [
+   {
+    "pos": [
+     0.2,
+     1.3,
+     -0.0
+    ],
+    "size": [
+     2.6,
+     2.6,
+     4.4
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_architecture.py"
+ },
+ "weapon_rack": {
+  "file": "weapon_rack.glb",
+  "size": [
+   3.8,
+   2.7,
+   0.7
+  ],
+  "tris": 235,
+  "colliders": [
+   {
+    "pos": [
+     0.5,
+     0.9,
+     -0.0
+    ],
+    "size": [
+     3.4,
+     1.8,
+     0.6
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_architecture.py"
+ },
+ "ruin_wall": {
+  "file": "ruin_wall.glb",
+  "size": [
+   12.2,
+   3.6,
+   2.5
+  ],
+  "tris": 338,
+  "colliders": [
+   {
+    "pos": [
+     -3.3,
+     1.9,
+     -0.0
+    ],
+    "size": [
+     5.4,
+     5.0,
+     1.6
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     4.8,
+     1.9,
+     -0.0
+    ],
+    "size": [
+     2.4,
+     5.0,
+     1.6
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_architecture.py"
+ },
+ "ruin_corner": {
+  "file": "ruin_corner.glb",
+  "size": [
+   10.6,
+   4.6,
+   11.4
+  ],
+  "tris": 507,
+  "colliders": [
+   {
+    "pos": [
+     -3.0,
+     2.15,
+     -0.0
+    ],
+    "size": [
+     8.0,
+     5.5,
+     1.6
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     0.2,
+     1.9,
+     -3.8
+    ],
+    "size": [
+     1.6,
+     5.0,
+     7.4
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     0.5,
+     1.4,
+     0.4
+    ],
+    "size": [
+     3.6,
+     4.0,
+     3.6
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_architecture.py"
+ },
+ "ruin_gate": {
+  "file": "ruin_gate.glb",
+  "size": [
+   17.6,
+   11.4,
+   7.2
+  ],
+  "tris": 500,
+  "colliders": [
+   {
+    "pos": [
+     -5.6,
+     4.95,
+     -0.0
+    ],
+    "size": [
+     6.4,
+     11.1,
+     6.4
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     5.6,
+     3.6,
+     -0.0
+    ],
+    "size": [
+     6.4,
+     8.4,
+     6.4
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     0.6,
+     0.7,
+     2.6
+    ],
+    "size": [
+     6.6,
+     1.4,
+     1.4
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_architecture.py"
+ },
+ "ruin_stupa": {
+  "file": "ruin_stupa.glb",
+  "size": [
+   12.4,
+   8.3,
+   14.1
+  ],
+  "tris": 1004,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     0.4,
+     -0.0
+    ],
+    "size": [
+     11.0,
+     2.0,
+     11.0
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     0.0,
+     2.4,
+     -0.0
+    ],
+    "size": [
+     7.2,
+     2.0,
+     7.2
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     0.0,
+     5.8,
+     -0.0
+    ],
+    "size": [
+     6.0,
+     6.0,
+     6.0
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_architecture.py"
+ },
+ "column_broken": {
+  "file": "column_broken.glb",
+  "size": [
+   3.0,
+   4.6,
+   2.0
+  ],
+  "tris": 186,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     1.9,
+     -0.0
+    ],
+    "size": [
+     1.6,
+     4.8,
+     1.6
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_architecture.py"
+ },
+ "column_fallen": {
+  "file": "column_fallen.glb",
+  "size": [
+   7.8,
+   1.5,
+   2.5
+  ],
+  "tris": 166,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     0.45,
+     -0.0
+    ],
+    "size": [
+     1.6,
+     1.9,
+     1.6
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     3.6,
+     0.5,
+     -0.5
+    ],
+    "size": [
+     5.4,
+     1.0,
+     1.2
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_architecture.py"
+ },
+ "palm": {
+  "file": "palm.glb",
+  "size": [
+   6.6,
+   8.0,
+   6.7
+  ],
+  "tris": 1164,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     2.0,
+     -0.0
+    ],
+    "size": [
+     0.6,
+     4.0,
+     0.6
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_architecture.py"
+ },
+ "oasis_well": {
+  "file": "oasis_well.glb",
+  "size": [
+   5.9,
+   3.7,
+   4.7
+  ],
+  "tris": 200,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     0.35,
+     -0.0
+    ],
+    "size": [
+     2.0,
+     1.1,
+     2.0
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     0.0,
+     0.1,
+     -2.0
+    ],
+    "size": [
+     2.4,
+     0.6,
+     0.7
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     0.0,
+     0.1,
+     2.0
+    ],
+    "size": [
+     2.4,
+     0.6,
+     0.7
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_architecture.py"
+ },
+ "beacon_tower": {
+  "file": "beacon_tower.glb",
+  "size": [
+   9.4,
+   11.1,
+   6.6
+  ],
+  "tris": 646,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     5.2,
+     -0.0
+    ],
+    "size": [
+     6.0,
+     11.6,
+     6.0
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     3.6,
+     1.4,
+     -0.0
+    ],
+    "size": [
+     1.3,
+     4.0,
+     6.6
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_architecture.py"
+ },
+ "milestone": {
+  "file": "milestone.glb",
+  "size": [
+   1.0,
+   1.9,
+   0.7
+  ],
+  "tris": 92,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     0.55,
+     -0.0
+    ],
+    "size": [
+     0.8,
+     1.9,
+     0.5
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_architecture.py"
+ },
+ "signpost": {
+  "file": "signpost.glb",
+  "size": [
+   2.8,
+   3.2,
+   2.8
+  ],
+  "tris": 106,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     1.2,
+     -0.0
+    ],
+    "size": [
+     0.3,
+     3.0,
+     0.3
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_architecture.py"
+ },
+ "waystation": {
+  "file": "waystation.glb",
+  "size": [
+   23.6,
+   5.1,
+   17.6
+  ],
+  "tris": 2920,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     1.4,
+     -8.0
+    ],
+    "size": [
+     22.0,
+     3.8,
+     1.1
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     -11.0,
+     1.4,
+     -0.0
+    ],
+    "size": [
+     16.0,
+     3.8,
+     1.1
+    ],
+    "yaw": 1.5708
+   },
+   {
+    "pos": [
+     11.0,
+     1.4,
+     -0.0
+    ],
+    "size": [
+     16.0,
+     3.8,
+     1.1
+    ],
+    "yaw": 1.5708
+   },
+   {
+    "pos": [
+     -6.8,
+     1.4,
+     8.0
+    ],
+    "size": [
+     8.4,
+     3.8,
+     1.1
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     6.8,
+     1.4,
+     8.0
+    ],
+    "size": [
+     8.4,
+     3.8,
+     1.1
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     6.0,
+     0.3,
+     -1.0
+    ],
+    "size": [
+     1.8,
+     1.0,
+     1.8
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     -2.0,
+     0.4,
+     -5.2
+    ],
+    "size": [
+     11.0,
+     0.8,
+     0.6
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     -2.6,
+     1.6,
+     8.0
+    ],
+    "size": [
+     0.8,
+     4.2,
+     1.2
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     2.6,
+     1.6,
+     8.0
+    ],
+    "size": [
+     0.8,
+     4.2,
+     1.2
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_architecture.py"
+ },
+ "shrine_ruin": {
+  "file": "shrine_ruin.glb",
+  "size": [
+   16.1,
+   7.9,
+   14.0
+  ],
+  "tris": 1510,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     0.1,
+     -0.0
+    ],
+    "size": [
+     15.2,
+     2.2,
+     12.2
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     0.0,
+     -0.45,
+     6.875
+    ],
+    "size": [
+     6,
+     1.1,
+     1.75
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     0.0,
+     3.3,
+     -4.3
+    ],
+    "size": [
+     12.0,
+     4.2,
+     0.6
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     -5.8,
+     3.3,
+     -1.2
+    ],
+    "size": [
+     0.6,
+     4.2,
+     6.6
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_architecture.py"
+ },
+ "pagoda_ruin": {
+  "file": "pagoda_ruin.glb",
+  "size": [
+   13.3,
+   12.3,
+   12.7
+  ],
+  "tris": 1576,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "size": [
+     11.2,
+     2.0,
+     11.2
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     0.0,
+     -0.5,
+     6.2
+    ],
+    "size": [
+     5.5,
+     1.0,
+     1.4
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     0.0,
+     6.95,
+     -0.0
+    ],
+    "size": [
+     6.8,
+     11.9,
+     6.8
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_architecture.py"
+ },
+ "stone_lantern": {
+  "file": "stone_lantern.glb",
+  "size": [
+   1.2,
+   2.4,
+   1.2
+  ],
+  "tris": 98,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     0.9,
+     -0.0
+    ],
+    "size": [
+     0.8,
+     2.4,
+     0.8
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_architecture.py"
+ },
+ "hut": {
+  "file": "hut.glb",
+  "size": [
+   6.8,
+   4.6,
+   5.6
+  ],
+  "tris": 494,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     2.0,
+     -0.0
+    ],
+    "size": [
+     6.2,
+     4.0,
+     5.0
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_architecture.py"
+ },
+ "log_pile": {
+  "file": "log_pile.glb",
+  "size": [
+   4.1,
+   1.4,
+   2.4
+  ],
+  "tris": 467,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     0.65,
+     -0.0
+    ],
+    "size": [
+     2.8,
+     1.3,
+     2.2
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_architecture.py"
+ },
+ "watermill": {
+  "file": "watermill.glb",
+  "size": [
+   9.3,
+   5.8,
+   7.2
+  ],
+  "tris": 1076,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     2.0,
+     -0.0
+    ],
+    "size": [
+     7.0,
+     6.4,
+     5.8
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_architecture.py"
+ },
+ "pier": {
+  "file": "pier.glb",
+  "size": [
+   2.8,
+   0.9,
+   14.2
+  ],
+  "tris": 238,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     -0.12,
+     7.0
+    ],
+    "size": [
+     2.6,
+     0.56,
+     14.0
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_architecture.py"
+ },
+ "boat": {
+  "file": "boat.glb",
+  "size": [
+   1.6,
+   1.4,
+   8.4
+  ],
+  "tris": 92,
+  "colliders": [],
+  "license": "project-original",
+  "source": "tools/pc/build_architecture.py"
+ },
+ "field": {
+  "file": "field.glb",
+  "size": [
+   16.6,
+   0.6,
+   11.0
+  ],
+  "tris": 3582,
+  "colliders": [],
+  "license": "project-original",
+  "source": "tools/pc/build_architecture.py"
+ },
+ "field_wheat": {
+  "file": "field_wheat.glb",
+  "size": [
+   16.6,
+   1.2,
+   11.0
+  ],
+  "tris": 4582,
+  "colliders": [],
+  "license": "project-original",
+  "source": "tools/pc/build_architecture.py"
+ },
+ "fence": {
+  "file": "fence.glb",
+  "size": [
+   6.2,
+   1.2,
+   0.1
+  ],
+  "tris": 72,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     0.4,
+     -0.0
+    ],
+    "size": [
+     6.2,
+     1.4,
+     0.25
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_architecture.py"
+ },
+ "haystack": {
+  "file": "haystack.glb",
+  "size": [
+   3.4,
+   3.3,
+   3.4
+  ],
+  "tris": 183,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     1.25,
+     -0.0
+    ],
+    "size": [
+     2.8,
+     2.5,
+     2.8
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_architecture.py"
+ },
+ "standing_stone": {
+  "file": "standing_stone.glb",
+  "size": [
+   2.2,
+   5.2,
+   1.4
+  ],
+  "tris": 81,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     2.2,
+     -0.0
+    ],
+    "size": [
+     1.8,
+     5.6,
+     1.2
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_architecture.py"
+ },
+ "standing_stone_lintel": {
+  "file": "standing_stone_lintel.glb",
+  "size": [
+   5.8,
+   5.2,
+   1.4
+  ],
+  "tris": 194,
+  "colliders": [
+   {
+    "pos": [
+     -1.6,
+     1.8,
+     -0.0
+    ],
+    "size": [
+     1.5,
+     4.8,
+     1.2
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     1.6,
+     1.8,
+     -0.0
+    ],
+    "size": [
+     1.5,
+     4.8,
+     1.2
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_architecture.py"
+ },
+ "moon_altar": {
+  "file": "moon_altar.glb",
+  "size": [
+   11.2,
+   3.6,
+   11.2
+  ],
+  "tris": 768,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     1.2,
+     -0.0
+    ],
+    "size": [
+     1.9,
+     2.4,
+     1.3
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_architecture.py"
+ },
+ "ribcage": {
+  "file": "ribcage.glb",
+  "size": [
+   8.0,
+   4.2,
+   8.8
+  ],
+  "tris": 1491,
+  "colliders": [],
+  "license": "project-original",
+  "source": "tools/pc/build_architecture.py"
+ },
+ "skull_tusk": {
+  "file": "skull_tusk.glb",
+  "size": [
+   4.3,
+   2.0,
+   7.3
+  ],
+  "tris": 445,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     0.5,
+     0.8
+    ],
+    "size": [
+     2.4,
+     1.8,
+     4.4
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_architecture.py"
+ },
+ "bones": {
+  "file": "bones.glb",
+  "size": [
+   6.2,
+   0.3,
+   6.6
+  ],
+  "tris": 588,
+  "colliders": [],
+  "license": "project-original",
+  "source": "tools/pc/build_architecture.py"
+ },
+ "web_nest": {
+  "file": "web_nest.glb",
+  "size": [
+   9.6,
+   6.4,
+   5.9
+  ],
+  "tris": 1562,
+  "colliders": [
+   {
+    "pos": [
+     -4.2,
+     2.6,
+     -0.8
+    ],
+    "size": [
+     0.8,
+     6.0,
+     0.8
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     3.8,
+     3.0,
+     -1.2
+    ],
+    "size": [
+     0.8,
+     6.8,
+     0.8
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     0.4,
+     2.3,
+     -3.6
+    ],
+    "size": [
+     0.8,
+     5.4,
+     0.8
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_architecture.py"
+ },
+ "arena_wall": {
+  "file": "arena_wall.glb",
+  "size": [
+   25.3,
+   5.9,
+   8.8
+  ],
+  "tris": 598,
+  "colliders": [
+   {
+    "pos": [
+     -7.68,
+     0.9,
+     32.402
+    ],
+    "size": [
+     7.749,
+     3.0,
+     7.2
+    ],
+    "yaw": -0.2327
+   },
+   {
+    "pos": [
+     0.0,
+     0.9,
+     33.3
+    ],
+    "size": [
+     7.749,
+     3.0,
+     7.2
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     7.68,
+     0.9,
+     32.402
+    ],
+    "size": [
+     7.749,
+     3.0,
+     7.2
+    ],
+    "yaw": 0.2327
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_architecture.py"
+ },
+ "statue_ruin": {
+  "file": "statue_ruin.glb",
+  "size": [
+   11.3,
+   5.6,
+   11.6
+  ],
+  "tris": 578,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     2.3,
+     -3.0
+    ],
+    "size": [
+     7.0,
+     5.6,
+     4.6
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     -2.0,
+     1.4,
+     3.4
+    ],
+    "size": [
+     4.0,
+     3.6,
+     3.8
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     3.4,
+     0.3,
+     3.0
+    ],
+    "size": [
+     2.6,
+     1.4,
+     3.0
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_architecture.py"
  }
 }

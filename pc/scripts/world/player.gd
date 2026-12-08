@@ -1448,6 +1448,8 @@ func net_move(pos: Vector3, yaw: float) -> bool:
 	var maxd := WALK_SPEED * (1.0 + float(stats.get("speedBonus", 0))) * dt * 1.6 + 1.0
 	if flat > maxd:
 		return false
+	if maxf(absf(pos.x), absf(pos.z)) > Terrain.WALK_LIMIT:
+		return false             # beyond the rim of the region
 	_net_t = now
 	var gy := terrain.height_at(pos.x, pos.z)
 	pos.y = clampf(pos.y, gy - 2.0, gy + 25.0)

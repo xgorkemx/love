@@ -8,6 +8,7 @@ const ARCH_DIR := "res://assets/architecture/"
 const TILE := {
 	"wallstone": 3.0, "rammed": 6.0, "plaster": 3.0, "paving": 3.0, "rooftiles": 2.2, "roofgrey": 2.2,
 	"lacquer": 1.5, "darkwood": 2.0, "planks": 2.0, "granite": 2.0, "sandstone": 3.0, "castle": 3.0,
+	"rock": 4.0, "dryground": 3.0,
 }
 const TINT := {"rammed": Color(1.0, 0.9, 0.78), "lacquer": Color(1.0, 0.55, 0.5), "rooftiles": Color(0.62, 0.72, 0.6), "roofgrey": Color(0.78, 0.78, 0.8)}
 ## Glazed roof colours: the roof-tile texture with a colour (models name these

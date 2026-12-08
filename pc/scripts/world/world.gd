@@ -56,6 +56,8 @@ const NPC_LOOKS := {
 
 var terrain: Terrain
 var city: City
+var outskirts: Outskirts
+var horizon: Horizon
 var nature: Nature
 var player: Player
 var hud: Hud
@@ -91,8 +93,13 @@ func _ready() -> void:
 	_build_environment()
 	await loading.step(0.12, "Shaping the land…")
 	terrain = Terrain.new()
+	terrain.clearings = _clearings()
 	add_child(terrain)
 	terrain.build()
+	horizon = Horizon.new()
+	add_child(horizon)
+	horizon.build(terrain)
+	Horizon.add_walls(self)
 	await loading.step(0.40, "Filling rivers and lakes…")
 	_build_water()
 	_build_bridges()
@@ -100,7 +107,12 @@ func _ready() -> void:
 	city = City.new()
 	add_child(city)
 	city.build(terrain)
-	await loading.step(0.68, "Planting the oases…")
+	await loading.step(0.6, "Raising the camps, ruins and villages…")
+	outskirts = Outskirts.new()
+	add_child(outskirts)
+	outskirts.build(terrain, true)
+	city.lights.append_array(outskirts.lights)
+	await loading.step(0.7, "Planting the oases…")
 	nature = Nature.new()
 	add_child(nature)
 	nature.build(terrain)
@@ -134,17 +146,23 @@ func is_ready() -> bool:
 	return _ready_done
 
 
-## The game server's world: terrain, city (walls and NPC positions), bridges
-## and the monsters with their AI. No sky, water, plants, sound or HUD.
+## The game server's world: terrain, city (walls and NPC positions), bridges,
+## the outskirts' solid structures and the monsters with their AI. No sky,
+## water, plants, sound or HUD.
 func _build_server_world() -> void:
 	var t0 := Time.get_ticks_msec()
 	terrain = Terrain.new()
+	terrain.clearings = _clearings()
 	add_child(terrain)
 	terrain.build()
+	Horizon.add_walls(self)
 	_build_bridges()
 	city = City.new()
 	add_child(city)
 	city.build(terrain)
+	outskirts = Outskirts.new()
+	add_child(outskirts)
+	outskirts.build(terrain, false)
 	_spawn_npcs()
 	_spawn_monsters()
 	print("server world ready in %d ms: %d monsters, %d NPCs" % [Time.get_ticks_msec() - t0, monsters.size(), npcs.size()])
@@ -251,6 +269,8 @@ func _apply_time() -> void:
 		sky_mat.energy_multiplier = sky_e
 	env.ambient_light_energy = lerpf(0.55, 0.85, clampf(day * 2.0 + 0.15, 0.0, 1.0))
 	env.fog_light_color = Color(0.78, 0.74, 0.66).lerp(Color(0.9, 0.6, 0.4), warm * dl).lerp(Color(0.1, 0.12, 0.18), night)
+	if horizon:
+		horizon.set_haze(env.fog_light_color)
 	var lamps := 1.0 - clampf(day * 4.0 + 0.2, 0.0, 1.0)
 	for l in city.lights if city else []:
 		l.light_energy = 2.2 * lamps
@@ -564,6 +584,16 @@ func _npc_model(n: Node3D, look: Dictionary) -> void:
 	# (stands upright in front of the shop: no hammer work any more)
 
 
+## Monster grounds and outskirts sites, kept clear of the rim mountains.
+static func _clearings() -> Array:
+	var out := []
+	for z in SPAWNS:
+		out.append(Vector3(z[1].x, z[1].y, float(z[2]) + 18.0))
+	for s: Dictionary in Sites.SITES:
+		out.append(Vector3(s.x, s.z, float(s.r) * 1.3))
+	return out
+
+
 func _spawn_monsters() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 99
@@ -573,6 +603,7 @@ func _spawn_monsters() -> void:
 		var def: Dictionary = Game.data.monsters[key]
 		for i in int(z[3]):
 			var p: Vector2 = z[1] + Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * float(z[2])
+			p = outskirts.free_spot(p)       # not inside a tent, a wall or a ruin
 			if Terrain.line_dist(p, Terrain.RIVER) < Terrain.RIVER_W or terrain.height_at(p.x, p.y) < Terrain.RIVER_Y + 0.4:
 				continue
 			var m := Monster.new()
