@@ -313,6 +313,32 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
         attacking you). The model has no running clip, so the game builds
         a trot from its standing pose (diagonal legs together, folding
         joints, a wagging tail).
+      - **Ten more pets**, each a different animal with its own abilities
+        (`ItemMall.PETS`; the first four pets keep the defaults: 14 m, 9 m/s;
+        40 % of your attack every 1.5 s, 5 % critical):
+
+        | Pet | Kind | What makes it different |
+        |---|---|---|
+        | Sunny Corgi | pickup | searches 18 m around you |
+        | Swift Ferret | pickup | fastest (14 m/s), searches 12 m |
+        | Truffle Piglet | pickup | takes gold first, then items |
+        | Tabby Kitten | pickup | takes items first, then gold |
+        | Ember Red Panda | pickup | widest search (22 m), slow (7.5 m/s) |
+        | Bengal Tiger | attack | 75 % of your attack every 2.2 s; 35 % chance to make the target bleed |
+        | Frost Lynx | attack | 35 % every 0.9 s, 30 % critical bites |
+        | Crimson Fox | attack | 30 % every 1.0 s; 40 % chance to slow the target by 30 % for 3 s |
+        | Brown Bear Cub | attack | 65 % every 2.4 s; 15 % chance to stun for 1.2 s |
+        | Painted Wild Dog | attack | 45 % every 1.3 s; +60 % once the target is below half health |
+
+        The models are CC0 animals from Mint (corgi, ferret, piglet, kitten,
+        red panda, Bengal tiger, Canada lynx, red fox, brown bear cub,
+        African wild dog), rigged onto the project's own four-legged
+        skeletons by `tools/pc/rig_pets.py` with Idle, Walk, Run and three
+        attacks; each bite plays one of the three at random. The leg swing
+        is scaled per animal (`stride`) so short legs and round bodies do
+        not stretch. Bite effects use the skills' status effects (bleed,
+        slow, stun, with the monster's resistance). Online, the server's copy
+        of the pet bites (the same code), so the effects are real there too.
       - Vehicle is empty for now.
       - A bought pet's item goes into the inventory and stays there.
         Double-click it (or press Call pet in the mall) to call the pet;
@@ -1013,7 +1039,10 @@ perception, line of sight, reaction delay, stuck guard), `net_test`
 (headless: the jeweller's shop rules and the earrings and necklace on every
 body and outfit) and `loot_test` (headless: field gear of the monster's level
 range, ground drops that expire, 10-second weapon infusions) and
-`mobanim_test` (headless: three attacks per creature, hit timing).
+`mobanim_test` (headless: three attacks per creature, hit timing) and
+`pets_test` (headless: the ten new pets, their models and clips, their
+different abilities, bite damage, summoning). `ai_test` also checks that
+monsters far from every player sleep and wake up again.
 
 The development plan and the definition of done are in
 [docs/ROADMAP.md](docs/ROADMAP.md).

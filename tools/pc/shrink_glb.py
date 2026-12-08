@@ -1,9 +1,10 @@
-"""Downscale the textures inside a .glb (pet models): python3 shrink_glb.py in.glb out.glb
-Opaque textures become 1024 px JPEG, textures with alpha 512 px PNG; geometry,
+"""Downscale the textures inside a .glb (pet models): python3 shrink_glb.py in.glb out.glb [size]
+Opaque textures become `size` px JPEG (default 1024), textures with alpha 512 px PNG; geometry,
 skins and animations are copied unchanged."""
 import json,struct,sys,io
 from PIL import Image
 src,dst=sys.argv[1],sys.argv[2]
+MAX=int(sys.argv[3]) if len(sys.argv)>3 else 1024
 d=open(src,'rb').read()
 jl=struct.unpack('<I',d[12:16])[0]
 j=json.loads(d[20:20+jl])
@@ -25,7 +26,7 @@ for vi,v in enumerate(j['bufferViews']):
         ii=img_views[vi]
         im=Image.open(io.BytesIO(chunk)); print(' img',ii,im.size,im.mode,use.get(ii))
         alpha = im.mode in('RGBA','LA') and im.getextrema()[-1][0]<250
-        size=512 if alpha else 1024
+        size=min(512,MAX) if alpha else MAX
         im=im.resize((size,size),Image.LANCZOS) if max(im.size)>size else im
         b=io.BytesIO()
         if alpha:

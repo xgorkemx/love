@@ -40,6 +40,7 @@ SPECIES = {
 
 
 def build(name, sp):
+    kind = sp.get('kind', name)       # the base species (a pet built on its rig has its own name)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     L, Hh, G = sp['len'], sp['height'], sp['girth']
     leg_top = Hh - G * 0.6
@@ -146,7 +147,7 @@ def build(name, sp):
         base = head_c + Vector((sx * sp['head'] * 0.55, sp['head'] * 0.3, sp['head'] * 0.75))
         a = bm.verts.new(base + Vector((-0.05 * sx, 0, 0)))
         b = bm.verts.new(base + Vector((0.05 * sx, 0.03, 0)))
-        c = bm.verts.new(base + Vector((0.03 * sx, 0.06 if name == 'boar' else 0.01, e * (1.0 if name == 'boar' else 1.5))))
+        c = bm.verts.new(base + Vector((0.03 * sx, 0.06 if kind == 'boar' else 0.01, e * (1.0 if kind == 'boar' else 1.5))))
         d = bm.verts.new(base + Vector((0, -0.02, 0.01)))
         bm.faces.new((a, b, c))
         bm.faces.new((b, d, c))
@@ -163,7 +164,7 @@ def build(name, sp):
             extras.append(('tusk', bm, 'jaw'))
     # snout disc / nose
     bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=10, v_segments=6, radius=0.11 if name == 'boar' else 0.045)
+    bmesh.ops.create_uvsphere(bm, u_segments=10, v_segments=6, radius=0.11 if kind == 'boar' else 0.045)
     for v in bm.verts:
         v.co = v.co * Vector((1.0, 0.5, 0.85)) + nose + Vector((0, -0.01, 0))
     extras.append(('nose', bm, 'head'))
@@ -178,11 +179,11 @@ def build(name, sp):
         bm = bmesh.new()
         bmesh.ops.create_uvsphere(bm, u_segments=8, v_segments=6, radius=0.013)
         for v in bm.verts:
-            v.co = v.co * Vector((0.6 if name == 'cat' else 1.0, 0.5, 1.0)) + ec + Vector((sx * 0.006, -0.017, 0.002))
+            v.co = v.co * Vector((0.6 if kind == 'cat' else 1.0, 0.5, 1.0)) + ec + Vector((sx * 0.006, -0.017, 0.002))
         extras.append(('pupil', bm, 'head'))
     # hooves (boar) or claws (wolf, cat)
     for n, (top, knee, ankle, toe) in legs.items():
-        if name == 'boar':
+        if kind == 'boar':
             bm = bmesh.new()
             bmesh.ops.create_uvsphere(bm, u_segments=10, v_segments=6, radius=1.0)
             for v in bm.verts:
@@ -221,10 +222,10 @@ def build(name, sp):
         if v.co.z < leg_top * 0.45:                        # darker lower legs
             c = c * (0.75 + 0.25 * v.co.z / (leg_top * 0.45))
         if v.co.z < 0.18:                                  # dark hooves / paws
-            c = c * (0.35 if name == 'boar' else 0.6)
-        if name == 'wolf' and v.co.y < nose.y + 0.12:      # dark muzzle tip
+            c = c * (0.35 if kind == 'boar' else 0.6)
+        if kind == 'wolf' and v.co.y < nose.y + 0.12:      # dark muzzle tip
             c = c * 0.5
-        if name == 'wolf' and n.z > 0.55 and chest.y < v.co.y < hip.y:   # dark saddle
+        if kind == 'wolf' and n.z > 0.55 and chest.y < v.co.y < hip.y:   # dark saddle
             c = c * 0.7
         if sp.get('spots') and v.co.z > 0.15:              # rosettes: dark rings with a tawny centre
             r = noise.noise(v.co * 11.0)
@@ -253,8 +254,8 @@ def build(name, sp):
         return m
 
     mats['tusk'] = flat('Ivory', (0.85, 0.8, 0.68), 0.4)
-    mats['nose'] = flat('Nose', (0.08, 0.05, 0.05) if name == 'wolf' else (0.35, 0.22, 0.2), 0.5)
-    mats['eye'] = flat('Eye', (0.55, 0.35, 0.08) if name != 'boar' else (0.25, 0.12, 0.05), 0.08)
+    mats['nose'] = flat('Nose', (0.08, 0.05, 0.05) if kind == 'wolf' else (0.35, 0.22, 0.2), 0.5)
+    mats['eye'] = flat('Eye', (0.55, 0.35, 0.08) if kind != 'boar' else (0.25, 0.12, 0.05), 0.08)
     mats['pupil'] = flat('Pupil', (0.01, 0.01, 0.01), 0.05)
     mats['hoof'] = flat('Hoof', (0.08, 0.06, 0.05), 0.45)
     mats['claw'] = flat('Claw', (0.12, 0.1, 0.09), 0.35)
@@ -342,6 +343,9 @@ def build(name, sp):
         arm.animation_data.action = None
 
     gait = sp['gait']
+    # stride: share of the leg swing (pets on this rig with short legs or a
+    # round body take less, or the skin of the belly follows the legs)
+    stride = sp.get('stride', 1.0)
 
     def legs_cycle(f, t, amp, lift, bob):
         ph = t * 2 * math.pi
@@ -359,8 +363,8 @@ def build(name, sp):
         key(f, poses)
         keyloc(f, 'hips', (0, 0, abs(math.sin(ph)) * bob))
 
-    action('Walk', 30, lambda f, t: legs_cycle(f, t, 0.38, 0.5, 0.025))
-    action('Run', 16, lambda f, t: legs_cycle(f, t, 0.75 * gait, 0.9, 0.06))
+    action('Walk', 30, lambda f, t: legs_cycle(f, t, 0.38 * stride, 0.5 * stride, 0.025))
+    action('Run', 16, lambda f, t: legs_cycle(f, t, 0.75 * gait * stride, 0.9 * stride, 0.06))
 
     def idle(f, t):
         ph = t * 2 * math.pi
@@ -468,8 +472,8 @@ def build(name, sp):
                   'tail1': [(X, 0.45 * air - 0.15 * c)], 'tail2': [(X, 0.3 * air)]})
         keyw(f, p, {'hips': Vector((0, 0.1 * c * Ls - 0.45 * fwd * Ls, -0.12 * c * Hs + 0.32 * air * Hs - 0.05 * land * Hs))})
 
-    second = {'boar': gore}.get(name, swipe)
-    third = {'cat': pounce}.get(name, snaps)
+    second = {'boar': gore}.get(kind, swipe)
+    third = {'cat': pounce}.get(kind, snaps)
     action('Attack', 30, bite, loop=False, step=1)
     action('Attack2', 30, second, loop=False, step=1)
     action('Attack3', 30, third, loop=False, step=1)

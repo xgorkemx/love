@@ -2,18 +2,19 @@ class_name Pet
 extends Node3D
 ## A summoned Item Mall pet (ItemMall.PETS) following the player.
 ##  - pickup pets (bee, hummingbird, penguin) go to the nearest drop within
-##    PICK_RANGE of the player that the pick filter wants, put it in their own
+##    its search range of the player that the pick filter wants, put it in their own
 ##    storage (PetStore) and come back;
 ##  - attack pets (dog) run to the monster the player is fighting and bite it
-##    (damage from the player's attack, BITE_MULT), aggro stays on the player.
+##    (damage: a share of the player's attack), aggro stays on the player.
+## Each pet has its own abilities (ItemMall.PETS, ItemMall.pet_stat): a
+## pickup pet's search range, speed and preference (gold or items first); an
+## attack pet's share of the player's attack, bite cooldown, critical chance,
+## a status effect its bites can cause (bleed, slow, stun) and a finisher bonus.
 ## Flying pets hover at FLY height, the others walk on the terrain.
 ##
 ## Runs locally — this is the single-player preview; a server would own pets.
 
-const PICK_RANGE := 14.0
 const FIGHT_RANGE := 22.0
-const BITE_CD := 1.5
-const BITE_MULT := 0.4
 const FLY := {"bee": 1.5, "hummingbird": 1.7}
 
 var id := ""
@@ -26,6 +27,7 @@ var _bite_cd := 0.0
 var _t := 0.0
 var _still := 0.0
 var _label: Label3D
+var _act_left := 0.0           # the attack clip still playing after a bite
 
 
 func setup(p: Player, pet_id: String) -> void:
@@ -75,6 +77,7 @@ func _process(dt: float) -> void:
 		return
 	_t += dt
 	_bite_cd -= dt
+	_act_left -= dt
 	var goal := _home()
 	var speed := 8.0
 	var acting := false
@@ -84,7 +87,7 @@ func _process(dt: float) -> void:
 			goal = _ground(_drop.global_position)
 			if not _flying():
 				goal.y = terrain.height_at(goal.x, goal.z)
-			speed = 9.0
+			speed = float(ItemMall.pet_stat(def, "speed"))
 			if _flat(goal) < 0.5:
 				player.pet_collect(_drop, self)
 				_drop = null
@@ -120,10 +123,16 @@ func _process(dt: float) -> void:
 	# height: flying pets glide, walkers stay on the ground
 	var gy := goal.y if _flying() else terrain.height_at(global_position.x, global_position.z)
 	global_position.y = lerpf(global_position.y, gy, minf(1.0, dt * 6.0))
-	if acting:
+	if acting and model.def.has("acts"):
+		if _act_left <= 0.0:
+			model.play("idle")             # between bites: on guard
+	elif acting:
 		model.play("act")
 	elif moving:
-		model.play("move", 1.0 if flat < 3.0 else 1.4)
+		if model.def.has("walk") and flat < 2.0:
+			model.play("walk", 1.2)
+		else:
+			model.play("move", 1.0 if flat < 3.0 else 1.4)
 		if def.model == "dog":
 			model.model.position.y = absf(sin(_t * 11.0)) * 0.05     # trotting bob
 	else:
@@ -150,17 +159,29 @@ func _pickup_goal() -> void:
 	if _drop:
 		return
 	var best: Drop = null
-	var bd := PICK_RANGE
+	var bd := INF
 	for dr: Drop in get_tree().get_nodes_in_group("drops"):
 		if dr.claimed:
 			continue
-		var dp := dr.global_position.distance_to(player.global_position)
-		if dp < bd and player.pet_can_take(dr, self):
-			bd = dp
+		var sc := pick_score(def, dr.global_position.distance_to(player.global_position), dr.key == "")
+		if sc < bd and player.pet_can_take(dr, self):
+			bd = sc
 			best = dr
 	if best:
 		best.claimed = true
 		_drop = best
+
+
+## How much pickup pet `pd` wants a drop `dist` metres from its owner (lower
+## is first; INF: out of its range). A preferred kind of drop (gold or items)
+## counts as much nearer, so it is taken first.
+static func pick_score(pd: Dictionary, dist: float, gold: bool) -> float:
+	if dist >= float(ItemMall.pet_stat(pd, "range")):
+		return INF
+	var prefer := String(ItemMall.pet_stat(pd, "prefer"))
+	if (prefer == "gold" and gold) or (prefer == "items" and not gold):
+		return dist - 1000.0
+	return dist
 
 
 func release() -> void:
@@ -182,17 +203,42 @@ func _fight_target() -> Monster:
 
 
 func _bite(m: Monster) -> void:
-	_bite_cd = BITE_CD
-	model.play("act", 1.4, 0.1)
+	_bite_cd = float(ItemMall.pet_stat(def, "cd"))
+	var acts: Array = model.def.get("acts", [])
+	if acts.is_empty():
+		model.play("act", 1.4, 0.1)
+	else:                               # one of three attacks, from its start
+		_act_left = model.restart(String(acts.pick_random()), 1.2)
 	if m.remote:
 		return            # online: the server's copy of this pet bites
-	var r := Rules.roll_damage({"atk": int(player.stats.atk * BITE_MULT) + int(player.stats.level) * 2, "hit": player.stats.hit,
-		"level": player.stats.level, "critChance": 0.05}, {"def": m.stats.def, "parry": m.stats.parry, "level": m.level}, 1.0)
+	var r := bite_damage(def, player.stats, m)
 	if r.miss:
 		player.floating.emit(m.head_pos(), "Miss", Color(0.8, 0.8, 0.8))
 		return
-	player.floating.emit(m.head_pos(), "%d" % r.amount, Color(0.6, 0.95, 0.7))
+	player.floating.emit(m.head_pos(), ("%d!" if r.crit else "%d") % r.amount, Color(0.6, 0.95, 0.7))
 	m.take_damage(r.amount, player)
+	if m.is_dead():
+		return
+	var st: Dictionary = def.get("status", {})
+	if not st.is_empty():
+		var e := {"type": st.type, "ch": st.ch, "dur": st.dur}
+		if st.has("dps_mult"):
+			e.dps = maxf(1.0, float(player.stats.atk) * float(st.dps_mult))
+		if st.has("pct"):
+			e.pct = st.pct
+		SkillCombat.apply_statuses(player, m, [e])
+
+
+## One bite of attack pet `pd` (an ItemMall.PETS entry) owned by a player with
+## stats `ps` on monster `m`: Rules.roll_damage result {amount, miss, crit}.
+static func bite_damage(pd: Dictionary, ps: Dictionary, m: Node3D) -> Dictionary:
+	var mult := float(ItemMall.pet_stat(pd, "mult"))
+	var hp_max := maxf(1.0, float(m.stats.get("maxHp", m.stats.get("hp", 1))))
+	if float(m.hp) / hp_max < 0.5:
+		mult *= 1.0 + float(ItemMall.pet_stat(pd, "finisher"))
+	return Rules.roll_damage({"atk": int(ps.atk * mult) + int(ps.level) * 2, "hit": ps.hit,
+		"level": ps.level, "critChance": float(ItemMall.pet_stat(pd, "crit"))},
+		{"def": m.stats.def, "parry": m.stats.parry, "level": m.level}, 1.0)
 
 
 func _exit_tree() -> void:

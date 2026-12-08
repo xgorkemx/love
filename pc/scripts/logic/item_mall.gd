@@ -38,7 +38,51 @@ const PETS := [
 		"desc": "Skates over to collect the gold and items that drop nearby."},
 	{"id": "pet_dog", "name": "Loyal Shiba", "sub": "growth_pet", "kind": "attack", "model": "dog", "price": 900, "tag": "N",
 		"desc": "Fights beside you: attacks the monster you are fighting."},
+	# ---- five more pickup pets, each with its own way of collecting:
+	# range (m around you it searches), speed (m/s), prefer ("gold" / "items":
+	# goes for those first)
+	{"id": "pet_corgi", "name": "Sunny Corgi", "sub": "ability_pet", "kind": "pickup", "model": "corgi", "price": 700, "tag": "N",
+		"range": 18.0, "speed": 9.0,
+		"desc": "Herds everything in: searches a wide 18 m around you."},
+	{"id": "pet_ferret", "name": "Swift Ferret", "sub": "ability_pet", "kind": "pickup", "model": "ferret", "price": 650, "tag": "N",
+		"range": 12.0, "speed": 14.0,
+		"desc": "The fastest collector: darts to each drop at full speed (12 m around you)."},
+	{"id": "pet_piglet", "name": "Truffle Piglet", "sub": "ability_pet", "kind": "pickup", "model": "piglet", "price": 600, "tag": "N",
+		"range": 14.0, "speed": 8.5, "prefer": "gold",
+		"desc": "Sniffs out gold first, then collects the items."},
+	{"id": "pet_kitten", "name": "Tabby Kitten", "sub": "ability_pet", "kind": "pickup", "model": "kitten", "price": 650, "tag": "N",
+		"range": 14.0, "speed": 10.5, "prefer": "items",
+		"desc": "Pounces on items before gold: gear and materials come first."},
+	{"id": "pet_red_panda", "name": "Ember Red Panda", "sub": "ability_pet", "kind": "pickup", "model": "red_panda", "price": 750, "tag": "N",
+		"range": 22.0, "speed": 7.5,
+		"desc": "Unhurried but thorough: searches the widest area, 22 m around you."},
+	# ---- five more attack pets: mult (share of your attack per bite), cd
+	# (seconds between bites), crit (chance), status (on a bite, like a skill:
+	# type, ch %, dur, dps or pct), finisher (extra damage on a monster below
+	# half health)
+	{"id": "pet_tiger", "name": "Bengal Tiger", "sub": "growth_pet", "kind": "attack", "model": "tiger", "price": 1400, "tag": "N",
+		"mult": 0.75, "cd": 2.2, "crit": 0.08, "status": {"type": "bleed", "ch": 35.0, "dur": 6.0, "dps_mult": 0.12},
+		"desc": "Heavy mauling bites (75 % of your attack) that can make the target bleed."},
+	{"id": "pet_lynx", "name": "Frost Lynx", "sub": "growth_pet", "kind": "attack", "model": "lynx", "price": 1200, "tag": "N",
+		"mult": 0.35, "cd": 0.9, "crit": 0.3,
+		"desc": "Quick, precise strikes almost every second, a third of them critical."},
+	{"id": "pet_fox", "name": "Crimson Fox", "sub": "growth_pet", "kind": "attack", "model": "fox", "price": 1000, "tag": "N",
+		"mult": 0.3, "cd": 1.0, "crit": 0.06, "status": {"type": "slow", "ch": 40.0, "dur": 3.0, "pct": 30.0},
+		"desc": "Nips at the legs: fast bites that can slow the target by 30 %."},
+	{"id": "pet_bear_cub", "name": "Brown Bear Cub", "sub": "growth_pet", "kind": "attack", "model": "bear_cub", "price": 1300, "tag": "N",
+		"mult": 0.65, "cd": 2.4, "crit": 0.05, "status": {"type": "stun", "ch": 15.0, "dur": 1.2},
+		"desc": "Clumsy but strong swipes that can stun the target."},
+	{"id": "pet_wild_dog", "name": "Painted Wild Dog", "sub": "growth_pet", "kind": "attack", "model": "wild_dog", "price": 1100, "tag": "N",
+		"mult": 0.45, "cd": 1.3, "crit": 0.08, "finisher": 0.6,
+		"desc": "A pack hunter: bites 60 % harder once the target is below half health."},
 ]
+## Defaults for the pet abilities above (the first four pets use these).
+const PET_DEFAULTS := {"range": 14.0, "speed": 9.0, "prefer": "", "mult": 0.4, "cd": 1.5, "crit": 0.05, "finisher": 0.0}
+
+
+## Ability `key` of pet `p` (PETS entry), or its default.
+static func pet_stat(p: Dictionary, key: String) -> Variant:
+	return p.get(key, PET_DEFAULTS.get(key))
 const PET_KIND_LABEL := {"pickup": "Pickup pet", "attack": "Attack pet"}
 const SLOT_KEY := {"hat": "avatar_hat", "dress": "avatar", "attachment": "avatar_att"}
 const GENDERS := ["male", "female"]

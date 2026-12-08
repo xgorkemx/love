@@ -16,6 +16,28 @@ const DEFS := {
 		"idle": "continuous_spin", "move": "skating", "act": "skating", "h": 0.55, "lock": ["skating"]},
 	"dog": {"file": "res://assets/pets/dog.glb", "scale": 0.9, "yaw": 0.0, "lift": 0.0,
 		"idle": "sitting", "move": "run", "stand": "standing", "act": "shake", "h": 0.78, "gait": true},
+	# CC0 animals from Mint rigged onto the project's four-legged skeletons
+	# (tools/pc/rig_pets.py): Idle / Walk / Run and three attacks
+	"corgi": {"file": "res://assets/pets/corgi.glb", "scale": 0.368, "yaw": 0.0, "lift": 0.0,
+		"idle": "Idle", "walk": "Walk", "move": "Run", "act": "Attack", "acts": ["Attack", "Attack2", "Attack3"], "h": 0.50},
+	"ferret": {"file": "res://assets/pets/ferret.glb", "scale": 0.265, "yaw": 0.0, "lift": 0.0,
+		"idle": "Idle", "walk": "Walk", "move": "Run", "act": "Attack", "acts": ["Attack", "Attack2", "Attack3"], "h": 0.36},
+	"piglet": {"file": "res://assets/pets/piglet.glb", "scale": 0.344, "yaw": 0.0, "lift": 0.0,
+		"idle": "Idle", "walk": "Walk", "move": "Run", "act": "Attack", "acts": ["Attack", "Attack2", "Attack3"], "h": 0.46},
+	"kitten": {"file": "res://assets/pets/kitten.glb", "scale": 0.360, "yaw": 0.0, "lift": 0.0,
+		"idle": "Idle", "walk": "Walk", "move": "Run", "act": "Attack", "acts": ["Attack", "Attack2", "Attack3"], "h": 0.40},
+	"red_panda": {"file": "res://assets/pets/red_panda.glb", "scale": 0.414, "yaw": 0.0, "lift": 0.0,
+		"idle": "Idle", "walk": "Walk", "move": "Run", "act": "Attack", "acts": ["Attack", "Attack2", "Attack3"], "h": 0.46},
+	"tiger": {"file": "res://assets/pets/tiger.glb", "scale": 0.882, "yaw": 0.0, "lift": 0.0,
+		"idle": "Idle", "walk": "Walk", "move": "Run", "act": "Attack", "acts": ["Attack", "Attack2", "Attack3"], "h": 0.98},
+	"lynx": {"file": "res://assets/pets/lynx.glb", "scale": 0.648, "yaw": 0.0, "lift": 0.0,
+		"idle": "Idle", "walk": "Walk", "move": "Run", "act": "Attack", "acts": ["Attack", "Attack2", "Attack3"], "h": 0.72},
+	"fox": {"file": "res://assets/pets/fox.glb", "scale": 0.456, "yaw": 0.0, "lift": 0.0,
+		"idle": "Idle", "walk": "Walk", "move": "Run", "act": "Attack", "acts": ["Attack", "Attack2", "Attack3"], "h": 0.62},
+	"bear_cub": {"file": "res://assets/pets/bear_cub.glb", "scale": 0.583, "yaw": 0.0, "lift": 0.0,
+		"idle": "Idle", "walk": "Walk", "move": "Run", "act": "Attack", "acts": ["Attack", "Attack2", "Attack3"], "h": 0.78},
+	"wild_dog": {"file": "res://assets/pets/wild_dog.glb", "scale": 0.545, "yaw": 0.0, "lift": 0.0,
+		"idle": "Idle", "walk": "Walk", "move": "Run", "act": "Attack", "acts": ["Attack", "Attack2", "Attack3"], "h": 0.74},
 }
 
 var def: Dictionary
@@ -52,6 +74,18 @@ func play(role: String, speed := 1.0, blend := 0.25) -> void:
 		return
 	_clip = clip
 	anim.play(clip, blend)
+
+
+## Play clip `clip` from its start (an attack: each bite restarts it).
+## Returns its length in seconds (0 when the model has no such clip).
+func restart(clip: String, speed := 1.0) -> float:
+	if not anim or not anim.has_animation(clip):
+		return 0.0
+	anim.speed_scale = speed
+	_clip = clip
+	anim.play(clip, 0.08)
+	anim.seek(0.0, true)
+	return anim.get_animation(clip).length / maxf(speed, 0.01)
 
 
 ## All clips loop; position tracks of the root and its direct children keep

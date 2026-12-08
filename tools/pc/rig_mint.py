@@ -75,7 +75,7 @@ def chains(name, arm):
     """Leg chains, root bone first."""
     bn = arm.data.bones.keys()
     out = []
-    if name in ('boar', 'wolf', 'cat'):
+    if 'upperFL' in bn:               # the four-legged rig (boar, wolf, cat and pets on them)
         for n in ('FL', 'FR', 'BL', 'BR'):
             out.append(['upper' + n, 'lower' + n, 'foot' + n])
     elif name == 'golem':

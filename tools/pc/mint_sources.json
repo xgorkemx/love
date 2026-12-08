@@ -59,5 +59,98 @@
    "triangles": 19428,
    "size": 1.3
   }
- }
+ },
+ "pets": {
+  "corgi": {
+   "slug": "corgi-dog",
+   "name": "Corgi Dog",
+   "page": "https://mint.gg/free-3d-models/corgi-dog",
+   "download": "https://mint.gg/free-3d-models/download/corgi-dog",
+   "created": "2026-11-24",
+   "rig": "wolf",
+   "stride": 0.5
+  },
+  "ferret": {
+   "slug": "pet-ferret",
+   "name": "Pet Ferret",
+   "page": "https://mint.gg/free-3d-models/pet-ferret",
+   "download": "https://mint.gg/free-3d-models/download/pet-ferret",
+   "created": "2026-12-01",
+   "rig": "wolf",
+   "stride": 0.55
+  },
+  "piglet": {
+   "slug": "piglet",
+   "name": "Piglet",
+   "page": "https://mint.gg/free-3d-models/piglet",
+   "download": "https://mint.gg/free-3d-models/download/piglet",
+   "created": "2026-12-01",
+   "rig": "boar",
+   "stride": 0.5
+  },
+  "kitten": {
+   "slug": "realistic-kitten",
+   "name": "Realistic Kitten",
+   "page": "https://mint.gg/free-3d-models/realistic-kitten",
+   "download": "https://mint.gg/free-3d-models/download/realistic-kitten",
+   "created": "2026-12-06",
+   "rig": "cat",
+   "stride": 0.65
+  },
+  "red_panda": {
+   "slug": "red-panda",
+   "name": "Red Panda",
+   "page": "https://mint.gg/free-3d-models/red-panda",
+   "download": "https://mint.gg/free-3d-models/download/red-panda",
+   "created": "2026-12-02",
+   "rig": "cat",
+   "stride": 0.5
+  },
+  "tiger": {
+   "slug": "bengal-tiger",
+   "name": "Bengal Tiger",
+   "page": "https://mint.gg/free-3d-models/bengal-tiger",
+   "download": "https://mint.gg/free-3d-models/download/bengal-tiger",
+   "created": "2026-11-24",
+   "rig": "cat",
+   "stride": 0.6
+  },
+  "lynx": {
+   "slug": "canada-lynx",
+   "name": "Canada Lynx",
+   "page": "https://mint.gg/free-3d-models/canada-lynx",
+   "download": "https://mint.gg/free-3d-models/download/canada-lynx",
+   "created": "2026-12-05",
+   "rig": "cat",
+   "stride": 0.65
+  },
+  "fox": {
+   "slug": "red-fox",
+   "name": "Red Fox",
+   "page": "https://mint.gg/free-3d-models/red-fox",
+   "download": "https://mint.gg/free-3d-models/download/red-fox",
+   "created": "2026-11-24",
+   "rig": "wolf",
+   "stride": 0.7
+  },
+  "bear_cub": {
+   "slug": "brown-bear-cub",
+   "name": "Brown Bear Cub",
+   "page": "https://mint.gg/free-3d-models/brown-bear-cub",
+   "download": "https://mint.gg/free-3d-models/download/brown-bear-cub",
+   "created": "2026-12-03",
+   "rig": "boar",
+   "stride": 0.6
+  },
+  "wild_dog": {
+   "slug": "african-wild-dog",
+   "name": "African Wild Dog",
+   "page": "https://mint.gg/free-3d-models/african-wild-dog",
+   "download": "https://mint.gg/free-3d-models/download/african-wild-dog",
+   "created": "2026-12-03",
+   "rig": "wolf",
+   "stride": 0.75
+  }
+ },
+ "_doc_pets": "Item Mall pets (tools/pc/rig_pets.py): each CC0 mesh is rigged onto the four-legged skeleton and actions of 'rig' (build_creatures.py)."
 }
