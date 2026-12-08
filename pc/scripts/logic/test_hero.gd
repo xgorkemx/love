@@ -31,6 +31,7 @@ static func make(arch := "eastern", char_name := NAME) -> Dictionary:
 	c.exp = 0
 	c.gold = MAX_GOLD
 	c.location = "Dunhuang Gate"
+	SkillBook.ensure(c)              # the class's default build (armour line)
 	CharacterStats.ensure(c)
 	CharacterStats.set_mode(c, "build")
 	CharacterStats.auto_distribute(c)
@@ -47,16 +48,26 @@ static func make(arch := "eastern", char_name := NAME) -> Dictionary:
 
 
 # ------------------------------------------------------------------ gear
-## The strongest piece of each equipment slot the class may wear at this level.
+## The armour line that suits each build (the armour shop's three lines):
+## heavy armour for the blade fighter, robes for the spell sword, leather
+## for the archer.
+const ARMOUR_LINE := {"shadow_reaper": "shop_armor_", "arcane_destroyer": "shop_garment_", "phantom_ranger": "shop_protector_"}
+
+
+## The strongest piece of each equipment slot the class may wear at this
+## level; for armour, from the line that suits the build when it has one.
 static func best_piece(c: Dictionary, slot: String) -> String:
 	var best := ""
 	var best_p := -1.0
 	var items: Dictionary = Game.data.items.ITEMS
+	var line := String(ARMOUR_LINE.get(SkillBook.build_id(c), ""))
 	for k in items:
 		if Items.can_equip(c, String(k), slot) != "":
 			continue
 		var it: Dictionary = items[k]
 		var p := Items._power(it) + float(it.get("level", 1)) * 0.01   # ties: the newer piece
+		if line != "" and String(k).begins_with(line):
+			p += 10000.0
 		if p > best_p:
 			best_p = p
 			best = String(k)

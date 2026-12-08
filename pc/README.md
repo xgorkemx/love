@@ -672,7 +672,10 @@ The development build starts the local accounts (`demo`, `merchant`) from one
 test character, **Tester** (Blade Warden):
 
 - level 24 (the chapter 1 cap), 999,999,999 gold and skill points;
-- the strongest piece the class can wear in every slot, each at +10 with
+- the strongest piece the class can wear in every slot (armour from the
+  line that suits the build: Dragonscale heavy armour for the Blade Warden,
+  Moon-Silk robes for the Arcane Destroyer, Wolfhide leather for the archer),
+  each at +10 with
   every magic stone option at its cap and one attribute stone (fire damage
   on the weapon, a different resistance on each other piece);
 - two full stacks of every alchemy material (elixirs, boosters, magic and
