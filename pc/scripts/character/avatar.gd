@@ -102,6 +102,7 @@ var skeleton: Skeleton3D
 var anim: AnimationPlayer
 var right_hand: BoneAttachment3D
 var left_hand: BoneAttachment3D
+var jewels: Array[Node3D] = []      # earring / necklace attachments (JewelryVisual)
 var _base_anim := &"Idle"
 var _oneshot := false
 
@@ -154,6 +155,7 @@ func setup(app: Dictionary) -> Avatar:
 	anim.animation_finished.connect(_on_anim_finished)
 	right_hand = _attach("hand_r")
 	left_hand = _attach("hand_l")
+	jewels.clear()
 	apply_appearance()
 	if app.has("equip"):
 		set_equipment(app.equip)
@@ -230,8 +232,8 @@ func apply_appearance() -> void:
 		for r: String in ArmorVisual.covers(slot, worn[slot][0]):
 			covered[r] = true
 	for mi: MeshInstance3D in skeleton.find_children("*", "MeshInstance3D", true, false):
-		if right_hand.is_ancestor_of(mi) or left_hand.is_ancestor_of(mi):
-			continue                          # held weapons are not body parts
+		if is_attached(mi):
+			continue                          # held weapons and jewellery are not body parts
 		var n := String(mi.name)
 		var show := false
 		var armour := ""
@@ -286,6 +288,17 @@ func apply_appearance() -> void:
 				if m == base:
 					m = null
 			mi.set_surface_override_material(s, m)
+	JewelryVisual.apply(self)          # earrings and necklace, over the clothes
+
+
+## True for a mesh held in a hand or worn as jewellery (not a body part).
+func is_attached(mi: Node) -> bool:
+	if right_hand.is_ancestor_of(mi) or left_hand.is_ancestor_of(mi):
+		return true
+	for j in jewels:
+		if is_instance_valid(j) and j.is_ancestor_of(mi):
+			return true
+	return false
 
 
 ## A shared, cached copy of `base` with another albedo colour (two-sided cloth).

@@ -32,6 +32,8 @@ const EQUIP_KINDS := [
 	["shield", "Shields", ["shield_", "smith_round_", "smith_kite_"]],
 	["boots", "Boots", ["boots_"]],
 	["ring", "Rings", ["ring_"]],
+	["armor_set", "Armour sets", ["shop_armor_", "shop_protector_", "shop_garment_"]],
+	["jewellery", "Jewellery", ["jewel_"]],
 ]
 ## Material groups: [filter key, label]
 const MATERIAL_GROUPS := [
@@ -184,6 +186,8 @@ static func drop_table() -> Dictionary:
 		for dr in d.drops:
 			keys[String(dr[0])] = true
 	var grades := {}
+	for tl in Items.TIERS:                 # field gear (DropGear) drops at every level
+		grades[int(tl[0])] = int(tl[1])
 	for k: String in keys:
 		var it := Items.item(k)
 		if it.get("kind", "") == "equip":
@@ -196,7 +200,15 @@ static func drop_table() -> Dictionary:
 
 
 ## The equipment grade (1-6) of an item key (its _N suffix).
+## Field gear (DropGear) has the grade of its level (Items.TIERS).
 static func grade_of(k: String) -> int:
+	var it := Items.item(k)
+	if it.get("field", false):
+		var g := 1
+		for tl in Items.TIERS:
+			if int(tl[1]) <= int(it.get("level", 1)):
+				g = int(tl[0])
+		return g
 	return int(k.get_slice("_", k.get_slice_count("_") - 1))
 
 
@@ -230,6 +242,7 @@ static func material_group(k: String) -> String:
 
 
 static func equip_kind(k: String) -> String:
+	k = String(Items.item(k).get("look", k))     # field gear: the kind of its look
 	for ek in EQUIP_KINDS:
 		for p: String in ek[2]:
 			if k.begins_with(p):
@@ -265,7 +278,7 @@ static func wanted(c: Dictionary, k: String) -> bool:
 		"trophy":
 			return f.trophy
 		"equip":
-			return bool(f.grades.get(str(grade_of(k)), false)) and bool(f.equip.get(equip_kind(k), false))
+			return bool(f.grades.get(str(grade_of(k)), false)) and bool(f.equip.get(equip_kind(k), true))
 		"material":
 			return bool(f.material.get(material_group(k), false))
 	return bool(f.other.get(k, f.other.get("other", false)))

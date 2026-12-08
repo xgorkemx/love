@@ -21,7 +21,11 @@ FLAT = {'gold': ((0.78, 0.58, 0.22), 0.35, 1.0), 'red': ((0.55, 0.08, 0.05), 0.4
         'silkgreen': ((0.1, 0.42, 0.3), 0.45, 0.0), 'silkgold': ((0.85, 0.62, 0.2), 0.4, 0.2),
         'silkwhite': ((0.92, 0.9, 0.84), 0.5, 0.0),
         'iron': ((0.2, 0.2, 0.22), 0.45, 1.0), 'steel': ((0.72, 0.74, 0.77), 0.22, 1.0),
-        'leather': ((0.3, 0.16, 0.07), 0.75, 0.0), 'ember': ((1.0, 0.36, 0.08), 0.6, 0.0)}
+        'leather': ((0.3, 0.16, 0.07), 0.75, 0.0), 'ember': ((1.0, 0.36, 0.08), 0.6, 0.0),
+        'silver': ((0.8, 0.82, 0.86), 0.25, 1.0), 'ruby': ((0.62, 0.02, 0.06), 0.15, 0.0),
+        'sapphire': ((0.05, 0.16, 0.6), 0.15, 0.0), 'pearl': ((0.92, 0.9, 0.84), 0.25, 0.0),
+        'turquoise': ((0.1, 0.62, 0.6), 0.3, 0.0), 'velvet': ((0.22, 0.03, 0.12), 0.95, 0.0),
+        'glass': ((0.62, 0.74, 0.78), 0.05, 0.4)}
 
 
 class B:
@@ -1078,10 +1082,172 @@ def weapon_shop(b):
     b.collider(0, 1.0, z2, W, D - 2.0, 5.0)
 
 
+def gem(b, x, y, z, r, m):
+    """A cut stone: an eight-sided double cone (crown up)."""
+    b.cyl(x, y, z, r * 0.55, r, r * 0.5, m, 8)
+    b.cyl(x, y, z + r * 0.5, r, r * 0.6, r * 0.35, m, 8)
+    b.cyl(x, y, z - r * 0.8, 0.002, r * 0.55, r * 0.8, m, 8)
+
+
+def ring_band(b, x, y, z, r, m, gem_m=None, axis='y', n=12):
+    """A finger ring standing upright (its hole along `axis`), a stone on top."""
+    pts = []
+    for i in range(n):
+        a = i / n * 2 * math.pi
+        if axis == 'y':
+            pts.append((x + math.cos(a) * r, y, z + r + math.sin(a) * r))
+        else:
+            pts.append((x, y + math.cos(a) * r, z + r + math.sin(a) * r))
+    for i in range(n):
+        beam(b, pts[i], pts[(i + 1) % n], r * 0.22, r * 0.22, m)
+    if gem_m:
+        gem(b, x, y, z + 2 * r + r * 0.25, r * 0.45, gem_m)
+
+
+def necklace_bust(b, x, y, z, m_chain, m_stone, h=0.55):
+    """A velvet neck stand with a necklace draped on it (front on -y)."""
+    b.cyl(x, y, z, 0.14, 0.16, 0.05, 'darkwood', 10)
+    b.cyl(x, y, z + 0.05, 0.03, 0.03, h * 0.35, 'gold', 6)
+    b.cyl(x, y, z + 0.05 + h * 0.35, 0.16, 0.1, h * 0.4, 'velvet', 10)        # shoulders to neck
+    b.cyl(x, y, z + 0.05 + h * 0.75, 0.07, 0.065, h * 0.25, 'velvet', 10)     # neck
+    n = 10
+    zc = z + 0.05 + h * 0.62
+    pts = []
+    for i in range(n + 1):
+        a = math.pi * (0.1 + 0.8 * i / n)
+        pts.append((x + math.cos(a) * 0.12, y - math.sin(a) * 0.1 - 0.012, zc - math.sin(a) * 0.09))
+    for i in range(n):
+        beam(b, pts[i], pts[i + 1], 0.009, 0.009, m_chain)
+    gem(b, x, y - 0.115, zc - 0.13, 0.035, m_stone)
+
+
+def casket(b, x, y, z, w, d, h, m='lacquer'):
+    """A lacquered jewel casket with gold trim and a gold clasp."""
+    b.box(x, y, z, w, d, h, m)
+    b.box(x, y, z + h, w + 0.02, d + 0.02, 0.025, 'gold')
+    b.box(x, y, z + h + 0.025, w, d, h * 0.35, m)
+    b.box(x, y - d / 2 - 0.01, z + h * 0.6, 0.06, 0.02, 0.08, 'gold')
+
+
+def display_case(b, x, y, z, w, d, items):
+    """A low glass-topped case: a darkwood frame, velvet bed, jewels inside."""
+    b.box(x, y, z, w, d, 0.95, 'darkwood')
+    b.box(x, y, z + 0.95, w - 0.1, d - 0.1, 0.04, 'velvet')
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            b.box(x + sx * (w / 2 - 0.03), y + sy * (d / 2 - 0.03), z + 0.95, 0.06, 0.06, 0.3, 'gold')
+    b.box(x, y, z + 1.25, w, d, 0.03, 'glass')
+    for i, (m_band, m_gem) in enumerate(items):
+        ix = x - w / 2 + 0.25 + i * (w - 0.5) / max(1, len(items) - 1)
+        ring_band(b, ix, y - 0.08, z + 0.99, 0.035, m_band, m_gem)
+        gem(b, ix + 0.08, y + 0.12, z + 1.02, 0.03, m_gem)
+
+
+def jewel_shop(b):
+    """The jeweller's house: an elegant two-storey shop with an open front, glass
+    display cases of rings and stones, necklaces on velvet busts, lacquered
+    caskets on shelves, an iron strongbox, a gold-framed signboard with a ring
+    and a ruby, and a golden double roof. Same footprint as the tailor's shop.
+    Front (shop side) on -y."""
+    W, D, H = 11.0, 8.0, 3.8
+    b.box(0, 0, -0.6, W + 0.8, D + 0.8, 0.9, 'granite')
+    b.box(0, D / 2 - 0.15, 0.3, W, 0.3, H, 'plaster')
+    for sx in (-1, 1):
+        b.box(sx * (W / 2 - 0.15), 0, 0.3, 0.3, D, H, 'plaster')
+    b.box(0, 0, 0.29, W - 0.3, D - 0.3, 0.02, 'planks')
+    for i in range(5):                                   # lacquered front posts with gold caps
+        x = -W / 2 + 0.2 + i * (W - 0.4) / 4
+        b.cyl(x, -D / 2 + 0.2, 0.3, 0.17, 0.15, H, 'lacquer', 10)
+        b.cyl(x, -D / 2 + 0.2, 0.3, 0.2, 0.2, 0.18, 'gold', 10)
+        b.cyl(x, -D / 2 + 0.2, 0.3 + H - 0.3, 0.19, 0.19, 0.12, 'gold', 10)
+    b.box(0, -D / 2 + 0.2, 0.3 + H - 0.45, W, 0.35, 0.45, 'darkwood')
+    b.box(0, -D / 2 + 0.01, 0.3 + H - 0.3, W, 0.04, 0.08, 'gold')
+    # upper storey: lattice front and a balcony
+    z2 = 0.3 + H
+    b.box(0, 0.4, z2, W - 0.6, D - 1.2, 3.0, 'plaster', top=False)
+    lattice_wall(b, -W / 2 + 0.6, W / 2 - 0.6, -D / 2 + 0.74, z2, 2.6)
+    b.box(0, -D / 2 + 0.3, z2 - 0.1, W - 0.4, 1.1, 0.15, 'darkwood')
+    for i in range(11):
+        b.box(-W / 2 + 0.5 + i * (W - 1.0) / 10, -D / 2 - 0.15, z2, 0.1, 0.1, 0.9, 'lacquer')
+    b.box(0, -D / 2 - 0.15, z2 + 0.9, W - 0.8, 0.12, 0.1, 'gold')
+    roof(b, W + 0.4, D + 0.4, z2 - 0.15, 0.6, 'roofgold', over=1.0, lift=0.3, ornaments=False)
+    roof(b, W - 0.6, D - 1.2, z2 + 3.05, 2.3, 'roofgold', over=1.1, lift=0.5, ridge_m='roofred')
+    # three glass display cases inside the open front
+    display_case(b, -3.2, -D / 2 + 1.7, 0.3, 2.4, 0.9, [('gold', 'ruby'), ('silver', 'jade'), ('gold', 'sapphire'), ('silver', 'turquoise')])
+    display_case(b, 0.0, -D / 2 + 1.7, 0.3, 2.4, 0.9, [('gold', 'pearl'), ('gold', 'jade'), ('silver', 'ruby'), ('gold', 'turquoise')])
+    display_case(b, 3.2, -D / 2 + 1.7, 0.3, 2.4, 0.9, [('silver', 'sapphire'), ('gold', 'ruby'), ('silver', 'pearl'), ('gold', 'jade')])
+    # necklaces on velvet busts along a stepped stand behind the cases
+    b.box(0, 0.9, 0.3, W - 2.0, 0.7, 0.8, 'darkwood')
+    b.box(0, 1.3, 0.3, W - 2.0, 0.5, 1.2, 'darkwood')
+    for i, (mc, ms) in enumerate((('gold', 'ruby'), ('silver', 'jade'), ('gold', 'pearl'), ('silver', 'sapphire'), ('gold', 'jade'), ('gold', 'turquoise'))):
+        x = -3.6 + i * 1.45
+        yy, zz = (0.9, 1.1) if i % 2 == 0 else (1.3, 1.5)
+        necklace_bust(b, x, yy, zz, mc, ms)
+    # shelves of caskets on the back wall, a gold scale and an iron strongbox
+    for sh in range(3):
+        zz = 0.6 + sh * 0.95
+        b.box(0, D / 2 - 0.55, zz, W - 1.2, 0.5, 0.06, 'darkwood')
+        for i in range(7):
+            m = ('lacquer', 'black', 'darkwood')[(i + sh) % 3]
+            casket(b, -W / 2 + 1.3 + i * (W - 2.6) / 6, D / 2 - 0.55, zz + 0.06, 0.45, 0.32, 0.18 + 0.04 * ((i + sh) % 2), m)
+    with b.at(W / 2 - 1.2, D / 2 - 1.4, 0.3):            # strongbox
+        b.box(0, 0, 0, 1.1, 0.8, 0.9, 'iron')
+        b.box(0, -0.41, 0.2, 0.9, 0.02, 0.5, 'steel')
+        b.cyl(0, -0.43, 0.42, 0.08, 0.08, 0.06, 'gold', 8)
+    with b.at(-W / 2 + 1.2, D / 2 - 1.3, 0.3):            # side table with a balance scale
+        b.box(0, 0, 0, 1.2, 0.7, 0.9, 'darkwood')
+        b.box(0, 0, 0.9, 1.3, 0.8, 0.05, 'lacquer')
+        b.cyl(0, 0, 0.95, 0.12, 0.08, 0.04, 'gold', 8)
+        b.cyl(0, 0, 0.99, 0.02, 0.02, 0.5, 'gold', 6)
+        beam(b, (-0.35, 0, 1.47), (0.35, 0, 1.47), 0.012, 0.012, 'gold')
+        for sx in (-1, 1):
+            beam(b, (sx * 0.35, 0, 1.47), (sx * 0.35, 0, 1.25), 0.004, 0.004, 'gold')
+            b.cyl(sx * 0.35, 0, 1.2, 0.04, 0.12, 0.05, 'gold', 10)
+    # outside: a pair of potted dwarf pines on gold-rimmed stands
+    for sx in (-1, 1):
+        with b.at(sx * 4.4, -D / 2 - 0.9, 0.3):
+            b.cyl(0, 0, 0, 0.36, 0.4, 0.5, 'jade', 10)
+            b.cyl(0, 0, 0.5, 0.42, 0.42, 0.06, 'gold', 10)
+            b.cyl(0, 0, 0.56, 0.06, 0.08, 0.6, 'darkwood', 6)
+            b.cyl(0, 0, 1.0, 0.45, 0.05, 0.5, 'silkgreen', 8)
+            b.cyl(0.15, 0.05, 1.25, 0.3, 0.04, 0.35, 'silkgreen', 8)
+    # signboard: a gold ring with a ruby on black, gold frame
+    b.box(0, -D / 2 - 0.05, z2 + 2.75, 3.4, 0.12, 0.9, 'black')
+    b.box(0, -D / 2 - 0.1, z2 + 2.7, 3.6, 0.1, 1.0, 'gold')
+    b.box(0, -D / 2 - 0.13, z2 + 2.78, 3.3, 0.06, 0.84, 'black')
+    n = 16
+    rr = 0.26
+    cz = z2 + 3.12
+    pts = [(math.cos(i / n * 2 * math.pi) * rr, -D / 2 - 0.19, cz + math.sin(i / n * 2 * math.pi) * rr) for i in range(n)]
+    for i in range(n):
+        beam(b, pts[i], pts[(i + 1) % n], 0.045, 0.02, 'gold')
+    with b.at(0, -D / 2 - 0.22, cz + rr + 0.12):
+        b.cyl(0, 0, -0.06, 0.06, 0.12, 0.08, 'ruby', 8)
+        b.cyl(0, 0, 0.02, 0.12, 0.07, 0.06, 'ruby', 8)
+    for sx in (-1, 1):                                   # pearls on the board's corners
+        b.cyl(sx * 1.45, -D / 2 - 0.2, z2 + 2.85, 0.07, 0.07, 0.12, 'pearl', 8)
+        b.cyl(sx * 1.45, -D / 2 - 0.2, z2 + 3.38, 0.07, 0.07, 0.12, 'pearl', 8)
+    # lanterns
+    for lx in (-W / 2 + 0.6, W / 2 - 0.6):
+        b.cyl(lx, -D / 2 - 0.25, 2.5, 0.26, 0.26, 0.55, 'paper', 10)
+    b.collider(0, D / 2 - 0.15, -0.6, W, 0.6, H + 4.0)
+    for sx in (-1, 1):
+        b.collider(sx * (W / 2 - 0.15), 0, -0.6, 0.6, D, H + 4.0)
+    for cx in (-3.2, 0.0, 3.2):
+        b.collider(cx, -D / 2 + 1.7, -0.6, 2.4, 0.9, 2.2)
+    b.collider(0, 1.1, -0.6, W - 2.0, 1.1, 2.1)
+    b.collider(W / 2 - 1.2, D / 2 - 1.4, -0.6, 1.1, 0.8, 1.8)
+    b.collider(-W / 2 + 1.2, D / 2 - 1.3, -0.6, 1.3, 0.8, 1.8)
+    for sx in (-1, 1):
+        b.collider(sx * 4.4, -D / 2 - 0.9, -0.6, 0.8, 0.8, 1.6)
+    b.collider(0, 0, -0.6, W + 0.8, D + 0.8, 0.9)
+    b.collider(0, 1.0, z2, W, D - 2.0, 5.0)
+
+
 BUILD = {f.__name__: f for f in (hall, pagoda, gate_tower, city_wall, wall_tower, house, house_tall, paifang,
                                   lantern_post, market_stall, well, stage_dais, palace, inn, caravanserai,
                                   temple, temple_jade, pavilion, drum_tower, shop_row, canal_wall, canal_bridge,
-                                  banner, crates, courtyard_wall, tailor_shop, weapon_shop)}
+                                  banner, crates, courtyard_wall, tailor_shop, weapon_shop, jewel_shop)}
 
 
 def to_object(b, name):

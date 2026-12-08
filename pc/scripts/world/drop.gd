@@ -2,7 +2,8 @@ class_name Drop
 extends StaticBody3D
 ## Gold or an item lying on the ground after a monster dies. The player picks
 ## it up by walking over it or clicking it; a pickup pet collects it on its own.
-## It disappears after LIFETIME seconds. Collision layer 8 (clicks only: the
+## It disappears after LIFETIME seconds: for the last FADE seconds it blinks,
+## faster and faster, so the player can see it is about to go. Collision layer 8 (clicks only: the
 ## player and monsters do not collide with it).
 ##
 ## Single player: runs locally. Online the game server owns the drops and the
@@ -10,7 +11,8 @@ extends StaticBody3D
 
 signal picked(to: Vector3)
 
-const LIFETIME := 120.0
+const LIFETIME := 60.0
+const FADE := 10.0
 const LAYER := 8
 
 var key := ""                 # item key, or "" for gold
@@ -115,6 +117,10 @@ func _process(dt: float) -> void:
 	_vis.rotation.y += dt * 0.8
 	if _age > LIFETIME:
 		queue_free()
+	elif _age > LIFETIME - FADE:
+		var left := LIFETIME - _age
+		var rate := lerpf(10.0, 2.0, left / FADE)          # blinks per second
+		visible = fmod(_age * rate, 1.0) < 0.6
 
 
 ## Fly toward `to` and vanish (picked up).

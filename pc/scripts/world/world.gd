@@ -49,6 +49,8 @@ const NPC_LOOKS := {
 		"model": "res://assets/npcs/armorer.glb", "height": 1.85},
 	"weaponsmith": {"archetype": "western", "outfit": 1, "weapon": "", "offhand": "", "names": ["Weaponsmith Tie Shan"], "shop": "weaponsmith",
 		"model": "res://assets/npcs/weaponsmith.glb", "height": 1.85},
+	"jeweller": {"archetype": "eastern", "outfit": 1, "weapon": "", "offhand": "", "names": ["Jeweller Lan Yue"], "shop": "jeweller",
+		"model": "res://assets/npcs/jeweller.glb", "height": 1.8},
 	"townsfolk": {"archetype": "eastern", "outfit": -1, "weapon": "", "offhand": "", "names": ["Tea Seller", "Caravan Porter", "Pilgrim"]},
 }
 

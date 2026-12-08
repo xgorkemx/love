@@ -124,7 +124,7 @@ func _plaza() -> void:
 	place("paifang", 30, 0, PI / 2)
 	place("paifang", -30, 0, -PI / 2)
 	build_at("hall", 0, -78, 0)
-	place("well", -22, 22)
+	place("well", -17, 15)                       # (moved aside for the jeweller's shop)
 	place("well", -22, -22)
 	# the armourer's clothing shop on the plaza, its open front to the avenue
 	place("tailor_shop", 28, 24, -PI / 2)
@@ -142,6 +142,9 @@ func _plaza() -> void:
 	fl.distance_fade_length = 20.0
 	forge.add_child(fl)
 	npc_spots.append([Vector3(21.0, 0, -24), -PI / 2, "weaponsmith"])
+	# the jeweller's house on the west side of the plaza, facing the armourer
+	place("jewel_shop", -28, 24, PI / 2)
+	npc_spots.append([Vector3(-21.0, 0, 24), PI / 2, "jeweller"])
 	for x in [-24.0, -12.0, 12.0, 24.0]:
 		place("banner", x, -33.0, 0.0)
 		place("banner", x, 33.0, PI)

@@ -10,6 +10,7 @@ class_name Quests
 const NPC_NAMES := {
 	"guard": "Gate Guard", "governor": "Governor Shen Yao", "merchant": "Merchant Bai Lin",
 	"blacksmith": "Smith Hadrik", "armorer": "Armorer Gao Jin", "weaponsmith": "Weaponsmith Tie Shan",
+	"jeweller": "Jeweller Lan Yue",
 }
 
 ## The quests. "next" chains: a quest needs every quest in "requires" done.

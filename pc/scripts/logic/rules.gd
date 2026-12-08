@@ -53,6 +53,9 @@ static func roll_loot(key: String) -> Dictionary:
 	for drop in d.drops:
 		if randf() < drop[1]:
 			items[drop[0]] = items.get(drop[0], 0) + 1
+	# wearable field gear of the monster's own level range (DropGear)
+	for k: String in DropGear.roll(d):
+		items[k] = items.get(k, 0) + 1
 	return {"gold": gold, "items": items}
 
 

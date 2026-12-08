@@ -17,11 +17,16 @@ static func shape_for(k: String) -> String:
 	if k == "gold":                       # a pet storage's gold stack
 		return "coins"
 	var it: Dictionary = Items.item(k)
+	if it.has("look"):                    # field gear (DropGear) looks like its line's item
+		return shape_for(String(it.look))
 	match it.get("kind", ""):
 		"equip":
 			var s: String = it.get("slot", "")
 			if s == "weapon":
-				return "bow" if k.begins_with("archer") else ("jian" if k.begins_with("eastern") else "sword")
+				var cls: Array = it.get("cls", [])
+				if k.begins_with("archer") or cls.has("archer"):
+					return "bow"
+				return "jian" if k.begins_with("eastern") or cls == ["eastern"] else "sword"
 			return s
 		"consumable":
 			return "potion_mp" if it.get("heal", {}).has("mp") and not it.get("heal", {}).has("hp") else "potion_hp"
@@ -41,6 +46,8 @@ static func shape_for(k: String) -> String:
 
 static func tint_for(k: String) -> Color:
 	var it: Dictionary = Items.item(k)
+	if it.has("look"):
+		return tint_for(String(it.look))
 	var tier := int(k.get_slice("_", k.get_slice_count("_") - 1)) if k.get_slice_count("_") > 1 else 1
 	if it.has("tint"):
 		return Color(it.tint)
@@ -60,7 +67,7 @@ func set_item(k: String, n := 1) -> void:
 		count = 0
 	else:
 		var it: Dictionary = Items.item(k)
-		if it.has("category") or it.has("model") or it.get("kind", "") in ["avatar", "pet"]:
+		if it.has("category") or it.has("model") or it.has("jewel") or it.get("kind", "") in ["avatar", "pet"]:
 			_tex = ArmorIcons.icon(_icon_key(k))
 			if not _tex:
 				var ai := ArmorIcons.instance()
@@ -81,6 +88,8 @@ static func _icon_key(k: String) -> String:
 		return "avatar:%s:%s" % [it.gender, it.mall_id]
 	if it.get("kind", "") == "pet":
 		return "pet:%s" % it.mall_id
+	if it.has("look"):                    # field gear shares its look's icon
+		return String(it.look)
 	return k
 
 

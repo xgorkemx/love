@@ -95,6 +95,11 @@ func _pump() -> void:
 		_pump()
 		return
 	var it := Items.item(key)
+	if it.has("jewel"):
+		await _jewel_icon(key)
+		_busy = false
+		_pump()
+		return
 	if it.has("model"):
 		await _model_icon(key, String(it.model))
 		_busy = false
@@ -191,6 +196,42 @@ func _model_icon(key: String, model: String) -> void:
 	if img:
 		_cache[key] = ImageTexture.create_from_image(img)
 		icon_ready.emit(key)
+	w.queue_free()
+	_avatar.visible = true
+
+
+## A jeweller's piece (JewelryShop) by its model: rings and earrings a little
+## turned, the necklace seen from the front and slightly above.
+func _jewel_icon(key: String) -> void:
+	var ps := JewelryShop.scene(key)
+	if ps == null:
+		return
+	_avatar.visible = false
+	var w: Node3D = ps.instantiate()
+	_stage.add_child(w)
+	var slot := String(Items.item(key).get("slot", ""))
+	w.rotation_degrees = {"ring": Vector3(-12, -28, 0), "earring": Vector3(0, -30, 0)}.get(slot, Vector3(0, 0, 0))
+	await get_tree().process_frame
+	var box := AABB()
+	var first := true
+	for mi: MeshInstance3D in w.find_children("*", "MeshInstance3D", true, false):
+		var b: AABB = mi.global_transform * mi.get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	var radius := maxf(box.size.length() * 0.5, 0.005)
+	var dist := radius / sin(deg_to_rad(_cam.fov * 0.5)) * 0.78
+	var centre := box.get_center()
+	var dir := Vector3(0, 0.55, 1.0).normalized() if slot == "necklace" else Vector3(0, 0.15, 1.0).normalized()
+	_cam.near = 0.002
+	_cam.look_at_from_position(centre + dir * dist, centre, Vector3.UP)
+	render_target_update_mode = SubViewport.UPDATE_ONCE
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var img := get_texture().get_image()
+	if img:
+		_cache[key] = ImageTexture.create_from_image(img)
+		icon_ready.emit(key)
+	_cam.near = 0.05
 	w.queue_free()
 	_avatar.visible = true
 

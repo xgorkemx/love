@@ -317,9 +317,9 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
     grade, materials, potions).
   - **Pick Filter** (pickup pets), saved with Confirm:
     - General: pickup On/Off, Gold, boss trophies.
-    - Equipment: grades G1–G6 (dropped from level 1, 8, 20, 35, 45 and 55),
-      and the kind (eastern/western weapons and armour, bows, archer robes,
-      shields, boots, rings).
+    - Equipment: grades G1–G6 (by item level: 1, 8, 20, 35, 45 and 55 and
+      up), and the kind (eastern/western weapons and armour, bows, archer
+      robes, shields, boots, rings, armour-set pieces, jewellery).
     - Materials: hides and pelts, monster parts, ores and gems, insignias.
     - Others: HP potions, MP potions, other items.
     - The options come from what monsters drop now (levels 1–60), and all of
@@ -327,9 +327,56 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
       in its storage, on the ground for you.
   - Like the rest of this preview, the pet's storage is saved locally with the
     character; there is no server for it yet.
+- **Jewelry shop** (Jeweller Lan Yue, on the west side of the Dunhuang Gate
+  plaza; the well moved a little to make room). Talk with **G** or a click.
+  - Tabs EARRING / NECKLACE / RING (`scripts/logic/jewelry_shop.gd`), three
+    sets at Lv 1, 8 and 20: Caravan Copper (copper, bronze coin, turquoise),
+    Silver Lotus (silver, jade, lotus) and Golden Phoenix (gold, ruby, pearls,
+    phoenix feathers). Any class can wear them. Earrings give magic defence
+    and critical chance, necklaces HP and magic defence, rings MP and
+    critical chance. Buying, selling and buy-back as in the other shops; the
+    server checks the price and that you stand at the jeweller.
+  - The nine pieces are project-original Blender models
+    (`tools/pc/build_shop_jewelry.py`, `assets/jewelry/shop/`); the icons are
+    rendered from them.
+  - **Worn earrings and necklace show on the character** over whatever is
+    worn (`scripts/character/jewelry_visual.gd`): an earring hangs from each
+    ear lobe (Head bone); the necklace sits round the base of the neck
+    (spine_03 bone), its front leaning out over the chest, and every part of
+    the chain that would sink into the shoulders or the clothes is lifted onto
+    them (from a height map of the visible body and clothes). Rings are too
+    small to see. Other players see them too (the server sends the worn
+    equipment).
+  - The shop is a project-original building (`jewel_shop` in
+    `tools/pc/build_architecture.py`): glass display cases, necklace busts,
+    caskets, a strongbox, a balance scale and a ring-and-ruby signboard.
+  - The jeweller is a redesigned Quaternius wizard
+    (`tools/pc/build_jeweller.py`): smaller head, plum silk robe, silver hair,
+    a scholar's cap, a jade bead necklace and a brass loupe; no staff.
 - **Loot on the ground:** gold and items from a defeated monster fall around
   its body. Walk over them or click them to pick them up, or let a pickup pet
-  collect them into its storage. They disappear after two minutes.
+  collect them into its storage. They disappear after one minute; for the
+  last 10 seconds they blink, faster and faster (`scripts/world/drop.gd`).
+  Online the game server removes them, so every player sees them go at once.
+- **Wearable gear from monsters** (`scripts/logic/drop_gear.gd`): every
+  monster can drop equipment of its own level range. A Lv 1–3 monster drops
+  Lv 1, 2 or 3 gear, a Lv 21–25 monster Lv 21–25 gear, and so on up to Lv 60.
+  - The shops and base items only exist at a few levels (1, 8/9, 17/20, 35,
+    45, 55). For the levels in between, 30 lines (three class weapons, three
+    class chests, shields, boots, rings, the jeweller's earrings, necklaces and
+    rings, and every armour-set piece: armor / protector / garment × head,
+    shoulders, chest, legs, hands, feet) get a "field" piece at every level
+    1–60, generated at start-up (1 683 items). At a level where the line has
+    a real item, that item drops instead.
+  - A field piece's stats, price and value are interpolated by level between
+    the line's items (past the last one they keep growing at the same rate).
+    It looks like the line's highest item at or below its level (the same
+    weaponsmith model, armour mesh, tint and icon) and is named after it:
+    Sturdy / Honed / Masterwork (between two items), Ancient / Exalted (past
+    the last one), e.g. "Honed Azure Cloud Jian" (Lv 14).
+  - Chance per kill: normal 7 %, elite 25 %, boss 2 pieces. Class and level
+    requirements apply as usual. This is in `Rules.roll_loot`, which both
+    single player and the game server use.
   - Each Avatar tab has 10 items for male and 10 for female characters. Male
     items are listed on the left and female items on the right.
   - There are ten themes: ninja, wedding (groom's tuxedo / bridal gown),
@@ -442,7 +489,10 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
   - **Chain lightning:** jumps between enemies.
   - **Stun:** the monster cannot move or attack.
   - **Bleed, shields, buffs and elemental infusion.**
-  - **Buffs** (each lasts 10 minutes, like the weapon infusions):
+  - **Weapon infusions** (Ember Brand, Rime Edge, Static Edge) burn for 10
+    seconds and then go out (the flame on the weapon disappears); the skill
+    has a 20-second cooldown.
+  - **Buffs** (each lasts 10 minutes):
 
     | Buff | Mastery | What it does |
     | --- | --- | --- |
@@ -928,7 +978,10 @@ removes the test settings. A test fails on a non-zero exit, a timeout or any
 of failed tests. Tests: `skill_test`, `char_test`, `ranger_test`,
 `quest_test`, `inv_test`, `alchemy_test`, `bowfx_test`, `ai_test` (monster
 perception, line of sight, reaction delay, stuck guard), `net_test`
-(headless, server and client) and `testhero_test` (headless).
+(headless, server and client), `testhero_test` (headless), `jewelry_test`
+(headless: the jeweller's shop rules and the earrings and necklace on every
+body and outfit) and `loot_test` (headless: field gear of the monster's level
+range, ground drops that expire, 10-second weapon infusions).
 
 The development plan and the definition of done are in
 [docs/ROADMAP.md](docs/ROADMAP.md).
