@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b840238hql4bg"
-path="res://.godot/imported/jeweller_jeweller_texture.png-7ba8296ec6a719a015dd253a0a5eea4d.ctex"
+path.s3tc="res://.godot/imported/jeweller_jeweller_texture.png-7ba8296ec6a719a015dd253a0a5eea4d.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "3b670568e1b134fcf96170b3dc639de0"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/npcs/jeweller_jeweller_texture.png"
-dest_files=["res://.godot/imported/jeweller_jeweller_texture.png-7ba8296ec6a719a015dd253a0a5eea4d.ctex"]
+dest_files=["res://.godot/imported/jeweller_jeweller_texture.png-7ba8296ec6a719a015dd253a0a5eea4d.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

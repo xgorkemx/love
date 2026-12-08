@@ -583,6 +583,16 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
     skipped, no normal / roughness maps), a small sky reflection map
     refreshed a slice per frame, shorter grass / tree distance, NPCs drawn
     within 45 m, lantern lights off (the lanterns still glow), 60 FPS cap.
+  - **Graphics memory** (all levels): every texture on a 3D model or the
+    ground (`assets/materials`, `characters`, `nature`, `creatures`,
+    `pets`, `weapons`, `npcs`) is imported block-compressed with mipmaps
+    (`compress/mode=2`), and the terrain's layer arrays are compressed when
+    they are built (512 px layers on Low, 1024 px otherwise). They used to be
+    stored uncompressed: the 60 ground and building textures alone took
+    1.27 GB of graphics memory, so integrated graphics (which share a small
+    slice of the PC's memory) are likely to run out and close the game while
+    the world is first drawn. Measured on Low after entering the world: 1691 MB → 725 MB in all,
+    textures 1260 MB → 278 MB.
   - **Weak-PC frame rate** (all levels):
     - monsters farther than 90 m from every player sleep (no physics, no
       wandering; a monster that is chasing, returning, dying or under an

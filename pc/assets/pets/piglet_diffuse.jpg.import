@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://7vs6g55x1v6j"
-path="res://.godot/imported/piglet_diffuse.jpg-73a4b6c4a6e09435b1ed26c691bd3e23.ctex"
+path.s3tc="res://.godot/imported/piglet_diffuse.jpg-73a4b6c4a6e09435b1ed26c691bd3e23.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "c3b2d397021f999df304f7ea688d07a3"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/pets/piglet_diffuse.jpg"
-dest_files=["res://.godot/imported/piglet_diffuse.jpg-73a4b6c4a6e09435b1ed26c691bd3e23.ctex"]
+dest_files=["res://.godot/imported/piglet_diffuse.jpg-73a4b6c4a6e09435b1ed26c691bd3e23.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c0muu78151kea"
-path="res://.godot/imported/fox_diffuse.jpg-2e3b895f41491f02ddf56c5169a23237.ctex"
+path.s3tc="res://.godot/imported/fox_diffuse.jpg-2e3b895f41491f02ddf56c5169a23237.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "3273934872783051006c7a2a17c83273"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/pets/fox_diffuse.jpg"
-dest_files=["res://.godot/imported/fox_diffuse.jpg-2e3b895f41491f02ddf56c5169a23237.ctex"]
+dest_files=["res://.godot/imported/fox_diffuse.jpg-2e3b895f41491f02ddf56c5169a23237.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

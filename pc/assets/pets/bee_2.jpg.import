@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bvlb7440fwnmy"
-path="res://.godot/imported/bee_2.jpg-bc2a6c78368a07e60444ccc92d064916.ctex"
+path.s3tc="res://.godot/imported/bee_2.jpg-bc2a6c78368a07e60444ccc92d064916.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "57997040adee895e66617035fb5e500f"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/pets/bee_2.jpg"
-dest_files=["res://.godot/imported/bee_2.jpg-bc2a6c78368a07e60444ccc92d064916.ctex"]
+dest_files=["res://.godot/imported/bee_2.jpg-bc2a6c78368a07e60444ccc92d064916.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

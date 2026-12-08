@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bk32wef8j45w6"
-path="res://.godot/imported/scorpion_diffuse.png-cc5c428cd5e6b369433574f70e22d52b.ctex"
+path.s3tc="res://.godot/imported/scorpion_diffuse.png-cc5c428cd5e6b369433574f70e22d52b.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "a1092404b403566c4676f3abce79d41b"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/scorpion_diffuse.png"
-dest_files=["res://.godot/imported/scorpion_diffuse.png-cc5c428cd5e6b369433574f70e22d52b.ctex"]
+dest_files=["res://.godot/imported/scorpion_diffuse.png-cc5c428cd5e6b369433574f70e22d52b.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://j7oye5bgxig4"
-path="res://.godot/imported/penguin_1.png-5290d04b0ea5b4da46a477e73430c492.ctex"
+path.s3tc="res://.godot/imported/penguin_1.png-5290d04b0ea5b4da46a477e73430c492.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "2bf21be80dcb2900503a6300470e715c"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/pets/penguin_1.png"
-dest_files=["res://.godot/imported/penguin_1.png-5290d04b0ea5b4da46a477e73430c492.ctex"]
+dest_files=["res://.godot/imported/penguin_1.png-5290d04b0ea5b4da46a477e73430c492.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

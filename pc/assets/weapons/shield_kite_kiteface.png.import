@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b8wsd47w6cnoe"
-path="res://.godot/imported/shield_kite_kiteface.png-d1035e99f5057697201314eed16da741.ctex"
+path.s3tc="res://.godot/imported/shield_kite_kiteface.png-d1035e99f5057697201314eed16da741.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "1b855fb236de69262963a9c48375baf7"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/weapons/shield_kite_kiteface.png"
-dest_files=["res://.godot/imported/shield_kite_kiteface.png-d1035e99f5057697201314eed16da741.ctex"]
+dest_files=["res://.godot/imported/shield_kite_kiteface.png-d1035e99f5057697201314eed16da741.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

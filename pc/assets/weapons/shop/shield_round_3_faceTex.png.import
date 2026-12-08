@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://5nyycn1hd2yn"
-path="res://.godot/imported/shield_round_3_faceTex.png-408c1cdaba8c98980dbda120959a5eed.ctex"
+path.s3tc="res://.godot/imported/shield_round_3_faceTex.png-408c1cdaba8c98980dbda120959a5eed.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "a0ce5868cf32927ba6b474bd2a5f897f"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/weapons/shop/shield_round_3_faceTex.png"
-dest_files=["res://.godot/imported/shield_round_3_faceTex.png-408c1cdaba8c98980dbda120959a5eed.ctex"]
+dest_files=["res://.godot/imported/shield_round_3_faceTex.png-408c1cdaba8c98980dbda120959a5eed.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

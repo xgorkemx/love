@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b7k0b5q5mru1l"
-path="res://.godot/imported/tiger_diffuse.jpg-9f47defb62688788e2fc6688ec540bf0.ctex"
+path.s3tc="res://.godot/imported/tiger_diffuse.jpg-9f47defb62688788e2fc6688ec540bf0.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "fdee83a1eb3061ee3fc7af5650f149ee"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/pets/tiger_diffuse.jpg"
-dest_files=["res://.godot/imported/tiger_diffuse.jpg-9f47defb62688788e2fc6688ec540bf0.ctex"]
+dest_files=["res://.godot/imported/tiger_diffuse.jpg-9f47defb62688788e2fc6688ec540bf0.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

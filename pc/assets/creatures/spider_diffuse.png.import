@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://umrgcetrkt54"
-path="res://.godot/imported/spider_diffuse.png-d9ca2fb3ce460b3ce0cd2c7defe74806.ctex"
+path.s3tc="res://.godot/imported/spider_diffuse.png-d9ca2fb3ce460b3ce0cd2c7defe74806.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "e78f9b07b56fc1539a2d3a33b96e9f75"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/spider_diffuse.png"
-dest_files=["res://.godot/imported/spider_diffuse.png-d9ca2fb3ce460b3ce0cd2c7defe74806.ctex"]
+dest_files=["res://.godot/imported/spider_diffuse.png-d9ca2fb3ce460b3ce0cd2c7defe74806.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

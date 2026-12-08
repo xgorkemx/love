@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dawwg8vxfvor"
-path="res://.godot/imported/weaponsmith_weaponsmith_texture.png-7b89bd7e1e8a20ba33dd8469b6f1c9a0.ctex"
+path.s3tc="res://.godot/imported/weaponsmith_weaponsmith_texture.png-7b89bd7e1e8a20ba33dd8469b6f1c9a0.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "577ec5458df53cbf8287b9bfbc107798"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/npcs/weaponsmith_weaponsmith_texture.png"
-dest_files=["res://.godot/imported/weaponsmith_weaponsmith_texture.png-7b89bd7e1e8a20ba33dd8469b6f1c9a0.ctex"]
+dest_files=["res://.godot/imported/weaponsmith_weaponsmith_texture.png-7b89bd7e1e8a20ba33dd8469b6f1c9a0.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -388,11 +388,16 @@ static func _layer_image(path: String, size: int) -> Image:
 	if img.get_width() != size:
 		img.resize(size, size, Image.INTERPOLATE_BILINEAR)
 	img.generate_mipmaps()
+	# block-compressed on the GPU (a quarter of the memory of RGBA8); the
+	# window-less server never draws it
+	if not Game.server_mode:
+		img.compress(Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_SRGB if path.ends_with("diff.jpg") else Image.COMPRESS_SOURCE_GENERIC)
 	return img
 
 
 func _build_material() -> void:
-	var sz := 1024
+	# Low: half-size layers (integrated graphics share a small slice of memory)
+	var sz := 512 if not Game.server_mode and Gfx.level() == 0 else 1024
 	var arrays := {}
 	for kind in ["diff", "nor", "arm"]:
 		var imgs: Array[Image] = []

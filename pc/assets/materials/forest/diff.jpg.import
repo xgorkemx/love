@@ -3,19 +3,20 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bd2h0l2o8lan0"
-path="res://.godot/imported/diff.jpg-bb0ea07a7aa85b21db06ace019755ffe.ctex"
+path.s3tc="res://.godot/imported/diff.jpg-bb0ea07a7aa85b21db06ace019755ffe.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/materials/forest/diff.jpg"
-dest_files=["res://.godot/imported/diff.jpg-bb0ea07a7aa85b21db06ace019755ffe.ctex"]
+dest_files=["res://.godot/imported/diff.jpg-bb0ea07a7aa85b21db06ace019755ffe.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -23,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

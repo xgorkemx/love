@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dw0k57576jvjp"
-path="res://.godot/imported/wolf_orm.png-1b4ad4de611366629b80fd59a9c7f7e0.ctex"
+path.s3tc="res://.godot/imported/wolf_orm.png-1b4ad4de611366629b80fd59a9c7f7e0.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "e280335b4757c7ae0bf191f9973a9682"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/wolf_orm.png"
-dest_files=["res://.godot/imported/wolf_orm.png-1b4ad4de611366629b80fd59a9c7f7e0.ctex"]
+dest_files=["res://.godot/imported/wolf_orm.png-1b4ad4de611366629b80fd59a9c7f7e0.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b3ttearhq7ttr"
-path="res://.godot/imported/ferret_diffuse.jpg-0ee3e4ff38c6619d76a2f8e7d70053c9.ctex"
+path.s3tc="res://.godot/imported/ferret_diffuse.jpg-0ee3e4ff38c6619d76a2f8e7d70053c9.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "74188cff737618d17bd2cc5779008892"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/pets/ferret_diffuse.jpg"
-dest_files=["res://.godot/imported/ferret_diffuse.jpg-0ee3e4ff38c6619d76a2f8e7d70053c9.ctex"]
+dest_files=["res://.godot/imported/ferret_diffuse.jpg-0ee3e4ff38c6619d76a2f8e7d70053c9.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

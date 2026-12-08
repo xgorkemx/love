@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bdum7vl076rsd"
-path="res://.godot/imported/ferret_orm.jpg-40f9ea32684a2022a82ca70361f50a50.ctex"
+path.s3tc="res://.godot/imported/ferret_orm.jpg-40f9ea32684a2022a82ca70361f50a50.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "295acbf956049917a1efa69ddb9cd412"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/pets/ferret_orm.jpg"
-dest_files=["res://.godot/imported/ferret_orm.jpg-40f9ea32684a2022a82ca70361f50a50.ctex"]
+dest_files=["res://.godot/imported/ferret_orm.jpg-40f9ea32684a2022a82ca70361f50a50.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

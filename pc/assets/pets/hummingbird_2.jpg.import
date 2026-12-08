@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://br2ocbhxg80aj"
-path="res://.godot/imported/hummingbird_2.jpg-484a009e8608934755805a3ab67e25fa.ctex"
+path.s3tc="res://.godot/imported/hummingbird_2.jpg-484a009e8608934755805a3ab67e25fa.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "6528e2d6acf4ce04541665a44eddd6d2"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/pets/hummingbird_2.jpg"
-dest_files=["res://.godot/imported/hummingbird_2.jpg-484a009e8608934755805a3ab67e25fa.ctex"]
+dest_files=["res://.godot/imported/hummingbird_2.jpg-484a009e8608934755805a3ab67e25fa.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

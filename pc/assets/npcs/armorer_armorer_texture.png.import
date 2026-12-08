@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d4m0nekhvecj3"
-path="res://.godot/imported/armorer_armorer_texture.png-c19186d3ed5553e08d1f0f3a901bfe17.ctex"
+path.s3tc="res://.godot/imported/armorer_armorer_texture.png-c19186d3ed5553e08d1f0f3a901bfe17.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "c4171083f25001a08fefc95889634339"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/npcs/armorer_armorer_texture.png"
-dest_files=["res://.godot/imported/armorer_armorer_texture.png-c19186d3ed5553e08d1f0f3a901bfe17.ctex"]
+dest_files=["res://.godot/imported/armorer_armorer_texture.png-c19186d3ed5553e08d1f0f3a901bfe17.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
