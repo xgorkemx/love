@@ -110,8 +110,8 @@ func _site_pads() -> void:
 ## 0..1: how far into the rim mountains (x, z) lies. The inner foot of the
 ## range wanders 120-200 m in and out with the bearing, the corners are
 ## rounded off, and valleys stay open round every clearing, so neither the
-## land nor the map shows a square frame; only the last ~50 m are walled all
-## the way round, behind the walk limit.
+## land nor the map shows a square frame; only the outer ~100 m rise all the
+## way round, up to the walk limit and past it.
 func rim(x: float, z: float, wx := 0.0, wz := 0.0) -> float:
 	var cheb := maxf(absf(x), absf(z))
 	var m := maxf(cheb, Vector2(x, z).length() * 0.82) + (wx + wz) * 0.35
@@ -123,7 +123,7 @@ func rim(x: float, z: float, wx := 0.0, wz := 0.0) -> float:
 		for c: Vector3 in clearings:
 			var d := Vector2(x - c.x, z - c.y).length()
 			e *= smoothstep(c.z, c.z + 70.0, d)
-	return maxf(e, smoothstep(HALF - 60.0, HALF - 8.0, cheb))
+	return maxf(e, smoothstep(HALF - 110.0, HALF - 40.0, cheb))
 
 
 func _raw_height(x: float, z: float, pads := true) -> Dictionary:
@@ -141,6 +141,9 @@ func _raw_height(x: float, z: float, pads := true) -> Dictionary:
 	# dunes west of the city
 	var desert := smoothstep(-200.0, -330.0, x + wx) * (1.0 - north)
 	h += desert * (sin(x * 0.045 + sin(z * 0.02) * 2.0) * 3.5 + _noise.get_noise_2d(x * 2.0, z * 2.0) * 5.0 + 4.0)
+	# barchan-like ridges: long sharp crests across the wind (from the west)
+	var crest := 0.5 + 0.5 * sin(x * 0.028 + z * 0.009 + sin(z * 0.013 + x * 0.004) * 2.6 + wx * 0.02)
+	h += desert * desert * (pow(crest, 3.0) * 7.0 - 1.5)
 	# gentle meadows east
 	var meadow := smoothstep(180.0, 260.0, x + wz * 0.8) * (1.0 - north)
 	h = lerpf(h, 4.0 + _noise.get_noise_2d(x * 1.5, z * 1.5) * 9.0, meadow * 0.6)

@@ -352,6 +352,11 @@ func _moon_circle() -> void:
 		put("standing_stone_lintel", p.x, p.y, PI / 2.0 - a)
 	put("moon_altar", c.x, c.y - 8.5, 0.0, true, "", NAN, 0.15)
 	put("bones", c.x + 5.0, c.y + 5.0, 0.7, false)
+	put("bones", c.x - 6.0, c.y + 2.0, 2.1, false)
+	put("bones", c.x + 2.0, c.y - 4.0, 4.0, false)
+	# an older shrine broken up round the stones: columns outside the ring
+	_ring("column_broken", c, 23.0, 5, 0.35, [PI / 2.0, -PI / 2.0], 0.5, false)
+	put("column_fallen", c.x - 21.0, c.y + 9.0, 1.2)
 	_fire_light(Vector3(c.x, terrain.height_at(c.x, c.y - 8.5) + 3.2, c.y - 8.5), Color(0.55, 0.7, 1.0), 14.0)
 
 
@@ -362,6 +367,10 @@ func _nest() -> void:
 	put("bones", c.x - 3.0, c.y + 6.0, 0.4, false)
 	put("bones", c.x + 5.0, c.y - 6.0, 2.0, false)
 	put("ribcage", c.x + 12.0, c.y - 11.0, 2.2, false)
+	put("bones", c.x - 10.0, c.y + 2.0, 3.1, false)
+	put("bones", c.x + 1.0, c.y + 12.0, 1.0, false)
+	# the stumps of a watch post the spiders took
+	_ring("column_broken", c, 18.0, 4, 0.9, [], 0.0, false)
 
 
 func _colossus_arena() -> void:
@@ -381,3 +390,5 @@ func _colossus_arena() -> void:
 	put("column_fallen", c.x + 14.0, c.y + 12.0, 0.7)
 	put("bones", c.x - 6.0, c.y + 8.0, 0.0, false)
 	put("bones", c.x + 9.0, c.y - 4.0, 1.9, false)
+	put("bones", c.x - 2.0, c.y - 9.0, 3.3, false)
+	put("ribcage", c.x + 4.0, c.y + 15.0, 1.4, false)       # those who came before

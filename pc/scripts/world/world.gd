@@ -58,6 +58,7 @@ var terrain: Terrain
 var city: City
 var outskirts: Outskirts
 var horizon: Horizon
+var wilds: Wilds
 var nature: Nature
 var player: Player
 var hud: Hud
@@ -116,6 +117,9 @@ func _ready() -> void:
 	nature = Nature.new()
 	add_child(nature)
 	nature.build(terrain)
+	wilds = Wilds.new()
+	add_child(wilds)
+	wilds.build(self, terrain)
 	await loading.step(0.84, "Waking the townsfolk and the wild…")
 	_spawn_npcs()
 	player = Player.new()

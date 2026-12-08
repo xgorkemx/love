@@ -15,7 +15,7 @@ UD="${HOME}/.local/share/godot/app_userdata/Jade Caravan Online"
 ACC="$UD/accounts/hudtest_dunhuang.json"
 BAK="$OUT/hudtest_backup.json"
 [ -f "$ACC" ] && cp "$ACC" "$BAK"
-WINDOWED=(skill_test char_test ranger_test quest_test inv_test alchemy_test bowfx_test ai_test)
+WINDOWED=(skill_test char_test ranger_test quest_test inv_test alchemy_test bowfx_test ai_test outskirts_test)
 HEADLESS=(net_test testhero_test jewelry_test loot_test mobanim_test pets_test)
 want=("$@")
 [ ${#want[@]} -eq 0 ] && want=("${WINDOWED[@]}" "${HEADLESS[@]}")

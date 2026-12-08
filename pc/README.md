@@ -63,6 +63,59 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
       with its own hair, skin and headwear (`World._vendor_look`).
   - The flanking towers at the gates join the gatehouse and the wall
     without gaps.
+- **The land outside the walls** (`Sites`, `Outskirts`, `Horizon`, `Wilds`,
+  `Nature._regional`; models from `tools/pc/build_outskirts.py` and
+  `tools/pc/build_wilds.py`).
+  - Settlements and landmarks, each on a levelled pad with uneven edges and
+    its own ground (`Sites.SITES`, shaped into the terrain by `Terrain`):
+    - Bandit Road: the Bandit Stockade (palisade ring, two watchtowers, the
+      chief's round tent and six ridge tents, a campfire with a light,
+      weapon racks) and a wrecked caravan by the road.
+    - Singing Dunes: the Ruins of Kelan (rammed-earth walls and corners, a
+      gate, a stupa, broken and fallen columns) and the Crescent Oasis (a
+      pond, date palms, a well with a sweep, a caravan camp).
+    - Pinewind Heights: the Pinewind Shrine (a ruined hall and pagoda, a
+      paifang, stone lanterns) and the woodcutters' huts with log piles.
+    - Jade River: Reedwater village (houses, a water mill on the bank, a
+      pier with two boats, crop and wheat fields, fences, haystacks).
+    - Roads: the North Waystation (inn and stables), beacon towers on four
+      hills, signposts outside the gates and milestones every 110 m.
+  - Boss arenas, each round its boss's spawn point: Tusk Wallow (Old Tusk:
+    a giant ribcage and tusked skull, a ring of broken columns), Moonfang
+    Circle (standing stones with two lintels and a moon altar with a blue
+    light), the Matriarch's Nest (webbed cocoons, bones) and the Colossus
+    Arena (a ruined amphitheatre of five wall arcs, a fallen statue, a ring
+    of broken columns, bones).
+  - Solid pieces collide on the client and on the server (the server world
+    builds them too), and monster spawns are pushed out of them.
+  - The world map draws every piece with its own icon, and the site names.
+  - The rim: the mountains round the region rise from a foot that wanders
+    120-200 m in and out with the bearing, with rounded corners and valleys
+    left open round every monster ground and site, so neither the land nor
+    the map shows a square frame (`Terrain.rim`).
+  - Distant ranges beyond the border: one ring mesh from the terrain's edge
+    out to 2.35 km, ridged peaks with snow, hazed in the colour of the
+    hour's fog (`Horizon`, `shaders/horizon.gdshader`).
+  - The edge: invisible walls stand at `Terrain.WALK_LIMIT` (36 m inside the
+    border, behind the mountains), and the server refuses any position
+    past it.
+  - Region plants: willows and reeds on every shore (river, lakes, ponds),
+    rows of poplars along the roads through the green land, tamarisk shrubs
+    on the dunes, and 46 wild-flower patches in the eastern meadows
+    (poppies, buttercups, chamomile, irises; `shaders/blossom.gdshader`).
+  - The dunes: sharper barchan-like crests, four sandstone arches (they
+    collide) and camel skeletons, and sand that blows past the player in
+    streaks and dust veils while they are in the dunes.
+  - Life (client-side decoration; it does not affect play): two flocks of
+    sheep and two herds of horses that wander, stop, graze with their heads
+    down and look about, and five flocks of birds circling over the river,
+    the meadows, the pines, the oasis and the steppe by day.
+  - Region ambience: a base wind and five layers (sand wind, meadow birds,
+    river water, pine wind with a cuckoo and a woodpecker, night crickets)
+    crossfade by where the player stands and the hour (`Wilds.weights_at`,
+    `Sound.set_ambience`).
+  - Terrain LOD fix: chunks no longer vanish at the switch distance after a
+    jump (teleport, respawn), and steep rim chunks have deeper skirts.
 - **Movement and camera.**
   - Move by clicking on the ground (there are no movement keys).
   - MMO camera: right-drag to orbit, mouse wheel to zoom. It does not pass
@@ -1064,6 +1117,9 @@ tools/pc/fetch_assets.sh                 # Quaternius packs -> tools/pc/.cache (
 python3 tools/pc/fetch_polyhaven.py      # Poly Haven PBR textures + HDRI
 blender -b --factory-startup --python tools/pc/build_characters.py
 blender -b --factory-startup --python tools/pc/build_architecture.py
+blender -b --factory-startup --python tools/pc/build_outskirts.py
+blender -b --factory-startup --python tools/pc/build_wilds.py
+python3 tools/pc/build_sounds.py         # sounds, music and ambience
 blender -b --factory-startup --python tools/pc/build_props.py
 blender -b --factory-startup --python tools/pc/build_creatures.py
 node tools/pc/export_logic.mjs           # game data from src/logic -> pc/data
@@ -1093,7 +1149,11 @@ removes the test settings. A test fails on a non-zero exit, a timeout or any
 `SCRIPT ERROR` in its log. It prints one table; the exit code is the number
 of failed tests. Tests: `skill_test`, `char_test`, `ranger_test`,
 `quest_test`, `inv_test`, `alchemy_test`, `bowfx_test`, `ai_test` (monster
-perception, line of sight, reaction delay, stuck guard), `net_test`
+perception, line of sight, reaction delay, stuck guard), `outskirts_test`
+(every site built and dry, each boss in its arena, the rim open round every
+monster ground and closed at the edge, the edge wall and the server's walk
+limit, the distant ranges, the region plants, arches and bones, the herds
+and birds moving, and the ambience following the player), `net_test`
 (headless, server and client), `testhero_test` (headless), `jewelry_test`
 (headless: the jeweller's shop rules and the earrings and necklace on every
 body and outfit) and `loot_test` (headless: field gear of the monster's level

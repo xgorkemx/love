@@ -90,12 +90,162 @@ func build(t: Terrain) -> void:
 			continue
 		city_trees.append(Vector3(x, terrain.height_at(x, z), z))
 	_scatter(["CommonTree_3", "CommonTree_5"], city_trees, Vector2(0.7, 0.9), true, 0.5)
+	_regional()
+
+
+## Region plants and landmarks on top of the general scatter: willows and
+## reeds on every shore, poplar rows along the roads through the green land,
+## tamarisk on the dunes, flower fields in the eastern meadows, sandstone
+## arches and old camel bones in the Singing Dunes.
+func _regional() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4321
+	var reeds := []
+	var willows := []
+	var poplars := []
+	var shrubs := []
+	var H := Terrain.HALF - 40.0
+	for k in 40000:
+		var x := rng.randf_range(-H, H)
+		var z := rng.randf_range(-H, H)
+		if maxf(absf(x), absf(z)) < Terrain.CITY_HALF + 12.0 or Sites.clear_at(x, z):
+			continue
+		var layer := terrain.layer_at(x, z)
+		if layer == 4 or layer == 5:
+			continue
+		var h := terrain.height_at(x, z)
+		var above := h - Terrain.RIVER_Y
+		var r := rng.randf()
+		if above > -0.35 and above < 0.7:            # the water's edge: river, lakes, ponds
+			if r < 0.55:
+				reeds.append(Vector3(x, h, z))
+		elif above < 2.6 and terrain.normal_at(x, z).y > 0.85:
+			if r < 0.05:
+				willows.append(Vector3(x, h, z))
+		elif layer == 2 or layer == 6:
+			if r < (0.02 if layer == 2 else 0.035):
+				shrubs.append(Vector3(x, h, z))
+	# poplars in rows along the roads, where the land is green
+	for road: Array in Terrain.ROADS:
+		for i in road.size() - 1:
+			var a: Vector2 = road[i]
+			var b: Vector2 = road[i + 1]
+			var n := (b - a).orthogonal().normalized()
+			var steps := int(a.distance_to(b) / 13.0)
+			for t in steps:
+				for side in [-1.0, 1.0]:
+					var q: Vector2 = a.lerp(b, (t + 0.5) / steps) + n * side * (10.0 + rng.randf_range(-1.0, 1.0))
+					if rng.randf() > 0.55 or maxf(absf(q.x), absf(q.y)) < Terrain.CITY_HALF + 40.0 or Sites.clear_at(q.x, q.y):
+						continue
+					var lay := terrain.layer_at(q.x, q.y)
+					var hq := terrain.height_at(q.x, q.y)
+					if (lay == 0 or lay == 1) and q.x > -170.0 and hq > Terrain.RIVER_Y + 1.0 and Terrain.line_dist(q, Terrain.RIVER) > 22.0:
+						poplars.append(Vector3(q.x, hq, q.y))
+	_scatter(["@reeds"], reeds, Vector2(0.8, 1.3), false, 0.0, false, 130.0)
+	_scatter(["@willow"], willows, Vector2(0.8, 1.15), true, 0.5)
+	_scatter(["@poplar"], poplars, Vector2(0.85, 1.15), true, 0.35)
+	_scatter(["@tamarisk"], shrubs, Vector2(0.7, 1.3), false, 0.0, false, 220.0)
+	_flower_fields(rng)
+	# landmarks of the dunes (the arches stand: they collide)
+	for p: Vector2 in [Vector2(-385, 205), Vector2(-520, -170), Vector2(-300, -235), Vector2(-560, 250)]:
+		if Sites.clear_at(p.x, p.y):
+			continue
+		var y := terrain.height_at(p.x, p.y)
+		Props.place(self, "rock_arch", Vector3(p.x, y - 0.4, p.y), rng.randf() * TAU)
+	for k in 9:
+		var p := Vector2(rng.randf_range(-560, -220), rng.randf_range(-260, 300))
+		if Sites.clear_at(p.x, p.y) or terrain.layer_at(p.x, p.y) != 2:
+			continue
+		var bones := Props.place(self, "camel_skeleton", Vector3(p.x, terrain.height_at(p.x, p.y) - 0.15, p.y), rng.randf() * TAU, false)
+		bones.rotation.x = rng.randf_range(-0.05, 0.05)
+
+
+## Patches of wild flowers in the eastern meadows: each patch is mostly one
+## colour (poppies, buttercups, chamomile, irises), a multimesh of tiny crossed
+## blossoms whose colour rides in the instance data.
+func _flower_fields(rng: RandomNumberGenerator) -> void:
+	const HUES := [Color(0.75, 0.08, 0.05), Color(0.9, 0.72, 0.1), Color(0.92, 0.9, 0.82), Color(0.45, 0.25, 0.7), Color(0.85, 0.42, 0.55)]
+	var mesh := _blossom_mesh()
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/blossom.gdshader")
+	var cells := {}
+	var patches := 0
+	var tries := 0
+	while patches < 46 and tries < 600:
+		tries += 1
+		var c := Vector2(rng.randf_range(160, 560), rng.randf_range(-420, 460))
+		if terrain.layer_at(c.x, c.y) != 0 or Sites.clear_at(c.x, c.y) or terrain.height_at(c.x, c.y) < Terrain.RIVER_Y + 1.0:
+			continue
+		if maxf(absf(c.x), absf(c.y)) > Terrain.HALF - 120.0:
+			continue
+		patches += 1
+		var hue: Color = HUES[rng.randi() % HUES.size()]
+		var rad := rng.randf_range(7.0, 18.0)
+		for k in int(rad * rad * 4.0):
+			var o := Vector2(rng.randfn(0.0, rad * 0.5), rng.randfn(0.0, rad * 0.5))
+			var p := c + o
+			if terrain.layer_at(p.x, p.y) != 0:
+				continue
+			var col: Color = hue if rng.randf() < 0.85 else HUES[rng.randi() % HUES.size()]
+			col = col.lightened(rng.randf_range(0.0, 0.15)).darkened(rng.randf_range(0.0, 0.12))
+			var key := Vector2i(floori(p.x / 64.0), floori(p.y / 64.0))
+			if not cells.has(key):
+				cells[key] = []
+			cells[key].append([Vector3(p.x, terrain.height_at(p.x, p.y), p.y), col])
+	for key: Vector2i in cells:
+		var list: Array = cells[key]
+		var origin := Vector3((key.x + 0.5) * 64.0, 0, (key.y + 0.5) * 64.0)
+		origin.y = terrain.height_at(origin.x, origin.z)
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = mesh
+		mm.instance_count = list.size()
+		for k in list.size():
+			var sc := rng.randf_range(0.7, 1.25)
+			mm.set_instance_transform(k, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc, sc)), list[k][0] - origin))
+			mm.set_instance_custom_data(k, list[k][1])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.material_override = mat
+		mmi.position = origin
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.visibility_range_end = 150.0
+		add_child(mmi)
+
+
+## One blossom on a stem: two crossed quads for the head (vertex alpha 1: takes
+## the instance colour) above a thin green stem (alpha 0).
+static func _blossom_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var green := Color(0.16, 0.3, 0.08, 0.0)
+	var head := Color(1, 1, 1, 1)
+	for a in [0.0, PI / 2]:
+		var d := Vector3(cos(a), 0, sin(a))
+		var stem := [-d * 0.012, d * 0.012, d * 0.012 + Vector3(0, 0.34, 0), -d * 0.012 + Vector3(0, 0.34, 0)]
+		var bloom := [-d * 0.1 + Vector3(0, 0.3, 0), d * 0.1 + Vector3(0, 0.3, 0), d * 0.1 + Vector3(0, 0.48, 0), -d * 0.1 + Vector3(0, 0.48, 0)]
+		for quad: Array in [[stem, green], [bloom, head]]:
+			var v: Array = quad[0]
+			for k in [0, 1, 2, 0, 2, 3]:
+				st.set_color(quad[1])
+				st.set_normal(Vector3.UP)
+				st.add_vertex(v[k])
+	return st.commit()
 
 
 func _mesh_parts(name: String) -> Array:
 	## [[Mesh, Transform3D]] of a model, with materials adjusted for the realistic look.
 	if _meshes.has(name):
 		return _meshes[name]
+	if name.begins_with("@"):          # one of the project's own models (materials set by Props)
+		var arch := Props.arch(name.substr(1))
+		var own := []
+		for mi: MeshInstance3D in arch.find_children("*", "MeshInstance3D", true, false):
+			own.append([mi.mesh, _local_xf(mi, arch)])
+		arch.free()
+		_meshes[name] = own
+		return own
 	var scene: Node3D = load(DIR + name + ".gltf").instantiate()
 	var parts := []
 	for mi: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):

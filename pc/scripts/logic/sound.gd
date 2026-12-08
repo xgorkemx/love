@@ -1,6 +1,7 @@
 class_name Sound
 ## Audio: four buses (Master, Music, SFX, Ambient) whose volumes come from
-## Settings, a pool of effect players, the music loop and the wind ambience.
+## Settings, a pool of effect players, the music loop and the region ambience
+## (a base wind and five layers crossfaded by place and hour).
 ## The sounds are original, synthesised by tools/pc/build_sounds.py.
 
 const BUSES := ["Music", "SFX", "Ambient"]
@@ -13,12 +14,19 @@ const SFX := {
 	"cast": ["cast.wav", "cast_2.wav", "cast_3.wav"],
 }
 const POOL := 8
+## Region ambience layers over the base wind, crossfaded by where the player is
+## (see Wilds): the dunes' sand wind, meadow birds, the river, the pine
+## heights, night crickets.
+const LAYERS := {"desert": "ambient_desert.wav", "meadow": "ambient_meadow.wav", "river": "ambient_river.wav",
+	"forest": "ambient_forest.wav", "night": "ambient_night.wav"}
+const LAYER_GAIN := {"desert": 0.9, "meadow": 0.75, "river": 0.85, "forest": 0.8, "night": 0.6}
 
 static var _node: Node
 static var _pool: Array[AudioStreamPlayer] = []
 static var _next := 0
 static var _music: AudioStreamPlayer
 static var _ambient: AudioStreamPlayer
+static var _layers := {}            # region ambience players by layer
 static var _streams := {}
 static var _last_take := {}
 
@@ -139,5 +147,40 @@ static func ambient(on: bool) -> void:
 	if on and not _ambient.playing:
 		_ambient.stream = _stream("ambient_wind.wav", true)
 		_ambient.play()
+		for k: String in LAYERS:
+			if not _layers.has(k):
+				var p := AudioStreamPlayer.new()
+				p.bus = "Ambient"
+				p.volume_linear = 0.0
+				_node.add_child(p)
+				_layers[k] = p
+			var pl: AudioStreamPlayer = _layers[k]
+			pl.stream = _stream(LAYERS[k], true)
+			if pl.is_inside_tree():
+				pl.play(randf() * 5.0)
+			else:
+				pl.play.call_deferred(randf() * 5.0)
 	elif not on:
 		_ambient.stop()
+		for pl: AudioStreamPlayer in _layers.values():
+			pl.stop()
+
+
+## Region ambience: blend the layers towards `weights` (0..1 each, keys of
+## LAYERS plus "wind" for the base wind), over about a second.
+static func set_ambience(weights: Dictionary, dt: float) -> void:
+	if not _ambient or not _ambient.playing:
+		return
+	var k := clampf(dt * 1.2, 0.0, 1.0)
+	_ambient.volume_linear = lerpf(_ambient.volume_linear, clampf(float(weights.get("wind", 1.0)), 0.0, 1.0), k)
+	for key: String in _layers:
+		var pl: AudioStreamPlayer = _layers[key]
+		pl.volume_linear = lerpf(pl.volume_linear, clampf(float(weights.get(key, 0.0)), 0.0, 1.0) * LAYER_GAIN.get(key, 1.0), k)
+
+
+## The current blend (for tests): layer -> linear volume.
+static func ambience() -> Dictionary:
+	var out := {"wind": _ambient.volume_linear if _ambient else 0.0}
+	for key: String in _layers:
+		out[key] = (_layers[key] as AudioStreamPlayer).volume_linear
+	return out

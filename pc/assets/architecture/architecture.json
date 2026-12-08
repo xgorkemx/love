@@ -1985,7 +1985,7 @@
    }
   ],
   "license": "project-original",
-  "source": "tools/pc/build_architecture.py"
+  "source": "tools/pc/build_outskirts.py"
  },
  "tent_big": {
   "file": "tent_big.glb",
@@ -2011,7 +2011,7 @@
    }
   ],
   "license": "project-original",
-  "source": "tools/pc/build_architecture.py"
+  "source": "tools/pc/build_outskirts.py"
  },
  "palisade": {
   "file": "palisade.glb",
@@ -2037,7 +2037,7 @@
    }
   ],
   "license": "project-original",
-  "source": "tools/pc/build_architecture.py"
+  "source": "tools/pc/build_outskirts.py"
  },
  "watchtower_wood": {
   "file": "watchtower_wood.glb",
@@ -2076,7 +2076,7 @@
    }
   ],
   "license": "project-original",
-  "source": "tools/pc/build_architecture.py"
+  "source": "tools/pc/build_outskirts.py"
  },
  "campfire": {
   "file": "campfire.glb",
@@ -2088,7 +2088,7 @@
   "tris": 436,
   "colliders": [],
   "license": "project-original",
-  "source": "tools/pc/build_architecture.py"
+  "source": "tools/pc/build_outskirts.py"
  },
  "cart_wreck": {
   "file": "cart_wreck.glb",
@@ -2114,7 +2114,7 @@
    }
   ],
   "license": "project-original",
-  "source": "tools/pc/build_architecture.py"
+  "source": "tools/pc/build_outskirts.py"
  },
  "weapon_rack": {
   "file": "weapon_rack.glb",
@@ -2140,7 +2140,7 @@
    }
   ],
   "license": "project-original",
-  "source": "tools/pc/build_architecture.py"
+  "source": "tools/pc/build_outskirts.py"
  },
  "ruin_wall": {
   "file": "ruin_wall.glb",
@@ -2179,7 +2179,7 @@
    }
   ],
   "license": "project-original",
-  "source": "tools/pc/build_architecture.py"
+  "source": "tools/pc/build_outskirts.py"
  },
  "ruin_corner": {
   "file": "ruin_corner.glb",
@@ -2231,7 +2231,7 @@
    }
   ],
   "license": "project-original",
-  "source": "tools/pc/build_architecture.py"
+  "source": "tools/pc/build_outskirts.py"
  },
  "ruin_gate": {
   "file": "ruin_gate.glb",
@@ -2283,7 +2283,7 @@
    }
   ],
   "license": "project-original",
-  "source": "tools/pc/build_architecture.py"
+  "source": "tools/pc/build_outskirts.py"
  },
  "ruin_stupa": {
   "file": "ruin_stupa.glb",
@@ -2335,7 +2335,7 @@
    }
   ],
   "license": "project-original",
-  "source": "tools/pc/build_architecture.py"
+  "source": "tools/pc/build_outskirts.py"
  },
  "column_broken": {
   "file": "column_broken.glb",
@@ -2361,7 +2361,7 @@
    }
   ],
   "license": "project-original",
-  "source": "tools/pc/build_architecture.py"
+  "source": "tools/pc/build_outskirts.py"
  },
  "column_fallen": {
   "file": "column_fallen.glb",
@@ -2400,7 +2400,7 @@
    }
   ],
   "license": "project-original",
-  "source": "tools/pc/build_architecture.py"
+  "source": "tools/pc/build_outskirts.py"
  },
  "palm": {
   "file": "palm.glb",
@@ -2426,7 +2426,7 @@
    }
   ],
   "license": "project-original",
-  "source": "tools/pc/build_architecture.py"
+  "source": "tools/pc/build_outskirts.py"
  },
  "oasis_well": {
   "file": "oasis_well.glb",
@@ -2478,7 +2478,7 @@
    }
   ],
   "license": "project-original",
-  "source": "tools/pc/build_architecture.py"
+  "source": "tools/pc/build_outskirts.py"
  },
  "beacon_tower": {
   "file": "beacon_tower.glb",
@@ -2517,7 +2517,7 @@
    }
   ],
   "license": "project-original",
-  "source": "tools/pc/build_architecture.py"
+  "source": "tools/pc/build_outskirts.py"
  },
  "milestone": {
   "file": "milestone.glb",
@@ -2543,7 +2543,7 @@
    }
   ],
   "license": "project-original",
-  "source": "tools/pc/build_architecture.py"
+  "source": "tools/pc/build_outskirts.py"
  },
  "signpost": {
   "file": "signpost.glb",
@@ -2569,7 +2569,7 @@
    }
   ],
   "license": "project-original",
-  "source": "tools/pc/build_architecture.py"
+  "source": "tools/pc/build_outskirts.py"
  },
  "waystation": {
   "file": "waystation.glb",
@@ -2699,7 +2699,7 @@
    }
   ],
   "license": "project-original",
-  "source": "tools/pc/build_architecture.py"
+  "source": "tools/pc/build_outskirts.py"
  },
  "shrine_ruin": {
   "file": "shrine_ruin.glb",
@@ -2764,7 +2764,7 @@
    }
   ],
   "license": "project-original",
-  "source": "tools/pc/build_architecture.py"
+  "source": "tools/pc/build_outskirts.py"
  },
  "pagoda_ruin": {
   "file": "pagoda_ruin.glb",
@@ -2816,7 +2816,7 @@
    }
   ],
   "license": "project-original",
-  "source": "tools/pc/build_architecture.py"
+  "source": "tools/pc/build_outskirts.py"
  },
  "stone_lantern": {
   "file": "stone_lantern.glb",
@@ -2842,7 +2842,7 @@
    }
   ],
   "license": "project-original",
-  "source": "tools/pc/build_architecture.py"
+  "source": "tools/pc/build_outskirts.py"
  },
  "hut": {
   "file": "hut.glb",
@@ -2868,7 +2868,7 @@
    }
   ],
   "license": "project-original",
-  "source": "tools/pc/build_architecture.py"
+  "source": "tools/pc/build_outskirts.py"
  },
  "log_pile": {
   "file": "log_pile.glb",
@@ -2894,7 +2894,7 @@
    }
   ],
   "license": "project-original",
-  "source": "tools/pc/build_architecture.py"
+  "source": "tools/pc/build_outskirts.py"
  },
  "watermill": {
   "file": "watermill.glb",
@@ -2920,7 +2920,7 @@
    }
   ],
   "license": "project-original",
-  "source": "tools/pc/build_architecture.py"
+  "source": "tools/pc/build_outskirts.py"
  },
  "pier": {
   "file": "pier.glb",
@@ -2946,7 +2946,7 @@
    }
   ],
   "license": "project-original",
-  "source": "tools/pc/build_architecture.py"
+  "source": "tools/pc/build_outskirts.py"
  },
  "boat": {
   "file": "boat.glb",
@@ -2958,7 +2958,7 @@
   "tris": 92,
   "colliders": [],
   "license": "project-original",
-  "source": "tools/pc/build_architecture.py"
+  "source": "tools/pc/build_outskirts.py"
  },
  "field": {
   "file": "field.glb",
@@ -2970,7 +2970,7 @@
   "tris": 3582,
   "colliders": [],
   "license": "project-original",
-  "source": "tools/pc/build_architecture.py"
+  "source": "tools/pc/build_outskirts.py"
  },
  "field_wheat": {
   "file": "field_wheat.glb",
@@ -2982,7 +2982,7 @@
   "tris": 4582,
   "colliders": [],
   "license": "project-original",
-  "source": "tools/pc/build_architecture.py"
+  "source": "tools/pc/build_outskirts.py"
  },
  "fence": {
   "file": "fence.glb",
@@ -3008,7 +3008,7 @@
    }
   ],
   "license": "project-original",
-  "source": "tools/pc/build_architecture.py"
+  "source": "tools/pc/build_outskirts.py"
  },
  "haystack": {
   "file": "haystack.glb",
@@ -3034,7 +3034,7 @@
    }
   ],
   "license": "project-original",
-  "source": "tools/pc/build_architecture.py"
+  "source": "tools/pc/build_outskirts.py"
  },
  "standing_stone": {
   "file": "standing_stone.glb",
@@ -3060,7 +3060,7 @@
    }
   ],
   "license": "project-original",
-  "source": "tools/pc/build_architecture.py"
+  "source": "tools/pc/build_outskirts.py"
  },
  "standing_stone_lintel": {
   "file": "standing_stone_lintel.glb",
@@ -3099,7 +3099,7 @@
    }
   ],
   "license": "project-original",
-  "source": "tools/pc/build_architecture.py"
+  "source": "tools/pc/build_outskirts.py"
  },
  "moon_altar": {
   "file": "moon_altar.glb",
@@ -3125,7 +3125,7 @@
    }
   ],
   "license": "project-original",
-  "source": "tools/pc/build_architecture.py"
+  "source": "tools/pc/build_outskirts.py"
  },
  "ribcage": {
   "file": "ribcage.glb",
@@ -3137,7 +3137,7 @@
   "tris": 1491,
   "colliders": [],
   "license": "project-original",
-  "source": "tools/pc/build_architecture.py"
+  "source": "tools/pc/build_outskirts.py"
  },
  "skull_tusk": {
   "file": "skull_tusk.glb",
@@ -3163,7 +3163,7 @@
    }
   ],
   "license": "project-original",
-  "source": "tools/pc/build_architecture.py"
+  "source": "tools/pc/build_outskirts.py"
  },
  "bones": {
   "file": "bones.glb",
@@ -3175,7 +3175,7 @@
   "tris": 588,
   "colliders": [],
   "license": "project-original",
-  "source": "tools/pc/build_architecture.py"
+  "source": "tools/pc/build_outskirts.py"
  },
  "web_nest": {
   "file": "web_nest.glb",
@@ -3227,7 +3227,7 @@
    }
   ],
   "license": "project-original",
-  "source": "tools/pc/build_architecture.py"
+  "source": "tools/pc/build_outskirts.py"
  },
  "arena_wall": {
   "file": "arena_wall.glb",
@@ -3279,7 +3279,7 @@
    }
   ],
   "license": "project-original",
-  "source": "tools/pc/build_architecture.py"
+  "source": "tools/pc/build_outskirts.py"
  },
  "statue_ruin": {
   "file": "statue_ruin.glb",
@@ -3331,6 +3331,195 @@
    }
   ],
   "license": "project-original",
-  "source": "tools/pc/build_architecture.py"
+  "source": "tools/pc/build_outskirts.py"
+ },
+ "rock_arch": {
+  "file": "rock_arch.glb",
+  "size": [
+   16.8,
+   9.3,
+   5.9
+  ],
+  "tris": 1031,
+  "colliders": [
+   {
+    "pos": [
+     -6.0,
+     3.5,
+     -0.0
+    ],
+    "size": [
+     4.0,
+     8.0,
+     3.4
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     6.0,
+     3.5,
+     -0.0
+    ],
+    "size": [
+     4.0,
+     8.0,
+     3.4
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_wilds.py"
+ },
+ "camel_skeleton": {
+  "file": "camel_skeleton.glb",
+  "size": [
+   2.5,
+   1.0,
+   6.2
+  ],
+  "tris": 785,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     0.35,
+     -0.0
+    ],
+    "size": [
+     1.4,
+     0.7,
+     3.6
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_wilds.py"
+ },
+ "tamarisk": {
+  "file": "tamarisk.glb",
+  "size": [
+   2.2,
+   2.3,
+   2.1
+  ],
+  "tris": 270,
+  "colliders": [],
+  "license": "project-original",
+  "source": "tools/pc/build_wilds.py"
+ },
+ "poplar": {
+  "file": "poplar.glb",
+  "size": [
+   3.4,
+   14.0,
+   3.4
+  ],
+  "tris": 662,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     2.0,
+     -0.0
+    ],
+    "size": [
+     0.6,
+     4.0,
+     0.6
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_wilds.py"
+ },
+ "willow": {
+  "file": "willow.glb",
+  "size": [
+   7.7,
+   6.2,
+   7.2
+  ],
+  "tris": 662,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     2.0,
+     -0.0
+    ],
+    "size": [
+     1.0,
+     4.0,
+     1.0
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_wilds.py"
+ },
+ "reeds": {
+  "file": "reeds.glb",
+  "size": [
+   1.9,
+   2.1,
+   2.3
+  ],
+  "tris": 125,
+  "colliders": [],
+  "license": "project-original",
+  "source": "tools/pc/build_wilds.py"
+ },
+ "sheep": {
+  "file": "sheep.glb",
+  "size": [
+   0.7,
+   0.9,
+   1.3
+  ],
+  "tris": 212,
+  "colliders": [],
+  "license": "project-original",
+  "source": "tools/pc/build_wilds.py"
+ },
+ "sheep_head": {
+  "file": "sheep_head.glb",
+  "size": [
+   0.5,
+   0.2,
+   0.4
+  ],
+  "tris": 49,
+  "colliders": [],
+  "license": "project-original",
+  "source": "tools/pc/build_wilds.py"
+ },
+ "horse": {
+  "file": "horse.glb",
+  "size": [
+   0.7,
+   1.6,
+   2.3
+  ],
+  "tris": 418,
+  "colliders": [],
+  "license": "project-original",
+  "source": "tools/pc/build_wilds.py"
+ },
+ "horse_head": {
+  "file": "horse_head.glb",
+  "size": [
+   0.3,
+   0.9,
+   0.9
+  ],
+  "tris": 104,
+  "colliders": [],
+  "license": "project-original",
+  "source": "tools/pc/build_wilds.py"
  }
 }

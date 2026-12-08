@@ -212,3 +212,95 @@ write("coin_2.wav", mix((0, chime(1976, 0.25)), (0.05, chime(2489, 0.35))), 0.55
 write("coin_3.wav", mix((0, chime(2217, 0.22)), (0.07, chime(2794, 0.32))), 0.55)
 write("cast_2.wav", cast_take(0.65, 260, 720), 0.6)
 write("cast_3.wav", cast_take(0.75, 340, 860), 0.6)
+
+
+# ---------------------------------------------------------------- region ambience
+# Each loops seamlessly; the game crossfades them by where the player stands.
+
+def band(x, lo, hi):
+    """A rough band-pass: the difference of two one-pole low-passes."""
+    return lowpass(x, hi) - lowpass(x, lo)
+
+
+def chirp(f0, f1, sec, vib=0.0, vib_hz=30.0):
+    x = t(sec)
+    f = f0 + (f1 - f0) * x / sec + vib * np.sin(2 * np.pi * vib_hz * x)
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    return np.sin(ph) * np.sin(np.pi * x / sec) ** 2
+
+
+def gusts(sec, period_a, period_b, depth=0.45):
+    return (1 - depth) + depth * (0.5 + 0.5 * np.sin(2 * np.pi * t(sec) / period_a) * np.sin(2 * np.pi * t(sec) / period_b + 1.3))
+
+
+# the dunes: a dry, hissing sand wind in long gusts
+sec = 24
+n = int(SR * sec)
+hiss = rng.uniform(-1, 1, n)
+hiss = hiss - lowpass(hiss, 0.25)                       # only the high, sandy part
+body = lowpass(rng.uniform(-1, 1, n), 0.04)
+desert = (hiss * 0.35 + body * 1.6) * gusts(sec, 8.0, 3.0, 0.65)
+write("ambient_desert.wav", desert, 0.45, fade_loop=True)
+
+# the meadows: a soft breeze and songbirds (trills, two-note whistles, warbles)
+sec = 30
+n = int(SR * sec)
+breeze = lowpass(rng.uniform(-1, 1, n), 0.02) * gusts(sec, 9.0, 4.0, 0.5) * 1.6
+parts = [(0, breeze)]
+k = 0.4
+while k < sec - 2.0:
+    kind = rng.integers(0, 3)
+    base = rng.uniform(2400, 4200)
+    if kind == 0:                                       # a trill
+        for i in range(int(rng.integers(5, 11))):
+            parts.append((k + i * 0.07, chirp(base, base * 1.15, 0.05) * 0.22))
+    elif kind == 1:                                     # a whistle, two notes
+        parts.append((k, chirp(base * 0.8, base * 0.82, 0.18) * 0.2))
+        parts.append((k + 0.24, chirp(base * 0.62, base * 0.6, 0.24) * 0.2))
+    else:                                               # a warble
+        parts.append((k, chirp(base, base * 0.7, 0.4, vib=300, vib_hz=22) * 0.16))
+    k += rng.uniform(0.6, 2.6)
+write("ambient_meadow.wav", mix(*parts), 0.4, fade_loop=True)
+
+# the river: babbling water (moving bands of noise) and little bubbles
+sec = 20
+n = int(SR * sec)
+water = np.zeros(n)
+for lo, hi, rate in ((0.04, 0.12, 0.7), (0.1, 0.3, 1.3), (0.2, 0.5, 2.1)):
+    w = band(rng.uniform(-1, 1, n), lo, hi)
+    mod = 0.55 + 0.45 * np.abs(np.sin(2 * np.pi * t(sec) * rate + rng.uniform(0, 6)) * np.sin(2 * np.pi * t(sec) * rate * 0.37))
+    water += w * mod
+parts = [(0, water)]
+for i in range(140):
+    f0 = rng.uniform(300, 900)
+    parts.append((rng.uniform(0, sec - 0.2), chirp(f0, f0 * rng.uniform(1.3, 1.9), rng.uniform(0.03, 0.07)) * rng.uniform(0.05, 0.14)))
+write("ambient_river.wav", mix(*parts), 0.5, fade_loop=True)
+
+# the pine heights: a deep wind in the needles, a far cuckoo, a woodpecker
+sec = 28
+n = int(SR * sec)
+pines = band(rng.uniform(-1, 1, n), 0.01, 0.06) * gusts(sec, 11.0, 5.0, 0.6) * 2.2
+parts = [(0, pines)]
+for k in (4.0, 15.5):
+    for i in range(2):
+        parts.append((k + i * 1.1, chirp(700, 690, 0.22) * 0.12))
+        parts.append((k + i * 1.1 + 0.3, chirp(560, 550, 0.32) * 0.12))
+for k in (9.0, 22.0):
+    for i in range(14):
+        tap = band(rng.uniform(-1, 1, int(SR * 0.02)), 0.2, 0.6) * env(int(SR * 0.02), 0.0005, 0.01, 4.0)
+        parts.append((k + i * 0.055, tap * 0.5))
+write("ambient_forest.wav", mix(*parts), 0.45, fade_loop=True)
+
+# the night: crickets (pulsed high tones) over a faint wind
+sec = 16
+n = int(SR * sec)
+night = [(0, lowpass(rng.uniform(-1, 1, n), 0.015) * 0.8)]
+for c in range(5):
+    f = rng.uniform(3800, 5200)
+    period = rng.uniform(0.45, 0.9)
+    k = rng.uniform(0, period)
+    while k < sec - 0.2:
+        for p in range(int(rng.integers(2, 5))):
+            night.append((k + p * 0.035, chirp(f, f, 0.025) * 0.12 * (0.4 + 0.6 * (c % 2))))
+        k += period
+write("ambient_night.wav", mix(*night), 0.35, fade_loop=True)

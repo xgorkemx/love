@@ -1025,5 +1025,6 @@ _to_object = A.to_object
 
 if __name__ == '__main__':
     A.BUILD = BUILD
+    A.SOURCE = 'tools/pc/build_outskirts.py'
     A.to_object = to_object
     A.main()

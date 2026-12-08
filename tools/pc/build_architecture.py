@@ -1274,6 +1274,9 @@ def to_object(b, name):
     return o
 
 
+SOURCE = 'tools/pc/build_architecture.py'   # recorded in the manifest (other builders override it)
+
+
 def main():
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     os.makedirs(OUT, exist_ok=True)
@@ -1297,7 +1300,7 @@ def main():
         co = [v.co for v in o.data.vertices]
         size = [round(max(c.x for c in co) - min(c.x for c in co), 1), round(max(c.z for c in co), 1), round(max(c.y for c in co) - min(c.y for c in co), 1)]
         man[name] = {'file': name + '.glb', 'size': size, 'tris': sum(len(p.vertices) - 2 for p in o.data.polygons),
-                     'colliders': b.colliders, 'license': 'project-original', 'source': 'tools/pc/build_architecture.py'}
+                     'colliders': b.colliders, 'license': 'project-original', 'source': SOURCE}
         print('ARCH', name, size, man[name]['tris'], len(b.colliders))
     json.dump(man, open(man_p, 'w'), indent=1)
 
