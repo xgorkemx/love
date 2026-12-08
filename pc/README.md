@@ -1125,6 +1125,13 @@ blender -b --factory-startup --python tools/pc/build_creatures.py
 node tools/pc/export_logic.mjs           # game data from src/logic -> pc/data
 ```
 
+The three model builders (architecture, outskirts, wilds) share one face
+fix-up, `orient()` in `build_architecture.py`: it welds the loose faces into
+shells, makes each shell consistent by its topology and then turns it to the
+side most of its area was built facing. Running Blender's normal recalculation
+on the unwelded faces instead flipped about a third of them, which left walls
+and plinth tops of the city buildings see-through from one side.
+
 ### Automated test hook
 
 `scripts/dev/autotest.gd` only runs when the `JC_TEST` environment variable

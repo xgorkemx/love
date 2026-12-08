@@ -1014,17 +1014,7 @@ BUILD = {f.__name__: f for f in (
     standing_stone, standing_stone_lintel, moon_altar, ribcage, skull_tusk, bones, web_nest, arena_wall, statue_ruin)}
 
 
-def to_object(b, name):
-    """Merge the builder's loose faces first, so the normal fix-up sees closed
-    solids (on loose faces it flips about half of them at random)."""
-    bmesh.ops.remove_doubles(b.bm, verts=b.bm.verts, dist=0.001)
-    return _to_object(b, name)
-
-
-_to_object = A.to_object
-
 if __name__ == '__main__':
     A.BUILD = BUILD
     A.SOURCE = 'tools/pc/build_outskirts.py'
-    A.to_object = to_object
     A.main()

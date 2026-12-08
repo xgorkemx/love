@@ -12,7 +12,6 @@ import bpy, bmesh, math, os, sys, random
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_architecture as A
-import build_outskirts as O
 from build_architecture import B, beam
 from build_outskirts import tilt, lump, arc
 
@@ -230,5 +229,4 @@ BUILD = {f.__name__: f for f in (rock_arch, camel_skeleton, tamarisk, poplar, wi
 if __name__ == '__main__':
     A.BUILD = BUILD
     A.SOURCE = 'tools/pc/build_wilds.py'
-    A.to_object = O.to_object
     A.main()

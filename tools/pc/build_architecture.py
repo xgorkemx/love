@@ -787,7 +787,7 @@ def canal_bridge(b):
             z1 = -4.2 + 3.4 * math.cos(math.pi * y1 / 14)
             b.face([(x, y0, z0), (x, y1, z1), (x, y1, -0.45), (x, y0, -0.45)] if s > 0 else
                    [(x, y1, z1), (x, y0, z0), (x, y0, -0.45), (x, y1, -0.45)], 'granite')
-            b.face([(-Wd / 2, y0, z0), (Wd / 2, y0, z0), (Wd / 2, y1, z1), (-Wd / 2, y1, z1)], 'wallstone')
+            b.face([(-Wd / 2, y1, z1), (Wd / 2, y1, z1), (Wd / 2, y0, z0), (-Wd / 2, y0, z0)], 'wallstone')   # soffit faces down
         for yy in (-L / 2, -7.0), (7.0, L / 2):
             b.box(x, (yy[0] + yy[1]) / 2, -4.2, 0.05, yy[1] - yy[0], 3.75, 'wallstone', top=False)
         for i in range(11):                                    # rails
@@ -1250,10 +1250,44 @@ BUILD = {f.__name__: f for f in (hall, pagoda, gate_tower, city_wall, wall_tower
                                   banner, crates, courtyard_wall, tailor_shop, weapon_shop, jewel_shop)}
 
 
+def orient(bm):
+    """Make every face point outwards.
+
+    The builders emit loose faces, so first weld them into connected shells
+    (on loose faces recalc_face_normals flips about a third of them at random).
+    Each shell is then made consistent with its neighbours by topology, and
+    turned as a whole to whichever side most of its area was built facing: the
+    topology fixes the odd face a builder wound backwards (a vault, an arch),
+    the builders' intent picks outside from inside on open shells such as a
+    bridge side or a box without a bottom, where the topology cannot tell."""
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.001)
+    bm.normal_update()
+    built = {f: f.normal.copy() for f in bm.faces}
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.normal_update()
+    seen = set()
+    for f0 in bm.faces:
+        if f0 in seen:
+            continue
+        shell, todo = [], [f0]
+        seen.add(f0)
+        while todo:
+            f = todo.pop()
+            shell.append(f)
+            for e in f.edges:
+                for g in e.link_faces:
+                    if g not in seen:
+                        seen.add(g)
+                        todo.append(g)
+        vote = sum(f.normal.dot(built[f]) * f.calc_area() for f in shell)
+        if vote < 0.0:
+            bmesh.ops.reverse_faces(bm, faces=shell)
+    bm.normal_update()
+
+
 def to_object(b, name):
     me = bpy.data.meshes.new(name)
-    b.bm.normal_update()
-    bmesh.ops.recalc_face_normals(b.bm, faces=b.bm.faces)
+    orient(b.bm)
     b.bm.to_mesh(me)
     for m in b.mats:
         mat = bpy.data.materials.get(m) or bpy.data.materials.new(m)
