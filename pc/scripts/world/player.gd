@@ -593,6 +593,13 @@ func _cast(id: String) -> void:
 		casting = ""
 		if not _dead:
 			SkillCombat.execute(self, id, lv, t)
+			# a weapon infusion: the cooldown runs with the flame (it starts
+			# when the weapon catches fire, after the opening), so the skill
+			# is ready again the moment the flame goes out
+			if String(s.get("act", "")) == "infuse" and cooldowns.has(id):
+				var inf: Dictionary = effects.find("infuse")
+				if not inf.is_empty():
+					cooldowns[id] = maxf(SkillCombat.cooldown_of(id, lv), float(inf.left))
 		return
 	var anim := StringName(s.get("anim", "Spell_Simple_Shoot"))
 	if c.archetype == "archer" and String(anim).begins_with("Sword"):

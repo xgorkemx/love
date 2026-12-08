@@ -104,7 +104,7 @@ func _go() -> void:
 	# --- weapon infusions burn for 10 s with a cooldown
 	var inf_ok := true
 	for id in ["in_ember_brand", "fr_rime_edge", "st_static_edge"]:
-		inf_ok = inf_ok and float(SD.value(id, "dur", 1)) == 10.0 and float(SD.value(id, "cd", 1)) >= 10.0
-	check("weapon infusions last 10 s and have a cooldown", inf_ok)
+		inf_ok = inf_ok and float(SD.value(id, "dur", 1)) == 10.0 and float(SD.value(id, "cd", 1)) == 10.0
+	check("weapon infusions burn 10 s with a 10 s cooldown", inf_ok)
 	printerr("RESULT %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)

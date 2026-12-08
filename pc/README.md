@@ -548,7 +548,9 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
   - **Bleed, shields, buffs and elemental infusion.**
   - **Weapon infusions** (Ember Brand, Rime Edge, Static Edge) burn for 10
     seconds and then go out (the flame on the weapon disappears); the skill
-    has a 20-second cooldown.
+    has a 10-second cooldown that runs with the flame (it starts when the
+    weapon catches fire), so it is ready again the moment the flame goes
+    out.
   - **Buffs** (each lasts 10 minutes):
 
     | Buff | Mastery | What it does |

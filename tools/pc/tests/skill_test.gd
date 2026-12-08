@@ -529,6 +529,10 @@ func _go() -> void:
 	await cast_now(p, "in_ember_brand")
 	await secs(1.2)
 	check(24, "weapon infusion active", p.effects.has("infuse"))
+	var inf: Dictionary = p.effects.find("infuse")
+	var inf_cd: float = p.cooldowns.get("in_ember_brand", -1.0)
+	check(24, "the infusion's cooldown ends when the flame goes out", not inf.is_empty() and absf(inf_cd - float(inf.left)) < 0.15,
+		"cd %.2f, flame %.2f" % [inf_cd, float(inf.get("left", -1.0))])
 	var d0: int = p.stats.def
 	var md0: int = p.stats.mdef
 	await cast_now(p, "fr_frost_armor")
