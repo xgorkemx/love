@@ -621,13 +621,15 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
     worse ones in red.
   - It follows the mouse and stays on screen.
 - **Hotbar:**
-  - 12 slots, keys 1–0, Q and E, with two pages; switch with ` or the ▲/▼
-    buttons.
+  - 12 slots, keys 1–0, Q and E, with **five pages**: F1–F5 show page 1–5
+    (rebindable in Settings → Controls), ` shows the next page, and the
+    ▲/▼ buttons step through them. Each page keeps its own skills. A bar
+    saved with the old two pages keeps them and gets three empty ones.
   - Drag skills from the window, drag slots to move them, and drag a slot
     out of the bar to clear it.
   - Each slot shows its cooldown (sweep and seconds) and the MP it costs,
     and turns red or grey when it cannot be used.
-  - The bar, both pages and the running cooldowns are saved with the
+  - The bar, all five pages and the running cooldowns are saved with the
     character.
 - **TEST_MODE:** `Economy.TEST_MODE`, currently on.
   - Gold shows as 999,999,999 and nothing is deducted, so you can try every

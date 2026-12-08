@@ -362,6 +362,29 @@ func _go() -> void:
 	check(15, "skills placed on the bar; slots swap", e4 is Dictionary and e4.get("id", "") == "in_meteor" and e0 is Dictionary and e0.t == "attack", "%s / %s" % [e0, e4])
 	bar.drop(0, {"hotbar": 4, "page": 0})
 	check(15, "second page holds its own skills", SB.slot(c, 1, 0).id == "st_thunderstorm")
+	# five pages, switched with F1-F5
+	check(15, "the bar has five pages", SB.HOTBAR_PAGES == 5 and SB.hotbar(c).pages.size() == 5)
+	var fk_ok := true
+	for i in 5:
+		var ev := InputEventKey.new()
+		ev.pressed = true
+		ev.keycode = KEY_F1 + i
+		ev.physical_keycode = KEY_F1 + i
+		hud._unhandled_input(ev)
+		fk_ok = fk_ok and bar.page() == i
+	check(15, "F1-F5 show bar pages 1-5", fk_ok, "page %d" % bar.page())
+	var page1_before: Array = SB.hotbar(c).pages[0].duplicate(true)
+	bar.set_page(4)
+	bar.drop(0, {"skill": "in_flame_bolt"})
+	check(15, "page 5 holds its own skills", SB.slot(c, 4, 0) is Dictionary and SB.slot(c, 4, 0).id == "in_flame_bolt"
+		and SB.hotbar(c).pages[0] == page1_before)
+	SB.set_slot(c, 4, 0, null)
+	bar.set_page(0)
+	# a bar saved with the old two pages keeps them and gains three empty ones
+	var old_c := {"hotbar": {"page": 1, "pages": [SB.hotbar(c).pages[0].duplicate(), SB.hotbar(c).pages[1].duplicate()]}}
+	var hb_old: Dictionary = SB.hotbar(old_c)
+	check(15, "an old two-page bar keeps its skills (now five pages)", hb_old.pages.size() == 5 and hb_old.page == 1
+		and hb_old.pages[1][0] is Dictionary and hb_old.pages[1][0].id == "st_thunderstorm" and hb_old.pages[4].count(null) == SB.HOTBAR_SLOTS)
 	# monsters for the combat tests
 	await clear_monsters(w)
 	var base: Vector3 = p.global_position + Vector3(0, 0, 8)

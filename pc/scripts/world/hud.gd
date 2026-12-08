@@ -99,7 +99,7 @@ func setup(p: Player, w: Node3D) -> void:
 		chat.post("system", "Online: the game server runs this world and keeps your character. P: party · /who · /invite <name> · /trade <name>", UI.MUTED)
 	else:
 		chat.post("system", "Single player: your character is saved on this PC. To play together, enter a game server address on the realm screen and sign in there.", UI.MUTED)
-	chat.post("system", "Left-click: move / target • double-click or F: attack • 1-0, Q, E: skill bar (` switches page) • S: skills (hold S to walk back) • Tab: next target • right-drag: camera • I: inventory • K: alchemy • M: map • G: talk • L: quests • P: party • Enter: chat", UI.MUTED)
+	chat.post("system", "Left-click: move / target • double-click or F: attack • 1-0, Q, E: skill bar (F1-F5: bar page 1-5) • S: skills (hold S to walk back) • Tab: next target • right-drag: camera • I: inventory • K: alchemy • M: map • G: talk • L: quests • P: party • Enter: chat", UI.MUTED)
 	if Economy.TEST_MODE:
 		chat.post("system", "Test mode: unlimited gold. Skill points are real: earn them from kills and levels. /level <1-24> sets your level.", UI.MUTED)
 
@@ -453,6 +453,14 @@ func toggle_menu() -> void:
 	_menu.visible = not _menu.visible
 
 
+## The hotbar page (0-4) whose key (F1-F5 by default) event `e` is, or -1.
+func _bar_page_key(e: InputEvent) -> int:
+	for i in SkillBook.HOTBAR_PAGES:
+		if Keys.is_action(e, "bar_page_%d" % (i + 1)):
+			return i
+	return -1
+
+
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo:
 		if e.keycode == KEY_ENTER or e.keycode == KEY_KP_ENTER:
@@ -466,6 +474,9 @@ func _unhandled_input(e: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif Keys.is_action(e, "bar_page"):
 			skill_bar.set_page(skill_bar.page() + 1)
+			get_viewport().set_input_as_handled()
+		elif _bar_page_key(e) >= 0:
+			skill_bar.set_page(_bar_page_key(e))
 			get_viewport().set_input_as_handled()
 		elif Keys.is_action(e, "character"):
 			toggle_character()

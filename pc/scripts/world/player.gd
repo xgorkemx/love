@@ -1349,7 +1349,10 @@ func _after_trade_change() -> void:
 ## Hotbar, pick filter and attribute mode: harmless settings the client may
 ## send freely (checked for their shape).
 func set_prefs(d: Dictionary) -> Dictionary:
-	if d.get("hotbar") is Dictionary and d.hotbar.get("pages") is Array and d.hotbar.pages.size() == SkillBook.HOTBAR_PAGES:
+	# (a client may send fewer pages, e.g. an older one with two: SkillBook
+	# pads them)
+	if d.get("hotbar") is Dictionary and d.hotbar.get("pages") is Array and d.hotbar.pages.size() >= 1 \
+			and d.hotbar.pages.size() <= SkillBook.HOTBAR_PAGES:
 		var pages: Array = []
 		for pg in d.hotbar.pages:
 			if not pg is Array or pg.size() != SkillBook.HOTBAR_SLOTS:
@@ -1363,7 +1366,9 @@ func set_prefs(d: Dictionary) -> Dictionary:
 			pages.append(row)
 		var hb: Dictionary = d.hotbar.duplicate()
 		hb.pages = pages
+		hb.page = clampi(int(hb.get("page", 0)), 0, SkillBook.HOTBAR_PAGES - 1)
 		c.hotbar = hb
+		SkillBook.hotbar(c)
 	if d.get("pick_filter") is Dictionary:
 		c.pick_filter = d.pick_filter.duplicate(true)
 	if d.has("attr_mode"):

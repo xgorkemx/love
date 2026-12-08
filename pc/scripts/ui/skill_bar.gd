@@ -2,7 +2,7 @@ class_name SkillBar
 extends Control
 ## Bottom action bar spanning the screen width (layout after the user's
 ## reference): left a level / gold / EXP block, centre twelve hotkey slots
-## (1-0, Q, E) on two pages (▲▼ or the ` key), right a MENU block with round
+## (1-0, Q, E) on five pages (F1-F5, ▲▼ or the ` key), right a MENU block with round
 ## buttons, and underneath a thin full-width EXP bar with the percentage.
 ## Slots hold skills, the basic attack or potions, configured by drag and
 ## drop (from the Skill Window, the bag, or another slot; dragging a slot off
@@ -249,7 +249,7 @@ func _build_slots() -> void:
 		b.custom_minimum_size = Vector2(24, 18)
 		b.position = Vector2(1, 4 + k * 40)
 		b.size = Vector2(24, 18)
-		b.tooltip_text = "Skill bar page (` key)"
+		b.tooltip_text = "Skill bar page (F1-F5, or ` for the next)"
 		b.pressed.connect(func(): set_page(page() + (1 if k == 0 else -1)))
 		pg.add_child(b)
 	_page_l = _txt("1", 14, UI.GOLD, true)

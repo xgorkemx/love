@@ -5,7 +5,7 @@ class_name SkillBook
 ##   c.sp_spent   points actually spent (refunded when the build changes)
 ##   c.mastery    mastery id -> mastery level (0..24)
 ##   c.skills     skill id -> skill level (1..10)
-##   c.hotbar     {"page": 0|1, "pages": [[12 entries], [12 entries]]}
+##   c.hotbar     {"page": 0..4, "pages": [5 pages of 12 entries]}
 ##   c.skill_cd   skill id -> unix time its cooldown ends
 ## Every rule (points, requirements, prerequisites, build compatibility) is
 ## checked here; the UI only calls these functions and shows their answers.
@@ -17,7 +17,7 @@ class_name SkillBook
 
 const TEST_SP := 999_999_999
 const HOTBAR_SLOTS := 12
-const HOTBAR_PAGES := 2
+const HOTBAR_PAGES := 5         # switched with F1-F5 (or ` / ▲▼)
 
 ## Tests: free_skills = unlimited points while Economy.TEST_MODE is on;
 ## force_normal switches that off again.
@@ -295,21 +295,34 @@ static func passive_mods(c: Dictionary) -> Dictionary:
 
 # ------------------------------------------------------------------ hotbar
 static func hotbar(c: Dictionary) -> Dictionary:
-	if not c.get("hotbar") is Dictionary or not c.hotbar.get("pages") is Array or c.hotbar.pages.size() != HOTBAR_PAGES:
+	if not c.get("hotbar") is Dictionary or not c.hotbar.get("pages") is Array or c.hotbar.pages.is_empty():
 		c.hotbar = default_hotbar()
+	var pages: Array = c.hotbar.pages
+	if pages.size() != HOTBAR_PAGES:
+		# a bar saved with another page count (two pages before F1-F5):
+		# keep its pages, add empty ones (or drop the extra ones)
+		while pages.size() < HOTBAR_PAGES:
+			pages.append(_empty_page())
+		pages.resize(HOTBAR_PAGES)
+		c.hotbar.page = clampi(int(c.hotbar.get("page", 0)), 0, HOTBAR_PAGES - 1)
 	return c.hotbar
 
 
-static func default_hotbar() -> Dictionary:
-	var p0: Array = []
-	var p1: Array = []
+static func _empty_page() -> Array:
+	var p: Array = []
 	for i in HOTBAR_SLOTS:
-		p0.append(null)
-		p1.append(null)
-	p0[4] = {"t": "attack"}
-	p0[10] = {"t": "item", "key": "hpPotion"}
-	p0[11] = {"t": "item", "key": "mpPotion"}
-	return {"page": 0, "pages": [p0, p1]}
+		p.append(null)
+	return p
+
+
+static func default_hotbar() -> Dictionary:
+	var pages: Array = []
+	for pg in HOTBAR_PAGES:
+		pages.append(_empty_page())
+	pages[0][4] = {"t": "attack"}
+	pages[0][10] = {"t": "item", "key": "hpPotion"}
+	pages[0][11] = {"t": "item", "key": "mpPotion"}
+	return {"page": 0, "pages": pages}
 
 
 static func slot(c: Dictionary, page: int, i: int):
