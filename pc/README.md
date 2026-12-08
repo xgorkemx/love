@@ -815,11 +815,10 @@ chat lines go to everyone.
   wineserver fails on a socket call before any program runs, even
   `wine cmd /c echo`), so the .exe has still not been started on Windows by
   us. Please report anything that behaves differently on Windows.
-- **Timing-sensitive skill tests:** on a slow software-rendered test machine
-  2 of the 61 skill checks that measure fractions of a second (the buff's
-  light pillar, Ice Aegis) can miss their window; they passed on the earlier,
-  faster test machine. Checks that wait for movement now count physics steps
-  instead of wall-clock seconds, so they no longer depend on the frame rate.
+- **Slow test machines:** the tests that time movement or casts count
+  physics steps instead of wall-clock seconds, so they also pass on a slow
+  software-rendered machine (all 61 skill checks pass there now). A whole
+  `run_tests.sh` run takes about 40 minutes on such a machine.
 
 ## Controls
 
