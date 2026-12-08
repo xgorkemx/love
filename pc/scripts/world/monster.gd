@@ -3,6 +3,12 @@ extends CharacterBody3D
 ## A field monster: wanders around its spawn slot, notices the player (aggressive
 ## species), chases, attacks with the shared combat rules, leashes back home,
 ## dies with loot and EXP, and respawns after the configured delay.
+## Perception runs SENSE_HZ times a second (not every frame): the nearest
+## living player inside the aggro range that the monster can see (a ray
+## against the world layer, so not through walls or hills) is noticed, and
+## after REACTION seconds the chase starts. A stuck guard watches progress
+## while moving: a wander gives up, a chase goes home, and a monster that
+## cannot walk home is put back at its spawn.
 ## Alone it runs here. On a game server the server runs it (with every
 ## connected player as a possible target) and the clients only show it:
 ## `remote` monsters follow the server's state (net_state) and never decide
@@ -39,6 +45,16 @@ var _net_yaw := 0.0
 var _net_state := 0
 var _net_attacks := 0
 var _net_seen := false                 # a state came from the server (until then: stand at the spawn)
+const SENSE_HZ := 8.0
+const REACTION := 0.3                  # seconds between noticing a player and charging
+const STUCK_TIME := 2.0                # seconds without STUCK_DIST of progress = stuck
+const STUCK_DIST := 0.5
+var _sense := 0.0
+var _spotted: Node3D                   # noticed, charging after _react
+var _react := 0.0
+var _prog_pos := Vector3.ZERO
+var _prog_t := 0.0
+var _prog_state := -1
 
 
 func setup(k: String, lvl: int, pos: Vector3, t: Terrain, seed_n := 0) -> void:
@@ -50,6 +66,7 @@ func setup(k: String, lvl: int, pos: Vector3, t: Terrain, seed_n := 0) -> void:
 	stats = Rules.monster_stats(k, lvl)
 	hp = stats.maxHp
 	_respawn = float(Game.data.config.get("RESPAWN_SECONDS", 3))
+	_sense = randf() / SENSE_HZ          # spread the monsters' perception over the frames
 	collision_layer = 4
 	collision_mask = 1
 	var cs := CollisionShape3D.new()
@@ -200,6 +217,7 @@ func _physics_process(dt: float) -> void:
 				state = S.IDLE
 				hp = stats.maxHp
 				_timer = 2.0
+	_stuck_guard(dt, vel)
 	velocity = Vector3(vel.x, velocity.y - 30.0 * dt, vel.z)
 	move_and_slide()
 	var gy := terrain.height_at(global_position.x, global_position.z)
@@ -215,23 +233,85 @@ func _valid_target() -> bool:
 func _look_for_player() -> void:
 	if not def.get("aggressive", false):
 		return
-	# the nearest living player (on a server every connected player counts)
-	var best: Node3D = null
-	var bd: float = def.get("aggroRange", 10.0)
+	var dt := get_physics_process_delta_time()
+	if _spotted:
+		# noticed: turn to it, charge after the reaction time (if still in reach)
+		_react -= dt
+		if not is_instance_valid(_spotted) or _spotted.is_dead() or _flat_dist(_spotted.global_position) > float(def.get("aggroRange", 10.0)) * 1.3:
+			_spotted = null
+		elif _react <= 0.0:
+			target = _spotted
+			_spotted = null
+			state = S.CHASE
+		else:
+			_face(_spotted.global_position)
+		return
+	_sense -= dt
+	if _sense > 0.0:
+		return
+	_sense = 1.0 / SENSE_HZ
+	# the nearest living, visible player (on a server every connected player counts)
+	var near: Array = []
+	var reach: float = def.get("aggroRange", 10.0)
 	for p in get_tree().get_nodes_in_group("player"):
 		if p.is_dead():
 			continue
 		var d := _flat_dist(p.global_position)
-		if d < bd:
-			bd = d
-			best = p
-	if best:
-		target = best
-		state = S.CHASE
+		if d < reach:
+			near.append([d, p])
+	near.sort_custom(func(a, b): return a[0] < b[0])
+	for e in near:
+		if _can_see(e[1]):
+			_spotted = e[1]
+			_react = REACTION
+			return
+
+
+## A clear line from the monster's eyes to the player's chest or head
+## (world layer only: walls, buildings, terrain).
+func _can_see(p: Node3D) -> bool:
+	var space := get_world_3d().direct_space_state
+	var eye := head_pos() - Vector3(0, 0.25, 0)
+	for h in [1.2, 1.7]:
+		var q := PhysicsRayQueryParameters3D.create(eye, p.global_position + Vector3(0, h, 0), 1)
+		if space.intersect_ray(q).is_empty():
+			return true
+	return false
+
+
+## No progress while moving for STUCK_TIME: give up the wander, stop a chase,
+## or put a monster that cannot walk home back at its spawn.
+func _stuck_guard(dt: float, vel: Vector3) -> void:
+	if vel.length_squared() < 0.01 or not (state in [S.WANDER, S.CHASE, S.RETURN]) or state != _prog_state:
+		_prog_t = 0.0
+		_prog_pos = global_position
+		_prog_state = state
+		return
+	_prog_t += dt
+	if _prog_t < STUCK_TIME:
+		return
+	var moved := Vector2(global_position.x - _prog_pos.x, global_position.z - _prog_pos.z).length()
+	_prog_t = 0.0
+	_prog_pos = global_position
+	if moved >= STUCK_DIST:
+		return
+	match state:
+		S.WANDER:
+			state = S.IDLE
+			_timer = randf_range(1.0, 3.0)
+		S.CHASE:
+			_go_home()
+		S.RETURN:
+			global_position = Vector3(home.x, terrain.height_at(home.x, home.z), home.z)
+			velocity = Vector3.ZERO
+			hp = stats.maxHp
+			state = S.IDLE
+			_timer = 2.0
 
 
 func _go_home() -> void:
 	target = null
+	_spotted = null
 	state = S.RETURN
 
 

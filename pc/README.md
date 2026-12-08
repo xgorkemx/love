@@ -81,7 +81,17 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
   The world map (M) shows each hunting zone with its monster levels.
 
   Their AI wanders, aggressive species notice the player, chase, attack, leash
-  back home, die, and respawn after `RESPAWN_SECONDS` (3 s).
+  back home, die, and respawn after `RESPAWN_SECONDS` (3 s). The same AI runs
+  on the game server (`monster.gd`):
+  - they look around 8 times a second (not every frame), staggered so that
+    monsters do not all look in the same frame;
+  - they only notice a player they can see: two rays (chest and head height)
+    against the world (walls, buildings, terrain);
+  - after noticing they turn towards the player for 0.3 s before charging, so
+    a player who walks past at the edge of the range has time to react;
+  - a stuck guard: a monster that makes less than 0.5 m of progress in 2 s
+    gives up a wander point, stops a chase and walks home, and one that
+    cannot walk home is put back at its spawn with full HP.
 - **Monster models.** The six creature bodies (boar, wolf, big cat, spider,
   scorpion, golem) are free CC0 models from the Mint library
   (mint.gg/free-3d-models), rigged onto the project's own monster skeletons
@@ -671,8 +681,17 @@ All art in it is drawn by the game (no images).
 ### Settings (Esc → Settings)
 - **Audio:** master, music, effects and ambience volumes. The music and
   sounds are original, made by `tools/pc/build_sounds.py`.
+  - The sliders follow a squared curve (50 % on the slider is a quarter of
+    the power, about −12 dB), so the whole slider is useful; 0 mutes the bus.
+    Volumes saved with the older linear sliders are converted once when the
+    settings are loaded, so they sound the same as before.
+  - Hits, swings, coins and spell casts have three takes each; a take is
+    never played twice in a row, and each play has a small pitch change.
 - **Video:** graphics level (Low to Ultra), depth of field, window mode,
   resolution, vsync and the FPS counter.
+  - **Interface size:** 90 %–150 %. It scales every window, the HUD and the
+    text (`content_scale_factor`); the 3D view keeps its resolution. It takes
+    effect at once and is saved.
 - **Controls:** rebind every key. A key that is already used is swapped.
   Reset to defaults is available.
 - Everything is saved in `user://settings.cfg`.
@@ -781,7 +800,12 @@ chat lines go to everyone.
   - The server checks speed, not walls: a modified client could walk
     through a wall (never faster than running).
   - Other players' pets are not shown (each player sees only their own).
-- **Missing game systems:** guilds.
+- **Missing game systems:** guilds and storage (planned in
+  [docs/ROADMAP.md](docs/ROADMAP.md), server side first).
+- **Interface:** the windows do not share one window frame yet, the text is
+  English only (no translation tables yet), and there is no gamepad support.
+- **Monster AI:** monsters do not keep apart from each other, so several can
+  stand in the same place while they attack.
 - **Missing content:** the second (Western) city, Caravanserai of Merv, and
   the zones above Lv 25. Western characters also start in Dunhuang Gate for now.
 - **Monster models:** bandits and cultists use the human character model.
@@ -792,9 +816,10 @@ chat lines go to everyone.
   `wine cmd /c echo`), so the .exe has still not been started on Windows by
   us. Please report anything that behaves differently on Windows.
 - **Timing-sensitive skill tests:** on a slow software-rendered test machine
-  2–3 of the 61 skill checks that measure fractions of a second (the buff's
-  light pillar, Ice Aegis, recasting during cooldown) can miss their window;
-  they passed on the earlier, faster test machine.
+  2 of the 61 skill checks that measure fractions of a second (the buff's
+  light pillar, Ice Aegis) can miss their window; they passed on the earlier,
+  faster test machine. Checks that wait for movement now count physics steps
+  instead of wall-clock seconds, so they no longer depend on the frame rate.
 
 ## Controls
 
@@ -862,6 +887,26 @@ is set. Credentials come from `JC_TEST_USER` and `JC_TEST_PASS`. Example:
 JC_TEST="login,server:0,select:0,enter,shot:w1,quit" JC_SHOTS=/tmp/shots \
 JC_TEST_USER=demo JC_TEST_PASS=... godot --path pc
 ```
+
+### Running all tests
+
+```
+tools/pc/run_tests.sh                 # every test
+tools/pc/run_tests.sh ai_test net_test # some of them
+TEST_OUT=/tmp/runs tools/pc/run_tests.sh
+```
+
+The runner backs up the `hudtest` account, runs each test (with a virtual
+screen where it needs one), restores the account after every test and
+removes the test settings. A test fails on a non-zero exit, a timeout or any
+`SCRIPT ERROR` in its log. It prints one table; the exit code is the number
+of failed tests. Tests: `skill_test`, `char_test`, `ranger_test`,
+`quest_test`, `inv_test`, `alchemy_test`, `bowfx_test`, `ai_test` (monster
+perception, line of sight, reaction delay, stuck guard) and `net_test`
+(headless, server and client).
+
+The development plan and the definition of done are in
+[docs/ROADMAP.md](docs/ROADMAP.md).
 
 ### Skill system tests
 

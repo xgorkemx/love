@@ -171,3 +171,44 @@ write("alch_fail.wav", mix((0, hum(140, 55, 0.9) * env(n, 0.005, 0.5, 3.0)), (0.
                            (0.05, chime(311, 0.6) * 0.35)), 0.75)
 write("alch_rare.wav", mix(*([(i * 0.09, chime(f, 1.6)) for i, f in enumerate([523, 659, 784, 1047, 1319, 1568, 2093])]
                             + [(0.0, hum(220, 440, 1.2) * env(int(SR * 1.2), 0.2, 0.8, 2.0) * 0.4)])), 0.8)
+
+
+# ---------------------------------------------------------------- variations
+# Extra takes of the most repeated effects (hits, swings, coins, casts), so
+# the same sample does not play twice in a row (Sound.play picks a take).
+# Own random generator: the files above stay byte-for-byte the same.
+vr = np.random.default_rng(1207)
+
+
+def hit_take(sec, thump, bright):
+    n = int(SR * sec)
+    x = lowpass(vr.uniform(-1, 1, n), bright) * env(n, 0.001, sec * 0.36, 4)
+    return x + np.sin(2 * np.pi * thump * t(sec) * (1 - t(sec))) * env(n, 0.001, sec * 0.55, 4) * 0.8
+
+
+def swing_take(sec, k0, k1):
+    n = int(SR * sec)
+    src = vr.uniform(-1, 1, n)
+    k = np.linspace(k0, k1, n)
+    out = np.empty(n)
+    acc = 0.0
+    for i in range(n):
+        acc += k[i] * (src[i] - acc)
+        out[i] = acc
+    return out * np.sin(np.linspace(0, np.pi, n)) ** 2
+
+
+def cast_take(sec, f0, f1):
+    n = int(SR * sec)
+    x = np.sin(2 * np.pi * (f0 + (f1 - f0) * t(sec)) * t(sec)) * env(n, 0.05, sec * 0.55, 3)
+    return x + lowpass(vr.uniform(-1, 1, n), 0.2) * env(n, 0.1, sec * 0.55, 3) * 0.6
+
+
+write("hit_2.wav", hit_take(0.2, 75, 0.2), 0.8)
+write("hit_3.wav", hit_take(0.25, 110, 0.32), 0.8)
+write("swing_2.wav", swing_take(0.24, 0.07, 0.7), 0.55)
+write("swing_3.wav", swing_take(0.32, 0.04, 0.5), 0.55)
+write("coin_2.wav", mix((0, chime(1976, 0.25)), (0.05, chime(2489, 0.35))), 0.55)
+write("coin_3.wav", mix((0, chime(2217, 0.22)), (0.07, chime(2794, 0.32))), 0.55)
+write("cast_2.wav", cast_take(0.65, 260, 720), 0.6)
+write("cast_3.wav", cast_take(0.75, 340, 860), 0.6)

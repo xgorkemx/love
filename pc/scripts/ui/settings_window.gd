@@ -13,6 +13,7 @@ var _wait_action := ""          # the action waiting for a new key
 var _key_buttons := {}
 var _msg: Label
 var _fps_toggle: CheckButton
+var _scale_opt: OptionButton
 
 
 func setup() -> void:
@@ -46,9 +47,19 @@ func setup() -> void:
 func open() -> void:
 	visible = true
 	_refresh_keys()
+	_sync_scale()
 	reset_size()
 	var vp := get_viewport_rect().size
 	position = ((vp - size) / 2.0).floor().max(Vector2(8, 8))
+
+
+## Show the interface size that is in use (it can change outside this window).
+func _sync_scale() -> void:
+	if _scale_opt == null:
+		return
+	for i in Settings.UI_SCALES.size():
+		if is_equal_approx(Settings.UI_SCALES[i], Settings.ui_scale()):
+			_scale_opt.selected = i
 
 
 func close() -> void:
@@ -152,6 +163,17 @@ func _video_tab() -> Control:
 	_fps_toggle.button_pressed = Settings.show_fps()
 	_fps_toggle.toggled.connect(func(on: bool): Settings.set_value("video", "show_fps", on))
 	v.add_child(_row("Show FPS counter", _fps_toggle))
+	var us := OptionButton.new()
+	_scale_opt = us
+	for i in Settings.UI_SCALES.size():
+		us.add_item("%d %%" % roundi(Settings.UI_SCALES[i] * 100.0), i)
+	_sync_scale()
+	us.tooltip_text = "Size of the text, windows and HUD (the 3D view is not changed)."
+	us.item_selected.connect(func(i: int):
+		Settings.set_value("video", "ui_scale", Settings.UI_SCALES[i])
+		Settings.apply_ui_scale()
+		_msg.text = "Interface size: %d %%." % roundi(Settings.UI_SCALES[i] * 100.0))
+	v.add_child(_row("Interface size", us))
 	return v
 
 

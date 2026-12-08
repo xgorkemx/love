@@ -542,7 +542,8 @@ func _go() -> void:
 	await snap("12_effects_bar")
 	var pos1: Vector3 = p.global_position
 	p._move_to = pos1 + Vector3(6, 0, 0)
-	await secs(1.5)
+	for i in ceili(1.5 * Engine.physics_ticks_per_second):     # physics time, not wall clock
+		await physics_frame
 	check(27, "click-to-move still walks", p.global_position.distance_to(pos1) > 3.0, "%.2f m, casting '%s', target %s" % [p.global_position.distance_to(pos1), p.casting, p.target])
 	# thunderstorm + blizzard visuals
 	p.cooldowns.clear()
@@ -564,4 +565,4 @@ func _go() -> void:
 	check(25, "skills, masteries, build and hotbar survive a reload", c2b.skills == saved_sk and c2b.build == saved_build and SB.slot(c2b, 1, 0) is Dictionary and SB.slot(c2b, 1, 0).id == saved_bar.id and int(c2b.mastery.inferno) == int(c.mastery.inferno),
 		"%d skills; %s vs %s; build %s; bar %s; mastery %s" % [c2b.skills.size(), c2b.skills, saved_sk, c2b.build, SB.slot(c2b, 1, 0), c2b.mastery])
 	printerr("RESULT pass=%d fail=%d" % [passes, fails])
-	quit()
+	quit(1 if fails > 0 else 0)

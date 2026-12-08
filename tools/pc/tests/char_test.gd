@@ -284,4 +284,4 @@ func _go() -> void:
 	await wait(4)
 	await snap("03_reopened")
 	printerr("RESULT pass=%d fail=%d" % [passes, fails])
-	quit()
+	quit(1 if fails > 0 else 0)

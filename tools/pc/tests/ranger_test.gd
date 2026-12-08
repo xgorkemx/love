@@ -198,4 +198,4 @@ func _go() -> void:
 	check(27, "archer basic attack (arrow) hits", pack[1].hp < hb)
 	p.set_target(null)
 	printerr("RESULT pass=%d fail=%d" % [passes, fails])
-	quit(0)
+	quit(1 if fails > 0 else 0)

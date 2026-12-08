@@ -4,10 +4,13 @@ class_name Sound
 ## The sounds are original, synthesised by tools/pc/build_sounds.py.
 
 const BUSES := ["Music", "SFX", "Ambient"]
+## An effect name and its takes: a sound with several takes never plays the
+## same take twice in a row (repeated hits and swings do not sound machine-made).
 const SFX := {
-	"click": "ui_click.wav", "hit": "hit.wav", "swing": "swing.wav", "coin": "coin.wav",
-	"levelup": "levelup.wav", "quest_accept": "quest_accept.wav", "quest_done": "quest_done.wav",
-	"cast": "cast.wav",
+	"click": ["ui_click.wav"], "hit": ["hit.wav", "hit_2.wav", "hit_3.wav"],
+	"swing": ["swing.wav", "swing_2.wav", "swing_3.wav"], "coin": ["coin.wav", "coin_2.wav", "coin_3.wav"],
+	"levelup": ["levelup.wav"], "quest_accept": ["quest_accept.wav"], "quest_done": ["quest_done.wav"],
+	"cast": ["cast.wav", "cast_2.wav", "cast_3.wav"],
 }
 const POOL := 8
 
@@ -17,6 +20,7 @@ static var _next := 0
 static var _music: AudioStreamPlayer
 static var _ambient: AudioStreamPlayer
 static var _streams := {}
+static var _last_take := {}
 
 
 static func _ensure_buses() -> void:
@@ -33,8 +37,11 @@ static func apply_volumes() -> void:
 	for b in ["Master"] + BUSES:
 		var v := Settings.volume(b.to_lower())
 		var i := AudioServer.get_bus_index(b)
-		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v, 0.0001)))
+		# the slider is squared: loudness then changes evenly over its whole
+		# travel (a linear slider puts nearly all the change near the bottom)
 		AudioServer.set_bus_mute(i, v <= 0.001)
+		if v > 0.001:
+			AudioServer.set_bus_volume_linear(i, v * v)
 
 
 static func _stream(file: String, loop := false) -> AudioStream:
@@ -82,10 +89,24 @@ static func play(name: String, pitch := 1.0, volume_db := 0.0) -> void:
 	if not p.is_inside_tree():
 		return
 	_next = (_next + 1) % POOL
-	p.stream = _stream(SFX[name])
+	p.stream = _stream(take(name))
 	p.pitch_scale = pitch * randf_range(0.96, 1.04)
 	p.volume_db = volume_db
 	p.play()
+
+
+## The file to play for effect `name`: a random take, not the last one played.
+static func take(name: String) -> String:
+	var takes: Array = SFX[name]
+	if takes.size() == 1:
+		return takes[0]
+	var i := randi() % takes.size()
+	if _last_take.has(name):
+		i = randi() % (takes.size() - 1)
+		if i >= int(_last_take[name]):
+			i += 1
+	_last_take[name] = i
+	return takes[i]
 
 
 ## Play a sound file from res://assets/audio (sounds named in settings, such
