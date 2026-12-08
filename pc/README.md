@@ -1140,6 +1140,18 @@ The Windows build is the folder `JadeCaravan/`: **`Launcher.exe`** opens
 the launcher and, from its START, the game; `Launcher.pck` (the game data)
 must stay next to it. A GPU with Vulkan (Forward+) support is required.
 
+**Installer** (one `.exe` to hand out): with NSIS 3 installed, after the
+Windows export run
+
+```
+makensis -DBUILD=$PWD/pc/build/windows/JadeCaravan -DOUT=JadeCaravan-Setup.exe tools/pc/installer.nsi
+```
+
+It installs for the current user without an administrator prompt into
+`%LOCALAPPDATA%\Programs\Jade Caravan Online`, with Start menu and desktop
+shortcuts and an uninstaller (Settings → Apps). Neither touches the saved
+characters and settings in `%APPDATA%\Godot\app_userdata\Jade Caravan Online`.
+
 ### Rebuilding the assets (optional)
 
 The processed assets in `pc/assets` are committed. To regenerate them:
