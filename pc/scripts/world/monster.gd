@@ -335,7 +335,8 @@ func _steer(p: Vector3, speed: float) -> Vector3:
 
 
 func _hit_target_later() -> void:
-	await get_tree().create_timer(0.35).timeout
+	# the blow lands with the attack animation's strike (CreatureModel.HIT_TIME)
+	await get_tree().create_timer(CreatureModel.hit_time(key, def)).timeout
 	if state == S.DEAD or not _valid_target():
 		return
 	if _flat_dist(target.global_position) <= def.get("attackRange", 2.0) + 1.2:

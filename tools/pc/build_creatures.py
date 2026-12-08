@@ -10,9 +10,15 @@ Run: blender -b --factory-startup --python tools/pc/build_creatures.py
 """
 import bpy, bmesh, math, os, random, sys
 from mathutils import noise
-from mathutils import Vector, Matrix, Euler
+from mathutils import Vector, Matrix, Euler, Quaternion
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import anim_kit as K
+X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
+## moment the bite lands (s from the start of an attack); the game applies
+## the damage then (CreatureModel.HIT_TIME)
+HIT = 0.35
 OUT = os.path.join(HERE, '..', '..', 'pc', 'assets', 'creatures')
 FPS = 30
 ## Optional hook (tools/pc/rig_mint.py): called before export with
@@ -291,6 +297,22 @@ def build(name, sp):
         pb[bn].location = loc
         pb[bn].keyframe_insert('location', frame=frame)
 
+    def keyw(frame, poses, locs=None):
+        """Key rotations given about WORLD axes [(axis, angle), ...] (+X
+        tips a forward-pointing bone down and swings a leg's foot back, +Z
+        turns the front to the creature's left) and world offsets."""
+        for bn, pairs in poses.items():
+            m = arm.data.bones[bn].matrix_local.to_3x3().inverted()
+            q = Quaternion()
+            for ax, ang in pairs:
+                q = Quaternion((m @ Vector(ax)).normalized(), ang) @ q
+            pb[bn].rotation_euler = q.to_euler('XYZ')
+            pb[bn].keyframe_insert('rotation_euler', frame=frame)
+        for bn, w in (locs or {}).items():
+            m = arm.data.bones[bn].matrix_local.to_3x3().inverted()
+            pb[bn].location = m @ Vector(w)
+            pb[bn].keyframe_insert('location', frame=frame)
+
     def reset_all(frame):
         for b in pb:
             b.rotation_euler = (0, 0, 0)
@@ -301,12 +323,12 @@ def build(name, sp):
     arm.animation_data_create()
     actions = {}
 
-    def action(nm, length, fn, loop=True):
+    def action(nm, length, fn, loop=True, step=None):
         act = bpy.data.actions.new(nm)
         arm.animation_data.action = act
         reset_all(1)
         n = length
-        for f in range(1, n + 2, 2 if n > 20 else 1):
+        for f in range(1, n + 2, step or (2 if n > 20 else 1)):
             t = (f - 1) / n
             fn(f, t)
         act.use_fake_user = True
@@ -346,12 +368,111 @@ def build(name, sp):
                 'head': (math.sin(ph * 2) * 0.03, 0, 0), 'tail1': (0.25, 0, math.sin(ph * 2) * 0.2), 'jaw': (max(0, math.sin(ph * 3)) * 0.1, 0, 0)})
     action('Idle', 90, idle)
 
-    def attack(f, t):
-        a = math.sin(min(1, t * 1.6) * math.pi)
-        key(f, {'spine': (-0.1 * a, 0, 0), 'neck': (0.35 * a, 0, 0), 'head': (-0.25 * a, 0, 0), 'jaw': (0.45 * a, 0, 0),
-                'upperFL': (-0.4 * a, 0, 0), 'upperFR': (-0.35 * a, 0, 0), 'upperBL': (0.25 * a, 0, 0), 'upperBR': (0.25 * a, 0, 0)})
-        keyloc(f, 'hips', (0, -0.18 * a, 0.05 * a))
-    action('Attack', 24, attack, loop=False)
+    # ---------------- attacks: three per creature, 1 s at 30 fps, the
+    # strike landing at HIT (t = 0.35). Wind-up, a fast strike with an
+    # overshoot, a follow-through (thrash, shake), then a slow recovery.
+    Ls, Hs = sp['len'], sp['height']
+    legs4 = ('FL', 'FR', 'BL', 'BR')
+
+    def legs_pose(fr_reach, fr_fold, bk_push, bk_fold, side=None):
+        """Front legs reach forward (-) / tuck back (+), knees fold; hind
+        legs push back (+) / gather under (-)."""
+        out = {}
+        for n in legs4:
+            k = 1.0 if side is None or n[1] == side else 0.8
+            if n[0] == 'F':
+                out['upper' + n] = [(X, fr_reach * k)]
+                out['lower' + n] = [(X, fr_fold * k)]
+            else:
+                out['upper' + n] = [(X, bk_push * k)]
+                out['lower' + n] = [(X, bk_fold * k)]
+        return out
+
+    def bite(f, t):
+        """Crouch, lunge and bite, then shake the prey."""
+        w = K.env(t, 0.0, 0.2, 0.22, 0.32)              # crouch, head drawn back
+        s = K.snap(t, 0.2, HIT, 0.5, 0.95)              # lunge
+        jaw = K.env(t, 0.14, 0.27, 0.31, 0.36)           # opens wide, snaps shut on HIT
+        th = K.wobble(t, 0.36, 0.72, 2.0)                # head shake
+        p = legs_pose(0.35 * w - 0.65 * s, -0.6 * w + 0.25 * s, -0.4 * w + 0.55 * s, 0.6 * w - 0.2 * s)
+        p.update({'spine': [(X, 0.12 * w - 0.1 * s)],
+                  'neck': [(X, -0.32 * w + 0.4 * s), (Z, 0.3 * th)],
+                  'head': [(X, 0.12 * w - 0.22 * s), (Y, 0.22 * th)],
+                  'jaw': [(X, 0.75 * jaw + 0.12 * abs(th))],
+                  'tail1': [(X, 0.35 * s - 0.12 * w), (Z, 0.35 * th)], 'tail2': [(X, 0.15 * s), (Z, 0.3 * th)]})
+        keyw(f, p, {'hips': Vector((0, 0.12 * w * Ls - 0.3 * s * Ls, -0.08 * w * Hs + 0.04 * s * Hs))})
+
+    def gore(f, t):
+        """Boar: head down, a short charge, then a tusk toss up and to the side."""
+        w = K.env(t, 0.0, 0.2, 0.24, 0.32)              # head lowered, braced
+        c = K.env(t, 0.12, 0.3, 0.4, 0.8)               # short charge forward
+        s = K.snap(t, 0.24, HIT, 0.48, 0.9)             # toss
+        p = legs_pose(-0.25 * c + 0.2 * w, -0.3 * w, 0.45 * c, 0.3 * w)
+        p.update({'spine': [(X, 0.14 * w - 0.16 * s)],
+                  'neck': [(X, 0.5 * w - 0.65 * s), (Z, 0.3 * s)],
+                  'head': [(X, 0.3 * w - 0.35 * s), (Y, -0.35 * s)],
+                  'jaw': [(X, 0.25 * s)],
+                  'tail1': [(X, 0.5 * c)]})
+        keyw(f, p, {'hips': Vector((0, -0.28 * c * Ls, -0.05 * w * Hs + 0.07 * s * Hs))})
+
+    def swipe(f, t):
+        """Wolf / cat: rear up on the hind legs and rake down with a fore paw."""
+        r = K.env(t, 0.0, 0.24, 0.42, 0.8)              # rear up (the whole body pitches)
+        raise_ = K.env(t, 0.04, 0.24, 0.26, HIT)         # paw up
+        sw = K.snap(t, 0.25, HIT, 0.5, 0.9)              # rake down and across
+        jaw = K.env(t, 0.1, 0.25, 0.4, 0.6)
+        pitch = 0.3 * r
+        # legs keep standing while the body pitches: hind legs swing to stay
+        # upright, the free fore leg lifts from the shoulder
+        p = legs_pose(-0.25 * r + pitch, -0.45 * r, pitch - 0.1 * r, 0.25 * r)
+        p['upperFR'] = [(X, -0.7 * raise_ - 0.3 * r + 0.55 * sw), (Z, -0.2 * raise_ + 0.4 * sw)]
+        p['lowerFR'] = [(X, -0.55 * raise_ + 0.3 * sw)]
+        p['footFR'] = [(X, 0.5 * raise_ - 0.25 * sw)]
+        p.update({'root': [(X, -pitch)],
+                  'spine': [(X, -0.12 * r)],
+                  'neck': [(X, 0.25 * r + 0.3 * sw), (Z, 0.2 * sw)],
+                  'head': [(X, 0.1 * r), (Y, 0.15 * sw)],
+                  'jaw': [(X, 0.5 * jaw)],
+                  'tail1': [(X, 0.1 * r), (Z, 0.3 * sw)]})
+        keyw(f, p, {'hips': Vector((0, -0.1 * sw * Ls, 0.5 * Ls * math.sin(pitch)))})
+
+    def snaps(f, t):
+        """Two quick snapping bites (the second for show)."""
+        w = K.env(t, 0.0, 0.16, 0.18, 0.26)
+        j1 = K.snap(t, 0.2, HIT, 0.37, 0.48)
+        j2 = K.snap(t, 0.46, 0.6, 0.62, 0.8)
+        jaw = K.env(t, 0.18, 0.28, 0.31, 0.35) + K.env(t, 0.44, 0.53, 0.56, 0.6)
+        j = j1 + j2
+        p = legs_pose(0.2 * w - 0.35 * j, -0.3 * w, -0.25 * w + 0.3 * j, 0.35 * w)
+        p.update({'spine': [(X, 0.08 * w - 0.06 * j)],
+                  'neck': [(X, -0.35 * w + 0.55 * j), (Z, 0.25 * j1 - 0.25 * j2)],
+                  'head': [(X, 0.15 * w - 0.3 * j), (Y, -0.18 * j1 + 0.18 * j2)],
+                  'jaw': [(X, 0.7 * jaw)],
+                  'tail1': [(X, 0.25 * j), (Z, 0.2 * (j1 - j2))]})
+        keyw(f, p, {'hips': Vector((0, 0.1 * w * Ls - 0.22 * j * Ls, -0.06 * w * Hs))})
+
+    def pounce(f, t):
+        """Cat: crouch low, spring forward and land on the prey with both paws."""
+        c = K.env(t, 0.0, 0.18, 0.2, 0.26)              # crouch
+        j = K.ph(t, 0.2, HIT)                            # in the air
+        air = math.sin(math.pi * j)
+        fwd = K.sm(j) * (1.0 - K.sm(K.ph(t, 0.55, 1.0)))
+        land = K.env(t, HIT - 0.03, HIT + 0.02, 0.42, 0.7)
+        jaw = K.env(t, 0.22, 0.3, HIT, 0.45)
+        p = legs_pose(0.45 * c - 0.95 * air - 0.25 * land, -0.7 * c + 0.3 * air,
+                      -0.5 * c + 0.85 * air, 0.7 * c - 0.2 * air)
+        p.update({'spine': [(X, 0.12 * c - 0.15 * air + 0.12 * land)],
+                  'neck': [(X, -0.25 * c + 0.3 * land)],
+                  'head': [(X, 0.1 * c - 0.2 * land)],
+                  'jaw': [(X, 0.65 * jaw)],
+                  'tail1': [(X, 0.45 * air - 0.15 * c)], 'tail2': [(X, 0.3 * air)]})
+        keyw(f, p, {'hips': Vector((0, 0.1 * c * Ls - 0.45 * fwd * Ls, -0.12 * c * Hs + 0.32 * air * Hs - 0.05 * land * Hs))})
+
+    second = {'boar': gore}.get(name, swipe)
+    third = {'cat': pounce}.get(name, snaps)
+    action('Attack', 30, bite, loop=False, step=1)
+    action('Attack2', 30, second, loop=False, step=1)
+    action('Attack3', 30, third, loop=False, step=1)
 
     def hit(f, t):
         a = math.sin(t * math.pi)

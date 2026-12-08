@@ -15,6 +15,8 @@ import bpy, bmesh, math, os, random, sys
 from mathutils import Vector, Matrix, Quaternion, noise
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import anim_kit as K
 OUT = os.path.join(HERE, '..', '..', 'pc', 'assets', 'creatures')
 X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
 FWD = Vector((0, -1, 0))
@@ -178,7 +180,7 @@ class Rig:
             self.pb[bn].location = m @ Vector(w)
             self.pb[bn].keyframe_insert('location', frame=f)
 
-    def action(self, nm, length, fn, loop=True):
+    def action(self, nm, length, fn, loop=True, step=None):
         self.arm.animation_data_create()
         act = bpy.data.actions.new(nm)
         self.arm.animation_data.action = act
@@ -187,7 +189,7 @@ class Rig:
             b.location = (0, 0, 0)
             b.keyframe_insert('rotation_quaternion', frame=1)
             b.keyframe_insert('location', frame=1)
-        step = 2 if length > 20 else 1
+        step = step or (2 if length > 20 else 1)
         for f in range(1, length + 2, step):
             fn(f, (f - 1) / length)
         act.use_fake_user = True
@@ -317,19 +319,63 @@ def spider():
         r.key(f, poses, {'body': Vector((0, 0, math.sin(ph) * 0.012))})
     r.action('Idle', 90, idle)
 
-    def attack(f, t):
-        a = math.sin(min(1, t * 1.4) * math.pi)
-        rear = math.sin(min(1.0, t * 2.0) * math.pi * 0.5) * (1 - max(0.0, t - 0.6) * 2.5)
-        poses = {'body': [(X, -0.45 * rear)], 'abdomen': [(X, 0.35 * rear)],
-                 'fangL': [(X, 0.6 * a)], 'fangR': [(X, 0.6 * a)]}
+    # attacks, 1 s at 30 fps; the strike lands at t = 0.38 (HIT_TIME)
+    HIT = 0.38
+
+    def plunge(f, t):
+        """Rear up with the front legs raised, then plunge the fangs down."""
+        w = K.env(t, 0.0, 0.24, 0.27, 0.36)
+        s = K.snap(t, 0.26, HIT, 0.5, 0.92)
+        fang = K.env(t, 0.3, HIT, 0.45, 0.62)
+        poses = {'body': [(X, -0.55 * w + 0.2 * s)], 'abdomen': [(X, 0.45 * w - 0.15 * s)],
+                 'fangL': [(X, -0.4 * w + 0.9 * fang)], 'fangR': [(X, -0.4 * w + 0.9 * fang)]}
         for n in ('L1', 'R1', 'L2', 'R2'):
-            k = 1.0 if n[1] == '1' else 0.5
-            poses['leg' + n + 'a'] = [(up(n), 0.9 * rear * k), (Z, (0.3 if n[0] == 'L' else -0.3) * a * k)]
-            poses['leg' + n + 'b'] = [(up(n), -0.8 * a * k)]
+            k = 1.0 if n[1] == '1' else 0.55
+            sd = 1 if n[0] == 'L' else -1
+            poses['leg' + n + 'a'] = [(up(n), (1.0 * w - 0.3 * s) * k), (Z, -sd * 0.45 * s * k)]
+            poses['leg' + n + 'b'] = [(up(n), (-0.9 * w + 0.45 * s) * k)]
         for n in ('L3', 'R3', 'L4', 'R4'):
-            poses['leg' + n + 'a'] = [(up(n), -0.15 * rear)]
-        r.key(f, poses, {'body': Vector((0, -0.2 * a, 0.08 * rear))})
-    r.action('Attack', 24, attack, loop=False)
+            poses['leg' + n + 'a'] = [(up(n), -0.2 * w + 0.1 * s)]
+        r.key(f, poses, {'body': Vector((0, 0.08 * w - 0.3 * s, 0.12 * w))})
+
+    def stabs(f, t):
+        """Two stabs with the front legs, left then right."""
+        poses = {}
+        up_ = 0.0
+        st = {}
+        for n, t0 in (('L1', 0.0), ('R1', 0.2)):
+            rz = K.env(t, 0.02 + t0, 0.22 + t0, 0.25 + t0, HIT + t0)
+            st[n] = K.snap(t, 0.25 + t0, HIT + t0, 0.42 + t0, 0.62 + t0)
+            sd = 1 if n[0] == 'L' else -1
+            poses['leg' + n + 'a'] = [(up(n), 1.3 * rz + 0.45 * st[n]), (Z, -sd * (0.35 * rz + 0.45 * st[n]))]
+            poses['leg' + n + 'b'] = [(up(n), -0.5 * rz - 1.2 * st[n])]
+            poses['leg' + n + 'c'] = [(up(n), -0.3 * rz - 0.6 * st[n])]
+            up_ = max(up_, rz, st[n])
+        chat = abs(K.wobble(t, 0.2, 0.8, 4.0))
+        poses['body'] = [(X, -0.22 * up_), (Z, 0.12 * (st['L1'] - st['R1']))]
+        poses['abdomen'] = [(X, 0.2 * up_)]
+        poses['fangL'] = [(X, 0.5 * chat)]
+        poses['fangR'] = [(X, 0.5 * chat)]
+        r.key(f, poses, {'body': Vector((0, -0.12 * (st['L1'] + st['R1']), 0.06 * up_))})
+
+    def leap(f, t):
+        """Crouch, leap forward and land fangs first."""
+        c = K.env(t, 0.0, 0.18, 0.2, 0.26)
+        j = K.ph(t, 0.2, HIT)
+        air = math.sin(math.pi * j)
+        fwd = K.sm(j) * (1.0 - K.sm(K.ph(t, 0.55, 1.0)))
+        land = K.env(t, HIT - 0.03, HIT + 0.02, 0.45, 0.72)
+        fang = K.env(t, 0.22, 0.3, HIT + 0.02, 0.5)
+        poses = {'body': [(X, 0.15 * c - 0.3 * air + 0.12 * land)], 'abdomen': [(X, -0.2 * c + 0.25 * air)],
+                 'fangL': [(X, -0.4 * fang + 0.8 * land)], 'fangR': [(X, -0.4 * fang + 0.8 * land)]}
+        for n in legs:
+            front = int(n[1]) <= 2
+            poses['leg' + n + 'a'] = [(up(n), 0.25 * c + (0.75 if front else 0.35) * air - 0.15 * land)]
+            poses['leg' + n + 'b'] = [(up(n), -0.35 * c - 0.45 * air)]
+        r.key(f, poses, {'body': Vector((0, -0.5 * fwd, -0.05 * c + 0.32 * air - 0.02 * land))})
+    r.action('Attack', 30, plunge, loop=False, step=1)
+    r.action('Attack2', 30, stabs, loop=False, step=1)
+    r.action('Attack3', 30, leap, loop=False, step=1)
 
     def hit(f, t):
         a = math.sin(t * math.pi)
@@ -448,16 +494,55 @@ def scorpion():
                   'armL': [(Z, math.sin(ph) * 0.08)], 'armR': [(Z, -math.sin(ph) * 0.08)]})
     r.action('Idle', 90, idle)
 
-    def attack(f, t):
-        wind = math.sin(min(1.0, t / 0.4) * math.pi * 0.5) if t < 0.4 else 1.0 - min(1.0, (t - 0.4) / 0.15)
-        strike = math.sin(max(0.0, min(1.0, (t - 0.38) / 0.4)) * math.pi)
-        snap = math.sin(min(1.0, t * 1.5) * math.pi)
-        r.key(f, {'tail1': [(X, 0.25 * wind - 0.2 * strike)], 'tail2': [(X, 0.2 * wind - 0.3 * strike)],
-                  'tail3': [(X, 0.15 * wind - 0.35 * strike)], 'tail4': [(X, -0.4 * strike)], 'sting': [(X, -0.5 * strike)],
-                  'armL': [(Z, -0.35 * snap)], 'armR': [(Z, 0.35 * snap)],
-                  'pinchL': [(Z, -0.4 * snap)], 'pinchR': [(Z, 0.4 * snap)], 'body': [(X, -0.08 * strike)]},
-              {'body': Vector((0, -0.08 * strike, 0))})
-    r.action('Attack', 26, attack, loop=False)
+    # attacks, 1 s at 30 fps; the strike lands at t = 0.45 (HIT_TIME)
+    HIT = 0.45
+    S = 1.0             # tail sign: S * angle about X brings the stinger forward and down
+
+    def tail(curl, strike, q=0.0):
+        """Cock the tail (curl back) or drive the sting forward (strike)."""
+        return {'tail1': [(X, -S * 0.25 * curl + S * 0.18 * strike)], 'tail2': [(X, -S * 0.3 * curl + S * 0.3 * strike)],
+                'tail3': [(X, -S * 0.25 * curl + S * 0.38 * strike)], 'tail4': [(X, -S * 0.1 * curl + S * 0.45 * strike + 0.08 * q)],
+                'sting': [(X, -S * 0.2 * curl + S * 0.6 * strike + 0.15 * q)]}
+
+    def claws(l_open, r_open, l_snap=0.0, r_snap=0.0):
+        """Arms spread / pincers open; a snap swings the arm in and shuts it."""
+        return {'armL': [(Z, 0.3 * l_open - 0.45 * l_snap)], 'armR': [(Z, -0.3 * r_open + 0.45 * r_snap)],
+                'pinchL': [(Z, -0.5 * l_open + 0.2 * l_snap)], 'pinchR': [(Z, 0.5 * r_open - 0.2 * r_snap)]}
+
+    def sting(f, t):
+        """Cock the tail, hold, strike with an overshoot, quiver."""
+        w = K.env(t, 0.0, 0.3, 0.34, 0.42)
+        s = K.snap(t, 0.34, HIT, 0.58, 0.95)
+        q = K.wobble(t, HIT, 0.7, 4.0)
+        op = K.env(t, 0.05, 0.3, 0.5, 0.85)
+        poses = tail(w, s, q)
+        poses.update(claws(op, op))
+        poses['body'] = [(X, 0.08 * w - 0.12 * s)]
+        r.key(f, poses, {'body': Vector((0, 0.06 * w - 0.12 * s, 0))})
+
+    def pincers(f, t):
+        """Left pincer, then right, the body twisting into each."""
+        op = K.env(t, 0.0, 0.22, 0.6, 0.9)
+        l = K.snap(t, 0.24, HIT - 0.08, 0.45, 0.7)
+        rr = K.snap(t, 0.42, 0.55, 0.62, 0.9)
+        poses = tail(0.4 * op, 0.0)
+        poses.update(claws(op * (1 - l), op * (1 - rr), l, rr))
+        poses['body'] = [(Z, -0.15 * l + 0.15 * rr), (X, -0.05 * (l + rr))]
+        r.key(f, poses, {'body': Vector((0, -0.1 * (l + rr), 0))})
+
+    def grab(f, t):
+        """Seize with both pincers, then sting while holding."""
+        op = K.env(t, 0.0, 0.16, 0.18, 0.26)
+        hold = K.snap(t, 0.18, 0.28, 0.6, 0.85)
+        w = K.env(t, 0.1, 0.3, 0.34, 0.42)
+        s = K.snap(t, 0.34, HIT, 0.58, 0.95)
+        poses = tail(w, s, K.wobble(t, HIT, 0.68, 3.0))
+        poses.update(claws(op, op, hold, hold))
+        poses['body'] = [(X, -0.08 * hold)]
+        r.key(f, poses, {'body': Vector((0, -0.12 * hold, 0))})
+    r.action('Attack', 30, sting, loop=False, step=1)
+    r.action('Attack2', 30, pincers, loop=False, step=1)
+    r.action('Attack3', 30, grab, loop=False, step=1)
 
     def hit(f, t):
         a = math.sin(t * math.pi)
@@ -578,15 +663,50 @@ def golem():
               {'hips': Vector((0, 0, math.sin(ph) * 0.015))})
     r.action('Idle', 90, idle)
 
-    def attack(f, t):
-        raise_ = math.sin(min(1.0, t / 0.45) * math.pi * 0.5) if t < 0.45 else 0.0
-        slam = 0.0 if t < 0.45 else math.sin(min(1.0, (t - 0.45) / 0.2) * math.pi * 0.5) * (1.0 - max(0.0, (t - 0.75) / 0.25))
-        r.key(f, {'upperL': [(X, 2.4 * raise_ - 1.0 * slam)], 'upperR': [(X, 2.4 * raise_ - 1.0 * slam)],
-                  'foreL': [(X, 0.6 * raise_)], 'foreR': [(X, 0.6 * raise_)],
-                  'spine': [(X, 0.25 * raise_ - 0.45 * slam)], 'head': [(X, -0.2 * slam)],
-                  'thighL': [(X, -0.3 * slam)], 'thighR': [(X, 0.2 * slam)], 'shinL': [(X, -0.3 * slam)]},
-              {'hips': Vector((0, -0.12 * slam, -0.12 * slam))})
-    r.action('Attack', 30, attack, loop=False)
+    # attacks, 1.2 s at 30 fps; the blow lands at 0.55 s (t = 0.46, HIT_TIME)
+    HIT = 0.46
+
+    def slam(f, t):
+        """Both fists raised overhead, held, then brought down on the target."""
+        up_ = K.env(t, 0.0, 0.34, 0.38, HIT)
+        s = K.snap(t, 0.38, HIT, 0.62, 0.95)
+        sq = K.env(t, HIT - 0.02, HIT + 0.03, 0.55, 0.78)
+        shake = K.wobble(t, HIT, 0.62, 3.0)
+        poses = {}
+        for sd in 'LR':
+            poses['upper' + sd] = [(X, -2.7 * up_ - 1.15 * s)]
+            poses['fore' + sd] = [(X, -0.5 * up_ - 0.25 * s)]
+            poses['fist' + sd] = [(X, -0.3 * up_)]
+        poses.update({'spine': [(X, -0.22 * up_ + 0.42 * s + 0.04 * shake)], 'head': [(X, 0.15 * up_ - 0.1 * s)],
+                      'thighL': [(X, -0.35 * sq)], 'thighR': [(X, -0.35 * sq)],
+                      'shinL': [(X, 0.6 * sq)], 'shinR': [(X, 0.6 * sq)]})
+        r.key(f, poses, {'hips': Vector((0, -0.06 * s, -0.16 * sq + 0.05 * up_))})
+
+    def hook(f, t):
+        """Wind back to the right and swing a right hook across."""
+        w = K.env(t, 0.0, 0.34, 0.37, 0.44)
+        s = K.snap(t, 0.36, HIT, 0.62, 0.95)
+        poses = {'spine': [(Z, -0.5 * w + 0.6 * s), (X, -0.08 * w + 0.15 * s)], 'head': [(Z, 0.25 * w - 0.2 * s)],
+                 'upperR': [(X, 0.6 * w - 1.5 * s), (Y, 0.6 * w + 0.35 * s)],
+                 'foreR': [(X, -0.3 * w - 0.6 * s)],
+                 'upperL': [(X, -0.5 * w - 0.3 * s), (Y, -0.2 * w)], 'foreL': [(X, -0.9 * w - 0.5 * s)],
+                 'thighL': [(X, -0.3 * s)], 'shinL': [(X, 0.25 * s)], 'thighR': [(X, 0.15 * w)]}
+        r.key(f, poses, {'hips': Vector((0, -0.08 * s, -0.04 * s))})
+
+    def stomp(f, t):
+        """Lift a foot high, arms out, and stamp the ground."""
+        lift = K.env(t, 0.0, 0.34, 0.38, HIT)
+        s = K.snap(t, 0.38, HIT, 0.6, 0.95)
+        sq = K.env(t, HIT - 0.02, HIT + 0.03, 0.55, 0.78)
+        poses = {'thighR': [(X, -1.45 * lift - 0.2 * s)], 'shinR': [(X, 1.3 * lift + 0.1 * s)],
+                 'thighL': [(X, -0.25 * sq)], 'shinL': [(X, 0.4 * sq)],
+                 'upperL': [(Y, -0.7 * lift - 0.3 * s), (X, -0.2 * s)], 'upperR': [(Y, 0.7 * lift + 0.3 * s), (X, -0.2 * s)],
+                 'foreL': [(X, -0.4 * lift)], 'foreR': [(X, -0.4 * lift)],
+                 'spine': [(X, -0.15 * lift + 0.3 * s)], 'head': [(X, 0.1 * s)]}
+        r.key(f, poses, {'hips': Vector((0, -0.04 * s, 0.06 * lift - 0.15 * sq))})
+    r.action('Attack', 36, slam, loop=False, step=1)
+    r.action('Attack2', 36, hook, loop=False, step=1)
+    r.action('Attack3', 36, stomp, loop=False, step=1)
 
     def hit(f, t):
         a = math.sin(t * math.pi)

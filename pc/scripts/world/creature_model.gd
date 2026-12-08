@@ -16,6 +16,13 @@ const SIZE := {"boar": [1.0, 0.45], "wolf": [1.1, 0.45], "cat": [1.0, 0.45], "sp
 	"scorpion": [1.6, 0.8], "golem": [2.35, 0.6], "humanoid": [1.9, 0.35]}
 ## models built small and grown here (body size of a typical one)
 const BASE_SCALE := {"spider": 1.45, "scorpion": 1.7}
+## when an attack's blow lands (s after it starts), per model family: the
+## creature attacks (tools/pc/build_creatures.py, build_monsters.py) strike
+## at that moment, and Monster applies the damage then
+const HIT_TIME := {"boar": 0.35, "wolf": 0.35, "cat": 0.35, "spider": 0.38, "scorpion": 0.45,
+	"golem": 0.55, "humanoid": 0.35}
+## the attack variants of the creature models (picked at random)
+const ATTACKS := [&"Attack", &"Attack2", &"Attack3"]
 ## humanoid monster looks: outfit index per culture, tint, weapons
 const HUMANOIDS := {
 	"bandit": {"archetype": "western", "outfit": 0, "gender": "male", "weapon": "longsword", "offhand": "",
@@ -35,6 +42,11 @@ var _base := &"Idle"
 ## The model family of species `key` (def = its monsters.json entry).
 static func family_of(key: String, def: Dictionary) -> String:
 	return MODEL_OF.get(key, def.get("model", "humanoid"))
+
+
+## Seconds from the start of an attack to its blow, for species `key`.
+static func hit_time(key: String, def: Dictionary) -> float:
+	return float(def.get("hitTime", HIT_TIME.get(family_of(key, def), 0.35)))
 
 
 ## [height, radius] of species `key` in metres, scale included.
@@ -125,6 +137,9 @@ func _map(n: StringName) -> StringName:
 			&"Attack": return [&"Sword_Attack", &"Sword_Regular_A", &"Sword_Regular_B"].pick_random()
 			&"Hit": return &"Hit_Chest"
 			&"Death": return &"Death01"
+	if n == &"Attack":
+		var have := ATTACKS.filter(func(a): return anim.has_animation(a))
+		return have.pick_random() if not have.is_empty() else n
 	return n
 
 

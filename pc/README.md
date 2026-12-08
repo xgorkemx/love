@@ -106,6 +106,21 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
   Sources, slugs and the licence are in `tools/pc/mint_sources.json`;
   re-run with
   `blender -b --factory-startup --python tools/pc/rig_mint.py [-- name ...]`.
+- **Monster attacks.** Every creature has three attacks (Attack, Attack2,
+  Attack3), picked at random for each swing. Each has a wind-up, a fast
+  strike with an overshoot, a follow-through and a slow recovery
+  (`tools/pc/anim_kit.py`, keyed every frame):
+  | Model | Attack | Attack2 | Attack3 |
+  |---|---|---|---|
+  | boar | crouch and lunging bite, head shake | head-down charge and tusk toss | two snapping bites |
+  | wolf | crouch and lunging bite, head shake | rears up, rakes down with a fore paw | two snapping bites |
+  | big cat | crouch and lunging bite, head shake | rears up, rakes down with a fore paw | crouch, leap and land on the prey |
+  | spider | rears up, plunges the fangs | stabs with the left, then the right front leg | crouch, leap, land fangs first |
+  | scorpion | cocks the tail, holds, stings over its head, quiver | left then right pincer, body twisting | seizes with both pincers, then stings |
+  | golem | both fists overhead, held, slammed down | winds back, right hook across | lifts a foot high and stamps |
+  The damage lands at the moment of the strike: 0.35 s for the quadrupeds,
+  0.38 s spider, 0.45 s scorpion, 0.55 s golem (`CreatureModel.HIT_TIME`;
+  the server uses the same timing). Checked by `mobanim_test`.
 - **Combat.**
   - Uses the shared combat rules (`Rules`, a 1:1 port of the web logic):
     hit/miss, crits, mitigation, EXP and level-ups, gold and loot drops,
@@ -981,7 +996,8 @@ perception, line of sight, reaction delay, stuck guard), `net_test`
 (headless, server and client), `testhero_test` (headless), `jewelry_test`
 (headless: the jeweller's shop rules and the earrings and necklace on every
 body and outfit) and `loot_test` (headless: field gear of the monster's level
-range, ground drops that expire, 10-second weapon infusions).
+range, ground drops that expire, 10-second weapon infusions) and
+`mobanim_test` (headless: three attacks per creature, hit timing).
 
 The development plan and the definition of done are in
 [docs/ROADMAP.md](docs/ROADMAP.md).
