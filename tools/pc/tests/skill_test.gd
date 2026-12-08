@@ -408,7 +408,8 @@ func _go() -> void:
 	var mp1: int = p.mp
 	await cast_now(p, "in_meteor")
 	await wait(3)
-	check(18, "cannot recast during cooldown (no MP taken)", p.mp == mp1 and p.skill_ready("in_meteor") == "Not ready")
+	# MP may regenerate meanwhile; what matters is that the refused cast took none
+	check(18, "cannot recast during cooldown (no MP taken)", p.mp >= mp1 and p.skill_ready("in_meteor") == "Not ready", "mp %d -> %d, ready '%s'" % [mp1, p.mp, p.skill_ready("in_meteor")])
 	await snap("06_hotbar_cooldown")
 	# 23 enhanced meteor
 	var pts0: Array = SC.parts(p.stats, c, "in_meteor", lv)
@@ -509,8 +510,15 @@ func _go() -> void:
 	await cast_now(p, "st_galvanize")
 	await secs(0.2)
 	check(24, "buff opens with an animation: rune circle while charging", p.get_node_or_null("BuffCharge") != null and p.casting == "st_galvanize")
-	await secs(0.75)
-	check(24, "buff opening releases a pillar of light", p.get_node_or_null("BuffRelease") != null)
+	# the release comes when the cast ends (physics time) and lasts about
+	# 0.7 s: look for it every physics step instead of after a fixed delay
+	var released := false
+	for i in ceili(2.0 * Engine.physics_ticks_per_second):
+		await physics_frame
+		if p.get_node_or_null("BuffRelease") != null:
+			released = true
+			break
+	check(24, "buff opening releases a pillar of light", released)
 	await secs(0.3)
 	check(24, "Galvanize buff raises movement speed", p.stats.speedBonus > spd0, "%.2f -> %.2f" % [spd0, p.stats.speedBonus])
 	await cast_now(p, "fr_ice_aegis")
@@ -541,7 +549,16 @@ func _go() -> void:
 	p.set_target(null)
 	await snap("12_effects_bar")
 	var pos1: Vector3 = p.global_position
-	p._move_to = pos1 + Vector3(6, 0, 0)
+	# walk towards open ground: the test stands in the city, where a stall or
+	# a wall can be in the way in one direction
+	var walk_dir := Vector3(1, 0, 0)
+	var space: PhysicsDirectSpaceState3D = p.get_world_3d().direct_space_state
+	for d in [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1), Vector3(0.7, 0, 0.7), Vector3(-0.7, 0, -0.7)]:
+		var q := PhysicsRayQueryParameters3D.create(pos1 + Vector3(0, 1.0, 0), pos1 + Vector3(0, 1.0, 0) + d * 7.0, 1 | 16)
+		if space.intersect_ray(q).is_empty():
+			walk_dir = d
+			break
+	p._move_to = pos1 + walk_dir * 6.0
 	for i in ceili(1.5 * Engine.physics_ticks_per_second):     # physics time, not wall clock
 		await physics_frame
 	check(27, "click-to-move still walks", p.global_position.distance_to(pos1) > 3.0, "%.2f m, casting '%s', target %s" % [p.global_position.distance_to(pos1), p.casting, p.target])
