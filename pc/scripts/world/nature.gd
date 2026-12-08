@@ -42,7 +42,7 @@ func build(t: Terrain) -> void:
 		var nrm := terrain.normal_at(x, z)
 		var p := Vector3(x, h, z)
 		var r := _rng.randf()
-		var river := Terrain.line_dist(Vector2(x, z), Terrain.RIVER)
+		var river := Terrain.water_dist(Vector2(x, z))
 		match layer:
 			0, 1, 6:   # grass / steppe
 				if river < 70.0 and r < 0.06:
@@ -139,7 +139,7 @@ func _regional() -> void:
 						continue
 					var lay := terrain.layer_at(q.x, q.y)
 					var hq := terrain.height_at(q.x, q.y)
-					if (lay == 0 or lay == 1) and q.x > -170.0 and hq > Terrain.RIVER_Y + 1.0 and Terrain.line_dist(q, Terrain.RIVER) > 22.0:
+					if (lay == 0 or lay == 1) and q.x > -330.0 and hq > Terrain.RIVER_Y + 1.0 and Terrain.line_dist(q, Terrain.RIVER) > 22.0 and Terrain.stream_dist(q) > 11.0:
 						poplars.append(Vector3(q.x, hq, q.y))
 	_scatter(["@reeds"], reeds, Vector2(0.8, 1.3), false, 0.0, false, 130.0)
 	_scatter(["@willow"], willows, Vector2(0.8, 1.15), true, 0.5)
@@ -147,13 +147,13 @@ func _regional() -> void:
 	_scatter(["@tamarisk"], shrubs, Vector2(0.7, 1.3), false, 0.0, false, 220.0)
 	_flower_fields(rng)
 	# landmarks of the dunes (the arches stand: they collide)
-	for p: Vector2 in [Vector2(-385, 205), Vector2(-520, -170), Vector2(-300, -235), Vector2(-560, 250)]:
+	for p: Vector2 in [Vector2(-395, 205), Vector2(-520, -170), Vector2(-505, -15), Vector2(-560, 250)]:
 		if Sites.clear_at(p.x, p.y):
 			continue
 		var y := terrain.height_at(p.x, p.y)
 		Props.place(self, "rock_arch", Vector3(p.x, y - 0.4, p.y), rng.randf() * TAU)
-	for k in 9:
-		var p := Vector2(rng.randf_range(-560, -220), rng.randf_range(-260, 300))
+	for k in 14:
+		var p := Vector2(rng.randf_range(-580, -370), rng.randf_range(-260, 300))
 		if Sites.clear_at(p.x, p.y) or terrain.layer_at(p.x, p.y) != 2:
 			continue
 		var bones := Props.place(self, "camel_skeleton", Vector3(p.x, terrain.height_at(p.x, p.y) - 0.15, p.y), rng.randf() * TAU, false)
@@ -171,10 +171,13 @@ func _flower_fields(rng: RandomNumberGenerator) -> void:
 	var cells := {}
 	var patches := 0
 	var tries := 0
-	while patches < 46 and tries < 600:
+	while patches < 72 and tries < 900:
 		tries += 1
-		var c := Vector2(rng.randf_range(160, 560), rng.randf_range(-420, 460))
+		# mostly the eastern meadows, the rest anywhere in the green land
+		var c := Vector2(rng.randf_range(160, 560), rng.randf_range(-420, 460)) if patches % 3 != 2 else Vector2(rng.randf_range(-340, 160), rng.randf_range(-260, 460))
 		if terrain.layer_at(c.x, c.y) != 0 or Sites.clear_at(c.x, c.y) or terrain.height_at(c.x, c.y) < Terrain.RIVER_Y + 1.0:
+			continue
+		if maxf(absf(c.x), absf(c.y)) < Terrain.CITY_HALF + 30.0:
 			continue
 		if maxf(absf(c.x), absf(c.y)) > Terrain.HALF - 120.0:
 			continue

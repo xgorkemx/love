@@ -35,6 +35,8 @@ const SPAWNS := [
 	["redScorpion", Vector2(-245, 335), 35.0, 6],
 ]
 
+const STREAM_NAMES := ["Pinewind Brook", "Willow Creek", "Ashen Run", "Dune Spring"]   # Terrain.STREAMS
+
 const VENDOR_LAYER := 16           # market sellers: solid, but not clickable
 const VENDOR_HATS := ["desert", "pirate", "winter", "pharaoh"]   # Item Mall hats a seller may wear
 const NPC_LOOKS := {
@@ -60,6 +62,7 @@ var outskirts: Outskirts
 var horizon: Horizon
 var wilds: Wilds
 var nature: Nature
+var grass: GrassField
 var player: Player
 var hud: Hud
 var online: Online
@@ -117,6 +120,9 @@ func _ready() -> void:
 	nature = Nature.new()
 	add_child(nature)
 	nature.build(terrain)
+	grass = GrassField.new()
+	add_child(grass)
+	grass.build(terrain)
 	wilds = Wilds.new()
 	add_child(wilds)
 	wilds.build(self, terrain)
@@ -219,6 +225,9 @@ func _process(dt: float) -> void:
 		return
 	time_of_day = fmod(time_of_day + dt * 24.0 / (DAY_MINUTES * 60.0), 24.0)
 	_apply_time()
+	var cam := get_viewport().get_camera_3d()
+	if grass and cam:
+		grass.follow(cam.global_position)
 	_lod_t -= dt
 	if _lod_t <= 0.0:
 		_lod_t = 0.4
@@ -238,6 +247,8 @@ func apply_gfx() -> void:
 	if _gfx_ultra != Gfx.ultra():
 		_gfx_ultra = Gfx.ultra()
 		get_tree().call_group("avatars", "refresh_materials")
+	if grass:
+		grass.apply_quality(Gfx.level())
 	var vs := Gfx.veg_scale()
 	for mmi: MultiMeshInstance3D in nature.find_children("*", "MultiMeshInstance3D", true, false):
 		if not mmi.has_meta("vis"):
@@ -297,7 +308,12 @@ func area_name(p: Vector3) -> String:
 		return "Jade River"
 	if p.z < -220.0:
 		return "Pinewind Heights"
-	if p.x < -180.0:
+	var sd := Terrain.stream_dist(Vector2(p.x, p.z))
+	if sd < 30.0:
+		for k in Terrain.STREAMS.size():
+			if Terrain.line_dist(Vector2(p.x, p.z), Terrain.STREAMS[k]) <= sd + 0.01:
+				return STREAM_NAMES[k]
+	if p.x < -340.0:
 		return "Singing Dunes"
 	if p.x > 160.0:
 		return "Eastern Meadows"
@@ -345,13 +361,86 @@ func _build_water() -> void:
 
 
 func _build_bridges() -> void:
-	# wherever a road crosses the river: a timber bridge on stone piers
-	for road: Array in Terrain.ROADS:
-		for i in road.size() - 1:
-			for j in Terrain.RIVER.size() - 1:
-				var hit = Geometry2D.segment_intersects_segment(road[i], road[i + 1], Terrain.RIVER[j], Terrain.RIVER[j + 1])
-				if hit != null:
-					_bridge(hit, (road[i + 1] - road[i]).normalized())
+	# every road crossing the river or a brook, and the footbridges on the
+	# field paths (Terrain.bridges(): the same list on client and server)
+	for b: Dictionary in Terrain.bridges():
+		match String(b.kind):
+			"river":
+				_bridge(b.p, b.dir)
+			"stream":
+				_stone_bridge(b.p, b.dir)
+			"foot":
+				_footbridge(b.p, b.dir, float(b.span), int(b.water) < 0)
+
+
+## A road over a brook: the stone arch bridge model, its deck level with the
+## higher of the two road ends, with a short paved ramp down to the lower.
+func _stone_bridge(p: Vector2, dir: Vector2) -> void:
+	var half := 10.0
+	var e0 := p - dir * (half + 0.5)
+	var e1 := p + dir * (half + 0.5)
+	var deck := maxf(maxf(terrain.height_at(e0.x, e0.y), terrain.height_at(e1.x, e1.y)), Terrain.RIVER_Y + 2.2) + 0.03
+	var n := Props.place(self, "canal_bridge", Vector3(p.x, deck, p.y), atan2(dir.x, dir.y), true)
+	n.name = "StreamBridge"
+	var stone := Mats.pbr("paving", Vector3(0.35, 0.35, 0.35), true, Color.WHITE, true)
+	for s in [-1, 1]:
+		var end: Vector2 = p + dir * s * (half + 3.0)
+		var drop := deck - terrain.height_at(end.x, end.y)
+		if drop > 0.05:
+			var r := _box(n, Vector3(6.6, 0.4, 6.4), Vector3(0, -drop / 2.0 - 0.2, s * (half + 3.0)), stone, true)
+			r.rotation.x = s * atan2(drop, 6.0)
+
+
+## A timber footbridge on a field path: an arched deck on posts, hand rails.
+func _footbridge(p: Vector2, dir: Vector2, span: float, river: bool) -> void:
+	var n := Node3D.new()
+	n.name = "Footbridge"
+	add_child(n)
+	var half := span / 2.0
+	var e0 := p - dir * half
+	var e1 := p + dir * half
+	var y0 := terrain.height_at(e0.x, e0.y)
+	var y1 := terrain.height_at(e1.x, e1.y)
+	var base := maxf(y0, y1)
+	n.position = Vector3(p.x, base, p.y)
+	n.rotation.y = atan2(dir.x, dir.y)
+	var rise := 3.2 if river else 1.4
+	var wood := Mats.pbr("planks", Vector3(0.5, 0.5, 0.5), true, Color(0.8, 0.68, 0.55), true)
+	var dark := Mats.pbr("planks", Vector3(0.5, 0.5, 0.5), true, Color(0.45, 0.36, 0.3), true)
+	var segs := 12 if river else 8
+	var w := 2.6
+	var arc := func(t: float) -> float:          # deck height over the base, t in -1..1
+		return rise * (1.0 - t * t)
+	for k in segs:
+		var ta := -1.0 + 2.0 * k / segs
+		var tb := -1.0 + 2.0 * (k + 1) / segs
+		var za := ta * half
+		var zb := tb * half
+		var ya: float = arc.call(ta)
+		var yb: float = arc.call(tb)
+		var sl := Vector2(zb - za, yb - ya).length()
+		var seg := _box(n, Vector3(w, 0.22, sl + 0.08), Vector3(0, (ya + yb) / 2.0 - 0.11, (za + zb) / 2.0), wood, true)
+		seg.rotation.x = -atan2(yb - ya, zb - za)
+		for s in [-1, 1]:                          # hand rail
+			var rail := _box(n, Vector3(0.1, 0.1, sl + 0.05), Vector3(s * (w / 2.0 - 0.05), (ya + yb) / 2.0 + 0.95, (za + zb) / 2.0), dark, false)
+			rail.rotation.x = seg.rotation.x
+			_box(n, Vector3(0.14, 1.0, 0.14), Vector3(s * (w / 2.0 - 0.05), ya + 0.45, za), dark, false)
+	for s in [-1, 1]:
+		_box(n, Vector3(0.14, 1.0, 0.14), Vector3(s * (w / 2.0 - 0.05), 0.45, half), dark, false)
+	# posts down into the water under the middle of the arch
+	var posts := [-0.45, 0.45] if river else [0.0]
+	for t: float in posts:
+		var top: float = arc.call(t) - 0.2
+		var bottom := Terrain.RIVER_Y - 2.6 - base
+		for s in [-1, 1]:
+			_box(n, Vector3(0.3, top - bottom, 0.3), Vector3(s * (w / 2.0 - 0.2), (top + bottom) / 2.0, t * half), dark, false)
+	# the lower bank end: a step of planks down to the ground
+	for s in [-1, 1]:
+		var end: Vector2 = p + dir * s * (half + 1.4)
+		var drop := base - terrain.height_at(end.x, end.y)
+		if drop > 0.05:
+			var r := _box(n, Vector3(w, 0.22, 3.0), Vector3(0, -drop / 2.0 - 0.11, s * (half + 1.4)), wood, true)
+			r.rotation.x = s * atan2(drop, 2.8)
 
 
 func _bridge(p: Vector2, dir: Vector2) -> void:
@@ -608,7 +697,7 @@ func _spawn_monsters() -> void:
 		for i in int(z[3]):
 			var p: Vector2 = z[1] + Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * float(z[2])
 			p = outskirts.free_spot(p)       # not inside a tent, a wall or a ruin
-			if Terrain.line_dist(p, Terrain.RIVER) < Terrain.RIVER_W or terrain.height_at(p.x, p.y) < Terrain.RIVER_Y + 0.4:
+			if Terrain.line_dist(p, Terrain.RIVER) < Terrain.RIVER_W or Terrain.stream_dist(p) < Terrain.STREAM_W or terrain.height_at(p.x, p.y) < Terrain.RIVER_Y + 0.4:
 				continue
 			var m := Monster.new()
 			m.net_id = monsters.size()

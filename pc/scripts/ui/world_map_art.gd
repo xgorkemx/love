@@ -194,7 +194,7 @@ func _vegetation(glyphs: Array, rng: RandomNumberGenerator) -> void:
 					glyphs.append([p.y, "tree", p, rng.randf_range(0.85, 1.2), 0])
 			elif layer == 0 or layer == 1:
 				var g := grove.get_noise_2d(px, pz)
-				var river := Terrain.line_dist(Vector2(px, pz), Terrain.RIVER)
+				var river := Terrain.water_dist(Vector2(px, pz))
 				var dens := smoothstep(0.25, 0.55, g) * 0.6 + (0.14 if river < 70.0 else 0.0)
 				if roll < dens and not _near_road(px, pz, 6.0):
 					glyphs.append([p.y, "tree", p, rng.randf_range(0.75, 1.1), 0])
@@ -374,24 +374,28 @@ func _roads(c: Control) -> void:
 
 
 func _bridges(c: Control) -> void:
-	for road: Array in Terrain.ROADS:
-		for i in road.size() - 1:
-			for j in Terrain.RIVER.size() - 1:
-				var hit = Geometry2D.segment_intersects_segment(road[i], road[i + 1], Terrain.RIVER[j], Terrain.RIVER[j + 1])
-				if hit == null:
-					continue
-				var d: Vector2 = (road[i + 1] - road[i]).normalized()
-				var p := to_px(hit.x, hit.y)
-				var a := p - d * 21.0 * K
-				var b := p + d * 21.0 * K
-				var sd := Vector2(-d.y, d.x) * 4.5 * K
-				_poly(c, PackedVector2Array([a - sd * 1.3 + Vector2(3, 3) * u, b - sd * 1.3 + Vector2(3, 3) * u, b + sd * 1.3 + Vector2(3, 3) * u, a + sd * 1.3 + Vector2(3, 3) * u]), SHADOW)
-				_poly(c, PackedVector2Array([a - sd, b - sd, b + sd, a + sd]), Color(0.62, 0.42, 0.24))
-				for k in 15:
-					var q := a.lerp(b, k / 14.0)
-					c.draw_line(q - sd, q + sd, Color(INK, 0.45), 1.0 * u)
-				for s in [-1.0, 1.0]:
-					c.draw_line(a + sd * s * 1.15, b + sd * s * 1.15, INK, 2.2 * u, true)
+	# the region's bridges (Terrain.bridges()): timber on the river, stone
+	# arches on the brooks, narrow footbridges on the field paths
+	for br: Dictionary in Terrain.bridges():
+		var d: Vector2 = br.dir
+		var p := to_px(br.p.x, br.p.y)
+		var kind := String(br.kind)
+		var half: float = (21.0 if kind == "river" else float(br.span) * 0.5 + 1.0) * K
+		var wide: float = {"river": 4.5, "stream": 4.0, "foot": 1.6}[kind] * K
+		var deck: Color = {"river": Color(0.62, 0.42, 0.24), "stream": Color(0.72, 0.68, 0.6), "foot": Color(0.6, 0.44, 0.28)}[kind]
+		var a := p - d * half
+		var b := p + d * half
+		var sd := Vector2(-d.y, d.x) * wide
+		_poly(c, PackedVector2Array([a - sd * 1.3 + Vector2(3, 3) * u, b - sd * 1.3 + Vector2(3, 3) * u, b + sd * 1.3 + Vector2(3, 3) * u, a + sd * 1.3 + Vector2(3, 3) * u]), SHADOW)
+		_poly(c, PackedVector2Array([a - sd, b - sd, b + sd, a + sd]), deck)
+		var ticks := 15 if kind == "river" else (7 if kind == "foot" else 0)
+		for k in ticks:
+			var q := a.lerp(b, k / float(ticks - 1))
+			c.draw_line(q - sd, q + sd, Color(INK, 0.45), 1.0 * u)
+		if kind == "stream":                     # the arch, seen from above
+			c.draw_line(p - sd * 1.25, p + sd * 1.25, Color(INK, 0.35), 1.0 * u)
+		for s in [-1.0, 1.0]:
+			c.draw_line(a + sd * s * 1.15, b + sd * s * 1.15, INK, (2.2 if kind != "foot" else 1.4) * u, true)
 
 
 # ------------------------------------------------------------------ the city

@@ -313,7 +313,7 @@ func _roads() -> void:
 				next += 110.0
 				if maxf(absf(q.x), absf(q.y)) > Terrain.HALF - 90.0 or Sites.clear_at(q.x, q.y):
 					continue
-				if Terrain.line_dist(q, Terrain.RIVER) < Terrain.RIVER_W + 14.0:
+				if Terrain.line_dist(q, Terrain.RIVER) < Terrain.RIVER_W + 14.0 or Terrain.stream_dist(q) < Terrain.STREAM_W + 14.0:
 					continue
 				put("milestone", q.x, q.y, facing(p - q), true, "", NAN, 0.1)
 			along += seg

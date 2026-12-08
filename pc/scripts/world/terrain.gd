@@ -21,6 +21,29 @@ const LAYERS := ["grass", "steppe", "sand", "rock", "gravel", "paving", "drygrou
 const RIVER := [Vector2(300, -660), Vector2(320, -420), Vector2(290, -200), Vector2(330, 0), Vector2(310, 220), Vector2(350, 420), Vector2(330, 660)]
 const RIVER_W := 16.0
 const RIVER_Y := 1.2          # water surface height
+## Brooks (x, z polylines, upstream first) that run from spring ponds through
+## the green land into the river and the lakes. Narrower and shallower than
+## the river; every road that crosses one has a stone bridge, and timber
+## footbridges carry the field paths over them (see bridges()).
+const STREAM_W := 7.0
+const STREAMS := [
+	# Pinewind Brook: from the spring lake below the pines east along the foothills
+	[Vector2(-200, -222), Vector2(-150, -242), Vector2(-90, -262), Vector2(-40, -262), Vector2(5, -258),
+		Vector2(48, -272), Vector2(100, -280), Vector2(150, -252), Vector2(200, -246), Vector2(258, -238), Vector2(296, -236)],
+	# Willow Creek: joins the two lakes under the south road, then east to the river
+	[Vector2(-42, 206), Vector2(0, 207), Vector2(36, 212), Vector2(70, 240), Vector2(120, 272), Vector2(170, 292),
+		Vector2(215, 270), Vector2(255, 240), Vector2(318, 232)],
+	# Ashen Run: from a spring in the eastern hills down to the marsh lake
+	[Vector2(515, -84), Vector2(505, -28), Vector2(490, 30), Vector2(475, 80), Vector2(455, 112)],
+	# Dune Spring: from the same spring lake south along the edge of the dunes
+	[Vector2(-226, -205), Vector2(-205, -125), Vector2(-198, -40), Vector2(-200, 15), Vector2(-188, 100),
+		Vector2(-172, 185), Vector2(-178, 262)],
+]
+## Spring and end ponds of the brooks (x, z, radius).
+const STREAM_PONDS := [Vector3(-212, -216, 15.0), Vector3(515, -86, 11.0), Vector3(-178, 266, 17.0)]
+## Timber footbridges where field paths cross the water: [stream index or -1
+## for the river, a point near the crossing].
+const FOOTBRIDGES := [[0, Vector2(-120, -252)], [1, Vector2(145, 282)], [-1, Vector2(345, 385)]]
 ## Roads: polylines (x, z) from the gates.
 const ROADS := [
 	[Vector2(0, -CITY_HALF), Vector2(10, -260), Vector2(-30, -420), Vector2(-20, -620)],
@@ -91,6 +114,61 @@ static func line_dist(p: Vector2, pts: Array) -> float:
 	return d
 
 
+static var _stream_box: Array = []
+
+## Distance from (p) to the nearest brook's centre line (INF beyond `reach`).
+static func stream_dist(p: Vector2, reach := 120.0) -> float:
+	if _stream_box.is_empty():
+		for st: Array in STREAMS:
+			var r := Rect2(st[0], Vector2.ZERO)
+			for q: Vector2 in st:
+				r = r.expand(q)
+			_stream_box.append(r)
+	var d := INF
+	for k in STREAMS.size():
+		if (_stream_box[k] as Rect2).grow(reach).has_point(p):
+			d = minf(d, line_dist(p, STREAMS[k]))
+	return d
+
+
+## Distance to the nearest water course: the river or a brook.
+static func water_dist(p: Vector2) -> float:
+	return minf(line_dist(p, RIVER), stream_dist(p))
+
+
+## Every bridge of the region, the same on client and server:
+## {p: Vector2, dir: Vector2 (along the deck), kind: "river" | "stream" | "foot",
+## span: metres between the banks it must clear, water: stream index or -1}.
+static func bridges() -> Array:
+	var out := []
+	for road: Array in ROADS:
+		for i in road.size() - 1:
+			for j in RIVER.size() - 1:
+				var hit = Geometry2D.segment_intersects_segment(road[i], road[i + 1], RIVER[j], RIVER[j + 1])
+				if hit != null:
+					out.append({"p": hit, "dir": (road[i + 1] - road[i]).normalized(), "kind": "river", "span": RIVER_W * 2.4, "water": -1})
+			for k in STREAMS.size():
+				var st: Array = STREAMS[k]
+				for j in st.size() - 1:
+					var hit = Geometry2D.segment_intersects_segment(road[i], road[i + 1], st[j], st[j + 1])
+					if hit != null and out.all(func(o): return o.p.distance_to(hit) > 5.0):   # (a crossing on a joint counts once)
+						out.append({"p": hit, "dir": (road[i + 1] - road[i]).normalized(), "kind": "stream", "span": 20.0, "water": k})
+	for fb: Array in FOOTBRIDGES:
+		var line: Array = RIVER if int(fb[0]) < 0 else STREAMS[int(fb[0])]
+		var best := INF
+		var at := Vector2.ZERO
+		var along := Vector2.RIGHT
+		for j in line.size() - 1:
+			var q := Geometry2D.get_closest_point_to_segment(fb[1], line[j], line[j + 1])
+			if q.distance_to(fb[1]) < best:
+				best = q.distance_to(fb[1])
+				at = q
+				along = (line[j + 1] - line[j]).normalized()
+		var river := int(fb[0]) < 0
+		out.append({"p": at, "dir": Vector2(-along.y, along.x), "kind": "foot", "span": RIVER_W * 2.2 if river else 17.0, "water": int(fb[0])})
+	return out
+
+
 ## The level of each outskirts site: the land's mean height round it (never
 ## below the water), or the site's own "y".
 func _site_pads() -> void:
@@ -139,7 +217,8 @@ func _raw_height(x: float, z: float, pads := true) -> Dictionary:
 	var r := (_ridge.get_noise_2d(x, z) * 0.5 + 0.5)
 	h += mount * (40.0 + r * 120.0)
 	# dunes west of the city
-	var desert := smoothstep(-200.0, -330.0, x + wx) * (1.0 - north)
+	# (only the far west is sand now: its edge has greened into grass and oases)
+	var desert := smoothstep(-330.0, -440.0, x + wx) * (1.0 - north)
 	h += desert * (sin(x * 0.045 + sin(z * 0.02) * 2.0) * 3.5 + _noise.get_noise_2d(x * 2.0, z * 2.0) * 5.0 + 4.0)
 	# barchan-like ridges: long sharp crests across the wind (from the west)
 	var crest := 0.5 + 0.5 * sin(x * 0.028 + z * 0.009 + sin(z * 0.013 + x * 0.004) * 2.6 + wx * 0.02)
@@ -162,12 +241,27 @@ func _raw_height(x: float, z: float, pads := true) -> Dictionary:
 	h = lerpf(h, minf(h, RIVER_Y + 2.5), bank)
 	var bed := 1.0 - smoothstep(RIVER_W * 0.35, RIVER_W * 0.55, rd)
 	h = lerpf(h, RIVER_Y - 2.2, bed)
+	# brooks: a valley as wide as the land is high (gentle in the lowlands, a
+	# ravine in the foothills), banks just above the water, a pebbly bed
+	var sd := stream_dist(p)
+	if sd < 120.0:
+		var wide := 26.0 + clampf((h - RIVER_Y - 6.0) * 2.2, 0.0, 70.0)
+		var sb := 1.0 - smoothstep(STREAM_W * 0.5, STREAM_W * 0.5 + wide, sd)
+		h = lerpf(h, minf(h, RIVER_Y + 1.5 + _detail.get_noise_2d(x * 0.3, z * 0.3) * 0.4), sb)
+		h = lerpf(h, RIVER_Y - 1.3, 1.0 - smoothstep(STREAM_W * 0.3, STREAM_W * 0.6, sd))
+		bank = maxf(bank, sb)
+	for pd: Vector3 in STREAM_PONDS:
+		var dp := p.distance_to(Vector2(pd.x, pd.y))
+		if dp < pd.z + 40.0:
+			h = lerpf(h, minf(h, RIVER_Y + 1.5), 1.0 - smoothstep(pd.z, pd.z + 30.0, dp))
+			h = lerpf(h, RIVER_Y - 1.6, 1.0 - smoothstep(pd.z * 0.45, pd.z, dp))
 	# roads: flatten towards a smoothed height
 	var road := INF
 	for r2: Array in ROADS:
 		road = minf(road, line_dist(p, r2))
 	var rw := 1.0 - smoothstep(ROAD_W * 0.5, ROAD_W * 0.5 + 6.0, road)
 	rw *= smoothstep(RIVER_W * 0.5 + 12.0, RIVER_W * 0.5 + 22.0, rd)   # bridges span the river
+	rw *= smoothstep(STREAM_W * 0.5 + 2.5, STREAM_W * 0.5 + 6.5, sd)   # and the brooks
 	if rw > 0.0:
 		var smooth := 6.0 + _noise.get_noise_2d(x, z) * 16.0
 		smooth = lerpf(smooth, CITY_Y, city)
@@ -194,7 +288,7 @@ func _raw_height(x: float, z: float, pads := true) -> Dictionary:
 				site = g
 				site_layer = int(s.ground)
 	return {"h": h, "north": north, "edge": edge, "desert": desert, "meadow": meadow, "city": city, "inside": inside,
-		"road": rw, "bank": bank, "rd": rd, "canal": canal, "site": site, "site_layer": site_layer}
+		"road": rw, "bank": bank, "rd": rd, "sd": sd, "canal": canal, "site": site, "site_layer": site_layer}
 
 
 func _bake() -> void:
@@ -222,14 +316,18 @@ func _bake() -> void:
 			var n2 := _detail.get_noise_2d(x * 0.4, z * 0.4)
 			# layer weights
 			var w := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
-			w[0] = 1.0                                             # grass
-			w[1] = clampf(0.5 + n2 * 1.2, 0.0, 1.0) * (1.0 - r.meadow * 0.7)   # dry steppe grass
-			w[6] = clampf(-n2 * 1.5 - 0.2, 0.0, 1.0) * (1.0 - r.meadow)
-			w[2] = smoothstep(0.2, 0.7, r.desert) * 3.0
+			# green everywhere outside the dunes and the pines: lush grass, a little
+			# drier steppe grass in patches, bare earth only in rare spots
+			var dry: float = smoothstep(0.0, 0.5, r.desert)          # the dunes' fringe dries out
+			w[0] = 1.4                                             # grass
+			w[1] = clampf(0.2 + n2 * 1.0, 0.0, 1.0) * (1.0 - r.meadow * 0.8) * 0.6 + dry * 0.8   # steppe grass
+			w[6] = clampf(-n2 * 1.5 - 0.75, 0.0, 1.0) * (1.0 - r.meadow) * 0.6 + dry * 0.5
+			w[2] = smoothstep(0.35, 0.8, r.desert) * 3.0
 			w[7] = smoothstep(0.3, 0.8, r.north) * clampf(1.0 - (h - 60.0) / 40.0, 0.0, 1.0) * 1.5
 			w[2] += smoothstep(RIVER_W * 0.6, RIVER_W * 0.3, r.rd) * 2.0
 			w[3] = smoothstep(0.55, 1.0, slope) * 6.0 + smoothstep(70.0, 120.0, h) * 3.0
 			w[4] = r.road * 4.0 * (1.0 - r.inside)
+			w[4] += smoothstep(STREAM_W * 0.75, STREAM_W * 0.35, r.sd) * 3.0   # pebbles in the brooks
 			w[5] = r.inside * 8.0 * (1.0 - r.canal)
 			w[4] += r.canal * 10.0
 			if r.site_layer >= 0:
@@ -312,6 +410,9 @@ func _build_material() -> void:
 	material.set_shader_parameter("control_b", ImageTexture.create_from_image(control_b))
 	material.set_shader_parameter("terrain_size", SIZE)
 	material.set_shader_parameter("layer_scale", PackedFloat32Array([0.16, 0.14, 0.1, 0.05, 0.22, 0.2, 0.12, 0.15]))
+	# grass greener, steppe grass a fresher olive, the rest as photographed
+	material.set_shader_parameter("layer_tint", PackedVector3Array([Vector3(0.5, 0.86, 0.36), Vector3(0.95, 1.35, 0.7),
+		Vector3.ONE, Vector3.ONE, Vector3.ONE, Vector3.ONE, Vector3(0.9, 1.0, 0.85), Vector3(0.85, 1.0, 0.8)]))
 
 
 func _chunk_mesh(ci: int, cj: int, step: int) -> ArrayMesh:

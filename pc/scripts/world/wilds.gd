@@ -278,7 +278,7 @@ func weights_at(x: float, z: float, day: float) -> Dictionary:
 	var city: float = r.city
 	var desert: float = clampf(float(r.desert) * 1.2, 0.0, 1.0) * (1.0 - city)
 	var north: float = r.north
-	var river := 1.0 - smoothstep(12.0, 80.0, float(r.rd))
+	var river := maxf(1.0 - smoothstep(12.0, 80.0, float(r.rd)), (1.0 - smoothstep(6.0, 40.0, float(r.sd))) * 0.85)   # brooks babble too
 	var green := clampf(1.0 - desert - north * 0.8, 0.0, 1.0)
 	var night := 1.0 - day
 	return {

@@ -1,6 +1,7 @@
 extends SceneTree
 ## The land outside the walls: settlements and boss arenas on their pads, the
-## irregular rim with valleys open round every monster ground, the edge walls
+## irregular rim with valleys open round every monster ground, the brooks and
+## their bridges, the green land and its grass carpet, the edge walls
 ## and the server's walk limit, the distant ranges, the herds and birds, the
 ## region plants and landmarks, and the region ambience. Runs in the
 ## single-player world on the local test account (restored by
@@ -138,6 +139,56 @@ func _go() -> void:
 	check("flower fields bloom in the meadows", flowers > 3000, "%d blossoms" % flowers)
 	check("arches and camel bones in the dunes", arches >= 3 and camels >= 3, "%d arches, %d skeletons" % [arches, camels])
 
+	# ---- brooks, bridges and the green land
+	var dry := []
+	for k in TerrainS.STREAMS.size():
+		var st: Array = TerrainS.STREAMS[k]
+		for j in st.size() - 1:
+			var mid: Vector2 = (st[j] + st[j + 1]) * 0.5
+			if t.height_at(mid.x, mid.y) > TerrainS.RIVER_Y - 0.3:
+				dry.append("%d at %s" % [k, mid])
+	check("every brook holds water all along", dry.is_empty(), str(dry.slice(0, 4)))
+	var bl: Array = TerrainS.bridges()
+	var bk := {}
+	for b: Dictionary in bl:
+		bk[b.kind] = int(bk.get(b.kind, 0)) + 1
+	check("5-8 bridges: every road over water, footbridges on the paths", bl.size() >= 5 and bl.size() <= 8 and int(bk.get("stream", 0)) >= 4 and int(bk.get("river", 0)) >= 1 and int(bk.get("foot", 0)) >= 2, str(bk))
+	var wet_feet := []
+	for b: Dictionary in bl:
+		var bp: Vector2 = b.p
+		var down := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(bp.x, 60.0, bp.y), Vector3(bp.x, -6.0, bp.y)))
+		if down.is_empty() or float(down.position.y) < TerrainS.RIVER_Y + 0.8:
+			wet_feet.append("%s %s" % [b.kind, bp])
+	check("every bridge has a deck above the water", wet_feet.is_empty(), str(wet_feet))
+	var lands := 0
+	var grassy := 0
+	for gx in range(-300, 560, 23):
+		for gz in range(-170, 470, 23):
+			if maxf(absf(gx), absf(gz)) < TerrainS.CITY_HALF + 20.0 or Sites.clear_at(gx, gz) or t.height_at(gx, gz) < TerrainS.RIVER_Y + 0.5:
+				continue
+			var lay: int = t.layer_at(gx, gz)
+			if lay == 4 or lay == 5:
+				continue
+			lands += 1
+			if lay == 0 or lay == 1:
+				grassy += 1
+	check("the land between the dunes and the pines is grass", lands > 300 and grassy > lands * 0.9, "%d of %d" % [grassy, lands])
+	var west_sand := 0
+	var west_n := 0
+	var mid_sand := 0
+	for gz in range(-200, 320, 20):
+		for gx in range(-560, -440, 20):
+			west_n += 1
+			if t.layer_at(gx, gz) == 2:
+				west_sand += 1
+		for gx in range(-310, -160, 20):
+			if t.layer_at(gx, gz) == 2 and t.height_at(gx, gz) > TerrainS.RIVER_Y + 0.5:
+				mid_sand += 1
+	check("the dunes keep only the far west", west_sand > west_n / 4 and mid_sand == 0, "west %d of %d sand, %d sand further east" % [west_sand, west_n, mid_sand])
+	check("a grass carpet grows round the camera", w.grass != null and w.grass.multimesh.instance_count > 1000, str(w.grass.multimesh.instance_count if w.grass else 0))
+	var brook: Vector2 = TerrainS.STREAMS[1][4]
+	check("the brooks have names", w.area_name(Vector3(brook.x, 0, brook.y)) == "Willow Creek", w.area_name(Vector3(brook.x, 0, brook.y)))
+
 	# ---- herds, birds, ambience
 	var wl = w.wilds
 	var heads := 0
@@ -172,6 +223,8 @@ func _go() -> void:
 	var nw: Dictionary = wl.weights_at(380.0, 330.0, 0.0)
 	check("ambience: sand wind in the dunes", float(dw.desert) > 0.8 and float(dw.meadow) < 0.2, str(dw))
 	check("ambience: water by the river", float(rw.river) > 0.9, str(rw))
+	var bw: Dictionary = wl.weights_at(brook.x, brook.y, 1.0)
+	check("ambience: water by the brooks", float(bw.river) > 0.6, str(bw))
 	check("ambience: pines in the north", float(fw.forest) > 0.5, str(fw))
 	check("ambience: birds in the meadows by day, crickets at night", float(mw.meadow) > 0.5 and float(nw.night) > 0.8 and float(nw.meadow) < 0.05, "%s / %s" % [mw, nw])
 	# the mix follows the player into the dunes

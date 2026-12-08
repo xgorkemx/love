@@ -99,10 +99,32 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
   - The edge: invisible walls stand at `Terrain.WALK_LIMIT` (36 m inside the
     border, behind the mountains), and the server refuses any position
     past it.
-  - Region plants: willows and reeds on every shore (river, lakes, ponds),
-    rows of poplars along the roads through the green land, tamarisk shrubs
-    on the dunes, and 46 wild-flower patches in the eastern meadows
-    (poppies, buttercups, chamomile, irises; `shaders/blossom.gdshader`).
+  - Brooks (`Terrain.STREAMS`): Pinewind Brook, Willow Creek, Ashen Run and
+    Dune Spring run from spring ponds through the green land into the river
+    and the lakes, in valleys as wide as the land is high (gentle in the
+    lowlands, a ravine in the foothills), with pebbly beds. The area name
+    shows the brook's name.
+  - Bridges (`Terrain.bridges()`, built by `World._build_bridges` on the
+    client and the server, drawn on the map): 8 in all. Every road over
+    water has one: the timber bridge on the river and a stone arch bridge
+    on each of the four road crossings of the brooks; three arched timber
+    footbridges carry the field paths over Pinewind Brook, Willow Creek
+    and the river below Reedwater. Monsters do not spawn in the brooks.
+  - The green land: everything between the far-western dunes and the pines
+    is grass. The photo grass of the terrain is tinted green per layer
+    (`layer_tint` in `shaders/terrain.gdshader`), bare earth is rare, the
+    dunes have drawn back to the far west with a drier fringe, and a dense
+    grass carpet grows round the camera (`GrassField`,
+    `shaders/grass_field.gdshader`): one MultiMesh of blade clumps follows
+    the camera in grid steps, each clump anchored to its world cell and
+    lifted onto the terrain in the shader, growing only where the terrain
+    is grass. Its radius and density follow the graphics level (26 m on
+    Low, 40 m Medium, 55 m High, 70 m Ultra).
+  - Region plants: willows and reeds on every shore (river, brooks, lakes,
+    ponds), rows of poplars along the roads through the green land, tamarisk
+    shrubs on the dunes, and 72 wild-flower patches, most in the eastern
+    meadows (poppies, buttercups, chamomile, irises;
+    `shaders/blossom.gdshader`).
   - The dunes: sharper barchan-like crests, four sandstone arches (they
     collide) and camel skeletons, and sand that blows past the player in
     streaks and dust veils while they are in the dunes.
@@ -1159,8 +1181,10 @@ of failed tests. Tests: `skill_test`, `char_test`, `ranger_test`,
 perception, line of sight, reaction delay, stuck guard), `outskirts_test`
 (every site built and dry, each boss in its arena, the rim open round every
 monster ground and closed at the edge, the edge wall and the server's walk
-limit, the distant ranges, the region plants, arches and bones, the herds
-and birds moving, and the ambience following the player), `net_test`
+limit, the distant ranges, the brooks holding water, the 5-8 bridges with
+decks above it, the green land and its grass carpet, the region plants,
+arches and bones, the herds and birds moving, and the ambience following
+the player), `net_test`
 (headless, server and client), `testhero_test` (headless), `jewelry_test`
 (headless: the jeweller's shop rules and the earrings and necklace on every
 body and outfit) and `loot_test` (headless: field gear of the monster's level

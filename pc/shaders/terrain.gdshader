@@ -9,6 +9,9 @@ uniform sampler2D control_a : filter_linear;
 uniform sampler2D control_b : filter_linear;
 uniform float terrain_size = 1280.0;
 uniform float layer_scale[8];
+// per-layer colour (linear multiplier): the photo grass is greened, so the
+// land between the dunes and the pines reads as a meadow, not as sand
+uniform vec3 layer_tint[8];
 // Low graphics: one albedo fetch per layer, no normal / roughness maps and
 // faint layers skipped (a quarter of the texture reads; integrated GPUs)
 uniform bool lite = false;
@@ -52,7 +55,7 @@ void fragment() {
 		for (int k = 0; k < 8; k++) {
 			float wk = w[k] / total;
 			if (wk < 0.08) continue;
-			alb += texture(albedo_layers, vec3(wpos.xz * layer_scale[k], float(k))).rgb * wk;
+			alb += texture(albedo_layers, vec3(wpos.xz * layer_scale[k], float(k))).rgb * layer_tint[k] * wk;
 		}
 		nrm = vec3(0.5, 0.5, 1.0);
 		arm = vec3(1.0, 0.85, 0.0);
@@ -66,7 +69,7 @@ void fragment() {
 		vec3 a2 = texture(albedo_layers, vec3(uv * 0.23 + 0.37, float(k))).rgb;
 		vec3 n1 = texture(normal_layers, vec3(uv, float(k))).rgb;
 		vec3 r1 = texture(arm_layers, vec3(uv, float(k))).rgb;
-		alb += mix(a1, mix(a1, a2, 0.5), far_mix) * wk;
+		alb += mix(a1, mix(a1, a2, 0.5), far_mix) * layer_tint[k] * wk;
 		nrm += n1 * wk;
 		arm += r1 * wk;
 	}
