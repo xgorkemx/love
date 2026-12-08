@@ -1,7 +1,8 @@
 class_name PetBar
 extends HBoxContainer
 ## Portraits of the summoned pets, left of the minimap: the pet's picture in a
-## frame, its name, and for a pickup pet a bar of how full its storage is.
+## frame, its name, and for a pickup pet a bar of how full its storage is; for
+## an attack pet its level and a bar of its EXP toward the next level.
 ## Click a portrait to open the pet's window (PetWindow).
 
 const PX := 64
@@ -32,8 +33,11 @@ func rebuild() -> void:
 func _portrait(pt: Pet, kind: String) -> Control:
 	var v := UI.vbox(3)
 	v.mouse_filter = Control.MOUSE_FILTER_STOP
+	var lv := PetGrowth.level(player.c, pt.id)
+	var need := PetGrowth.exp_to_next(lv)
 	v.tooltip_text = "%s — %s\nClick: open%s" % [pt.def.name, ItemMall.PET_KIND_LABEL.get(kind, kind),
-		"\nStorage %d / %d" % [PetStore.used(player.c, pt.id), PetStore.SIZE] if kind == "pickup" else ""]
+		("\nStorage %d / %d" % [PetStore.used(player.c, pt.id), PetStore.SIZE]) if kind == "pickup"
+		else "\nLevel %d · EXP %d / %d" % [lv, PetGrowth.exp_of(player.c, pt.id), need]]
 	var frame := PanelContainer.new()
 	frame.add_theme_stylebox_override("panel", _frame(kind))
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -59,16 +63,22 @@ func _portrait(pt: Pet, kind: String) -> Control:
 		bar.value = PetStore.used(player.c, pt.id)
 		fill.bg_color = Color(0.86, 0.66, 0.24) if bar.value < bar.max_value else Color(0.8, 0.25, 0.2)
 	else:
-		bar.max_value = 1
-		bar.value = 1                     # attack pets: always ready
+		bar.max_value = need              # attack pets: EXP toward the next level
+		bar.value = PetGrowth.exp_of(player.c, pt.id)
 		fill.bg_color = Color(0.4, 0.75, 0.45)
 	bar.add_theme_stylebox_override("fill", fill)
 	bar.add_theme_stylebox_override("background", bg)
 	v.add_child(bar)
+	if kind == "attack":
+		var lvl := UI.label("Lv %d" % lv, 11, UI.GOLD)
+		lvl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lvl.custom_minimum_size.x = PX + 8
+		v.add_child(lvl)
 	var name := UI.label(pt.def.name, 11, Color(0.6, 0.95, 0.7))
 	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name.custom_minimum_size.x = PX + 8
 	name.clip_text = true
+	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS   # "Bengal Ti…", not the middle
 	v.add_child(name)
 	v.gui_input.connect(func(e: InputEvent):
 		if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:

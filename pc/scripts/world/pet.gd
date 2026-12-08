@@ -11,6 +11,8 @@ extends Node3D
 ## attack pet's share of the player's attack, bite cooldown, critical chance,
 ## a status effect its bites can cause (bleed, slow, stun) and a finisher bonus.
 ## Flying pets hover at FLY height, the others walk on the terrain.
+## Attack pets grow (PetGrowth): from level 1 up to their owner's level, they
+## get bigger and fight better; the level is read from the owner's character.
 ##
 ## Runs locally — this is the single-player preview; a server would own pets.
 
@@ -28,6 +30,8 @@ var _t := 0.0
 var _still := 0.0
 var _label: Label3D
 var _act_left := 0.0           # the attack clip still playing after a bite
+var level := 1                 # attack pets: PetGrowth level (1 for pickup pets)
+var _size := 1.0
 
 
 func setup(p: Player, pet_id: String) -> void:
@@ -46,11 +50,48 @@ func setup(p: Player, pet_id: String) -> void:
 	_label.font_size = 20
 	_label.outline_size = 6
 	_label.modulate = Color(0.6, 0.95, 0.7)
-	_label.position.y = float(model.def.h) + 0.25
 	add_child(_label)
 	add_to_group("pets")
+	level = PetGrowth.level(player.c, id) if PetGrowth.grows(id) else 1
+	_apply_level(false)
+	player.changed.connect(_on_owner_changed)
 	global_position = _home()
 	rotation.y = player.rotation.y
+
+
+## The game's last level: an attack pet is fully grown there.
+static func cap() -> int:
+	return Game.level_cap()
+
+
+## The owner's character changed (EXP from a kill, or the server's sync): grow
+## when the pet's level went up.
+func _on_owner_changed() -> void:
+	if not PetGrowth.grows(id) or not is_instance_valid(player):
+		return
+	var lv := PetGrowth.level(player.c, id)
+	if lv != level:
+		var up := lv > level
+		level = lv
+		_apply_level(up)
+
+
+## Size and name tag for the current level; `celebrate`: it just levelled up.
+func _apply_level(celebrate: bool) -> void:
+	var grows := PetGrowth.grows(id)
+	_size = PetGrowth.size(level, cap()) if grows else 1.0
+	_label.text = "%s  Lv %d" % [def.name, level] if grows else String(def.name)
+	_label.position.y = float(model.def.h) * _size + 0.25
+	# (the server's copy of a pet only keeps its size: the client celebrates)
+	if not celebrate or not is_inside_tree() or player.net_id != 0:
+		model.scale = Vector3.ONE * _size
+		return
+	var tw := create_tween()
+	tw.tween_property(model, "scale", Vector3.ONE * _size * 1.25, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(model, "scale", Vector3.ONE * _size, 0.35).set_trans(Tween.TRANS_SINE)
+	player.floating.emit(global_position + Vector3(0, float(model.def.h) * _size + 0.6, 0),
+		"Pet Lv %d!" % level, Color(0.6, 0.95, 0.7))
+	SkillFx.burst(get_parent(), global_position + Vector3(0, 0.4, 0), Color(0.55, 0.95, 0.6), 1.2)
 
 
 func _flying() -> bool:
@@ -203,7 +244,7 @@ func _fight_target() -> Monster:
 
 
 func _bite(m: Monster) -> void:
-	_bite_cd = float(ItemMall.pet_stat(def, "cd"))
+	_bite_cd = bite_cooldown(def, level, cap())
 	var acts: Array = model.def.get("acts", [])
 	if acts.is_empty():
 		model.play("act", 1.4, 0.1)
@@ -211,7 +252,7 @@ func _bite(m: Monster) -> void:
 		_act_left = model.restart(String(acts.pick_random()), 1.2)
 	if m.remote:
 		return            # online: the server's copy of this pet bites
-	var r := bite_damage(def, player.stats, m)
+	var r := bite_damage(def, player.stats, m, level, cap())
 	if r.miss:
 		player.floating.emit(m.head_pos(), "Miss", Color(0.8, 0.8, 0.8))
 		return
@@ -221,7 +262,7 @@ func _bite(m: Monster) -> void:
 		return
 	var st: Dictionary = def.get("status", {})
 	if not st.is_empty():
-		var e := {"type": st.type, "ch": st.ch, "dur": st.dur}
+		var e := {"type": st.type, "ch": PetGrowth.effect_chance(float(st.ch), level, cap()), "dur": st.dur}
 		if st.has("dps_mult"):
 			e.dps = maxf(1.0, float(player.stats.atk) * float(st.dps_mult))
 		if st.has("pct"):
@@ -229,16 +270,23 @@ func _bite(m: Monster) -> void:
 		SkillCombat.apply_statuses(player, m, [e])
 
 
-## One bite of attack pet `pd` (an ItemMall.PETS entry) owned by a player with
-## stats `ps` on monster `m`: Rules.roll_damage result {amount, miss, crit}.
-static func bite_damage(pd: Dictionary, ps: Dictionary, m: Node3D) -> Dictionary:
-	var mult := float(ItemMall.pet_stat(pd, "mult"))
+## One bite of attack pet `pd` (an ItemMall.PETS entry) at level `lv` (game
+## level cap `lv_cap`) owned by a player with stats `ps` on monster `m`:
+## Rules.roll_damage result {amount, miss, crit}. A higher level bites harder
+## (PetGrowth.power, +3 per level) and lands more critical bites.
+static func bite_damage(pd: Dictionary, ps: Dictionary, m: Node3D, lv := 1, lv_cap := 60) -> Dictionary:
+	var mult := float(ItemMall.pet_stat(pd, "mult")) * PetGrowth.power(lv, lv_cap)
 	var hp_max := maxf(1.0, float(m.stats.get("maxHp", m.stats.get("hp", 1))))
 	if float(m.hp) / hp_max < 0.5:
 		mult *= 1.0 + float(ItemMall.pet_stat(pd, "finisher"))
-	return Rules.roll_damage({"atk": int(ps.atk * mult) + int(ps.level) * 2, "hit": ps.hit,
-		"level": ps.level, "critChance": float(ItemMall.pet_stat(pd, "crit"))},
+	return Rules.roll_damage({"atk": int(ps.atk * mult) + lv * 3, "hit": ps.hit,
+		"level": lv, "critChance": PetGrowth.crit(float(ItemMall.pet_stat(pd, "crit")), lv, lv_cap)},
 		{"def": m.stats.def, "parry": m.stats.parry, "level": m.level}, 1.0)
+
+
+## Seconds between bites of attack pet `pd` at level `lv`.
+static func bite_cooldown(pd: Dictionary, lv: int, lv_cap: int) -> float:
+	return PetGrowth.cooldown(float(ItemMall.pet_stat(pd, "cd")), lv, lv_cap)
 
 
 func _exit_tree() -> void:

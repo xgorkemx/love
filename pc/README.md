@@ -339,6 +339,37 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
         not stretch. Bite effects use the skills' status effects (bleed,
         slow, stun, with the monster's resistance). Online, the server's copy
         of the pet bites (the same code), so the effects are real there too.
+      - **Attack pets grow** (`PetGrowth`). Every attack pet starts at
+        level 1.
+        - While it is out, it gains the same EXP as you from each kill,
+          alone or as a party share.
+        - It can never be above your level, nor above the game's last
+          level (`Game.level_cap()`, 24 in chapter 1). At your level its
+          EXP stops one point short of the next level, so it levels up with
+          you.
+        - From level 1 to the last level:
+
+          | Stat | Level 1 | Last level |
+          |---|---|---|
+          | Model size | 60 % | 125 % |
+          | Bite damage | 55 % of its listed share of your attack | 130 % |
+          | Bonus damage | +3 per level | +3 per level |
+          | Time between bites | 120 % of its own | 80 % |
+          | Critical chance | its own | +6 points |
+          | Effect chance | 60 % of its own | 120 % |
+
+          The pet's level is also used for its hit chance and the
+          level-difference rule.
+        - Where it shows:
+          - the pet's name tag reads "Lv N";
+          - its portrait (left of the minimap) shows an EXP bar;
+          - the pet window's Info page shows level, EXP, the current bite
+            numbers and size.
+        - A level-up plays a growth pop, "Pet Lv N!" and a message.
+        - The level is saved per character in `c.pet_lv`. Online the
+          server counts the kills, so the server's copy grows and the
+          client receives it with the character sync.
+        - Pets bought before this change start at level 1.
       - Vehicle is empty for now.
       - A bought pet's item goes into the inventory and stays there.
         Double-click it (or press Call pet in the mall) to call the pet;
@@ -1045,7 +1076,10 @@ body and outfit) and `loot_test` (headless: field gear of the monster's level
 range, ground drops that expire, 10-second weapon infusions) and
 `mobanim_test` (headless: three attacks per creature, hit timing) and
 `pets_test` (headless: the ten new pets, their models and clips, their
-different abilities, bite damage, summoning). `ai_test` also checks that
+different abilities, bite damage, summoning, growth from level 1 up to
+the owner's level). `net_test` checks that an attack pet gains EXP from a
+kill on the server, stays at or below its owner's level, reaches the client
+and is saved with the character. `ai_test` also checks that
 monsters far from every player sleep and wake up again.
 
 The development plan and the definition of done are in

@@ -7,7 +7,8 @@ extends SceneTree
 ## moves, client "stats"), server-simulated combat (a client attacks, the
 ## server's monster takes damage and dies, exp lands on the server's record),
 ## party (limit 8, shared exp in range), a full trade with the server's
-## escrow, and that the character is saved in the server's database.
+## escrow, that the character is saved in the server's database, and that an
+## attack pet grows on the server from its owner's kills (PetGrowth).
 ## Uses a temporary data folder; no player save is touched.
 ##   godot --headless --path pc -s ../tools/pc/tests/net_test.gd
 
@@ -199,6 +200,13 @@ func _go() -> void:
 		p.global_position = spot
 		p._net_t = Time.get_ticks_msec()
 	await pump(5)
+	# an attack pet out, bought and called through the server's actions
+	pa.c.silk = 5000                  # (Silk is topped up outside the game)
+	cl[0].send({"t": "act", "op": "mall_buy", "a": ["pet_tiger"], "seq": 5})
+	await pump(10)
+	cl[0].send({"t": "act", "op": "pet", "a": ["pet_tiger"], "seq": 6})
+	await until(func(): return pa.pet_of("attack") != null)
+	check(37, "the server calls the bought attack pet (level 1)", pa.pet_of("attack") != null and pa.pet_of("attack").level == 1)
 	# party first, so the kill is shared
 	cl[0].invite_name("Bobor")
 	await until(func(): return _has(1, "invite"))
@@ -230,6 +238,13 @@ func _go() -> void:
 	var cs = _last(0, "csync")
 	check(24, "the client receives its updated character (csync)", cs is Dictionary and int(cs.exp) == int(pa.c.exp))
 	check(25, "the client gets its own HP from the server", _has(0, "me"))
+	var PG = load("res://scripts/logic/pet_growth.gd")
+	var pexp: int = PG.exp_of(pa.c, "pet_tiger")
+	check(38, "the pet gains EXP from the kill on the server", pexp > 0, "(%d)" % pexp)
+	check(39, "it cannot grow past its owner's level", PG.level(pa.c, "pet_tiger") <= int(pa.c.level),
+		"(pet %d, owner %d)" % [PG.level(pa.c, "pet_tiger"), int(pa.c.level)])
+	check(40, "the client's character sync carries the pet's level and EXP",
+		cs is Dictionary and PG.exp_of(cs, "pet_tiger") == pexp)
 
 	# ---------------------------------------------------------------- trade
 	cl[0].send({"t": "act", "op": "t_gold", "a": [50], "seq": 2})
@@ -294,6 +309,8 @@ func _go() -> void:
 	check(34, "one session per account: the older connection is closed", not cl[0].connected)
 	var en := await _enter(2, alicia)
 	check(35, "re-entering restores the saved character", int(en.get("char", {}).get("exp", -1)) == exp_saved)
+	check(41, "the pet's growth is saved and restored with the character",
+		PG.exp_of(saved, "pet_tiger") == pexp and PG.exp_of(en.get("char", {}), "pet_tiger") == pexp)
 
 	# ---------------------------------------------------------------- lock-out
 	cl.append(_client(10))

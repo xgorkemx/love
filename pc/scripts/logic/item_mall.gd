@@ -303,7 +303,8 @@ static func bag_item(k: String) -> Dictionary:
 	var pt := pet(id_of(k))
 	if not pt.is_empty():
 		return {"name": pt.name, "kind": "pet", "mall_id": pt.id, "pet_kind": pt.kind, "rarity": "legendary", "nosell": true, "value": 0,
-			"desc": "%s. %s Double-click to call or send away." % [PET_KIND_LABEL[pt.kind], pt.desc]}
+			"desc": "%s. %s%s Double-click to call or send away." % [PET_KIND_LABEL[pt.kind], pt.desc,
+				" It grows from level 1 up to your level, getting bigger and stronger." if pt.kind == "attack" else ""]}
 	var a := item("", id_of(k))
 	if a.is_empty():
 		return {}

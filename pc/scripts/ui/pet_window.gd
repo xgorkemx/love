@@ -379,7 +379,7 @@ func refresh() -> void:
 				_info_pic.texture = ArmorIcons.icon(k), CONNECT_ONE_SHOT)
 	var lines := "%s\n%s\n\n%s" % [ItemMall.PET_KIND_LABEL.get(pt.def.kind, pt.def.kind), pt.def.get("desc", ""),
 		"Collects the drops the Pick Filter allows into its own storage (%d / %d slots used)." % [PetStore.used(player.c, pt.id), PetStore.SIZE]
-		if pt.def.kind == "pickup" else "Fights the monster you are fighting."]
+		if pt.def.kind == "pickup" else growth_text(player.c, pt.id)]
 	_info_txt.text = lines
 	if pt.def.kind == "pickup":
 		_used_lbl.text = "%d / %d" % [PetStore.used(player.c, pt.id), PetStore.SIZE]
@@ -387,6 +387,30 @@ func refresh() -> void:
 		for i in _slots.size():
 			_slots[i].index = page * PetStore.PAGE_SIZE + i
 			_slots[i].refresh()
+
+
+## The level part of an attack pet's Info page.
+static func growth_text(c: Dictionary, id: String) -> String:
+	var pd := ItemMall.pet(id)
+	var cap := Game.level_cap()
+	var lv := PetGrowth.level(c, id)
+	var top := PetGrowth.max_level(int(c.get("level", 1)), cap)
+	var t := "Fights the monster you are fighting.\n\nLevel %d / %d   ·   EXP %d / %d" % [lv, cap,
+		PetGrowth.exp_of(c, id), PetGrowth.exp_to_next(lv)]
+	t += "\nBite: %d %% of your attack + %d, every %.1f s, %d %% critical" % [
+		roundi(float(ItemMall.pet_stat(pd, "mult")) * PetGrowth.power(lv, cap) * 100.0), lv * 3,
+		Pet.bite_cooldown(pd, lv, cap), roundi(PetGrowth.crit(float(ItemMall.pet_stat(pd, "crit")), lv, cap) * 100.0)]
+	var st: Dictionary = pd.get("status", {})
+	if not st.is_empty():
+		t += ", %d %% %s" % [roundi(PetGrowth.effect_chance(float(st.ch), lv, cap)), st.type]
+	t += "\nSize %d %%" % roundi(PetGrowth.size(lv, cap) * 100.0)
+	if lv >= cap:
+		t += "\nFully grown."
+	elif lv >= top:
+		t += "\nIt cannot grow past your level: level up to let it grow."
+	else:
+		t += "\nIt gains the EXP you earn from kills while it is out."
+	return t
 
 
 func _take(i: int) -> void:

@@ -1,6 +1,7 @@
 extends SceneTree
 ## The ten Item Mall pets added with the CC0 animal models: five pickup and
-## five attack pets, each with its own abilities.
+## five attack pets, each with its own abilities; attack pets grow from level
+## 1 up to their owner's level (PetGrowth).
 ##   godot --headless --path pc -s ../tools/pc/tests/pets_test.gd
 var fails := 0
 var passes := 0
@@ -110,23 +111,46 @@ func _go() -> void:
 	var ps := {"atk": 400, "hit": 999, "level": 20}
 	var full := _fake_monster(1000, 1000)
 	var low := _fake_monster(300, 1000)
-	var avg := func(pd: Dictionary, m: Node3D) -> float:
+	var avg := func(pd: Dictionary, m: Node3D, lv := 24) -> float:
 		var s := 0.0
 		for i in 400:
-			var r: Dictionary = PT.bite_damage(pd, ps, m)
+			var r: Dictionary = PT.bite_damage(pd, ps, m, lv, 24)
 			s += r.amount
 		return s / 400.0
-	var tiger: float = avg.call(IM.pet("pet_tiger"), full)
-	var fox: float = avg.call(IM.pet("pet_fox"), full)
+	var tiger: float = avg.call(IM.pet("pet_tiger"), full, 24)
+	var fox: float = avg.call(IM.pet("pet_fox"), full, 24)
 	check("the tiger bites harder than the fox", tiger > fox * 1.6, "%.0f vs %.0f" % [tiger, fox])
 	var wd_full: float = avg.call(IM.pet("pet_wild_dog"), full)
 	var wd_low: float = avg.call(IM.pet("pet_wild_dog"), low)
 	check("the wild dog bites harder below half health", wd_low > wd_full * 1.3, "%.0f vs %.0f" % [wd_low, wd_full])
 	var crits := 0
 	for i in 400:
-		if PT.bite_damage(IM.pet("pet_lynx"), ps, full).crit:
+		if PT.bite_damage(IM.pet("pet_lynx"), ps, full, 1, 24).crit:
 			crits += 1
 	check("the lynx lands about 30 % critical bites", crits > 80 and crits < 160, str(crits))
+	# --- growth: level 1 up to the owner's level, bigger and stronger
+	var PG = load("res://scripts/logic/pet_growth.gd")
+	var g := {"level": 5}
+	check("a new attack pet is level 1", PG.level(g, "pet_tiger") == 1 and PG.exp_of(g, "pet_tiger") == 0)
+	check("pickup pets do not grow", not PG.grows("pet_corgi") and PG.grant(g, "pet_corgi", 999, 5) == 0)
+	var ups: int = PG.grant(g, "pet_tiger", PG.exp_to_next(1) + 10, PG.max_level(5, 24))
+	check("EXP levels it up", ups == 1 and PG.level(g, "pet_tiger") == 2 and PG.exp_of(g, "pet_tiger") == 10)
+	PG.grant(g, "pet_tiger", 10000000, PG.max_level(5, 24))
+	check("it cannot pass its owner's level", PG.level(g, "pet_tiger") == 5
+		and PG.exp_of(g, "pet_tiger") == PG.exp_to_next(5) - 1, "(Lv %d)" % PG.level(g, "pet_tiger"))
+	g.level = 6
+	PG.grant(g, "pet_tiger", 1, PG.max_level(6, 24))
+	check("when the owner levels up, the pet follows", PG.level(g, "pet_tiger") == 6)
+	PG.grant(g, "pet_tiger", 1000000000, PG.max_level(60, 24))
+	check("nor the game's last level", PG.level(g, "pet_tiger") == 24)
+	check("it grows from a cub to full size", PG.size(1, 24) < 0.7 and PG.size(24, 24) > 1.2 and PG.size(12, 24) > PG.size(11, 24))
+	check("it bites faster as it grows", PT.bite_cooldown(IM.pet("pet_tiger"), 24, 24) < PT.bite_cooldown(IM.pet("pet_tiger"), 1, 24))
+	var t1: float = avg.call(IM.pet("pet_tiger"), full, 1)
+	var t24: float = avg.call(IM.pet("pet_tiger"), full, 24)
+	check("a grown pet bites much harder", t24 > t1 * 1.8, "%.0f vs %.0f" % [t24, t1])
+	check("its effect gets likelier (percent)", PG.effect_chance(35.0, 24, 24) > PG.effect_chance(35.0, 1, 24)
+		and PG.effect_chance(35.0, 24, 24) <= 100.0 and PG.effect_chance(35.0, 1, 24) > 1.0)
+	check("the bag text says it grows", String(IM.bag_item("mall_pet_tiger").desc).contains("grows"))
 	full.free()
 	low.free()
 	# --- buy, summon one of each kind, swap

@@ -759,6 +759,7 @@ func gain_exp(gain: int, what: String) -> void:
 		CharacterStats.on_level_up(c)
 	skills_changed.emit()
 	message.emit("%s: +%d EXP, +%d SP" % [what, gain, sp_gain], UI.GOLD)
+	_grow_pet(gain)
 	if sp_gain > 0:
 		floating.emit(global_position + Vector3(0, 2.3, 0), "+%d SP" % sp_gain, Color(0.6, 0.85, 1.0))
 	_recalc()
@@ -769,6 +770,18 @@ func gain_exp(gain: int, what: String) -> void:
 		message.emit("Level up! You are now level %d." % stats.level, UI.GOLD)
 		SkillFx.burst(get_parent(), global_position + Vector3(0, 1, 0), Color(1.0, 0.85, 0.4), 2.0)
 	changed.emit()
+
+
+## The attack pet out gains the same EXP (PetGrowth); it cannot pass this
+## character's level. Runs where the kill is counted: the game server online.
+func _grow_pet(gain: int) -> void:
+	var id := ItemMall.pet_out(c, "attack")
+	if id == "" or not PetGrowth.grows(id):
+		return
+	var ups := PetGrowth.grant(c, id, gain, PetGrowth.max_level(int(c.level), Game.level_cap()))
+	if ups > 0:
+		message.emit("%s grew to level %d!" % [ItemMall.pet(id).name, PetGrowth.level(c, id)], Color(0.6, 0.95, 0.7))
+	pets_changed.emit()
 
 
 ## Gold and items fall on the ground around `at`.
