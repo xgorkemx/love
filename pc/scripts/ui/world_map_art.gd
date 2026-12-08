@@ -1,20 +1,38 @@
 class_name WorldMapArt
 extends SubViewport
-## Renders the illustrated world map once into a texture: the shader base
-## (terrain colours, contours, water, parchment) plus ink-drawn mountains,
-## trees, dunes, roads, the bridge, the city, labels, a compass and a frame.
-## Everything is derived from the live terrain data; the art is original.
+## Renders the illustrated world map once into a texture, shared by the M map
+## and the minimap: the shader base (map_paper.gdshader: land colours, relief,
+## contours, water, parchment) plus an ink layer drawn from the live world:
+##  - mountains spaced by height (no grid), each with its own ridge line, lit
+##    and shaded faces, hatching and snow on the high peaks;
+##  - forests of round crowns and conifers, groves along the river, dunes
+##    with slip faces, grass tufts;
+##  - smooth roads with edges and the bridges over the river;
+##  - the city from its real layout (City.footprints): every building's
+##    footprint with a hipped roof in its own colour, the palace and the
+##    caravanserai as courtyards, pagodas, pavilions, stalls and wells, the
+##    avenues, the plaza, the canal and its bridges, the walls with
+##    battlements, towers and gatehouses;
+##  - a compass rose, a scale bar, a title cartouche and an ornamented frame.
+## Labels are drawn live on top (draw_labels). The art is original.
 
-const S := 2048
+## Texture size: 3072 px (2.4 px per metre) from the Medium preset up, 2048 on Low.
+static var S := 2048
 
 var terrain: Terrain
-var labels := []          # [text, Vector2(world x, z), size, colour]
+var city: City
 var zones := []           # [text, Vector2(world x, z)]
+var K := 1.6              # pixels per metre
+var u := 1.0              # stroke scale (1 at 2048 px)
 
 
-func build(t: Terrain, zone_list: Array) -> void:
+func build(t: Terrain, zone_list: Array, c: City = null) -> void:
 	terrain = t
+	city = c
 	zones = zone_list
+	S = 3072 if Gfx.level() >= 1 else 2048
+	K = S / Terrain.SIZE
+	u = S / 2048.0
 	size = Vector2i(S, S)
 	render_target_update_mode = SubViewport.UPDATE_ONCE
 	transparent_bg = false
@@ -56,7 +74,8 @@ static func to_uv(x: float, z: float) -> Vector2:
 
 # ------------------------------------------------------------------ ink layer
 const INK := Color(0.24, 0.15, 0.08)
-const INK_SOFT := Color(0.24, 0.15, 0.08, 0.55)
+const INK_SOFT := Color(0.24, 0.15, 0.08, 0.5)
+const SHADOW := Color(0.2, 0.13, 0.06, 0.22)
 
 
 func _draw_ink(c: Control) -> void:
@@ -64,112 +83,291 @@ func _draw_ink(c: Control) -> void:
 	rng.seed = 2024
 	_roads(c)
 	_bridges(c)
-	var glyphs := []       # [y, kind, pos, scale]
-	var step := 22.0
-	var x := -Terrain.HALF + 12.0
-	while x < Terrain.HALF - 12.0:
-		var z := -Terrain.HALF + 12.0
-		while z < Terrain.HALF - 12.0:
-			var px := x + rng.randf_range(-8, 8)
-			var pz := z + rng.randf_range(-8, 8)
-			z += step
-			if maxf(absf(px), absf(pz)) < Terrain.CITY_HALF + 10.0:
-				continue
-			var h := terrain.height_at(px, pz)
-			if h < Terrain.RIVER_Y + 0.5:
-				continue
-			var layer := terrain.layer_at(px, pz)
-			var p := to_px(px, pz)
-			if h > 34.0:
-				var sc := clampf((h - 30.0) / 70.0, 0.35, 1.25) * rng.randf_range(0.85, 1.15)
-				if rng.randf() < 0.85:
-					glyphs.append([p.y, "mount", p, sc])
-			elif layer == 7 and rng.randf() < 0.75:
-				glyphs.append([p.y, "pine", p, rng.randf_range(0.8, 1.1)])
-			elif (layer == 0 or layer == 1) and rng.randf() < 0.12 and Terrain.line_dist(Vector2(px, pz), Terrain.RIVER) < 90.0:
-				glyphs.append([p.y, "tree", p, rng.randf_range(0.8, 1.1)])
-			elif layer == 2 and rng.randf() < 0.35:
-				glyphs.append([p.y, "dune", p, rng.randf_range(0.8, 1.3)])
-		x += step
+	var glyphs := []                       # [base y, kind, pos, size, extra]
+	_mountains(glyphs, rng)
+	_vegetation(glyphs, rng)
 	glyphs.sort_custom(func(a, b): return a[0] < b[0])
 	for g in glyphs:
 		match g[1]:
-			"mount": _mountain(c, g[2], g[3], rng)
-			"pine": _pine(c, g[2], g[3])
+			"mount": _mountain(c, g[2], g[3], g[4], rng)
+			"pine": _pine(c, g[2], g[3], rng)
 			"tree": _tree(c, g[2], g[3])
 			"dune": _dune(c, g[2], g[3])
+			"tuft": _tuft(c, g[2], g[3])
 	_city(c)
-	_compass(c, Vector2(S - 210, S - 230))
+	_compass(c, Vector2(S - 215 * u, S - 235 * u))
 	_frame(c)
 
 
-func _mountain(c: Control, p: Vector2, sc: float, rng: RandomNumberGenerator) -> void:
-	var w := 34.0 * sc
-	var h := 40.0 * sc
-	var peak := p + Vector2(rng.randf_range(-4, 4) * sc, -h)
+## A filled polygon; skipped when it cannot be triangulated (a ridge
+## folded over itself), instead of an engine error.
+static func _poly(c: Control, pts: PackedVector2Array, col: Color) -> void:
+	if pts.size() >= 3 and not Geometry2D.triangulate_polygon(pts).is_empty():
+		c.draw_colored_polygon(pts, col)
+
+
+func _in_city(x: float, z: float, margin: float) -> bool:
+	return maxf(absf(x), absf(z)) < Terrain.CITY_HALF + margin
+
+
+func _near_road(x: float, z: float, d: float) -> bool:
+	for r: Array in Terrain.ROADS:
+		if Terrain.line_dist(Vector2(x, z), r) < d:
+			return true
+	return false
+
+
+## Peaks: candidates on a loose jittered grid, the highest first, each keeping
+## a clear space that grows with its size, so big peaks stand alone and the
+## foothills fill in between (no rows of equal triangles).
+func _mountains(glyphs: Array, rng: RandomNumberGenerator) -> void:
+	var cands := []
+	var step := 11.0
+	var x := -Terrain.HALF + 6.0
+	while x < Terrain.HALF - 6.0:
+		var z := -Terrain.HALF + 6.0
+		while z < Terrain.HALF - 6.0:
+			var px := x + rng.randf_range(-5, 5)
+			var pz := z + rng.randf_range(-5, 5)
+			z += step
+			var h := terrain.height_at(px, pz)
+			if h > 30.0 and not _in_city(px, pz, 40.0):
+				cands.append([h + rng.randf_range(0, 8), px, pz])
+		x += step
+	cands.sort_custom(func(a, b): return a[0] > b[0])
+	var cell := 30.0
+	var grid := {}
+	for cd in cands:
+		var h: float = cd[0]
+		var sc := clampf((h - 26.0) / 85.0, 0.3, 1.4)
+		var r := 9.0 + sc * 20.0                      # metres of clear space
+		var key := Vector2i(floori(cd[1] / cell), floori(cd[2] / cell))
+		var ok := true
+		for gx in range(key.x - 2, key.x + 3):
+			for gz in range(key.y - 2, key.y + 3):
+				for o in grid.get(Vector2i(gx, gz), []):
+					if Vector2(cd[1], cd[2]).distance_to(Vector2(o[0], o[1])) < (r + o[2]) * 0.6:
+						ok = false
+						break
+				if not ok:
+					break
+			if not ok:
+				break
+		if not ok:
+			continue
+		if not grid.has(key):
+			grid[key] = []
+		grid[key].append([cd[1], cd[2], r])
+		var p := to_px(cd[1], cd[2])
+		glyphs.append([p.y, "mount", p, sc, h])
+
+
+func _vegetation(glyphs: Array, rng: RandomNumberGenerator) -> void:
+	var grove := FastNoiseLite.new()
+	grove.seed = 77
+	grove.frequency = 0.012
+	var step := 7.5
+	var x := -Terrain.HALF + 8.0
+	while x < Terrain.HALF - 8.0:
+		var z := -Terrain.HALF + 8.0
+		while z < Terrain.HALF - 8.0:
+			var px := x + rng.randf_range(-3.2, 3.2)
+			var pz := z + rng.randf_range(-3.2, 3.2)
+			z += step
+			if _in_city(px, pz, 6.0):
+				continue
+			var h := terrain.height_at(px, pz)
+			if h < Terrain.RIVER_Y + 0.6 or h > 75.0:
+				continue
+			var layer := terrain.layer_at(px, pz)
+			var p := to_px(px, pz)
+			var roll := rng.randf()
+			if layer == 7:
+				if _near_road(px, pz, 6.0):
+					continue
+				if h > 22.0 or roll < 0.3:
+					glyphs.append([p.y, "pine", p, rng.randf_range(0.8, 1.15), 0])
+				elif roll < 0.85:
+					glyphs.append([p.y, "tree", p, rng.randf_range(0.85, 1.2), 0])
+			elif layer == 0 or layer == 1:
+				var g := grove.get_noise_2d(px, pz)
+				var river := Terrain.line_dist(Vector2(px, pz), Terrain.RIVER)
+				var dens := smoothstep(0.25, 0.55, g) * 0.6 + (0.14 if river < 70.0 else 0.0)
+				if roll < dens and not _near_road(px, pz, 6.0):
+					glyphs.append([p.y, "tree", p, rng.randf_range(0.75, 1.1), 0])
+				elif roll > 0.985:
+					glyphs.append([p.y, "tuft", p, rng.randf_range(0.8, 1.2), 0])
+			elif layer == 2 and fmod(absf(px * 0.37 + pz * 0.11), 3.0) < 0.6 and roll < 0.22:
+				glyphs.append([p.y, "dune", p, rng.randf_range(0.8, 1.35), 0])
+		x += step
+
+
+func _mountain(c: Control, p: Vector2, sc: float, h: float, rng: RandomNumberGenerator) -> void:
+	var w := (12.0 + sc * 22.0) * K * 0.85
+	var ht := w * rng.randf_range(0.85, 1.2) * (0.8 + sc * 0.25)
+	var peak := p + Vector2(rng.randf_range(-0.15, 0.15) * w, -ht)
 	var left := p + Vector2(-w, 0)
-	var right := p + Vector2(w, 0)
-	var mid := p + Vector2(rng.randf_range(-3, 3) * sc, 0)
-	var shoulder_l := left.lerp(peak, 0.55) + Vector2(-3, 2) * sc
-	var shoulder_r := right.lerp(peak, 0.5) + Vector2(4, 3) * sc
-	# lit and shaded faces
-	c.draw_colored_polygon(PackedVector2Array([left, shoulder_l, peak, mid]), Color(0.86, 0.76, 0.56))
-	c.draw_colored_polygon(PackedVector2Array([mid, peak, shoulder_r, right]), Color(0.6, 0.48, 0.32))
-	# hatching on the shaded side
-	for k in 4:
-		var t := 0.25 + k * 0.17
+	var right := p + Vector2(w * rng.randf_range(0.9, 1.1), 0)
+	# ridge lines: a few knees on each side, so no two peaks are the same
+	var lr := PackedVector2Array([left])
+	for t in [0.38, 0.7]:
+		lr.append(left.lerp(peak, t) + Vector2(rng.randf_range(-0.12, 0.08) * w, rng.randf_range(-0.06, 0.1) * ht))
+	var rr := PackedVector2Array()
+	for t in [0.32, 0.66]:
+		rr.append(peak.lerp(right, t) + Vector2(rng.randf_range(-0.06, 0.12) * w, rng.randf_range(-0.12, 0.04) * ht))
+	var foot := p + Vector2(rng.randf_range(0.05, 0.3) * w, 0)
+	var grey := smoothstep(60.0, 150.0, h)
+	var lit := Color(0.86, 0.77, 0.6).lerp(Color(0.8, 0.77, 0.71), grey)
+	var dark := Color(0.56, 0.44, 0.31).lerp(Color(0.5, 0.48, 0.46), grey)
+	# soft ground shadow to the south-east
+	var sh := PackedVector2Array()
+	for k in 14:
+		var a := k * TAU / 14.0
+		sh.append(p + Vector2(w * 0.3, -ht * 0.02) + Vector2(cos(a) * w * 1.05, sin(a) * ht * 0.16))
+	_poly(c, sh, SHADOW)
+	var lit_face := PackedVector2Array(lr)
+	lit_face.append(peak)
+	lit_face.append(foot)
+	var dark_face := PackedVector2Array([peak])
+	dark_face.append_array(rr)
+	dark_face.append(right)
+	dark_face.append(foot)
+	_poly(c, lit_face, lit)
+	_poly(c, dark_face, dark)
+	# hatching down the shaded face
+	var n := 3 + int(sc * 4.0)
+	for k in n:
+		var t := (k + 1.0) / (n + 1.0)
 		var a := peak.lerp(right, t)
-		var b := mid.lerp(right, t * 0.9)
-		c.draw_line(a, a.lerp(b, 0.55), INK_SOFT, 1.2)
-	# snow cap on the tall ones
-	if sc > 0.95:
-		c.draw_colored_polygon(PackedVector2Array([peak, peak.lerp(shoulder_l, 0.35), peak + Vector2(0, h * 0.22), peak.lerp(shoulder_r, 0.35)]), Color(0.97, 0.95, 0.9))
-	c.draw_polyline(PackedVector2Array([left, shoulder_l, peak, shoulder_r, right]), INK, 2.0, true)
-	c.draw_line(peak, mid + Vector2(0, -h * 0.15), INK_SOFT, 1.2)
+		var b := a.lerp(foot.lerp(right, t), 0.45)
+		c.draw_line(a, b, INK_SOFT, 1.1 * u, true)
+	# snow on the high peaks, with a ragged lower edge
+	if h > 125.0:
+		var sl := peak.lerp(lr[2], 0.32)
+		var sr := peak.lerp(rr[0], 0.4)
+		var snow := PackedVector2Array([sl])
+		for k in 4:
+			var t := (k + 0.5) / 4.0
+			snow.append(sl.lerp(sr, t) + Vector2(0, (0.12 if k % 2 == 0 else -0.02) * ht))
+		snow.append(sr)
+		snow.append(peak)
+		_poly(c, snow, Color(0.98, 0.97, 0.94))
+		_poly(c, PackedVector2Array([peak, sr, snow[snow.size() - 3]]), Color(0.84, 0.86, 0.88))
+	var out := PackedVector2Array(lr)
+	out.append(peak)
+	out.append_array(rr)
+	out.append(right)
+	c.draw_polyline(out, INK, 1.7 * u, true)
+	c.draw_line(peak, peak.lerp(foot, 0.55), INK_SOFT, 1.2 * u, true)
 
 
-func _pine(c: Control, p: Vector2, sc: float) -> void:
-	var h := 22.0 * sc
+func _pine(c: Control, p: Vector2, sc: float, rng: RandomNumberGenerator) -> void:
+	var h := 9.0 * K * sc
+	var w := 3.0 * K * sc
+	_poly(c, _ellipse(p + Vector2(w * 0.6, 0), w * 1.2, w * 0.35, 10), SHADOW)
+	var l := PackedVector2Array([p + Vector2(0, -h)])
+	var r := PackedVector2Array([p + Vector2(0, -h)])
 	for k in 3:
-		var y := p.y - k * h * 0.28
-		var w := (10.0 - k * 2.5) * sc
-		var tri := PackedVector2Array([Vector2(p.x - w, y), Vector2(p.x, y - h * 0.45), Vector2(p.x + w, y)])
-		c.draw_colored_polygon(tri, Color(0.3, 0.42, 0.24))
-		c.draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[0]]), INK, 1.3, true)
-	c.draw_line(p, p + Vector2(0, 5 * sc), INK, 2.0)
+		var t := (k + 1) / 3.0
+		var y := -h + h * 0.82 * t
+		l.append(p + Vector2(-w * t * rng.randf_range(0.9, 1.1), y))
+		l.append(p + Vector2(-w * t * 0.45, y - h * 0.06))
+		r.append(p + Vector2(w * t * rng.randf_range(0.9, 1.1), y))
+		r.append(p + Vector2(w * t * 0.45, y - h * 0.06))
+	var base := p + Vector2(0, -h * 0.18)
+	var lh := PackedVector2Array(l)
+	lh.remove_at(lh.size() - 1)
+	lh.append(base)
+	var rh := PackedVector2Array(r)
+	rh.remove_at(rh.size() - 1)
+	rh.append(base)
+	_poly(c, lh, Color(0.35, 0.47, 0.28))
+	_poly(c, rh, Color(0.22, 0.33, 0.2))
+	c.draw_line(base, p, INK, 1.4 * u)
+	var out := PackedVector2Array(lh)
+	out.remove_at(out.size() - 1)
+	var rr := PackedVector2Array(rh)
+	rr.remove_at(rr.size() - 1)
+	rr.reverse()
+	out.append_array(rr)
+	c.draw_polyline(out, Color(INK, 0.8), 1.0 * u, true)
 
 
 func _tree(c: Control, p: Vector2, sc: float) -> void:
-	c.draw_line(p, p + Vector2(0, 7 * sc), INK, 2.0)
-	c.draw_circle(p + Vector2(0, -4) * sc, 9 * sc, Color(0.45, 0.56, 0.3))
-	c.draw_circle(p + Vector2(-3, -7) * sc, 4 * sc, Color(0.58, 0.68, 0.38))
-	c.draw_arc(p + Vector2(0, -4) * sc, 9 * sc, 0, TAU, 20, INK, 1.4, true)
+	var r := 3.2 * K * sc
+	var ctr := p + Vector2(0, -r * 0.9)
+	_poly(c, _ellipse(p + Vector2(r * 0.5, -r * 0.1), r * 1.05, r * 0.45, 12), SHADOW)
+	c.draw_line(p, ctr, INK, 1.3 * u)
+	c.draw_circle(ctr, r, Color(0.33, 0.45, 0.25))
+	c.draw_circle(ctr + Vector2(-r * 0.28, -r * 0.28), r * 0.62, Color(0.47, 0.58, 0.33))
+	c.draw_circle(ctr + Vector2(-r * 0.4, -r * 0.42), r * 0.25, Color(0.6, 0.69, 0.42))
+	c.draw_arc(ctr, r, -0.6, 2.4, 10, Color(INK, 0.75), 1.1 * u, true)
 
 
 func _dune(c: Control, p: Vector2, sc: float) -> void:
-	var pts := PackedVector2Array()
-	for k in 9:
-		var t := k / 8.0
-		pts.append(p + Vector2((t - 0.5) * 30 * sc, -sin(t * PI) * 8 * sc))
-	c.draw_polyline(pts, Color(0.55, 0.4, 0.22, 0.8), 1.6, true)
-	c.draw_line(pts[4], pts[4] + Vector2(6, 6) * sc, Color(0.55, 0.4, 0.22, 0.5), 1.2)
+	# a dune crest curving round to its horns (down-wind, east), with the
+	# steep lee side in soft shadow below it
+	var w := 13.0 * K * sc
+	var crest := PackedVector2Array()
+	for k in 13:
+		var t := lerpf(-1.0, 1.0, k / 12.0)
+		crest.append(p + Vector2(t * w * 0.55 + t * t * w * 0.35, t * w * 0.5 - (1.0 - t * t) * w * 0.12))
+	var lee := PackedVector2Array(crest)
+	for k in range(crest.size() - 1, -1, -1):
+		var t := lerpf(-1.0, 1.0, k / 12.0)
+		lee.append(crest[k] + Vector2(w * 0.18 * (1.0 - t * t), 0))
+	_poly(c, lee, Color(0.55, 0.38, 0.2, 0.2))
+	c.draw_polyline(crest, Color(0.52, 0.37, 0.2, 0.75), 1.2 * u, true)
+
+
+func _tuft(c: Control, p: Vector2, sc: float) -> void:
+	var s := 2.2 * K * sc
+	for k in [-1, 0, 1]:
+		c.draw_line(p, p + Vector2(k * s * 0.6, -s * (1.0 if k == 0 else 0.7)), Color(0.36, 0.4, 0.2, 0.7), 1.0 * u, true)
+
+
+func _ellipse(ctr: Vector2, rx: float, ry: float, n: int) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for k in n:
+		var a := k * TAU / n
+		out.append(ctr + Vector2(cos(a) * rx, sin(a) * ry))
+	return out
+
+
+## A polyline through `pts` smoothed with Catmull-Rom curves.
+static func _smooth(pts: PackedVector2Array, sub := 8) -> PackedVector2Array:
+	if pts.size() < 3:
+		return pts
+	var out := PackedVector2Array()
+	for i in pts.size() - 1:
+		var p0 := pts[maxi(i - 1, 0)]
+		var p1 := pts[i]
+		var p2 := pts[i + 1]
+		var p3 := pts[mini(i + 2, pts.size() - 1)]
+		for k in sub:
+			var t := float(k) / sub
+			var t2 := t * t
+			var t3 := t2 * t
+			out.append(0.5 * ((2.0 * p1) + (-p0 + p2) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3))
+	out.append(pts[pts.size() - 1])
+	return out
 
 
 func _roads(c: Control) -> void:
 	for r: Array in Terrain.ROADS:
 		var pts := PackedVector2Array()
-		for i in r.size() - 1:
-			var a: Vector2 = r[i]
-			var b: Vector2 = r[i + 1]
-			var n := int(a.distance_to(b) / 8.0)
-			for k in n:
-				var q := a.lerp(b, float(k) / n)
-				pts.append(to_px(q.x, q.y))
-		pts.append(to_px(r[-1].x, r[-1].y))
-		c.draw_polyline(pts, Color(0.93, 0.86, 0.68), 7.0, true)
-		# dashed ink edges
-		for k in range(0, pts.size() - 1, 2):
-			c.draw_line(pts[k], pts[k + 1], INK_SOFT, 1.6, true)
+		for q: Vector2 in r:
+			pts.append(to_px(q.x, q.y))
+		pts = _smooth(pts, 12)
+		c.draw_polyline(pts, Color(0.36, 0.25, 0.13, 0.55), (Terrain.ROAD_W + 2.4) * K, true)
+		c.draw_polyline(pts, Color(0.9, 0.83, 0.65), Terrain.ROAD_W * K, true)
+		c.draw_polyline(pts, Color(0.8, 0.7, 0.5, 0.6), Terrain.ROAD_W * K * 0.35, true)
+		# wheel ruts: a dashed centre line
+		var walked := 0.0
+		for i in pts.size() - 1:
+			walked += pts[i].distance_to(pts[i + 1])
+			if fmod(walked, 18.0 * u) < 9.0 * u:
+				c.draw_line(pts[i], pts[i + 1], INK_SOFT, 1.2 * u, true)
 
 
 func _bridges(c: Control) -> void:
@@ -181,59 +379,253 @@ func _bridges(c: Control) -> void:
 					continue
 				var d: Vector2 = (road[i + 1] - road[i]).normalized()
 				var p := to_px(hit.x, hit.y)
-				var a := p - d * 34
-				var b := p + d * 34
-				var sd := Vector2(-d.y, d.x) * 7
-				c.draw_colored_polygon(PackedVector2Array([a - sd, b - sd, b + sd, a + sd]), Color(0.6, 0.38, 0.2))
-				c.draw_line(a - sd, b - sd, INK, 2.0)
-				c.draw_line(a + sd, b + sd, INK, 2.0)
-				for k in 7:
-					var q := a.lerp(b, k / 6.0)
-					c.draw_line(q - sd, q + sd, INK_SOFT, 1.2)
+				var a := p - d * 21.0 * K
+				var b := p + d * 21.0 * K
+				var sd := Vector2(-d.y, d.x) * 4.5 * K
+				_poly(c, PackedVector2Array([a - sd * 1.3 + Vector2(3, 3) * u, b - sd * 1.3 + Vector2(3, 3) * u, b + sd * 1.3 + Vector2(3, 3) * u, a + sd * 1.3 + Vector2(3, 3) * u]), SHADOW)
+				_poly(c, PackedVector2Array([a - sd, b - sd, b + sd, a + sd]), Color(0.62, 0.42, 0.24))
+				for k in 15:
+					var q := a.lerp(b, k / 14.0)
+					c.draw_line(q - sd, q + sd, Color(INK, 0.45), 1.0 * u)
+				for s in [-1.0, 1.0]:
+					c.draw_line(a + sd * s * 1.15, b + sd * s * 1.15, INK, 2.2 * u, true)
+
+
+# ------------------------------------------------------------------ the city
+const ROOF_COL := {"": Color(0.45, 0.49, 0.46), "red": Color(0.66, 0.22, 0.15), "jade": Color(0.27, 0.55, 0.44),
+	"gold": Color(0.8, 0.62, 0.24), "blue": Color(0.3, 0.42, 0.62)}
+## Roof colour of the buildings whose model has its own (not recoloured).
+const KIND_ROOF := {"palace": "gold", "hall": "red", "temple": "red", "temple_jade": "jade", "pagoda": "red",
+	"drum_tower": "red", "inn": "", "caravanserai": "", "gate_tower": "red", "pavilion": "jade"}
+const STONE := Color(0.72, 0.66, 0.55)
+const GROUND := Color(0.82, 0.76, 0.63)
+
+
+## Rect (px) of a model `name` at (x, z) turned by `yaw` (quarter turns).
+func _rect(name: String, x: float, z: float, yaw: float) -> Rect2:
+	var sz: Array = Props.manifest()[name].size
+	var f := Vector2(sz[0], sz[2])
+	if absf(sin(yaw)) > 0.7:
+		f = Vector2(f.y, f.x)
+	return Rect2(to_px(x - f.x / 2.0, z - f.y / 2.0), f * K)
 
 
 func _city(c: Control) -> void:
-	var hw := (Terrain.CITY_HALF - 8.0) / Terrain.SIZE * S
-	var ctr := to_px(0, 0)
-	var r := Rect2(ctr - Vector2(hw, hw), Vector2(hw, hw) * 2)
-	c.draw_rect(r, Color(0.84, 0.74, 0.56))
-	# streets
-	c.draw_line(ctr - Vector2(hw, 0), ctr + Vector2(hw, 0), Color(0.93, 0.86, 0.7), 10)
-	c.draw_line(ctr - Vector2(0, hw), ctr + Vector2(0, hw), Color(0.93, 0.86, 0.7), 10)
-	# house blocks
-	for qx in [-1, 1]:
-		for qz in [-1, 1]:
-			for a in [0.42, 0.7]:
-				for b in [0.42, 0.7]:
-					var p := ctr + Vector2(qx * a * hw, qz * b * hw)
-					c.draw_rect(Rect2(p - Vector2(13, 9), Vector2(26, 18)), Color(0.55, 0.18, 0.12))
-					c.draw_rect(Rect2(p - Vector2(13, 9), Vector2(26, 18)), INK, false, 1.2)
-	# walls
-	c.draw_rect(r, INK, false, 6.0)
-	c.draw_rect(r.grow(-4), Color(0.7, 0.6, 0.45), false, 2.0)
-	for s in [Vector2(0, -hw), Vector2(0, hw), Vector2(hw, 0), Vector2(-hw, 0)]:
-		c.draw_rect(Rect2(ctr + s - Vector2(14, 14), Vector2(28, 28)), Color(0.55, 0.18, 0.12))
-		c.draw_rect(Rect2(ctr + s - Vector2(14, 14), Vector2(28, 28)), INK, false, 2.0)
+	var H := Terrain.CITY_HALF - 8.0
+	var o := to_px(0, 0)
+	var inner := Rect2(to_px(-H, -H), Vector2(H, H) * 2.0 * K)
+	c.draw_rect(inner, GROUND)
+	# quarters: slightly darker courtyards behind the streets
+	c.draw_rect(inner.grow(-5.0 * K), Color(0.78, 0.71, 0.58))
+	# avenues and plaza
+	var av := 13.0 * K
+	c.draw_rect(Rect2(Vector2(o.x - av, inner.position.y), Vector2(av * 2, inner.size.y)), Color(0.9, 0.85, 0.73))
+	c.draw_rect(Rect2(Vector2(inner.position.x, o.y - av), Vector2(inner.size.x, av * 2)), Color(0.9, 0.85, 0.73))
+	for s in [-1.0, 1.0]:
+		c.draw_line(Vector2(o.x + s * av, inner.position.y), Vector2(o.x + s * av, inner.end.y), Color(INK, 0.35), 1.0 * u)
+		c.draw_line(Vector2(inner.position.x, o.y + s * av), Vector2(inner.end.x, o.y + s * av), Color(INK, 0.35), 1.0 * u)
+	var plaza := Rect2(to_px(-36, -36), Vector2(72, 72) * K)
+	c.draw_rect(plaza, Color(0.92, 0.87, 0.76))
+	c.draw_rect(plaza, Color(INK, 0.4), false, 1.2 * u)
+	for rr in [30.0, 22.0]:
+		c.draw_arc(o, rr * K, 0, TAU, 48, Color(INK, 0.25), 1.0 * u, true)
+	# the canal and its three bridges
+	var cz := Terrain.CANAL_Z
+	var ch := Terrain.CANAL_HALF
+	var canal := Rect2(to_px(-Terrain.CANAL_X, cz - ch), Vector2(Terrain.CANAL_X * 2.0, ch * 2.0) * K)
+	c.draw_rect(canal, Color(0.36, 0.55, 0.57))
+	c.draw_rect(canal.grow_individual(0, -ch * 0.55 * K, 0, -ch * 0.55 * K), Color(0.3, 0.48, 0.52))
+	for s in [-1.0, 1.0]:
+		var y := to_px(0, cz + s * ch).y
+		c.draw_line(Vector2(canal.position.x, y), Vector2(canal.end.x, y), STONE.darkened(0.2), 2.2 * K)
+		c.draw_line(Vector2(canal.position.x, y), Vector2(canal.end.x, y), INK, 1.0 * u)
+	for bx: float in City.BRIDGES:
+		var br := Rect2(to_px(bx - 3.5, cz - ch - 2.0), Vector2(7.0, ch * 2.0 + 4.0) * K)
+		c.draw_rect(Rect2(br.position + Vector2(2, 2) * u, br.size), SHADOW)
+		c.draw_rect(br, STONE)
+		c.draw_rect(br, INK, false, 1.2 * u)
+		c.draw_line(br.position + Vector2(br.size.x / 2, 0), br.position + Vector2(br.size.x / 2, br.size.y), Color(INK, 0.35), 1.0 * u)
+	# buildings: all shadows, then all roofs
+	var fps: Array = city.footprints if city else []
+	for f in fps:
+		var r := _rect(f[0], f[1], f[2], f[3])
+		if f[0] in ["well", "paifang", "market_stall"]:
+			continue
+		c.draw_rect(Rect2(r.position + Vector2(2.0, 2.4) * K, r.size), SHADOW)
+	for f in fps:
+		_building(c, f[0], _rect(f[0], f[1], f[2], f[3]), String(f[4]), float(f[3]))
+	if fps.is_empty():
+		_building(c, "palace", _rect("palace", -80, -90, 0), "", 0.0)
+		_building(c, "hall", _rect("hall", 0, -78, 0), "", 0.0)
+	_walls(c, H)
+
+
+func _roof_col(kind: String, roof: String) -> Color:
+	if roof == "":
+		roof = KIND_ROOF.get(kind, "")
+	return ROOF_COL.get(roof, ROOF_COL[""])
+
+
+## A hipped roof seen from above: ridge along the long side, lit north and
+## west faces, shaded south and east faces.
+func _roof(c: Control, r: Rect2, col: Color, outline := true) -> void:
+	var lit := col.lightened(0.18)
+	var dk := col.darkened(0.3)
+	var x0 := r.position.x
+	var y0 := r.position.y
+	var x1 := r.end.x
+	var y1 := r.end.y
+	if r.size.x >= r.size.y:
+		var hh := r.size.y / 2.0
+		var cy := y0 + hh
+		var a := Vector2(x0 + hh, cy)
+		var b := Vector2(x1 - hh, cy)
+		_poly(c, PackedVector2Array([Vector2(x0, y0), Vector2(x1, y0), b, a]), lit)
+		_poly(c, PackedVector2Array([Vector2(x0, y1), a, b, Vector2(x1, y1)]), dk)
+		_poly(c, PackedVector2Array([Vector2(x0, y0), a, Vector2(x0, y1)]), col)
+		_poly(c, PackedVector2Array([Vector2(x1, y0), Vector2(x1, y1), b]), col.darkened(0.15))
+		if outline:
+			c.draw_line(a, b, Color(INK, 0.8), 1.1 * u)
+			for q in [[x0, y0, a], [x0, y1, a], [x1, y0, b], [x1, y1, b]]:
+				c.draw_line(Vector2(q[0], q[1]), q[2], Color(INK, 0.45), 0.9 * u, true)
+	else:
+		var hw := r.size.x / 2.0
+		var cx := x0 + hw
+		var a := Vector2(cx, y0 + hw)
+		var b := Vector2(cx, y1 - hw)
+		_poly(c, PackedVector2Array([Vector2(x0, y0), Vector2(x0, y1), b, a]), lit)
+		_poly(c, PackedVector2Array([Vector2(x1, y0), a, b, Vector2(x1, y1)]), dk)
+		_poly(c, PackedVector2Array([Vector2(x0, y0), Vector2(x1, y0), a]), col.lightened(0.08))
+		_poly(c, PackedVector2Array([Vector2(x0, y1), b, Vector2(x1, y1)]), col.darkened(0.15))
+		if outline:
+			c.draw_line(a, b, Color(INK, 0.8), 1.1 * u)
+			for q in [[x0, y0, a], [x1, y0, a], [x0, y1, b], [x1, y1, b]]:
+				c.draw_line(Vector2(q[0], q[1]), q[2], Color(INK, 0.45), 0.9 * u, true)
+	if outline:
+		c.draw_rect(r, INK, false, 1.2 * u)
+
+
+func _building(c: Control, kind: String, r: Rect2, roof: String, yaw: float) -> void:
+	var col := _roof_col(kind, roof)
+	match kind:
+		"palace":
+			# a walled compound: court, main hall, side halls, gate hall
+			c.draw_rect(r, Color(0.86, 0.8, 0.68))
+			c.draw_rect(r, STONE.darkened(0.25), false, 2.4 * K)
+			c.draw_rect(r, INK, false, 1.2 * u)
+			var w := r.size.x
+			var h := r.size.y
+			_roof(c, Rect2(r.position + Vector2(w * 0.22, h * 0.12), Vector2(w * 0.56, h * 0.3)), col)
+			_roof(c, Rect2(r.position + Vector2(w * 0.08, h * 0.48), Vector2(w * 0.18, h * 0.38)), ROOF_COL["red"])
+			_roof(c, Rect2(r.position + Vector2(w * 0.74, h * 0.48), Vector2(w * 0.18, h * 0.38)), ROOF_COL["red"])
+			_roof(c, Rect2(r.position + Vector2(w * 0.36, h * 0.84), Vector2(w * 0.28, h * 0.12)), col)
+			c.draw_line(r.position + Vector2(w / 2, h * 0.42), r.position + Vector2(w / 2, h * 0.84), Color(0.93, 0.88, 0.76), 3.0 * K)
+		"caravanserai":
+			# rooms round an open courtyard
+			c.draw_rect(r, Color(0.8, 0.72, 0.56))
+			var t := minf(r.size.x, r.size.y) * 0.22
+			_roof(c, Rect2(r.position, Vector2(r.size.x, t)), col)
+			_roof(c, Rect2(r.position + Vector2(0, r.size.y - t), Vector2(r.size.x, t)), col)
+			_roof(c, Rect2(r.position + Vector2(0, t), Vector2(t, r.size.y - t * 2)), col)
+			_roof(c, Rect2(r.position + Vector2(r.size.x - t, t), Vector2(t, r.size.y - t * 2)), col)
+			c.draw_circle(r.get_center(), t * 0.35, Color(0.4, 0.58, 0.6))
+			c.draw_arc(r.get_center(), t * 0.35, 0, TAU, 16, INK, 1.0 * u, true)
+		"pagoda":
+			var ctr := r.get_center()
+			var rad := minf(r.size.x, r.size.y) * 0.5
+			for k in 3:
+				var rr := rad * (1.0 - k * 0.27)
+				var oct := PackedVector2Array()
+				for j in 8:
+					var a := PI / 8.0 + j * TAU / 8.0
+					oct.append(ctr + Vector2(cos(a), sin(a)) * rr)
+				_poly(c, oct, col.lightened(k * 0.08))
+				var line := PackedVector2Array(oct)
+				line.append(oct[0])
+				c.draw_polyline(line, INK, 1.1 * u, true)
+			c.draw_circle(ctr, rad * 0.12, Color(0.85, 0.66, 0.24))
+		"temple", "temple_jade", "hall", "drum_tower":
+			_roof(c, r, col)
+			_roof(c, r.grow(-minf(r.size.x, r.size.y) * 0.18), col.lightened(0.05))    # double eaves
+		"paifang":
+			c.draw_rect(r, Color(0.6, 0.16, 0.1))
+			c.draw_rect(r, INK, false, 1.0 * u)
+		"well":
+			var ctr := r.get_center()
+			c.draw_circle(ctr, r.size.x * 0.5, STONE)
+			c.draw_circle(ctr, r.size.x * 0.3, Color(0.2, 0.3, 0.32))
+			c.draw_arc(ctr, r.size.x * 0.5, 0, TAU, 12, INK, 1.0 * u, true)
+		"market_stall":
+			var stripes := 4
+			var along_x := r.size.x >= r.size.y
+			for k in stripes:
+				var t := float(k) / stripes
+				var sr := Rect2(r.position + (Vector2(r.size.x * t, 0) if along_x else Vector2(0, r.size.y * t)),
+					Vector2(r.size.x / stripes, r.size.y) if along_x else Vector2(r.size.x, r.size.y / stripes))
+				c.draw_rect(sr, Color(0.72, 0.25, 0.16) if k % 2 == 0 else Color(0.93, 0.86, 0.7))
+			c.draw_rect(r, Color(INK, 0.7), false, 1.0 * u)
+		"stage_dais":
+			c.draw_rect(r, STONE)
+			c.draw_rect(r.grow(-r.size.y * 0.18), STONE.lightened(0.12))
+			c.draw_rect(r, INK, false, 1.2 * u)
+		"shop_row":
+			_roof(c, r, col)
+			# three shops under one roof
+			var along_x := r.size.x >= r.size.y
+			for t in [1.0 / 3.0, 2.0 / 3.0]:
+				if along_x:
+					c.draw_line(r.position + Vector2(r.size.x * t, 0), r.position + Vector2(r.size.x * t, r.size.y), Color(INK, 0.55), 1.0 * u)
+				else:
+					c.draw_line(r.position + Vector2(0, r.size.y * t), r.position + Vector2(r.size.x, r.size.y * t), Color(INK, 0.55), 1.0 * u)
+		_:
+			_roof(c, r, col)
+
+
+## Walls with battlements on the outside, round-cornered towers with roofs,
+## and the four gatehouses over the avenues.
+func _walls(c: Control, H: float) -> void:
+	var t := 4.0
+	var outer := Rect2(to_px(-H - t, -H - t), Vector2(H + t, H + t) * 2.0 * K)
+	var inner := Rect2(to_px(-H + t, -H + t), Vector2(H - t, H - t) * 2.0 * K)
+	c.draw_rect(Rect2(outer.position + Vector2(3, 3) * K, outer.size), SHADOW, false, t * 2.0 * K)
+	c.draw_rect(outer.grow(-t * K), STONE, false, t * 2.0 * K)
+	c.draw_rect(outer.grow(-t * K * 0.45), STONE.lightened(0.12), false, t * 0.6 * K)   # wall walk
+	c.draw_rect(outer, INK, false, 2.0 * u)
+	c.draw_rect(inner, INK, false, 1.2 * u)
+	# battlements: merlons along the outer face
+	var step := 3.2 * K
+	var m := 1.2 * K
+	var n := int(outer.size.x / step)
+	for k in n:
+		var a := outer.position.x + k * step + step * 0.25
+		for y in [outer.position.y, outer.end.y - m]:
+			c.draw_rect(Rect2(Vector2(a, y), Vector2(step * 0.5, m)), STONE.darkened(0.25))
+		var b := outer.position.y + k * step + step * 0.25
+		for x in [outer.position.x, outer.end.x - m]:
+			c.draw_rect(Rect2(Vector2(x, b), Vector2(m, step * 0.5)), STONE.darkened(0.25))
+	# towers
+	var towers := []
 	for sx in [-1, 1]:
 		for sz in [-1, 1]:
-			c.draw_circle(ctr + Vector2(sx * hw, sz * hw), 10, Color(0.62, 0.5, 0.36))
-			c.draw_arc(ctr + Vector2(sx * hw, sz * hw), 10, 0, TAU, 16, INK, 2.0)
-	# the palace: a little pagoda emblem in the north of the plaza
-	var pal := ctr + Vector2(0, -0.55 * hw)
-	_pagoda(c, pal, 1.6)
-	c.draw_circle(ctr, 14, Color(0.75, 0.66, 0.5))
-	c.draw_arc(ctr, 14, 0, TAU, 20, INK, 2.0)
-
-
-func _pagoda(c: Control, p: Vector2, sc: float) -> void:
-	for k in 3:
-		var y := p.y - k * 14 * sc
-		var w := (26 - k * 6) * sc
-		var roof := PackedVector2Array([Vector2(p.x - w - 6 * sc, y - 2 * sc), Vector2(p.x - w * 0.6, y - 10 * sc), Vector2(p.x + w * 0.6, y - 10 * sc), Vector2(p.x + w + 6 * sc, y - 2 * sc), Vector2(p.x + w, y)])
-		c.draw_rect(Rect2(Vector2(p.x - w * 0.7, y), Vector2(w * 1.4, 8 * sc)), Color(0.66, 0.16, 0.1))
-		c.draw_colored_polygon(roof + PackedVector2Array([Vector2(p.x - w, y)]), Color(0.22, 0.3, 0.26))
-		c.draw_polyline(roof + PackedVector2Array([Vector2(p.x - w, y), roof[0]]), INK, 1.6, true)
-	c.draw_line(Vector2(p.x, p.y - 42 * sc), Vector2(p.x, p.y - 52 * sc), INK, 2.0)
+			towers.append(Vector2(sx * H, sz * H))
+	for s in [-1, 1]:
+		towers.append_array([Vector2(s * 19.6, -H - 1.0), Vector2(s * 19.6, H + 1.0), Vector2(H + 1.0, s * 19.6), Vector2(-H - 1.0, s * 19.6)])
+	for p: Vector2 in towers:
+		var r := _rect("wall_tower", p.x, p.y, 0.0)
+		c.draw_rect(Rect2(r.position + Vector2(2.5, 2.5) * K, r.size), SHADOW)
+		c.draw_rect(r.grow(1.0 * K), STONE.darkened(0.1))
+		_roof(c, r.grow(-0.5 * K), ROOF_COL[""])
+	# gatehouses
+	for g in [[0.0, -H, 0.0], [0.0, H, PI], [H, 0.0, PI / 2], [-H, 0.0, -PI / 2]]:
+		var r := _rect("gate_tower", g[0], g[1], g[2])
+		c.draw_rect(Rect2(r.position + Vector2(3, 3) * K, r.size), SHADOW)
+		c.draw_rect(r, STONE.darkened(0.15))
+		_roof(c, r.grow(-1.5 * K), ROOF_COL["red"])
+		# the gate passage
+		var along_z := absf(sin(float(g[2]))) < 0.7
+		var way := Rect2(r.get_center() - (Vector2(3.0, r.size.y / K / 2.0 + 0.5) if along_z else Vector2(r.size.x / K / 2.0 + 0.5, 3.0)) * K,
+			(Vector2(6.0, r.size.y / K + 1.0) if along_z else Vector2(r.size.x / K + 1.0, 6.0)) * K)
+		c.draw_rect(way, Color(0.28, 0.2, 0.13, 0.55))
 
 
 func _label(c: Control, text: String, p: Vector2, fs: int, col: Color, f: Font) -> void:
@@ -250,10 +642,11 @@ const REGIONS := [["Pinewind Heights", Vector2(0, -430), 58], ["Singing Dunes", 
 
 ## Labels are drawn live on top of the map (screen-sized), not baked into the
 ## texture, so the minimap stays clean. `view` is where the whole map is drawn.
+## (Sizes are given for a 2048 px map.)
 func draw_labels(c: Control, view: Rect2, clip: Rect2) -> void:
 	var title: Font = UI.title_font if UI.title_font else ThemeDB.fallback_font
 	var body: Font = UI.body_font if UI.body_font else ThemeDB.fallback_font
-	var k := view.size.x / S
+	var k := view.size.x / 2048.0
 	var items := [["Dunhuang Gate", Vector2(0, Terrain.CITY_HALF + 26), 60, Color(0.5, 0.1, 0.06), title]]
 	for l in REGIONS:
 		items.append([l[0], l[1], l[2], INK, title])
@@ -261,46 +654,88 @@ func draw_labels(c: Control, view: Rect2, clip: Rect2) -> void:
 		items.append([z[0], z[1], 30, Color(0.45, 0.12, 0.08), body])
 	for it in items:
 		var wp: Vector2 = it[1]
-		var p := view.position + to_px(wp.x, wp.y) * k
+		var p := view.position + to_uv(wp.x, wp.y) * view.size
 		if clip.has_point(p):
 			_label(c, it[0], p, maxi(11, int(it[2] * k * 1.1)), it[3], it[4])
 
 
 func _compass(c: Control, p: Vector2) -> void:
 	var f: Font = UI.title_font if UI.title_font else ThemeDB.fallback_font
-	c.draw_circle(p, 92, Color(0.9, 0.82, 0.62, 0.85))
-	c.draw_arc(p, 92, 0, TAU, 48, INK, 3.0, true)
-	c.draw_arc(p, 80, 0, TAU, 48, INK_SOFT, 1.5, true)
-	for k in 8:
-		var a := k * TAU / 8.0 - PI / 2.0
-		var long := 78.0 if k % 2 == 0 else 46.0
+	var R := 92.0 * u
+	c.draw_circle(p + Vector2(4, 4) * u, R, SHADOW)
+	c.draw_circle(p, R, Color(0.91, 0.84, 0.65, 0.9))
+	c.draw_arc(p, R, 0, TAU, 64, INK, 3.0 * u, true)
+	c.draw_arc(p, R * 0.87, 0, TAU, 64, INK_SOFT, 1.5 * u, true)
+	for k in 32:                                         # degree ticks
+		var a := k * TAU / 32.0
+		var d := Vector2(cos(a), sin(a))
+		c.draw_line(p + d * R * (0.87 if k % 4 == 0 else 0.92), p + d * R, INK_SOFT, 1.2 * u)
+	for k in 16:
+		var a := k * TAU / 16.0 - PI / 2.0
+		var long := R * (0.85 if k % 4 == 0 else (0.55 if k % 2 == 0 else 0.36))
+		var wd := 0.25 if k % 4 == 0 else 0.18
 		var tip := p + Vector2(cos(a), sin(a)) * long
-		var l := p + Vector2(cos(a - 0.25), sin(a - 0.25)) * 14.0
-		var r := p + Vector2(cos(a + 0.25), sin(a + 0.25)) * 14.0
-		c.draw_colored_polygon(PackedVector2Array([p, l, tip]), Color(0.55, 0.14, 0.08) if k == 0 else Color(0.85, 0.76, 0.55))
-		c.draw_colored_polygon(PackedVector2Array([p, tip, r]), INK if k == 0 else Color(0.55, 0.45, 0.3))
-		c.draw_polyline(PackedVector2Array([l, tip, r]), INK, 1.4, true)
+		var l := p + Vector2(cos(a - wd), sin(a - wd)) * long * 0.2
+		var r := p + Vector2(cos(a + wd), sin(a + wd)) * long * 0.2
+		_poly(c, PackedVector2Array([p, l, tip]), Color(0.6, 0.14, 0.08) if k == 0 else Color(0.88, 0.8, 0.6))
+		_poly(c, PackedVector2Array([p, tip, r]), INK if k == 0 else Color(0.55, 0.45, 0.3))
+		c.draw_polyline(PackedVector2Array([l, tip, r]), INK, 1.2 * u, true)
+	c.draw_circle(p, 6.0 * u, Color(0.85, 0.66, 0.24))
+	c.draw_arc(p, 6.0 * u, 0, TAU, 16, INK, 1.2 * u, true)
 	for d in [["N", Vector2(0, -1)], ["E", Vector2(1, 0)], ["S", Vector2(0, 1)], ["W", Vector2(-1, 0)]]:
-		var q: Vector2 = p + d[1] * 112.0
-		_label(c, d[0], q, 34, INK, f)
+		_label(c, d[0], p + d[1] * (R + 22.0 * u), int(34 * u), INK, f)
 
 
 func _frame(c: Control) -> void:
-	c.draw_rect(Rect2(Vector2(14, 14), Vector2(S - 28, S - 28)), INK, false, 6.0)
-	c.draw_rect(Rect2(Vector2(26, 26), Vector2(S - 52, S - 52)), Color(0.5, 0.32, 0.15), false, 2.0)
-	# title cartouche
+	var a := 14.0 * u
+	var b := 40.0 * u
+	# outer band with alternating segments, like the degree border of old charts
+	c.draw_rect(Rect2(Vector2(a, a), Vector2(S - a * 2, S - a * 2)), INK, false, 3.0 * u)
+	c.draw_rect(Rect2(Vector2(b, b), Vector2(S - b * 2, S - b * 2)), INK, false, 2.0 * u)
+	var mid := (a + b) / 2.0
+	var seg := 64.0 * u
+	var n := int((S - b * 2) / seg)
+	for k in n:
+		if k % 2 == 1:
+			continue
+		var s := b + k * seg
+		var e := minf(s + seg, S - b)
+		var bw := (b - a) * 0.34
+		c.draw_rect(Rect2(Vector2(s, mid - bw / 2), Vector2(e - s, bw)), Color(0.42, 0.26, 0.12, 0.85))
+		c.draw_rect(Rect2(Vector2(s, S - mid - bw / 2), Vector2(e - s, bw)), Color(0.42, 0.26, 0.12, 0.85))
+		c.draw_rect(Rect2(Vector2(mid - bw / 2, s), Vector2(bw, e - s)), Color(0.42, 0.26, 0.12, 0.85))
+		c.draw_rect(Rect2(Vector2(S - mid - bw / 2, s), Vector2(bw, e - s)), Color(0.42, 0.26, 0.12, 0.85))
+	# corner rosettes
+	for q in [Vector2(mid, mid), Vector2(S - mid, mid), Vector2(mid, S - mid), Vector2(S - mid, S - mid)]:
+		c.draw_circle(q, 20.0 * u, Color(0.88, 0.79, 0.58))
+		c.draw_arc(q, 20.0 * u, 0, TAU, 24, INK, 2.0 * u, true)
+		for k in 8:
+			var ang := k * TAU / 8.0
+			c.draw_line(q, q + Vector2(cos(ang), sin(ang)) * 16.0 * u, Color(0.55, 0.14, 0.08), 2.0 * u, true)
+		c.draw_circle(q, 5.0 * u, Color(0.55, 0.14, 0.08))
+	# title cartouche: a scroll with curled ends
 	var f: Font = UI.title_font if UI.title_font else ThemeDB.fallback_font
-	var r := Rect2(Vector2(S / 2.0 - 330, 46), Vector2(660, 92))
-	c.draw_rect(r, Color(0.88, 0.79, 0.58))
-	c.draw_rect(r, INK, false, 3.0)
-	c.draw_rect(r.grow(-8), Color(0.5, 0.32, 0.15), false, 1.5)
-	_label(c, "The Jade Frontier", Vector2(S / 2.0, 82), 50, Color(0.45, 0.1, 0.06), f)
-	# scale bar: 100 m
-	var px100 := 100.0 / Terrain.SIZE * S
-	var o := Vector2(90, S - 110)
+	var r := Rect2(Vector2(S / 2.0 - 330 * u, 62 * u), Vector2(660, 92) * u)
+	c.draw_rect(Rect2(r.position + Vector2(5, 5) * u, r.size), SHADOW)
+	c.draw_rect(r, Color(0.9, 0.82, 0.62))
+	for s in [r.position.x, r.end.x]:
+		var ctr := Vector2(s, r.get_center().y)
+		c.draw_circle(ctr, r.size.y * 0.5, Color(0.82, 0.72, 0.5))
+		c.draw_arc(ctr, r.size.y * 0.5, 0, TAU, 32, INK, 2.5 * u, true)
+		c.draw_arc(ctr, r.size.y * 0.25, 0, TAU, 24, INK_SOFT, 1.5 * u, true)
+	c.draw_line(r.position, Vector2(r.end.x, r.position.y), INK, 2.5 * u)
+	c.draw_line(Vector2(r.position.x, r.end.y), r.end, INK, 2.5 * u)
+	c.draw_line(r.position + Vector2(0, 9 * u), Vector2(r.end.x, r.position.y + 9 * u), INK_SOFT, 1.2 * u)
+	c.draw_line(Vector2(r.position.x, r.end.y - 9 * u), r.end - Vector2(0, 9 * u), INK_SOFT, 1.2 * u)
+	_label(c, "The Jade Frontier", r.get_center() - Vector2(0, 16 * u), int(50 * u), Color(0.45, 0.1, 0.06), f)
+	# scale bar: 200 m
+	var px100 := 100.0 * K
+	var o := Vector2(90, S - 120 * u)
+	if o.x < b + 30.0 * u:
+		o.x = b + 30.0 * u
 	for k in 4:
-		c.draw_rect(Rect2(o + Vector2(k * px100 / 2.0, 0), Vector2(px100 / 2.0, 12)), INK if k % 2 == 0 else Color(0.92, 0.85, 0.66))
-	c.draw_rect(Rect2(o, Vector2(px100 * 2.0, 12)), INK, false, 2.0)
+		c.draw_rect(Rect2(o + Vector2(k * px100 / 2.0, 0), Vector2(px100 / 2.0, 12 * u)), INK if k % 2 == 0 else Color(0.92, 0.85, 0.66))
+	c.draw_rect(Rect2(o, Vector2(px100 * 2.0, 12 * u)), INK, false, 2.0 * u)
 	var bf: Font = UI.body_font if UI.body_font else ThemeDB.fallback_font
-	c.draw_string(bf, o + Vector2(0, 42), "0", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, INK)
-	c.draw_string(bf, o + Vector2(px100 * 2.0 - 40, 42), "200 m", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, INK)
+	c.draw_string(bf, o + Vector2(0, 42 * u), "0", HORIZONTAL_ALIGNMENT_LEFT, -1, int(24 * u), INK)
+	c.draw_string(bf, o + Vector2(px100 * 2.0 - 40 * u, 42 * u), "200 m", HORIZONTAL_ALIGNMENT_LEFT, -1, int(24 * u), INK)

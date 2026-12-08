@@ -277,11 +277,35 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
     coordinates, a compass ring, monster and NPC dots and the player arrow,
     and it can be zoomed with + / −.
 - **World map (M).**
-  - An illustrated, hand-drawn style map generated from the real terrain:
-    - flat comic colours with contour lines and hill shading;
-    - ink mountains with snow caps, pine forests, river-side trees and dunes;
-    - dashed roads, the bridge and the walled city with its pagoda;
-    - a compass rose, a scale bar, a title plate and parchment edges.
+  - An illustrated, hand-drawn style map generated from the real world
+    (`WorldMapArt`, `shaders/map_paper.gdshader`). The minimap uses the
+    same picture.
+    - Land: soft painted colours (no stepped bands) and relief light from
+      the north-west. Contour lines fade out on flat ground. Forests have a
+      crown texture and sand has ripples. Water shades from shallow to
+      deep, with shore lines and a pale beach.
+    - Mountains: spaced by height (big peaks stand alone, foothills fill in
+      between, no rows of equal triangles). Each has its own ridge line,
+      lit and shaded faces, hatching and snow on the highest peaks.
+    - Vegetation: forests of round crowns and conifers, groves and
+      river-side trees, dune crests with shaded lee sides, grass tufts.
+    - Smooth roads with edges and wheel ruts, and the timber bridges.
+    - The city from its real layout (`City.footprints`):
+      - every building's footprint with a hipped roof in its own colour;
+      - the palace and the caravanserai as courtyards, pagodas as
+        octagons, market stalls with striped awnings and wells;
+      - the avenues, the plaza, the canal and its three bridges;
+      - the walls with battlements, the towers and the four gatehouses.
+    - A compass rose with degree ticks, a scale bar, a scroll title, and a
+      frame with a segmented border and corner rosettes.
+    - The texture is 3072 px from the Medium preset up (sharper when
+      zoomed) and 2048 px on Low.
+  - The region borders bend naturally in the world itself, not only on the
+    map (`Terrain._warp`). This covers the desert, the eastern meadows, the
+    northern mountains and the rim. Outside the walls the city plateau now
+    slopes back into the land along the distance to the walls, so the
+    corners are round and its reach varies. Only a strip round the walls
+    is paved; before, a large square of paving surrounded the city.
   - The player's live position is shown as an arrow pointing the way they
     face.
   - Region and hunting-zone labels show the monster levels.

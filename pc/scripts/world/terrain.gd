@@ -42,6 +42,7 @@ var material: ShaderMaterial
 var _noise := FastNoiseLite.new()
 var _ridge := FastNoiseLite.new()
 var _detail := FastNoiseLite.new()
+var _warp := FastNoiseLite.new()   # bends the region borders so none runs straight
 
 
 func build() -> void:
@@ -56,6 +57,9 @@ func build() -> void:
 	_ridge.fractal_octaves = 4
 	_detail.seed = 3
 	_detail.frequency = 0.03
+	_warp.seed = 19
+	_warp.frequency = 0.0032
+	_warp.fractal_octaves = 3
 	_bake()
 	print("terrain bake ", Time.get_ticks_msec() - t0, " ms")
 	_build_material()
@@ -81,21 +85,27 @@ static func line_dist(p: Vector2, pts: Array) -> float:
 func _raw_height(x: float, z: float) -> Dictionary:
 	var p := Vector2(x, z)
 	var h := 6.0 + _noise.get_noise_2d(x, z) * 16.0 + _detail.get_noise_2d(x, z) * 0.6
+	# region borders wander (up to ~55 m) instead of following straight lines
+	var wx := _warp.get_noise_2d(x, z) * 55.0
+	var wz := _warp.get_noise_2d(x + 731.0, z - 419.0) * 55.0
 	# northern mountains and the rim of the region
-	var north := smoothstep(-200.0, -560.0, z)
-	var edge := smoothstep(HALF - 140.0, HALF - 10.0, maxf(absf(x), absf(z)))
+	var north := smoothstep(-200.0, -560.0, z + wz * 0.8)
+	var edge := smoothstep(HALF - 140.0, HALF - 10.0, maxf(absf(x), absf(z)) + (wx + wz) * 0.4)
 	var mount := maxf(north * 0.9, edge)
 	var r := (_ridge.get_noise_2d(x, z) * 0.5 + 0.5)
 	h += mount * (40.0 + r * 120.0)
 	# dunes west of the city
-	var desert := smoothstep(-200.0, -330.0, x) * (1.0 - north)
+	var desert := smoothstep(-200.0, -330.0, x + wx) * (1.0 - north)
 	h += desert * (sin(x * 0.045 + sin(z * 0.02) * 2.0) * 3.5 + _noise.get_noise_2d(x * 2.0, z * 2.0) * 5.0 + 4.0)
 	# gentle meadows east
-	var meadow := smoothstep(180.0, 260.0, x) * (1.0 - north)
+	var meadow := smoothstep(180.0, 260.0, x + wz * 0.8) * (1.0 - north)
 	h = lerpf(h, 4.0 + _noise.get_noise_2d(x * 1.5, z * 1.5) * 9.0, meadow * 0.6)
-	# the city plateau
-	var cd := maxf(absf(x), absf(z))
-	var city := 1.0 - smoothstep(CITY_HALF + 2.0, CITY_HALF + 70.0, cd)
+	# the city plateau: flat inside the walls; outside, the slope back to the
+	# land follows the distance to the walls (round at the corners) and
+	# reaches out an uneven 35-100 m
+	var out := Vector2(maxf(absf(x) - CITY_HALF - 2.0, 0.0), maxf(absf(z) - CITY_HALF - 2.0, 0.0)).length()
+	var city := 1.0 - smoothstep(0.0, 68.0 + wx * 0.6, out)
+	var inside := 1.0 - smoothstep(4.0, 10.0, out)     # paved ground: in the walls and a strip round them
 	h = lerpf(h, CITY_Y, city)
 	var canal := canal_mask(x, z)
 	h = lerpf(h, RIVER_Y - 1.8, canal)
@@ -116,7 +126,8 @@ func _raw_height(x: float, z: float) -> Dictionary:
 		smooth = lerpf(smooth, CITY_Y, city)
 		smooth = lerpf(smooth, maxf(smooth, RIVER_Y + 1.5), bank)
 		h = lerpf(h, maxf(smooth, RIVER_Y + 1.2), rw * 0.85)
-	return {"h": h, "north": north, "edge": edge, "desert": desert, "meadow": meadow, "city": city, "road": rw, "bank": bank, "rd": rd, "canal": canal}
+	return {"h": h, "north": north, "edge": edge, "desert": desert, "meadow": meadow, "city": city, "inside": inside,
+		"road": rw, "bank": bank, "rd": rd, "canal": canal}
 
 
 func _bake() -> void:
@@ -151,8 +162,8 @@ func _bake() -> void:
 			w[7] = smoothstep(0.3, 0.8, r.north) * clampf(1.0 - (h - 60.0) / 40.0, 0.0, 1.0) * 1.5
 			w[2] += smoothstep(RIVER_W * 0.6, RIVER_W * 0.3, r.rd) * 2.0
 			w[3] = smoothstep(0.55, 1.0, slope) * 6.0 + smoothstep(70.0, 120.0, h) * 3.0
-			w[4] = r.road * 4.0 * (1.0 - r.city)
-			w[5] = smoothstep(0.5, 0.95, r.city) * 8.0 * (1.0 - r.canal)
+			w[4] = r.road * 4.0 * (1.0 - r.inside)
+			w[5] = r.inside * 8.0 * (1.0 - r.canal)
 			w[4] += r.canal * 10.0
 			var tot := 0.0
 			for k in 8:

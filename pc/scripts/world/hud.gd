@@ -271,7 +271,7 @@ func _build_minimap() -> void:
 		var d: Dictionary = Game.data.monsters[z[0]]
 		var lv := "Lv %d" % int(d.levels[0]) if int(d.levels[0]) == int(d.levels[1]) else "Lv %d-%d" % [int(d.levels[0]), int(d.levels[1])]
 		zones.append(["%s  %s" % [d.name, lv], z[1]])
-	map_art.build(world.terrain, zones)
+	map_art.build(world.terrain, zones, world.city)
 	var v := UI.vbox(2)
 	_minimap = RoundMinimap.new()
 	_minimap.setup(map_art, player, world)

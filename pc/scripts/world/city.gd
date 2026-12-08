@@ -11,6 +11,12 @@ var npc_spots: Array = []         # [pos, yaw, role]
 var shop_fronts: Array = []       # [pos, yaw]: in front of a shop, facing the street
 var stall_spots: Array = []       # [pos, yaw]: behind a market stall's counter
 var _taken: Array[Rect2] = []     # occupied ground (x, z) for the fill pass
+## Every building and plaza piece as placed, for the illustrated map
+## (WorldMapArt draws their real footprints and roofs): [name, x, z, yaw, roof].
+var footprints: Array = []
+const MAP_KINDS := ["hall", "pagoda", "house", "house_tall", "paifang", "market_stall", "well", "stage_dais",
+	"palace", "inn", "caravanserai", "temple", "temple_jade", "pavilion", "drum_tower", "shop_row",
+	"tailor_shop", "weapon_shop", "jewel_shop"]
 var _rng := RandomNumberGenerator.new()
 const H := Terrain.CITY_HALF - 8.0  # wall line
 const BRIDGES := [-64.0, 0.0, 64.0]
@@ -32,6 +38,8 @@ func _y(x: float, z: float) -> float:
 
 
 func place(name: String, x: float, z: float, yaw := 0.0, collide := true, roof := "") -> Node3D:
+	if name in MAP_KINDS:
+		footprints.append([name, x, z, yaw, roof])
 	return Props.place(self, name, Vector3(x, _y(x, z), z), yaw, collide, roof)
 
 
