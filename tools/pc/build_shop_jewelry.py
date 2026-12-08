@@ -1,0 +1,485 @@
+"""The jeweller's own accessories: one set per level (Lv 1, 8, 20), each an
+earring, a necklace and a ring (Blender, procedural, project-original).
+
+  Lv 1   Caravan Copper   copper hoop with a turquoise bead, a leather cord
+                          with a cash coin and wooden beads, a studded copper
+                          band with a turquoise
+  Lv 8   Silver Lotus     silver lotus earring with a jade drop, a silver chain
+                          with a jade disc held in lotus petals, a silver ring
+                          with a jade stone in a lotus setting
+  Lv 20  Golden Phoenix   gold phoenix-feather earring with a ruby and pearls,
+                          a gold and pearl chain with a phoenix medallion, a
+                          ruby and three drops, a gold ring with filigree wings
+                          round a faceted ruby
+
+Real sizes (metres): earrings 4-6 cm long, rings 2.2 cm across, necklaces
+about 45 cm round. Z is up (Godot +Y). An earring hangs from the origin, a
+necklace's pendant hangs at -Y (the front), a ring is centred on the origin
+with its band in the X-Z plane and the stone on top (+Z).
+
+Shares the mesh helpers of tools/pc/build_shop_weapons.py.
+Run:  blender -b --factory-startup --python tools/pc/build_shop_jewelry.py [-- names]
+      add "-- --preview <png>" to render the approval sheet instead
+Output: pc/assets/jewelry/shop/<name>.glb
+"""
+import bpy, bmesh, math, os, sys, importlib.util
+from mathutils import Vector, Matrix
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+_spec = importlib.util.spec_from_file_location('sw', os.path.join(HERE, 'build_shop_weapons.py'))
+sw = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(sw)
+OUT = os.path.join(HERE, '..', '..', 'pc', 'assets', 'jewelry', 'shop')
+TAU = math.tau
+mat, obj, circle, loft, tube, sphere, place = sw.mat, sw.obj, sw.circle, sw.loft, sw.tube, sw.sphere, sw.place
+
+
+# ------------------------------------------------------------------ materials
+def M():
+    return {
+        'copper': mat('Copper', (0.93, 0.52, 0.34), 0.42, 1.0),
+        'bronze': mat('Bronze', (0.62, 0.4, 0.2), 0.58, 0.85),
+        'silver': mat('Silver', (0.9, 0.91, 0.93), 0.18, 1.0),
+        'gold': mat('Gold', (1.0, 0.74, 0.3), 0.22, 1.0),
+        'gold_dk': mat('GoldDark', (0.78, 0.5, 0.16), 0.35, 1.0),
+        'turq': mat('Turquoise', (0.12, 0.68, 0.64), 0.35, 0.0),
+        'jade': mat('Jade', (0.22, 0.62, 0.36), 0.12, 0.0, emit=(0.05, 0.2, 0.1), emit_k=0.6),
+        'ruby': mat('Ruby', (0.75, 0.02, 0.07), 0.04, 0.0, emit=(0.5, 0.0, 0.03), emit_k=1.2),
+        'pearl': mat('Pearl', (0.96, 0.93, 0.86), 0.22, 0.15),
+        'leather': mat('Leather', (0.28, 0.15, 0.07), 0.7, 0.0),
+        'wood': mat('Wood', (0.46, 0.27, 0.11), 0.55, 0.0),
+        'silk': mat('SilkRed', (0.72, 0.05, 0.08), 0.6, 0.0),
+    }
+
+
+# ------------------------------------------------------------------ shapes
+def torus(name, R, r, m, mw=Matrix(), nu=20, nv=8, sx=1.0, flat=1.0, smooth=True):
+    """A torus in its local X-Z plane (axis Y), stretched by sx along X; mw
+    places it."""
+    bm = bmesh.new()
+    rings = []
+    for i in range(nu):
+        a = i / nu * TAU
+        c = Vector((math.cos(a) * R * sx, 0, math.sin(a) * R))
+        out = Vector((math.cos(a), 0, math.sin(a)))
+        rings.append([bm.verts.new(mw @ (c + out * math.cos(b) * r + Vector((0, 1, 0)) * math.sin(b) * r * flat))
+                      for b in (k / nv * TAU for k in range(nv))])
+    for i in range(nu):
+        a, b = rings[i], rings[(i + 1) % nu]
+        for k in range(nv):
+            j = (k + 1) % nv
+            bm.faces.new([a[k], b[k], b[j], a[j]])
+    return obj(name, bm, m, smooth)
+
+
+def gem(name, r, h_top, h_bot, m, loc, sides=8, table=0.55, rot=(0, 0, 0)):
+    """A faceted stone: flat table on top, crown, girdle and a pointed pavilion."""
+    o = loft(name, [(-h_bot, circle(0.0003, sides)), (0.0, circle(r, sides)),
+                    (h_top * 0.45, circle(r * 0.86, sides, a0=math.pi / sides)), (h_top, circle(r * table, sides))], m, False)
+    return place(o, loc, rot)
+
+
+def cabochon(name, r, h, m, loc, sx=1.0, n=14, rot=(0, 0, 0)):
+    secs = [(0.0, circle(r, n, sx))]
+    for k in range(1, 6):
+        t = k / 6
+        secs.append((h * math.sin(t * math.pi / 2), circle(r * math.cos(t * math.pi / 2) + 0.0002, n, sx)))
+    return place(loft(name, secs, m, True), loc, rot)
+
+
+def bead(name, r, m, loc, n=10, sz=1.0):
+    return sphere(name, r, m, loc, n, sz)
+
+
+def drop(name, r, length, m, loc, n=12):
+    """A teardrop hanging down from loc (point on top)."""
+    secs = [(0.0, circle(0.0003, n))]
+    for k in range(1, 9):
+        t = k / 8
+        rad = r * math.sin(t * math.pi * 0.62) ** 1.2 if t < 0.85 else r * math.sin(t * math.pi) * 1.9
+        secs.append((-length * t, circle(max(rad, 0.0003), n)))
+    secs.append((-length * 1.02, circle(0.0003, n)))
+    return place(loft(name, secs, m, True), loc)
+
+
+def petal(name, length, width, m, base, ang, tilt, thick=0.25):
+    """A lotus petal: a pointed, cupped leaf from `base`, leaning out by `tilt`."""
+    secs = []
+    for k in range(9):
+        t = k / 8
+        w = width * math.sin(math.pi * min(t * 1.15, 1.0)) ** 0.8 if t < 0.95 else width * 0.08
+        secs.append((length * t, [(x * w, (abs(x) ** 2) * w * 0.4 * thick * 4 - w * thick * 0.4 + y * w * thick)
+                                  for x, y in circle(1.0, 10, 1.0, 0.25)]))
+    o = loft(name, secs, m, True)
+    o.rotation_euler = (tilt, 0, ang)
+    o.location = base
+    return o
+
+
+def coin(name, r, hole, th, m, mw=Matrix()):
+    """A cash coin: a disc with a square hole and a raised rim (X-Z plane)."""
+    n = 32
+    bm = bmesh.new()
+
+    def sq(a):           # point on the square hole at the same angle
+        c, s = math.cos(a), math.sin(a)
+        k = hole / max(abs(c), abs(s))
+        return c * k, s * k
+    outer_f, outer_b, inner_f, inner_b = [], [], [], []
+    for i in range(n):
+        a = i / n * TAU + math.pi / 4
+        outer_f.append(bm.verts.new(mw @ Vector((math.cos(a) * r, -th / 2, math.sin(a) * r))))
+        outer_b.append(bm.verts.new(mw @ Vector((math.cos(a) * r, th / 2, math.sin(a) * r))))
+        x, z = sq(a)
+        inner_f.append(bm.verts.new(mw @ Vector((x, -th / 2, z))))
+        inner_b.append(bm.verts.new(mw @ Vector((x, th / 2, z))))
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new([outer_f[i], outer_f[j], inner_f[j], inner_f[i]])
+        bm.faces.new([outer_b[j], outer_b[i], inner_b[i], inner_b[j]])
+        bm.faces.new([outer_f[j], outer_f[i], outer_b[i], outer_b[j]])
+        bm.faces.new([inner_f[i], inner_f[j], inner_b[j], inner_b[i]])
+    return obj(name, bm, m, False)
+
+
+def frame_at(p, t):
+    """A matrix at point p whose local X follows the tangent t (and Y faces out)."""
+    t = t.normalized()
+    up = Vector((0, 0, 1)) if abs(t.z) < 0.95 else Vector((1, 0, 0))
+    y = t.cross(up).normalized()
+    z = t.cross(y).normalized()
+    return Matrix(((t.x, y.x, z.x, p.x), (t.y, y.y, z.y, p.y), (t.z, y.z, z.z, p.z), (0, 0, 0, 1)))
+
+
+def necklace_path(n, rx=0.075, ry=0.06, drop_z=0.16, top_z=0.0):
+    """Points round the neck: a loop that dips at the front (-Y) to drop_z
+    below the back. Returns [(point, tangent)]."""
+    pts = []
+    for i in range(n):
+        a = i / n * TAU
+        x = math.sin(a) * rx
+        y = -math.cos(a) * ry
+        front = (1 + math.cos(a)) / 2                    # 1 at the front, 0 at the back
+        z = top_z - drop_z * front ** 1.6
+        y -= 0.05 * front ** 2                           # falls forward over the chest
+        pts.append(Vector((x, y, z)))
+    out = []
+    for i in range(n):
+        out.append((pts[i], pts[(i + 1) % n] - pts[i - 1]))
+    return out
+
+
+def chain(name, m, n=90, link=0.0042, wire=0.0009, **kw):
+    """Alternating oval links along the necklace path."""
+    parts = []
+    for i, (p, t) in enumerate(necklace_path(n, **kw)):
+        mw = frame_at(p, t) @ Matrix.Rotation(math.pi / 2 * (i % 2), 4, 'X')
+        parts.append(torus('%s%d' % (name, i), link, wire, m, mw, 10, 5, 1.6))
+    return parts
+
+
+def path_point(frac, **kw):
+    pts = necklace_path(400, **kw)
+    return pts[int(frac * 400) % 400]
+
+
+# ------------------------------------------------------------------ Lv 1: Caravan Copper
+def earring_1():
+    m = M()
+    p = []
+    p.append(torus('hoop', 0.011, 0.0011, m['copper'], Matrix.Translation((0, 0, -0.011)), 28, 6))
+    p.append(bead('bead', 0.0042, m['turq'], (0, 0, -0.0262), 10))
+    p.append(bead('cap', 0.0016, m['copper'], (0, 0, -0.0212), 8))
+    p.append(bead('tip', 0.0013, m['copper'], (0, 0, -0.0312), 8))
+    export('earring_1', p)
+
+
+def necklace_1():
+    m = M()
+    pts = [q for q, _ in necklace_path(60)]
+    p = [tube('cord', pts + [pts[0]], 0.0014, m['leather'], 6, True, 0.8, False)]
+    front, _ = path_point(0.0)
+    cc = front + Vector((0, -0.002, -0.017))
+    p.append(coin('coin', 0.0135, 0.0042, 0.0016, m['bronze'], Matrix.Translation(cc)))
+    # raised outer rim, a rim round the hole and four characters (bars)
+    p.append(torus('crim', 0.0128, 0.0009, m['copper'], Matrix.Translation(cc + Vector((0, -0.0007, 0))), 32, 5, 1.0, 0.7))
+    p.append(torus('hrim', 0.0056, 0.0006, m['copper'], Matrix.Translation(cc + Vector((0, -0.0007, 0))) @ Matrix.Rotation(math.pi / 4, 4, 'Y'), 4, 4, 1.0, 0.7, False))
+    for a in range(4):
+        ang = a * math.pi / 2
+        d = Vector((math.cos(ang), 0, math.sin(ang))) * 0.0088
+        bar = place(loft('ch%d' % a, [(-0.0022, circle(0.00075, 4, 1.0, 0.6)), (0.0022, circle(0.00075, 4, 1.0, 0.6))], m['copper'], False),
+                    tuple(cc + d + Vector((0, -0.0009, 0))), (0, ang, 0))
+        p.append(bar)
+    p.append(torus('bail', 0.003, 0.0008, m['copper'], Matrix.Translation(front + Vector((0, -0.001, -0.0032))) @ Matrix.Rotation(math.pi / 2, 4, 'Z'), 12, 5))
+    for f in (0.035, 0.07, -0.035, -0.07):
+        q, t = path_point(f)
+        p.append(bead('wb%.2f' % f, 0.0045 if abs(f) < 0.05 else 0.0036, m['wood'], q, 10))
+    for f in (0.1, -0.1):
+        q, t = path_point(f)
+        p.append(bead('tq%.2f' % f, 0.0032, m['turq'], q, 8))
+    export('necklace_1', p)
+
+
+def ring_1():
+    m = M()
+    p = []
+    # a round band with small copper studs round it
+    p.append(torus('band', 0.0098, 0.0016, m['copper'], Matrix(), 32, 8, 1.0, 1.5, True))
+    for k in range(10):
+        a = k / 10 * TAU + 0.3
+        if abs(math.sin(a) - 1.0) < 0.15:
+            continue                       # not under the stone
+        p.append(sphere('dent%d' % k, 0.001, m['copper'], (math.cos(a) * 0.0112, 0, math.sin(a) * 0.0112), 6, 0.5))
+    p.append(loft('seat', [(0.0098, circle(0.0036, 10)), (0.0122, circle(0.0042, 10))], m['copper'], False))
+    p.append(cabochon('stone', 0.0034, 0.0024, m['turq'], (0, 0, 0.0121), 1.0, 12))
+    export('ring_1', p)
+
+
+# ------------------------------------------------------------------ Lv 8: Silver Lotus
+def lotus(prefix, m, at, r, n=8, tilt=0.65, layers=2):
+    out = []
+    for L in range(layers):
+        for i in range(n):
+            a = i / n * TAU + L * math.pi / n
+            out.append(petal('%s%d_%d' % (prefix, L, i), r * (1.0 - 0.18 * L), r * 0.42, m, at, a, tilt + 0.35 * L))
+    return out
+
+
+def earring_2():
+    m = M()
+    p = [tube('hook', [(0, 0.004, 0.006), (0, 0.006, 0.012), (0, 0.0, 0.016), (0, -0.004, 0.012), (0, -0.002, 0.004), (0, 0, 0.0)],
+              0.0006, m['silver'], 6, True, 1.0, True)]
+    p.append(bead('knot', 0.0014, m['silver'], (0, 0, -0.0012), 8))
+    # an upside-down lotus cup the jade drop hangs from
+    lo = lotus('lt', m['silver'], Vector((0, 0, -0.0035)), 0.0055, 6, 2.55, 2)
+    p += lo
+    p.append(drop('jade', 0.0045, 0.016, m['jade'], (0, 0, -0.006), 12))
+    p.append(bead('end', 0.0012, m['silver'], (0, 0, -0.0228), 8))
+    export('earring_2', p)
+
+
+def necklace_2():
+    m = M()
+    p = chain('ch', m['silver'], 84)
+    front, _ = path_point(0.0)
+    c = front + Vector((0, -0.003, -0.022))
+    # jade bi disc (a flat ring) seen from the front: torus in the X-Z plane
+    p.append(torus('bi', 0.0105, 0.0042, m['jade'], Matrix.Translation(c), 28, 10, 1.0, 0.55))
+    p.append(cabochon('core', 0.0042, 0.0022, m['silver'], tuple(c + Vector((0, -0.001, 0))), 1.0, 12, (math.pi / 2, 0, 0)))
+    # silver lotus holding it from below and a bail on top
+    lp = lotus('lc', m['silver'], c + Vector((0, 0, -0.0125)), 0.007, 7, 0.95, 1)
+    for o in lp:
+        o.scale = (1.0, 0.45, 1.0)
+    p += lp
+    p.append(torus('bail', 0.0035, 0.0009, m['silver'], Matrix.Translation(front + Vector((0, -0.002, -0.0045))) @ Matrix.Rotation(math.pi / 2, 4, 'Z'), 14, 6))
+    p.append(cyl_(c + Vector((0, 0, 0.0148)), 0.0012, 0.0045, m['silver']))
+    for f in (0.12, -0.12):
+        q, t = path_point(f)
+        p.append(bead('jb%.2f' % f, 0.0034, m['jade'], q, 10))
+    export('necklace_2', p)
+
+
+def cyl_(top, r, h, m):
+    return place(loft('stem', [(-h, circle(r, 8)), (0.0, circle(r, 8))], m, True), tuple(top))
+
+
+def ring_2():
+    m = M()
+    p = [torus('band', 0.0098, 0.0013, m['silver'], Matrix(), 32, 8, 1.0, 1.3)]
+    for s in (-1, 1):               # a twisted shoulder each side of the setting
+        p.append(tube('sh%d' % s, [(s * 0.0035, 0, 0.0112), (s * 0.0062, 0.0, 0.0085), (s * 0.0083, 0, 0.005)], [0.0011, 0.0009, 0.0005], m['silver'], 6))
+    lp = lotus('lr', m['silver'], Vector((0, 0, 0.0104)), 0.0072, 8, 1.1, 2)
+    p += lp
+    p.append(cabochon('jade', 0.0040, 0.0034, m['jade'], (0, 0, 0.0118), 1.0, 14))
+    export('ring_2', p)
+
+
+# ------------------------------------------------------------------ Lv 20: Golden Phoenix
+def feather(name, length, width, m, base, ang, curl=0.25):
+    """A flat feather: a quill with a vane that tapers to a point."""
+    pts, rad = [], []
+    for k in range(9):
+        t = k / 8
+        pts.append((base[0] + math.sin(ang + curl * t) * length * t, base[1], base[2] - math.cos(ang + curl * t) * length * t))
+        rad.append(max(width * math.sin(math.pi * min(t * 1.1, 1.0)) ** 0.7, 0.0003))
+    return tube(name, pts, rad, m, 8, True, 0.22)
+
+
+def earring_3():
+    m = M()
+    p = [tube('hook', [(0, 0.004, 0.006), (0, 0.006, 0.012), (0, 0.0, 0.016), (0, -0.004, 0.012), (0, -0.002, 0.004), (0, 0, 0.0)],
+              0.0007, m['gold'], 6, True, 1.0, True)]
+    p.append(gem('ruby', 0.0036, 0.0016, 0.003, m['ruby'], (0, -0.0004, -0.004), 8, 0.55, (math.pi / 2, 0, 0)))
+    p.append(torus('bezel', 0.0037, 0.0007, m['gold'], Matrix.Translation((0, 0, -0.004)), 20, 5))
+    # three phoenix feathers fanning down
+    for i, a in enumerate((-0.42, 0.0, 0.42)):
+        ln = 0.03 if i == 1 else 0.024
+        cu = 0.18 * (-1 if a < 0 else (1 if a > 0 else 0))
+        p.append(feather('f%d' % i, ln, 0.0036, m['gold'] if i == 1 else m['gold_dk'], (0, 0, -0.0075), a, cu))
+        tip = (math.sin(a + cu) * ln, 0, -0.0075 - math.cos(a + cu) * ln)
+        p.append(bead('pl%d' % i, 0.0019, m['pearl'], (tip[0], 0, tip[2] - 0.0012), 8))
+    export('earring_3', p)
+
+
+def necklace_3():
+    m = M()
+    p = chain('ch', m['gold'], 76)
+    for i in range(10):              # pearls set along the front half
+        f = (i - 4.5) / 4.5 * 0.2
+        if abs(f) < 0.035:
+            continue
+        q, t = path_point(f)
+        p.append(bead('pr%d' % i, 0.0034, m['pearl'], q, 10))
+    front, _ = path_point(0.0)
+    c = front + Vector((0, -0.004, -0.03))
+    # phoenix medallion: gold disc, raised rim, spread wings and a big ruby
+    p.append(place(loft('disc', [(-0.0015, circle(0.016, 32)), (0.0015, circle(0.016, 32))], m['gold'], True), tuple(c), (math.pi / 2, 0, 0)))
+    p.append(torus('rim', 0.0158, 0.0013, m['gold_dk'], Matrix.Translation(c + Vector((0, -0.0016, 0))), 40, 6))
+    for s in (-1, 1):
+        for k in range(5):
+            ang = s * (1.05 + k * 0.28)
+            p.append(feather('w%d%d' % (s, k), 0.024 - k * 0.0025, 0.004 - k * 0.0004, m['gold'] if k % 2 == 0 else m['gold_dk'],
+                             (c.x + s * 0.004, c.y - 0.0025, c.z + 0.004), ang, -s * 0.5))
+    p.append(gem('ruby', 0.0068, 0.0028, 0.0055, m['ruby'], tuple(c + Vector((0, -0.0028, 0))), 10, 0.55, (math.pi / 2, 0, 0)))
+    p.append(torus('bezel', 0.0069, 0.0009, m['gold'], Matrix.Translation(c + Vector((0, -0.0025, 0))), 28, 6))
+    p.append(torus('bail', 0.004, 0.001, m['gold'], Matrix.Translation(c + Vector((0, 0, 0.019))) @ Matrix.Rotation(math.pi / 2, 4, 'Z'), 14, 6))
+    # three drops below: a pearl and a small ruby each
+    for i, x in enumerate((-0.008, 0.0, 0.008)):
+        top = c + Vector((x, 0, -0.016))
+        ln = 0.012 if i == 1 else 0.008
+        p.append(tube('dc%d' % i, [tuple(top), tuple(top + Vector((0, 0, -ln)))], 0.0005, m['gold'], 5, True, 1.0, True))
+        p.append(bead('dp%d' % i, 0.0026, m['pearl'], tuple(top + Vector((0, 0, -ln - 0.0026))), 8))
+        p.append(gem('dr%d' % i, 0.0018, 0.0008, 0.0016, m['ruby'], tuple(top + Vector((0, 0, -ln - 0.0068))), 6, 0.5, (math.pi, 0, 0)))
+    export('necklace_3', p)
+
+
+def ring_3():
+    m = M()
+    p = [torus('band', 0.0098, 0.0015, m['gold'], Matrix(), 32, 8, 1.0, 1.25)]
+    p.append(torus('band2', 0.0098, 0.0006, m['gold_dk'], Matrix.Translation((0, 0.0016, 0)), 32, 5))
+    p.append(torus('band3', 0.0098, 0.0006, m['gold_dk'], Matrix.Translation((0, -0.0016, 0)), 32, 5))
+    # filigree wings: feathers sweeping back over the shoulders
+    for s in (-1, 1):
+        for k in range(3):
+            p.append(feather('w%d%d' % (s, k), 0.0085 - k * 0.0013, 0.0016, m['gold'] if k != 1 else m['gold_dk'],
+                             (s * 0.0035, (k - 1) * 0.0011, 0.0118), s * (1.95 + k * 0.17), s * 0.35))
+    # crown setting: six prongs round a faceted ruby
+    p.append(loft('basket', [(0.0102, circle(0.0028, 12)), (0.0128, circle(0.0046, 12))], m['gold'], True))
+    for i in range(6):
+        a = i / 6 * TAU
+        p.append(tube('pr%d' % i, [(math.cos(a) * 0.0042, math.sin(a) * 0.0042, 0.0122), (math.cos(a) * 0.0049, math.sin(a) * 0.0049, 0.0148)],
+                      [0.0006, 0.0004], m['gold'], 5, True, 1.0, True))
+    p.append(gem('ruby', 0.0048, 0.0022, 0.0036, m['ruby'], (0, 0, 0.0134), 10))
+    export('ring_3', p)
+
+
+# ------------------------------------------------------------------ export
+def export(name, objs):
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    bpy.ops.object.join()
+    o = bpy.context.view_layer.objects.active
+    o.name = name
+    if PREVIEW is not None:
+        PREVIEW.append(o)
+        return
+    os.makedirs(OUT, exist_ok=True)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + '.glb'), export_format='GLB', use_selection=True, export_yup=True)
+    co = [v.co for v in o.data.vertices]
+    o.data.calc_loop_triangles()
+    print('JEWEL', name, len(o.data.loop_triangles), 'tris', 'size', [round(max(c[i] for c in co) - min(c[i] for c in co), 3) for i in range(3)])
+    bpy.data.objects.remove(o, do_unlink=True)
+
+
+BUILD = {
+    'earring_1': earring_1, 'necklace_1': necklace_1, 'ring_1': ring_1,
+    'earring_2': earring_2, 'necklace_2': necklace_2, 'ring_2': ring_2,
+    'earring_3': earring_3, 'necklace_3': necklace_3, 'ring_3': ring_3,
+}
+SETS = ['Lv 1  Caravan Copper', 'Lv 8  Silver Lotus', 'Lv 20  Golden Phoenix']
+PREVIEW = None
+
+
+def _bbox(o):
+    co = [o.matrix_world @ v.co for v in o.data.vertices]
+    lo = Vector([min(c[i] for c in co) for i in range(3)])
+    hi = Vector([max(c[i] for c in co) for i in range(3)])
+    return lo, hi
+
+
+def preview(folder):
+    """Approval renders: one picture per piece (its own framing) and a close
+    view of each necklace's pendant, in `folder`. tools/pc/jewelry_sheet.py
+    puts them on one sheet."""
+    global PREVIEW
+    sw.reset()
+    PREVIEW = []
+    for k in BUILD:
+        BUILD[k]()
+    sc = bpy.context.scene
+    bg = mat('Back', (0.06, 0.05, 0.045), 0.85)
+    bpy.ops.mesh.primitive_plane_add(size=4, location=(0, 0.3, 0), rotation=(math.pi / 2, 0, 0))
+    back = bpy.context.active_object
+    back.data.materials.append(bg)
+    w = bpy.data.worlds.new('W')
+    w.use_nodes = True
+    w.node_tree.nodes['Background'].inputs['Color'].default_value = (0.4, 0.38, 0.35, 1)
+    w.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.5
+    sc.world = w
+    for loc, e, col in (((-1.2, -3, 1.6), 260, (1, 0.95, 0.88)), ((2, -2.4, 0.3), 140, (0.8, 0.88, 1.0)), ((0.3, -1.5, -2.5), 70, (1, 0.9, 0.8))):
+        bpy.ops.object.light_add(type='AREA', location=loc)
+        L = bpy.context.active_object
+        L.data.energy = e
+        L.data.size = 2.5
+        L.data.color = col
+        L.rotation_euler = (-Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
+    bpy.ops.object.camera_add(location=(0, -3, 0), rotation=(math.pi / 2, 0, 0))
+    cam = bpy.context.active_object
+    cam.data.type = 'ORTHO'
+    sc.camera = cam
+    sc.render.engine = 'CYCLES'
+    sc.cycles.samples = 64
+    sc.cycles.use_denoising = True
+    sc.render.resolution_x = 600
+    sc.render.resolution_y = 600
+    sc.view_settings.view_transform = 'Standard'
+    os.makedirs(folder, exist_ok=True)
+    shots = []
+    for o in PREVIEW:
+        if o.name.startswith('ring'):
+            o.rotation_euler = (math.radians(42), 0, math.radians(-28))
+        elif o.name.startswith('necklace'):
+            o.rotation_euler = (math.radians(-22), 0, 0)
+        bpy.context.view_layer.update()
+        lo, hi = _bbox(o)
+        shots.append((o, o.name, (lo + hi) / 2, max(hi.x - lo.x, hi.z - lo.z) * 1.15))
+        if o.name.startswith('necklace'):
+            # the pendant: the lowest 4.5 cm of the front
+            shots.append((o, o.name + '_pendant', Vector(((lo.x + hi.x) / 2, 0, lo.z + 0.024)), 0.052))
+    for o in PREVIEW:
+        o.hide_render = True
+    for o, name, c, size in shots:
+        o.hide_render = False
+        back.location = (c.x, 0.3, c.z)
+        back.scale = (size, size, size)
+        cam.location = (c.x, -3, c.z)
+        cam.data.ortho_scale = size
+        cam.data.clip_end = 10
+        sc.render.filepath = os.path.join(folder, name + '.png')
+        bpy.ops.render.render(write_still=True)
+        o.hide_render = True
+    print('PREVIEW', folder)
+
+
+if __name__ == '__main__':
+    args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+    if '--preview' in args:
+        preview(os.path.abspath(args[args.index('--preview') + 1]))
+    else:
+        want = args or list(BUILD)
+        sw.reset()
+        for k in want:
+            BUILD[k]()
