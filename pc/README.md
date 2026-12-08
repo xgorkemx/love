@@ -666,6 +666,29 @@ The launcher is skipped for the dedicated server (`--server`), the
 self-tests (`JC_TEST`, `JC_SCREEN`), headless runs and with `--no-launcher`.
 All art in it is drawn by the game (no images).
 
+## Test character
+
+The development build starts the local accounts (`demo`, `merchant`) from one
+test character, **Tester** (Blade Warden):
+
+- level 24 (the chapter 1 cap), 999,999,999 gold and skill points;
+- the strongest piece the class can wear in every slot, each at +10 with
+  every magic stone option at its cap and one attribute stone (fire damage
+  on the weapon, a different resistance on each other piece);
+- two full stacks of every alchemy material (elixirs, boosters, magic and
+  attribute stones) and of both potions, plus a clean +0 weapon and chest
+  piece to try alchemy on; about 40 bag slots stay free;
+- the masteries of the build to the total limit (24 × 3 = 72) and every
+  skill they open at level 10, already on the hotbar.
+
+It is made through the normal rules (`scripts/logic/test_hero.gd`), so the
+save checks keep it as it is. The roster of each account and realm is
+replaced **once**; the characters that were there are not deleted but copied
+to `user://accounts/backup/` (copy a file back over
+`user://accounts/<account>_<realm>.json` to restore it). New characters made
+after that stay. Online characters live on the game server and are not
+changed. `tools/pc/tests/testhero_test.gd` checks all of this (34 checks).
+
 ## Quests, settings, multiplayer (party and trade)
 
 ### Quests (L)
@@ -901,8 +924,8 @@ removes the test settings. A test fails on a non-zero exit, a timeout or any
 `SCRIPT ERROR` in its log. It prints one table; the exit code is the number
 of failed tests. Tests: `skill_test`, `char_test`, `ranger_test`,
 `quest_test`, `inv_test`, `alchemy_test`, `bowfx_test`, `ai_test` (monster
-perception, line of sight, reaction delay, stuck guard) and `net_test`
-(headless, server and client).
+perception, line of sight, reaction delay, stuck guard), `net_test`
+(headless, server and client) and `testhero_test` (headless).
 
 The development plan and the definition of done are in
 [docs/ROADMAP.md](docs/ROADMAP.md).

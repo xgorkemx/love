@@ -131,6 +131,10 @@ func load_characters() -> void:
 	elif account == "demo":
 		characters = _demo_roster()
 		save_characters()
+	# development build: the local accounts start from the test character
+	# (once; the old roster is backed up, see TestHero)
+	if not online and ACCOUNTS.has(account):
+		TestHero.replace_roster(_save_path(), account)
 	for c in characters:
 		Items.ensure(c)
 		SkillBook.ensure(c)
