@@ -47,23 +47,37 @@ static func spend(c: Dictionary, price: int) -> String:
 	return ""
 
 
-## Buy one item from a shop catalogue. The price comes from the catalogue,
-## never from the UI. Returns {ok, msg, idx} (idx = bag slot it went into).
-static func buy(c: Dictionary, shop_key: String, item_key: String) -> Dictionary:
+## Buy `n` of an item from a shop catalogue (n > 1 only for items that
+## stack, at most one full stack at a time). The price comes from the
+## catalogue, never from the UI. Returns {ok, msg, idx, n} (idx = the bag slot
+## the first one went into).
+static func buy(c: Dictionary, shop_key: String, item_key: String, n := 1) -> Dictionary:
 	var entry := Shops.entry(shop_key, item_key)
 	if entry.is_empty():
 		return {"ok": false, "msg": "This merchant does not sell that."}
-	if Items.free_slots(c) <= 0:
+	n = clampi(n, 1, Items.max_stack(item_key))
+	var room := Items.room_for(c, item_key)
+	if room <= 0:
 		return {"ok": false, "msg": "Your bag is full."}
-	var price := int(entry.price)
+	if n > room:
+		return {"ok": false, "msg": "Only %d fit in your bag." % room}
+	var price := int(entry.price) * n
 	if not can_afford(c, price):
 		return {"ok": false, "msg": "Not enough gold (need %s, have %s)." % [fmt(price), fmt(wallet(c))]}
 	var why := spend(c, price)
 	if why != "":
 		return {"ok": false, "msg": why}
-	var idx: int = c.inv.find(null)
-	Items.add(c, item_key, 1)
-	return {"ok": true, "idx": idx, "msg": "Purchased %s for %s gold%s." % [Items.item(item_key).name, fmt(price), " (test mode: free)" if TEST_MODE else ""]}
+	var idx: int = -1
+	for i in c.inv.size():
+		var e = c.inv[i]
+		if e != null and e.key == item_key and int(e.n) < Items.max_stack(item_key):
+			idx = i
+			break
+	if idx < 0:
+		idx = c.inv.find(null)
+	Items.add(c, item_key, n)
+	return {"ok": true, "idx": idx, "n": n, "msg": "Purchased %s%s for %s gold%s." % [Items.item(item_key).name, " ×%d" % n if n > 1 else "",
+		fmt(price), " (test mode: free)" if TEST_MODE else ""]}
 
 
 const BUYBACK_SIZE := 5

@@ -57,6 +57,10 @@ static func _fix_materials(n: Node) -> void:
 				mesh.surface_set_material(s, g)
 			elif id == "ember":                         # forge coals, a hot blade
 				mesh.surface_set_material(s, Mats.glow(Color(1.0, 0.36, 0.08), 3.0))
+			elif id == "elixir_red":                    # the apothecary's healing potions
+				mesh.surface_set_material(s, Mats.glow(Color(0.85, 0.06, 0.08), 0.9))
+			elif id == "elixir_blue":                   # and its spirit (MP) potions
+				mesh.surface_set_material(s, Mats.glow(Color(0.12, 0.3, 1.0), 0.9))
 
 
 static func roof_material(colour: String) -> Material:

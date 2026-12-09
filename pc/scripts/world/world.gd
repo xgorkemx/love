@@ -53,6 +53,8 @@ const NPC_LOOKS := {
 		"model": "res://assets/npcs/weaponsmith.glb", "height": 1.85},
 	"jeweller": {"archetype": "eastern", "outfit": 1, "weapon": "", "offhand": "", "names": ["Jeweller Lan Yue"], "shop": "jeweller",
 		"model": "res://assets/npcs/jeweller.glb", "height": 1.8},
+	"apothecary": {"archetype": "eastern", "outfit": 2, "weapon": "", "offhand": "", "names": ["Apothecary Su He"], "shop": "apothecary",
+		"gender": "female", "hat": true},
 	"townsfolk": {"archetype": "eastern", "outfit": -1, "weapon": "", "offhand": "", "names": ["Tea Seller", "Caravan Porter", "Pilgrim"]},
 }
 
@@ -508,8 +510,9 @@ func _spawn_npcs() -> void:
 		else:
 			var av := Avatar.new()
 			n.add_child(av)
-			av.setup({"archetype": look.archetype, "gender": "female" if (role == "townsfolk" and k % 2 == 1) or role == "merchant" else "male",
-				"hair": k % 4, "hairColor": (k * 3) % 5, "skin": k % 4, "outfit": look.outfit if look.outfit >= 0 else (k / 2) % 3, "hat": role == "townsfolk" and k % 4 == 0,
+			av.setup({"archetype": look.archetype, "gender": look.get("gender", "female" if (role == "townsfolk" and k % 2 == 1) or role == "merchant" else "male"),
+				"hair": k % 4, "hairColor": (k * 3) % 5, "skin": k % 4, "outfit": look.outfit if look.outfit >= 0 else (k / 2) % 3,
+				"hat": look.get("hat", role == "townsfolk" and k % 4 == 0),
 				"equip": look.get("equip", {})})
 			av.set_weapons(Props.weapon(look.weapon), Props.weapon(look.offhand))
 			av.play_base(&"Idle_FoldArms" if role == "blacksmith" else &"Idle")     # all stand upright

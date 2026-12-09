@@ -4,7 +4,8 @@ extends SceneTree
 ## Covers: server accounts (create, wrong password, lock-out, re-login, the
 ## password never stored), server-side characters (create, unique names,
 ## enter), the server refusing cheats (buying away from a shop, impossible
-## moves, client "stats"), server-simulated combat (a client attacks, the
+## moves, client "stats"), potions bought by the stack at the apothecary
+## and paid on the server, server-simulated combat (a client attacks, the
 ## server's monster takes damage and dies, exp lands on the server's record),
 ## party (limit 8, shared exp in range), a full trade with the server's
 ## escrow, that the character is saved in the server's database, and that an
@@ -67,6 +68,14 @@ func _client(i: int) -> NetClient:
 	c.char_sync.connect(func(ch, _ack): got[i].append(["csync", ch]))
 	c.connect_to("127.0.0.1:%d" % PORT)
 	return c
+
+
+func _bag(c: Dictionary, k: String) -> int:
+	var n := 0
+	for e in c.inv:
+		if e != null and e.key == k:
+			n += int(e.n)
+	return n
 
 
 func _has(i: int, kind: String, text := "") -> bool:
@@ -180,6 +189,33 @@ func _go() -> void:
 	cl[0].send({"t": "stats", "gold": 999999, "level": 60})
 	await pump(20)
 	check(16, "buying away from a shop / fake stats are refused", int(pa.c.gold) == 120 and int(pa.c.level) == 1)
+	# ---------------------------------------------------------------- the apothecary
+	# potions are bought by the stack, at the apothecary only, and paid on the server
+	var apo = null
+	for n in server.world.npcs:
+		if String(n.get_meta("shop", "")) == "apothecary":
+			apo = n
+	var home: Vector3 = pa.global_position
+	var potions_hp := _bag(pa.c, "hpPotion")
+	cl[0].send({"t": "act", "op": "buy", "a": ["apothecary", "hpPotion", false, 3], "seq": 7})
+	await pump(20)
+	check(42, "potions cannot be bought away from the apothecary", int(pa.c.gold) == 120 and _bag(pa.c, "hpPotion") == potions_hp)
+	pa.global_position = apo.global_position + Vector3(1.5, 0, 0)
+	pa._net_t = Time.get_ticks_msec()
+	cl[0].send({"t": "act", "op": "buy", "a": ["apothecary", "hpPotion", false, 3], "seq": 8})
+	await until(func(): return _bag(pa.c, "hpPotion") == potions_hp + 3)
+	check(43, "3 HP potions bought at the apothecary: the server takes 3 x 30 gold",
+		_bag(pa.c, "hpPotion") == potions_hp + 3 and int(pa.c.gold) == 30, "(gold %d)" % int(pa.c.gold))
+	var potions_mp := _bag(pa.c, "mpPotion")
+	cl[0].send({"t": "act", "op": "buy", "a": ["apothecary", "mpPotion", false, 2], "seq": 9})
+	cl[0].send({"t": "act", "op": "buy", "a": ["apothecary", "ring_1", false, 1], "seq": 10})
+	await pump(20)
+	check(44, "the server refuses what the gold does not cover and what the apothecary does not sell",
+		_bag(pa.c, "mpPotion") == potions_mp and int(pa.c.gold) == 30 and _bag(pa.c, "ring_1") == 0)
+	pa.c.gold = 120                    # (back to the starting purse for the trade checks)
+	pa.global_position = home
+	pa._net_t = Time.get_ticks_msec()
+	await pump(5)
 	var at: Vector3 = pa.global_position
 	cl[0].send_position(at + Vector3(400, 0, 0), 0.0, "Idle")
 	await until(func(): return _has(0, "posfix"))
@@ -237,7 +273,14 @@ func _go() -> void:
 		return c is Dictionary and int(c.exp) == int(pa.c.exp), 120)
 	var cs = _last(0, "csync")
 	check(24, "the client receives its updated character (csync)", cs is Dictionary and int(cs.exp) == int(pa.c.exp))
-	check(25, "the client gets its own HP from the server", _has(0, "me"))
+	# "me" goes out only when HP / MP change: whether the monster landed a hit
+	# depends on timing, so wound the player on the server and wait for the news
+	pa.hp = maxi(1, int(pa.hp) - 7)
+	var hp_now: int = pa.hp
+	var told := await until(func():
+		var m = _last(0, "me")
+		return m is Array and int(m[0]) == hp_now, 120)
+	check(25, "the client gets its own HP from the server", told, "(%d)" % hp_now)
 	var PG = load("res://scripts/logic/pet_growth.gd")
 	var pexp: int = PG.exp_of(pa.c, "pet_tiger")
 	check(38, "the pet gains EXP from the kill on the server", pexp > 0, "(%d)" % pexp)

@@ -25,7 +25,13 @@ FLAT = {'gold': ((0.78, 0.58, 0.22), 0.35, 1.0), 'red': ((0.55, 0.08, 0.05), 0.4
         'silver': ((0.8, 0.82, 0.86), 0.25, 1.0), 'ruby': ((0.62, 0.02, 0.06), 0.15, 0.0),
         'sapphire': ((0.05, 0.16, 0.6), 0.15, 0.0), 'pearl': ((0.92, 0.9, 0.84), 0.25, 0.0),
         'turquoise': ((0.1, 0.62, 0.6), 0.3, 0.0), 'velvet': ((0.22, 0.03, 0.12), 0.95, 0.0),
-        'glass': ((0.62, 0.74, 0.78), 0.05, 0.4)}
+        'glass': ((0.62, 0.74, 0.78), 0.05, 0.4),
+        # the apothecary: potion liquids (glow in the game), dried herbs,
+        # copper, porcelain and fired clay
+        'elixir_red': ((0.8, 0.05, 0.06), 0.1, 0.0), 'elixir_blue': ((0.08, 0.25, 0.85), 0.1, 0.0),
+        'herb': ((0.36, 0.38, 0.16), 0.9, 0.0), 'herbdry': ((0.55, 0.42, 0.2), 0.9, 0.0),
+        'copper': ((0.72, 0.38, 0.2), 0.35, 1.0), 'porcelain': ((0.9, 0.9, 0.86), 0.2, 0.0),
+        'clay': ((0.52, 0.28, 0.16), 0.8, 0.0)}
 
 
 class B:
@@ -1244,10 +1250,202 @@ def jewel_shop(b):
     b.collider(0, 1.0, z2, W, D - 2.0, 5.0)
 
 
+def flask(b, x, y, z, s, m):
+    """A round potion flask of liquid `m`: bulb, glass neck, cork (s = scale)."""
+    b.cyl(x, y, z, 0.05 * s, 0.09 * s, 0.06 * s, m, 10)
+    b.cyl(x, y, z + 0.06 * s, 0.09 * s, 0.035 * s, 0.08 * s, m, 10)
+    b.cyl(x, y, z + 0.14 * s, 0.025 * s, 0.025 * s, 0.07 * s, 'glass', 8)
+    b.cyl(x, y, z + 0.21 * s, 0.028 * s, 0.024 * s, 0.035 * s, 'darkwood', 8)
+
+
+def vial(b, x, y, z, s, m):
+    """A tall square-shouldered vial of liquid `m`."""
+    b.cyl(x, y, z, 0.045 * s, 0.045 * s, 0.16 * s, m, 8)
+    b.cyl(x, y, z + 0.16 * s, 0.045 * s, 0.018 * s, 0.03 * s, m, 8)
+    b.cyl(x, y, z + 0.19 * s, 0.018 * s, 0.018 * s, 0.05 * s, 'glass', 6)
+    b.cyl(x, y, z + 0.24 * s, 0.022 * s, 0.02 * s, 0.03 * s, 'darkwood', 6)
+
+
+def gourd(b, x, y, z, s, m='clay', cord='red'):
+    """A bottle gourd (the apothecary's sign): two bulbs and a waist, a cord."""
+    b.cyl(x, y, z, 0.07 * s, 0.16 * s, 0.1 * s, m, 12)
+    b.cyl(x, y, z + 0.1 * s, 0.16 * s, 0.13 * s, 0.08 * s, m, 12)
+    b.cyl(x, y, z + 0.18 * s, 0.13 * s, 0.05 * s, 0.07 * s, m, 12)
+    b.cyl(x, y, z + 0.25 * s, 0.05 * s, 0.1 * s, 0.06 * s, m, 12)
+    b.cyl(x, y, z + 0.31 * s, 0.1 * s, 0.03 * s, 0.09 * s, m, 12)
+    b.cyl(x, y, z + 0.4 * s, 0.022 * s, 0.018 * s, 0.05 * s, 'darkwood', 6)
+    b.cyl(x, y, z + 0.235 * s, 0.058 * s, 0.058 * s, 0.03 * s, cord, 10)
+
+
+def herb_bundle(b, x, y, z, s=1.0, m='herbdry'):
+    """Dried herbs hanging head down from a cord tied at z."""
+    beam(b, (x, y, z), (x, y, z - 0.2 * s), 0.008, 0.008, 'leather')
+    b.cyl(x, y, z - 0.2 * s, 0.025 * s, 0.03 * s, 0.06 * s, 'cloth', 6)        # the tie
+    b.cyl(x, y, z - 0.5 * s, 0.11 * s, 0.03 * s, 0.3 * s, m, 7)                 # stalks fanning down
+    b.cyl(x, y, z - 0.56 * s, 0.05 * s, 0.11 * s, 0.06 * s, m, 7)
+
+
+def herb_shop(b):
+    """The apothecary's house: a dark-wood shop with a green glazed double roof,
+    an open front with a long counter of red (healing) and blue (spirit)
+    potion flasks, a wall-high medicine cabinet of little drawers, shelves of
+    flasks, vials, porcelain jars and gourds, bundles of dried herbs hanging
+    from the beams, a copper brewing pot on a glowing brazier, a mortar and
+    pestle, baskets of herbs drying outside and a gourd hanging from the eave
+    as the sign. Same footprint as the jeweller's house. Front on -y."""
+    W, D, H = 11.0, 8.0, 3.8
+    b.box(0, 0, -0.6, W + 0.8, D + 0.8, 0.9, 'granite')
+    b.box(0, D / 2 - 0.15, 0.3, W, 0.3, H, 'plaster')
+    for sx in (-1, 1):
+        b.box(sx * (W / 2 - 0.15), 0, 0.3, 0.3, D, H, 'plaster')
+        b.box(sx * (W / 2 - 0.15), 0, 0.3, 0.34, D + 0.04, 0.45, 'darkwood')      # dark wainscot
+    b.box(0, D / 2 - 0.15, 0.3, W + 0.04, 0.34, 0.45, 'darkwood')
+    b.box(0, 0, 0.29, W - 0.3, D - 0.3, 0.02, 'planks')
+    for i in range(5):                                   # dark posts with jade bands
+        x = -W / 2 + 0.2 + i * (W - 0.4) / 4
+        b.cyl(x, -D / 2 + 0.2, 0.3, 0.17, 0.15, H, 'darkwood', 10)
+        b.cyl(x, -D / 2 + 0.2, 0.3, 0.2, 0.2, 0.2, 'granite', 10)
+        b.cyl(x, -D / 2 + 0.2, 0.3 + H - 0.35, 0.18, 0.18, 0.12, 'jade', 10)
+    b.box(0, -D / 2 + 0.2, 0.3 + H - 0.45, W, 0.35, 0.45, 'darkwood')
+    b.box(0, -D / 2 + 0.01, 0.3 + H - 0.32, W, 0.04, 0.1, 'jade')
+    # upper storey: lattice front, a narrow balcony
+    z2 = 0.3 + H
+    b.box(0, 0.4, z2, W - 0.6, D - 1.2, 3.0, 'plaster', top=False)
+    lattice_wall(b, -W / 2 + 0.6, W / 2 - 0.6, -D / 2 + 0.74, z2, 2.6, 'darkwood')
+    b.box(0, -D / 2 + 0.3, z2 - 0.1, W - 0.4, 1.1, 0.15, 'darkwood')
+    for i in range(11):
+        b.box(-W / 2 + 0.5 + i * (W - 1.0) / 10, -D / 2 - 0.15, z2, 0.1, 0.1, 0.9, 'darkwood')
+    b.box(0, -D / 2 - 0.15, z2 + 0.9, W - 0.8, 0.12, 0.1, 'jade')
+    roof(b, W + 0.4, D + 0.4, z2 - 0.15, 0.6, 'roofjade', over=1.0, lift=0.3, ornaments=False)
+    roof(b, W - 0.6, D - 1.2, z2 + 3.05, 2.3, 'roofjade', over=1.1, lift=0.5, ridge_m='roofgrey')
+    # the long counter across the open front, potions in rows on it
+    cy = -D / 2 + 1.6
+    b.box(0, cy, 0.3, W - 2.2, 0.7, 0.95, 'darkwood')
+    b.box(0, cy, 1.25, W - 2.0, 0.8, 0.06, 'lacquer')
+    b.box(0, cy - 0.36, 0.45, W - 2.4, 0.02, 0.6, 'jade')                      # inlaid front panel
+    for i in range(14):
+        x = -W / 2 + 1.5 + i * (W - 3.0) / 13
+        m = 'elixir_red' if i % 2 == 0 else 'elixir_blue'
+        flask(b, x, cy - 0.15, 1.31, 1.3, m)
+        vial(b, x + 0.18, cy + 0.18, 1.31, 1.0, 'elixir_blue' if i % 2 == 0 else 'elixir_red')
+    # a mortar and pestle and a gourd at the counter's ends
+    b.cyl(-W / 2 + 1.25, cy, 1.31, 0.12, 0.17, 0.16, 'granite', 10)
+    b.cyl(-W / 2 + 1.25, cy, 1.47, 0.12, 0.12, 0.01, 'black', 10)
+    beam(b, (-W / 2 + 1.25, cy, 1.4), (-W / 2 + 1.36, cy - 0.06, 1.72), 0.035, 0.035, 'granite')
+    gourd(b, W / 2 - 1.25, cy, 1.31, 1.1)
+    # the medicine cabinet: the whole back wall in little drawers with brass pulls
+    cw, ch, cz0 = W - 1.4, 2.6, 0.3
+    b.box(0, D / 2 - 0.6, cz0, cw, 0.6, ch, 'darkwood')
+    cols, rows = 14, 8
+    for r in range(rows):
+        for c in range(cols):
+            dx = -cw / 2 + (c + 0.5) * cw / cols
+            dz = cz0 + 0.15 + (r + 0.5) * (ch - 0.3) / rows
+            m = 'lacquer' if (r + c) % 5 == 0 else 'darkwood'
+            b.box(dx, D / 2 - 0.92, dz - 0.12, cw / cols - 0.06, 0.04, 0.24, m)
+            b.cyl(dx, D / 2 - 0.96, dz - 0.02, 0.018, 0.018, 0.04, 'gold', 6)
+    # porcelain jars and gourds along the cabinet's top
+    for i in range(9):
+        x = -cw / 2 + 0.5 + i * (cw - 1.0) / 8
+        if i % 3 == 1:
+            gourd(b, x, D / 2 - 0.6, cz0 + ch, 1.0, 'clay' if i % 2 else 'porcelain')
+        else:
+            b.cyl(x, D / 2 - 0.6, cz0 + ch, 0.13, 0.17, 0.2, 'porcelain', 12)
+            b.cyl(x, D / 2 - 0.6, cz0 + ch + 0.2, 0.17, 0.09, 0.12, 'porcelain', 12)
+            b.cyl(x, D / 2 - 0.6, cz0 + ch + 0.12, 0.172, 0.172, 0.05, 'silkblue', 12)
+            b.cyl(x, D / 2 - 0.6, cz0 + ch + 0.32, 0.1, 0.08, 0.05, 'silkblue', 12)
+    # side walls: three shelves of potions on the left, jars and gourds on the right
+    for sx in (-1, 1):
+        wx = sx * (W / 2 - 0.55)
+        for sh in range(3):
+            zz = 0.75 + sh * 0.8
+            b.box(wx, 0.3, zz, 0.5, D - 3.4, 0.05, 'darkwood')
+            for k in range(7):
+                yy = 0.3 - (D - 3.4) / 2 + 0.3 + k * (D - 4.0) / 6
+                if sx < 0:
+                    flask(b, wx, yy, zz + 0.05, 1.15, 'elixir_red' if (k + sh) % 2 == 0 else 'elixir_blue')
+                elif (k + sh) % 3 == 0:
+                    gourd(b, wx, yy, zz + 0.05, 0.8, 'clay')
+                else:
+                    b.cyl(wx, yy, zz + 0.05, 0.1, 0.12, 0.2, 'clay' if k % 2 else 'porcelain', 10)
+                    b.cyl(wx, yy, zz + 0.25, 0.12, 0.06, 0.06, 'clay' if k % 2 else 'porcelain', 10)
+            for k in (-1, 1):                            # shelf brackets
+                b.box(wx, 0.3 + k * ((D - 3.4) / 2 - 0.1), zz - 0.2, 0.06, 0.06, 0.2, 'darkwood')
+    # the brewing corner: a copper pot on a glowing brazier
+    with b.at(W / 2 - 1.5, D / 2 - 1.9, 0.3):
+        b.cyl(0, 0, 0, 0.42, 0.36, 0.45, 'iron', 12)
+        b.cyl(0, 0, 0.45, 0.3, 0.3, 0.06, 'ember', 10)
+        b.cyl(0, 0, 0.5, 0.26, 0.38, 0.22, 'copper', 12)
+        b.cyl(0, 0, 0.72, 0.38, 0.32, 0.18, 'copper', 12)
+        b.cyl(0, 0, 0.9, 0.3, 0.3, 0.02, 'herb', 12)                             # the brew
+        beam(b, (-0.36, 0, 0.88), (-0.48, 0, 0.98), 0.03, 0.03, 'copper')
+        beam(b, (0.36, 0, 0.88), (0.48, 0, 0.98), 0.03, 0.03, 'copper')
+        beam(b, (0.05, 0.05, 0.9), (0.25, 0.2, 1.45), 0.03, 0.03, 'darkwood')   # the ladle
+    # a low table with a scale and herb trays on the other side
+    with b.at(-W / 2 + 1.5, D / 2 - 1.9, 0.3):
+        b.box(0, 0, 0, 1.2, 0.7, 0.8, 'darkwood')
+        b.box(0, 0, 0.8, 1.3, 0.8, 0.05, 'lacquer')
+        for k, m in enumerate(('herb', 'herbdry', 'elixir_red')):
+            b.cyl(-0.38 + k * 0.38, 0, 0.85, 0.15, 0.17, 0.05, 'clothb', 10)
+            b.cyl(-0.38 + k * 0.38, 0, 0.88, 0.13, 0.1, 0.04, m, 8)
+    # dried herbs hanging from a beam under the eave and inside
+    for i in range(12):
+        x = -W / 2 + 0.9 + i * (W - 1.8) / 11
+        herb_bundle(b, x, -D / 2 + 0.55, 0.3 + H - 0.5, 0.9 + 0.2 * (i % 3), ('herbdry', 'herb')[i % 2])
+    beam(b, (-W / 2 + 0.4, 0.2, 0.3 + H - 0.3), (W / 2 - 0.4, 0.2, 0.3 + H - 0.3), 0.1, 0.12, 'darkwood')
+    for i in range(9):
+        x = -W / 2 + 1.3 + i * (W - 2.6) / 8
+        herb_bundle(b, x, 0.2, 0.3 + H - 0.36, 1.0, ('herb', 'herbdry')[i % 2])
+    # outside: herbs drying in flat baskets on a rack, potted herbs by the steps
+    with b.at(-3.9, -D / 2 - 1.0, 0.3):
+        for sx in (-0.65, 0.65):
+            b.box(sx, 0, 0, 0.08, 0.6, 1.0, 'darkwood')
+        for lv in range(3):
+            zz = 0.25 + lv * 0.35
+            b.box(0, 0, zz, 1.4, 0.65, 0.04, 'darkwood')
+            for k in range(2):
+                b.cyl(-0.33 + k * 0.66, 0, zz + 0.04, 0.3, 0.31, 0.06, 'clothb', 12)
+                b.cyl(-0.33 + k * 0.66, 0, zz + 0.07, 0.26, 0.2, 0.04, ('herb', 'herbdry', 'elixir_red')[(lv + k) % 3], 10)
+    with b.at(4.2, -D / 2 - 0.9, 0.3):
+        b.cyl(0, 0, 0, 0.34, 0.4, 0.5, 'clay', 10)
+        b.cyl(0, 0, 0.5, 0.42, 0.42, 0.05, 'clay', 10)
+        for k in range(6):                                # a bushy medicinal herb
+            a = k / 6 * 2 * math.pi
+            b.cyl(math.cos(a) * 0.15, math.sin(a) * 0.15, 0.5, 0.2, 0.04, 0.55 + 0.1 * (k % 2), 'silkgreen', 7)
+        b.cyl(0, 0, 0.5, 0.26, 0.04, 0.75, 'silkgreen', 8)
+    # signboard: black with a jade frame and a red gourd; a real gourd hangs at the eave
+    b.box(0, -D / 2 - 0.05, z2 + 2.75, 3.4, 0.12, 0.9, 'black')
+    b.box(0, -D / 2 - 0.1, z2 + 2.7, 3.6, 0.1, 1.0, 'jade')
+    b.box(0, -D / 2 - 0.13, z2 + 2.78, 3.3, 0.06, 0.84, 'black')
+    with b.at(0, -D / 2 - 0.2, z2 + 2.82):
+        gourd(b, 0, 0, 0, 1.7, 'red', 'gold')
+    for sx in (-1, 1):
+        with b.at(sx * 1.05, -D / 2 - 0.2, z2 + 2.9):
+            flask(b, 0, 0, 0, 2.2, 'elixir_red' if sx < 0 else 'elixir_blue')
+    beam(b, (1.9, -D / 2 - 0.35, 0.3 + H - 0.1), (1.9, -D / 2 - 0.35, 0.3 + H - 0.7), 0.02, 0.02, 'cloth')
+    with b.at(1.9, -D / 2 - 0.35, 0.3 + H - 1.4):
+        gourd(b, 0, 0, 0, 1.6, 'clay', 'red')
+    # lanterns
+    for lx in (-W / 2 + 0.6, W / 2 - 0.6):
+        b.cyl(lx, -D / 2 - 0.25, 2.5, 0.26, 0.26, 0.55, 'paper', 10)
+    b.collider(0, D / 2 - 0.15, -0.6, W, 0.6, H + 4.0)
+    for sx in (-1, 1):
+        b.collider(sx * (W / 2 - 0.15), 0, -0.6, 0.6, D, H + 4.0)
+        b.collider(sx * (W / 2 - 0.55), 0.3, -0.6, 0.6, D - 3.4, 3.2)
+    b.collider(0, cy, -0.6, W - 2.0, 0.8, 2.2)
+    b.collider(0, D / 2 - 0.6, -0.6, cw, 0.8, 3.6)
+    b.collider(W / 2 - 1.5, D / 2 - 1.9, -0.6, 0.9, 0.9, 1.9)
+    b.collider(-W / 2 + 1.5, D / 2 - 1.9, -0.6, 1.3, 0.8, 1.8)
+    b.collider(-3.9, -D / 2 - 1.0, -0.6, 1.5, 0.7, 2.0)
+    b.collider(4.2, -D / 2 - 0.9, -0.6, 0.9, 0.9, 1.9)
+    b.collider(0, 0, -0.6, W + 0.8, D + 0.8, 0.9)
+    b.collider(0, 1.0, z2, W, D - 2.0, 5.0)
+
+
 BUILD = {f.__name__: f for f in (hall, pagoda, gate_tower, city_wall, wall_tower, house, house_tall, paifang,
                                   lantern_post, market_stall, well, stage_dais, palace, inn, caravanserai,
                                   temple, temple_jade, pavilion, drum_tower, shop_row, canal_wall, canal_bridge,
-                                  banner, crates, courtyard_wall, tailor_shop, weapon_shop, jewel_shop)}
+                                  banner, crates, courtyard_wall, tailor_shop, weapon_shop, jewel_shop, herb_shop)}
 
 
 def orient(bm):

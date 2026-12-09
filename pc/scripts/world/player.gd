@@ -276,12 +276,13 @@ func start_attack() -> void:
 		_auto_attack = true
 
 
-## Buy one item from a shop. Gold rules live in Economy; the item goes into
-## the bag. With `wear` it is equipped at once if the level and class allow.
-func buy_item(shop: String, k: String, wear := false) -> Dictionary:
+## Buy `n` of an item from a shop (n > 1 for stacking items such as potions).
+## Gold rules live in Economy; the items go into the bag. With `wear` it is
+## equipped at once if the level and class allow.
+func buy_item(shop: String, k: String, wear := false, n := 1) -> Dictionary:
 	if not near_npc("", shop):
 		return _far("merchant")
-	var r := Economy.buy(c, shop, k)
+	var r := Economy.buy(c, shop, k, n)
 	if not r.ok:
 		message.emit(r.msg, UI.RED)
 		return r
@@ -1105,7 +1106,7 @@ func _i(a: Array, i: int, d := 0) -> int:
 
 func apply_act(op: String, a: Array) -> Variant:
 	match op:
-		"buy": return buy_item(_s(a, 0), _s(a, 1), a.size() > 2 and bool(a[2]))
+		"buy": return buy_item(_s(a, 0), _s(a, 1), a.size() > 2 and bool(a[2]), _i(a, 3, 1))
 		"sell": return sell_bag_slot(_i(a, 0, -1))
 		"buy_back": return buy_back(_i(a, 0, -1))
 		"mall_buy": return buy_from_mall(_s(a, 0))

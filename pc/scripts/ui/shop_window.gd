@@ -5,7 +5,9 @@ extends PanelContainer
 ## pictures (the real 3D look of each piece), page arrows, a buy-back row and
 ## the gold line. Hovering shows the item's details next to it.
 ##
-## Click selects, double- or right-click buys. While the shop is open, bag
+## Click selects, double- or right-click buys. Items that stack (the
+## Apothecary's potions) are bought by the amount in the Qty box. While the
+## shop is open, bag
 ## items are sold by right-clicking them in the inventory or by dragging them
 ## onto this window. Prices, gold and bag rules live in Economy.
 
@@ -28,6 +30,8 @@ var _page_l: Label
 var _gold: Label
 var _hint: Label
 var _buy: Button
+var _qty: SpinBox
+var _qty_box: HBoxContainer
 
 
 ## One grid cell (shop item or buy-back entry).
@@ -160,6 +164,25 @@ func setup(p: Player) -> void:
 	_gold = UI.label("", 13, UI.GOLD, true)
 	_gold.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bot.add_child(_gold)
+	_qty_box = UI.hbox(3)
+	_qty_box.add_child(UI.label("Qty", 12, UI.MUTED))
+	_qty = SpinBox.new()
+	_qty.min_value = 1
+	_qty.max_value = 50
+	_qty.value = 10
+	_qty.rounded = true
+	_qty.custom_minimum_size = Vector2(64, 26)
+	_qty.select_all_on_focus = true
+	_qty.value_changed.connect(func(_v): _qty_changed())
+	_qty_box.add_child(_qty)
+	_qty_box.alignment = BoxContainer.ALIGNMENT_END
+	v.add_child(_qty_box)
+	for q in [1, 10, 50]:
+		var qb := UI.button(str(q), func(): _qty.value = minf(q, _qty.max_value), 30)
+		qb.custom_minimum_size = Vector2(30, 26)
+		qb.add_theme_font_size_override("font_size", 11)
+		qb.focus_mode = Control.FOCUS_NONE
+		_qty_box.add_child(qb)
 	_buy = UI.button("Buy", func(): _do_buy(false), 70)
 	_buy.custom_minimum_size = Vector2(70, 26)
 	_buy.add_theme_font_size_override("font_size", 12)
@@ -260,7 +283,7 @@ func refresh() -> void:
 		var cell: _Cell = _cells[i]
 		if idx < keys.size():
 			var k: String = keys[idx]
-			cell.set_entry(k, 1, k == _st().sel, lvl < int(Items.item(k).level))
+			cell.set_entry(k, 1, k == _st().sel, lvl < int(Items.item(k).get("level", 1)))
 		else:
 			cell.set_entry("")
 	_page_l.text = "%d / %d" % [page + 1, _pages()]
@@ -273,6 +296,15 @@ func refresh() -> void:
 			cell.set_entry("")
 	_gold.text = "%s Gold%s" % [Economy.fmt(Economy.balance(player.c)), "  (test)" if Economy.TEST_MODE else ""]
 	_buy.disabled = _st().sel == ""
+	var stacks: bool = _st().sel != "" and Items.max_stack(_st().sel) > 1
+	_qty_box.visible = stacks
+	if stacks:
+		_qty.max_value = Items.max_stack(_st().sel)
+		_buy.text = "Buy ×%d" % _qty_n()
+		_buy.tooltip_text = "%s gold" % Economy.fmt(_price(_st().sel) * _qty_n())
+	else:
+		_buy.text = "Buy"
+		_buy.tooltip_text = ""
 	if _hint.text == "" or not _hint.has_meta("result"):
 		_hint.text = "Double-click to buy. Sell: right-click a bag item or drag it here."
 
@@ -321,18 +353,37 @@ func detail_panel(k: String, bb := -1) -> Control:
 		var e: Dictionary = player.c.get("buyback", [])[bb]
 		v.add_child(UI.label("Buy back for %s gold" % Economy.fmt(int(e.price)), 13, UI.GOLD))
 	elif not Shops.entry(shop, k).is_empty():
-		v.add_child(UI.label("Price: %s gold" % Economy.fmt(int(Shops.entry(shop, k).price)), 13, UI.GOLD))
+		v.add_child(UI.label("Price: %s gold%s" % [Economy.fmt(_price(k)), " each" if Items.max_stack(k) > 1 else ""], 13, UI.GOLD))
 		if lvl < int(it.level):
 			v.add_child(UI.label("You can buy it, but not wear it yet.", 11, UI.RED))
 	return p
 
 
 # ------------------------------------------------------------------ actions
+## How many to buy of the selected item (1 unless it stacks).
+func _qty_n() -> int:
+	var k: String = _st().sel
+	if k == "" or Items.max_stack(k) <= 1:
+		return 1
+	return clampi(int(_qty.value), 1, Items.max_stack(k))
+
+
+func _price(k: String) -> int:
+	var e := Shops.entry(shop, k)
+	return int(e.price) if not e.is_empty() else 0
+
+
+func _qty_changed() -> void:
+	if _st().sel != "" and Items.max_stack(_st().sel) > 1:
+		_buy.text = "Buy ×%d" % _qty_n()
+		_buy.tooltip_text = "%s gold" % Economy.fmt(_price(_st().sel) * _qty_n())
+
+
 func _do_buy(wear: bool) -> void:
 	var k: String = _st().sel
 	if k == "":
 		return
-	var r: Dictionary = player.act("buy", [shop, k, wear])
+	var r: Dictionary = player.act("buy", [shop, k, wear, _qty_n()])
 	_result(r)
 
 

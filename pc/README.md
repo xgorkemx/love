@@ -524,6 +524,30 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
   - The jeweller is a redesigned Quaternius wizard
     (`tools/pc/build_jeweller.py`): smaller head, plum silk robe, silver hair,
     a scholar's cap, a jade bead necklace and a brass loupe; no staff.
+- **Potion shop** (Apothecary Su He, on the south-west corner of the Dunhuang
+  Gate plaza, beside the jeweller and facing the weaponsmith's forge; the
+  second well moved to make room). Talk with **G** or a click.
+  - Sells the **Herbal Draught** (restores 35 % HP) and the **Lotus Tea**
+    (restores 35 % MP) at 30 gold each (`Shops.APOTHECARY` in
+    `scripts/logic/shops.gd`; the price is the item's `price` in
+    `data/items.json`).
+  - Potions stack, so they are bought **by the amount**: the Qty box (with 1 /
+    10 / 50 buttons) appears under the grid when a stacking item is selected,
+    and the Buy button shows the amount and its total. Up to one full stack
+    (50) at a time; the bag must have room for all of them (open stacks of
+    the same potion count). Selling and buy-back work as in every shop.
+  - Online the server does the purchase on its own copy of the character: it
+    checks that you stand at the apothecary, that the shop sells the item,
+    the price times the amount and that it fits, then sends the character
+    back (`net_test` #42–44).
+  - The shop is a project-original building (`herb_shop` in
+    `tools/pc/build_architecture.py`): a dark-wood front with jade trim and a
+    green glazed double roof, a counter of red and blue potion flasks (they
+    glow softly), a wall-high medicine cabinet of 112 little drawers,
+    shelves of flasks, porcelain jars and gourds, dried herb bundles hanging
+    from the beams, a copper pot on a glowing brazier, a mortar and pestle,
+    herbs drying in baskets outside, and a gourd sign. The apothecary is an
+    Eastern woman in robes with a hat.
 - **Loot on the ground:** gold and items from a defeated monster fall around
   its body. Walk over them or click them to pick them up, or let a pickup pet
   collect them into its storage. They disappear after one minute; for the
@@ -1058,7 +1082,9 @@ chat lines go to everyone.
   over UDP: accounts (create, taken IDs, wrong password, same answer for
   unknown accounts, lock-out, re-login, the password never stored), server
   characters (unique names), cheats refused (buying away from a shop, fake
-  stats, impossible moves), a client's attack killing the server's monster
+  stats, impossible moves), potions bought by the stack at the apothecary
+  and paid on the server (refused away from it, beyond the gold, or for an
+  item it does not sell), a client's attack killing the server's monster
   with exp shared to a party member, the party limit of 8, a trade through
   the server's escrow, and the character saved in the server's database.
   Result: 36 / 36.

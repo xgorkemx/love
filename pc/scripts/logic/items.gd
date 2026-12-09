@@ -129,6 +129,20 @@ static func free_slots(c: Dictionary) -> int:
 	return c.inv.count(null)
 
 
+## How many of item `k` still fit in the bag (open stacks and empty slots).
+static func room_for(c: Dictionary, k: String) -> int:
+	if item(k).is_empty():
+		return 0
+	var mx := max_stack(k)
+	var n := 0
+	for e in c.inv:
+		if e == null:
+			n += mx
+		elif e.key == k:
+			n += maxi(0, mx - int(e.n))
+	return n
+
+
 ## Which equipment slot an item would go to (fills the empty ring slot first).
 static func target_slot(c: Dictionary, k: String) -> String:
 	var s: String = item(k).get("slot", "")
