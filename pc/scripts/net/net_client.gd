@@ -29,6 +29,7 @@ signal me(hp: int, mp: int, dead: bool)
 signal pos_fix(pos: Vector3)
 signal char_sync(c: Dictionary, ack: int)
 signal alchemy_result(res: Dictionary)
+signal teleport_result(res: Dictionary)
 signal monsters(list: Array)
 signal server_msg(text: String, col: Color)
 signal server_float(at: Vector3, text: String, col: Color)
@@ -218,6 +219,8 @@ func _handle(m: Dictionary) -> void:
 			pos_fix.emit(m.p)
 		"csync":
 			char_sync.emit(m.c, int(m.ack))
+		"tp_result":
+			teleport_result.emit(m.get("res", {}) if m.get("res") is Dictionary else {"ok": false, "msg": "No answer."})
 		"alch_result":
 			alchemy_result.emit(m.get("res", {}) if m.get("res") is Dictionary else {"ok": false, "msg": "No answer."})
 		"mons":

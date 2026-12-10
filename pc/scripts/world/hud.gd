@@ -31,6 +31,8 @@ var root: Control
 var skill_window: SkillWindow
 var char_window: CharacterWindow
 var quests: QuestUI
+var teleport_window: TeleportWindow
+var teleport: TeleportManager
 var settings: SettingsWindow
 var party: PartyUI
 var _fps: Label
@@ -61,6 +63,7 @@ func setup(p: Player, w: Node3D) -> void:
 	_build_inventory()
 	_build_shop()
 	_build_mall()
+	_build_teleport()
 	skill_window = SkillWindow.new()
 	root.add_child(skill_window)
 	skill_window.setup(player, skill_tip)
@@ -405,6 +408,33 @@ func _build_shop() -> void:
 	root.add_child(_prompt)
 
 
+## The city teleporter: its window and the journey (TeleportManager).
+func _build_teleport() -> void:
+	teleport_window = TeleportWindow.new()
+	root.add_child(teleport_window)
+	teleport_window.setup(player)
+	teleport = TeleportManager.new()
+	add_child(teleport)
+	teleport.setup(player, world, root)
+	teleport_window.confirmed.connect(func(to: String): teleport.start(to))
+
+
+## The city whose teleporter (NPC or platform) we stand by, or "".
+func teleport_city_in_range() -> String:
+	return TeleportDatabase.city_at(player.global_position, TeleportDatabase.RANGE)
+
+
+func open_teleport(city: String) -> void:
+	if city == "" or teleport.busy:
+		return
+	player.pending_npc = null
+	if shop.visible:
+		shop.close()
+	if quests.dialog.visible:
+		quests.close_dialog()
+	teleport_window.open(city)
+
+
 const TALK_RANGE := 4.0
 
 
@@ -413,7 +443,7 @@ func talk_npc_in_range() -> Node3D:
 	var best: Node3D = null
 	var bd := TALK_RANGE
 	for n in world.npcs:
-		if n.has_meta("npc_id") or n.has_meta("shop"):
+		if n.has_meta("npc_id") or n.has_meta("shop") or n.has_meta("teleport"):
 			var d: float = n.global_position.distance_to(player.global_position)
 			if d <= bd:
 				best = n
@@ -424,7 +454,9 @@ func talk_npc_in_range() -> Node3D:
 ## Talk to `n`: its quests (or greeting) first; a merchant with nothing to say
 ## about quests opens the shop straight away (the dialog also has a Trade button).
 func talk_to(n: Node3D) -> void:
-	if n.has_meta("shop") and not quests.npc_has_quests(n):
+	if n.has_meta("teleport"):
+		open_teleport(String(n.get_meta("teleport")))
+	elif n.has_meta("shop") and not quests.npc_has_quests(n):
 		open_shop(n)
 	else:
 		quests.open_npc(n)
@@ -462,8 +494,21 @@ func _bar_page_key(e: InputEvent) -> int:
 
 
 func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventKey and e.pressed and player.travel_lock:
+		get_viewport().set_input_as_handled()      # nothing while a teleport is under way
+		return
 	if e is InputEventKey and e.pressed and not e.echo:
-		if e.keycode == KEY_ENTER or e.keycode == KEY_KP_ENTER:
+		if e.keycode == KEY_ESCAPE and teleport_window.visible:
+			teleport_window.close()
+			get_viewport().set_input_as_handled()
+		elif Keys.is_action(e, "slot_12") and teleport_city_in_range() != "":
+			# E by a teleporter or on its platform: the teleport window (else the hotbar slot)
+			if teleport_window.visible:
+				teleport_window.close()
+			else:
+				open_teleport(teleport_city_in_range())
+			get_viewport().set_input_as_handled()
+		elif e.keycode == KEY_ENTER or e.keycode == KEY_KP_ENTER:
 			chat.focus_input()
 			get_viewport().set_input_as_handled()
 		elif e.keycode >= KEY_1 and e.keycode <= KEY_9 or e.keycode == KEY_0:
@@ -491,6 +536,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			var n := talk_npc_in_range()
 			if shop.visible:
 				shop.close()
+			elif teleport_window.visible:
+				teleport_window.close()
 			elif quests.dialog.visible:
 				quests.close_dialog()
 			elif n:
@@ -690,9 +737,13 @@ func _process(dt: float) -> void:
 	_inv.selling = shop.visible
 	# merchant interaction: prompt in range, open when we walked up after a click
 	var near := talk_npc_in_range()
-	var busy := shop.visible or quests.dialog.visible
+	var busy := shop.visible or quests.dialog.visible or teleport_window.visible or teleport.busy
 	_prompt.text = ""
-	if near and not busy:
+	var tp_city := teleport_city_in_range()
+	if tp_city != "" and not busy:
+		var dests := TeleportDatabase.destinations(tp_city)
+		_prompt.text = "[%s] Teleport — %s" % [Keys.name_of(Keys.key("slot_12")), " / ".join(dests.map(func(d): return TeleportDatabase.city_name(d)))]
+	elif near and not busy:
 		_prompt.text = "[G] Talk to %s" % near.get_meta("npc_name", "")
 		if near.has_meta("shop"):
 			_prompt.text += " — " + Shops.title(String(near.get_meta("shop")))

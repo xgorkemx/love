@@ -290,6 +290,7 @@ func _handle(from: int, m: Dictionary) -> void:
 				p.net_skill(String(m.get("id", "")), _monster(int(m.get("m", -1))))
 		"act": _act(from, m)
 		"alch": _alchemy(from, m)
+		"tp": _teleport(from, m)
 		"chat":
 			var text := String(m.get("text", "")).strip_edges().left(200)
 			if text != "":
@@ -472,6 +473,34 @@ func _act(from: int, m: Dictionary) -> void:
 	_quiet = true
 	p.apply_act(op, a)
 	_quiet = false
+
+
+# ------------------------------------------------------------------ city teleport
+## A journey by a city's teleporter (TeleportDatabase): the server checks that
+## the player stands at a teleporter, the route and the gold, takes the fee and
+## moves its copy of the player; the character is saved at once. The client
+## only plays the journey with the answer (tp_result: ok, pos, yaw, msg).
+func _teleport(from: int, m: Dictionary) -> void:
+	var p := _proxy(from)
+	if not p:
+		return
+	var pl: Dictionary = players[from]
+	var rid := int(m.get("rid", 0)) if m.get("rid") is int or m.get("rid") is float else 0
+	var now := Time.get_ticks_msec() / 1000.0
+	var res: Dictionary
+	if trade_of.has(from):
+		res = {"ok": false, "msg": "Finish the trade first.", "error": "busy"}
+	elif now < float(pl.get("tp_t", 0.0)) + 1.0:
+		res = {"ok": false, "msg": "Please wait a moment.", "error": "busy"}
+	else:
+		pl.tp_t = now
+		res = p.city_teleport(String(m.get("to", "")))
+	if res.ok:
+		_store(from)                 # saved now: paid and moved survive a disconnect
+		pl.dirty = true
+		_sync_characters()
+		_log("teleport: %s/%s %s -> %s (%d gold)" % [String(pl.user), String(pl.name), String(res.from), String(res.to), int(res.fee)])
+	send(from, {"t": "tp_result", "rid": rid, "res": res})
 
 
 # ------------------------------------------------------------------ alchemy

@@ -83,6 +83,11 @@ const NPC_LOOKS := {
 		"gender": "female", "hat": true},
 	"c_blacksmith": {"archetype": "western", "outfit": 2, "weapon": "longsword", "offhand": "", "names": ["Smith Ferhat"], "shop": "alchemist"},
 	"c_townsfolk": {"archetype": "western", "outfit": -1, "weapon": "", "offhand": "", "names": ["Simit Seller", "Water Carrier", "Scribe", "Porter", "Spice Trader"]},
+	# the city teleporters (TeleportDatabase / TeleportNPC): robed mages in a scholar's hat
+	"teleporter": {"archetype": "eastern", "outfit": 2, "weapon": "", "offhand": "", "names": ["Teleporter Mei Lan"], "gender": "female", "hat": true,
+		"equip": {"chest": "shop_garment_chest_3", "shoulders": "shop_garment_shoulders_3"}},
+	"c_teleporter": {"archetype": "western", "outfit": 2, "weapon": "", "offhand": "", "names": ["Teleporter Selim"], "hat": true,
+		"equip": {"chest": "shop_garment_chest_3", "shoulders": "shop_garment_shoulders_3"}},
 }
 
 var terrain: Terrain
@@ -557,7 +562,7 @@ func _box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material, collide: b
 # ------------------------------------------------------------------ actors
 func _spawn_npcs() -> void:
 	var counters := {}
-	for spot in city.npc_spots + city2.npc_spots:
+	for spot in city.npc_spots + city2.npc_spots + TeleportNPC.spots():
 		var role: String = spot[2]
 		var look: Dictionary = NPC_LOOKS[role]
 		var k: int = counters.get(role, 0)
@@ -617,6 +622,8 @@ func _spawn_npcs() -> void:
 			mark.no_depth_test = true
 			n.add_child(mark)
 			n.set_meta("qmark", mark)
+		if TeleportNPC.city_of_role(role) != "":
+			TeleportNPC.setup(n, body, lbl, TeleportNPC.city_of_role(role), self, terrain)
 		if look.has("shop"):
 			n.set_meta("shop", look.shop)
 			lbl.text += "\n[%s]" % Shops.title(look.shop)

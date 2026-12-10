@@ -37,6 +37,8 @@ var _combat_timer := 0.0
 var _regen_acc := 0.0
 var _save_timer := 10.0
 var _dead := false
+## A city teleport is under way: no walking, fighting or casting until it ends.
+var travel_lock := false
 var _respawn_at := Vector3.ZERO
 var _pot_cd := 0.0
 
@@ -217,12 +219,12 @@ func _unhandled_input(e: InputEvent) -> void:
 			cam_dist = maxf(2.5, cam_dist * 0.9)
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN and e.pressed:
 			cam_dist = minf(26.0, cam_dist * 1.1)
-		elif e.button_index == MOUSE_BUTTON_LEFT and e.pressed and not _dead:
+		elif e.button_index == MOUSE_BUTTON_LEFT and e.pressed and not _dead and not travel_lock:
 			_click(e.position, e.double_click)
 	elif e is InputEventMouseMotion and _rmb:
 		cam_yaw -= e.relative.x * 0.005
 		cam_pitch = clampf(cam_pitch - e.relative.y * 0.004, -1.2, 0.25)
-	elif e is InputEventKey and e.pressed and not e.echo and not _dead:
+	elif e is InputEventKey and e.pressed and not e.echo and not _dead and not travel_lock:
 		if Keys.is_action(e, "target"):
 			target_nearest()
 		elif Keys.is_action(e, "attack"):
@@ -426,7 +428,7 @@ func _physics_process(dt: float) -> void:
 			vel = _toward(_move_to) * speed
 	if target and target.is_dead():
 		_auto_attack = false
-	if casting != "":
+	if casting != "" or travel_lock:
 		vel = Vector3.ZERO
 	if vel.length() > 0.1:
 		_face(global_position + vel, minf(1.0, dt * 12.0))
@@ -1581,6 +1583,45 @@ func net_teleport(pos: Vector3) -> void:
 	global_position = pos
 	velocity = Vector3.ZERO
 	_move_to = Vector3.INF
+
+
+# ------------------------------------------------------------------ city teleport
+## Travel by a city's teleporter to the city `to` (TeleportDatabase): checked,
+## paid and done here, at once. Runs on the game server (the only place it
+## happens online; the client gets the result and plays the journey) and in
+## single player. -> {ok, msg, from, to, fee, pos, yaw}
+func city_teleport(to: String) -> Dictionary:
+	if _dead:
+		return {"ok": false, "msg": "You cannot travel while dead.", "error": "dead"}
+	if casting != "":
+		return {"ok": false, "msg": "Finish your skill first.", "error": "busy"}
+	var r := TeleportDatabase.resolve(c, global_position, to)
+	if not r.ok:
+		return r
+	var at: Vector3 = r.pos
+	at.y = terrain.height_at(at.x, at.z) + 0.05 if terrain else at.y
+	r.pos = at
+	arrive_at(at, float(r.yaw))
+	_net_t = Time.get_ticks_msec()          # (server) the next position report starts from here
+	changed.emit()
+	return r
+
+
+## Put the character down at `at` facing `yaw` (a teleport's arrival): stop
+## walking and fighting, and bring the camera straight behind.
+func arrive_at(at: Vector3, yaw: float) -> void:
+	global_position = at
+	rotation.y = yaw
+	velocity = Vector3.ZERO
+	_move_to = Vector3.INF
+	pending_npc = null
+	_auto_attack = false
+	_pending_skill = {}
+	if target:
+		set_target(null)
+	if not proxy and camera:
+		cam_yaw = yaw + PI
+		_update_camera(0.0)
 
 
 ## Client: the server's copy of the character replaces ours.

@@ -35,6 +35,9 @@ func setup(w: Node3D, p: Player) -> void:
 	net.pos_fix.connect(player.net_teleport)
 	net.char_sync.connect(_on_char)
 	net.alchemy_result.connect(func(res: Dictionary): player.alchemy_done(res))
+	net.teleport_result.connect(func(res: Dictionary):
+		if world.hud and world.hud.teleport:
+			world.hud.teleport.on_server_result(res))
 	net.monsters.connect(_on_monsters)
 	net.server_msg.connect(func(t: String, col: Color): player.message.emit(t, col))
 	net.server_float.connect(func(at: Vector3, t: String, col: Color): player.floating.emit(at, t, col))
@@ -113,7 +116,7 @@ func _process(dt: float) -> void:
 	if not net.is_online():
 		return
 	_pos_t -= dt
-	if _pos_t <= 0.0:
+	if _pos_t <= 0.0 and not player.travel_lock:     # (no reports while a teleport is under way)
 		_pos_t = NetProto.POS_RATE
 		var p := player.global_position
 		var a := String(player.avatar.anim.current_animation) if player.avatar.anim else "Idle"
