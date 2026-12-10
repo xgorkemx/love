@@ -1,0 +1,249 @@
+extends SceneTree
+## Bakes the Godot world for the Unity client (unity/): the game builds its
+## world as usual (windowed, on the local hudtest account) and this script
+## writes what stands where into unity/Assets/StreamingAssets/world/:
+##   terrain.bin  heights and ground layers of every grid point
+##   scatter.bin  the trees, rocks and bushes (model, place, turn, size)
+##   world.json   placed models, people (NPCs and their looks), monsters,
+##                the teleporters, tree trunks, the player's look and stats
+## Everything is written in Godot's coordinates; the Unity side converts
+## (x is mirrored there, the way its glTF importer mirrors the models).
+##   cd pc && xvfb-run -a godot --path . -s ../tools/unity/export_world.gd
+
+var out_dir := ""
+var looks: Array = []
+var look_ids := {}
+var stats := {"models": 0, "scatter": 0, "people": 0, "monsters": 0, "loose_meshes": 0, "unbaked_multimesh": 0}
+
+
+func _initialize() -> void:
+	_go.call_deferred()
+
+
+func _rel(path: String) -> String:
+	return path.trim_prefix("res://assets/")
+
+
+func _v(v: Vector3) -> Array:
+	return [snappedf(v.x, 0.001), snappedf(v.y, 0.001), snappedf(v.z, 0.001)]
+
+
+func _q(b: Basis) -> Array:
+	var q := b.orthonormalized().get_rotation_quaternion()
+	return [snappedf(q.x, 0.0001), snappedf(q.y, 0.0001), snappedf(q.z, 0.0001), snappedf(q.w, 0.0001)]
+
+
+func _c(c: Color) -> Array:
+	return [snappedf(c.r, 0.001), snappedf(c.g, 0.001), snappedf(c.b, 0.001)]
+
+
+## The visible parts of an Avatar with their colours, and what it holds.
+func _look(av) -> int:
+	var parts := {}
+	for mi: MeshInstance3D in av.skeleton.find_children("*", "MeshInstance3D", true, false):
+		if av.is_attached(mi) or not mi.visible:
+			continue
+		var surfs := []
+		for s in mi.mesh.get_surface_count():
+			var m: Material = mi.get_surface_override_material(s)
+			if m == null:
+				m = mi.mesh.surface_get_material(s)
+			if m is BaseMaterial3D:
+				var tex := ""
+				if m.albedo_texture and m.albedo_texture.resource_path != "":
+					tex = _rel(m.albedo_texture.resource_path)
+				surfs.append({"c": _c(m.albedo_color), "t": tex})
+			else:
+				surfs.append({"c": [1, 1, 1], "t": ""})
+		parts[String(mi.name)] = surfs
+	var held := []
+	for att in [av.right_hand, av.left_hand]:
+		if att == null:
+			continue
+		for ch in att.get_children():
+			if ch is Node3D and String(ch.scene_file_path) != "":
+				held.append({"bone": String(att.bone_name), "m": _rel(ch.scene_file_path), "p": _v(ch.position),
+					"q": _q(ch.basis), "s": _v(ch.basis.get_scale())})
+	var look := {"gender": String(av.appearance.get("gender", "male")), "parts": parts, "held": held}
+	var key := JSON.stringify(look)
+	if not look_ids.has(key):
+		look_ids[key] = looks.size()
+		looks.append(look)
+	return look_ids[key]
+
+
+func _under(n: Node, roots: Array) -> bool:
+	var cur := n
+	while cur:
+		if cur in roots:
+			return true
+		cur = cur.get_parent()
+	return false
+
+
+func _go() -> void:
+	var G = root.get_node("Game")
+	G.account = "hudtest"
+	G.select_server(G.SERVERS[0])
+	G.current = G.characters[0]
+	change_scene_to_file("res://scenes/world.tscn")
+	while current_scene == null or not current_scene.get("_ready_done"):
+		await process_frame
+	var w = current_scene
+	for i in 20:
+		await process_frame
+	out_dir = ProjectSettings.globalize_path("res://").path_join("../unity/Assets/StreamingAssets/world").simplify_path()
+	DirAccess.make_dir_recursive_absolute(out_dir)
+	var T = load("res://scripts/world/terrain.gd")
+	var t = w.terrain
+	# ---- terrain
+	var f := FileAccess.open(out_dir.path_join("terrain.bin"), FileAccess.WRITE)
+	f.store_32(T.NX)
+	f.store_32(T.NZ)
+	f.store_float(T.X_MIN)
+	f.store_float(T.Z_MIN)
+	f.store_float(T.CELL)
+	f.store_float(T.RIVER_Y)
+	var hs := PackedFloat32Array()
+	hs.resize(T.NX * T.NZ)
+	var ls := PackedByteArray()
+	ls.resize(T.NX * T.NZ)
+	for j in T.NZ:
+		for i in T.NX:
+			var x: float = T.X_MIN + i * T.CELL
+			var z: float = T.Z_MIN + j * T.CELL
+			hs[j * T.NX + i] = t.height_at(x, z)
+			ls[j * T.NX + i] = t.layer_at(x, z)
+	f.store_buffer(hs.to_byte_array())
+	f.store_buffer(ls)
+	f.close()
+	# ---- who is who
+	var skip: Array = [w.player, w.hud, t]
+	for m in w.monsters:
+		skip.append(m)
+	for n in w.npcs:
+		skip.append(n)
+	for n in get_nodes_in_group("pets"):
+		skip.append(n)
+	if w.get("grass"):
+		skip.append(w.grass)
+	# ---- placed models and the scatter
+	var models := []
+	var scatter := {}                 # model -> PackedFloat32Array (10 per instance)
+	var stack: Array = [w]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n in skip:
+			continue
+		if n is Node3D and n != w and String(n.scene_file_path) != "" and (String(n.scene_file_path).ends_with(".glb") or String(n.scene_file_path).ends_with(".gltf")):
+			if not _under(n, get_nodes_in_group("avatars")):
+				var g: Transform3D = n.global_transform
+				var e := {"m": _rel(n.scene_file_path), "p": _v(g.origin), "q": _q(g.basis), "s": _v(g.basis.get_scale())}
+				if n.has_meta("roof"):
+					e.roof = String(n.get_meta("roof"))
+				models.append(e)
+				stats.models += 1
+			continue
+		if n is MultiMeshInstance3D:
+			if n.has_meta("src"):
+				if int(n.get_meta("part_i")) == 0:
+					var src := String(n.get_meta("src"))
+					var path := ("architecture/%s.glb" % src.substr(1)) if src.begins_with("@") else ("nature/%s.gltf" % src)
+					if not scatter.has(path):
+						scatter[path] = PackedFloat32Array()
+					var inv: Transform3D = (n.get_meta("part_xf") as Transform3D).affine_inverse()
+					var mm: MultiMesh = n.multimesh
+					var arr: PackedFloat32Array = scatter[path]
+					for k in mm.instance_count:
+						var x: Transform3D = n.global_transform * mm.get_instance_transform(k) * inv
+						var q := x.basis.orthonormalized().get_rotation_quaternion()
+						var sc := x.basis.get_scale()
+						arr.append_array(PackedFloat32Array([x.origin.x, x.origin.y, x.origin.z, q.x, q.y, q.z, q.w, sc.x, sc.y, sc.z]))
+						stats.scatter += 1
+					scatter[path] = arr
+			else:
+				stats.unbaked_multimesh += 1
+		elif n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
+			stats.loose_meshes += 1
+		for ch in n.get_children():
+			stack.append(ch)
+	var sf := FileAccess.open(out_dir.path_join("scatter.bin"), FileAccess.WRITE)
+	var scatter_index := []
+	for path in scatter:
+		var arr: PackedFloat32Array = scatter[path]
+		scatter_index.append({"m": path, "n": arr.size() / 10})
+		sf.store_buffer(arr.to_byte_array())
+	sf.close()
+	# ---- people: every avatar and model NPC that is not the player or a monster
+	var people := []
+	var done := {}
+	for n in w.npcs:
+		done[n] = true
+		var e := {"p": _v(n.global_position), "yaw": snappedf(n.rotation.y, 0.001), "name": "", "label": ""}
+		for ch in n.get_children():
+			if ch is Label3D and e.label == "" and String(ch.text).length() > 1:
+				e.label = String(ch.text)
+			elif ch.has_method("apply_appearance"):
+				e.look = _look(ch)
+				e.anim = String(ch.anim.current_animation)
+			elif ch is Node3D and String(ch.scene_file_path) != "":
+				e.m = _rel(ch.scene_file_path)
+				e.s = snappedf(ch.scale.x, 0.001)
+		e.name = String(n.get_meta("npc_name", e.label.get_slice("\n", 0)))
+		for k in ["shop", "teleport", "npc_id"]:
+			if n.has_meta(k):
+				e[k] = String(n.get_meta(k))
+		people.append(e)
+	for av in get_nodes_in_group("avatars"):
+		if _under(av, skip) or done.has(av.get_parent()):
+			continue
+		var holder: Node3D = av.get_parent() if av.get_parent() is Node3D else av
+		people.append({"p": _v(holder.global_position), "yaw": snappedf(holder.global_rotation.y, 0.001), "name": "", "label": "",
+			"look": _look(av), "anim": String(av.anim.current_animation)})
+	stats.people = people.size()
+	# ---- monsters
+	var monsters := []
+	var mon_looks := {}
+	for m in w.monsters:
+		monsters.append({"k": String(m.key), "lv": int(m.level), "p": _v(m.home)})
+		if m.model and m.model.avatar and not mon_looks.has(m.key):
+			mon_looks[m.key] = _look(m.model.avatar)
+	stats.monsters = monsters.size()
+	# ---- tree trunks and other round colliders of the scatter
+	var trunks := []
+	if w.nature and w.nature.colliders:
+		for cs in w.nature.colliders.get_children():
+			if cs is CollisionShape3D and cs.shape is CylinderShape3D:
+				trunks.append([snappedf(cs.global_position.x, 0.01), snappedf(cs.global_position.y, 0.01), snappedf(cs.global_position.z, 0.01),
+					snappedf(cs.shape.radius, 0.01), snappedf(cs.shape.height, 0.01)])
+	# ---- the player
+	var CS = load("res://scripts/logic/character_stats.gd")
+	var table := []
+	for lv in range(1, int(G.level_cap()) + 1):
+		var c: Dictionary = G.current.duplicate(true)
+		c.level = lv
+		c.exp = 0
+		c.equip = {}
+		c.attr = {}
+		var st: Dictionary = CS.compute(c, {}, {})
+		table.append({"maxHP": st.maxHP, "maxMP": st.maxMP, "atk": st.atk, "def": st.def, "hit": st.hit, "parry": st.parry,
+			"crit": snappedf(st.critChance, 0.001), "expNext": st.expNext})
+	var TD = load("res://scripts/logic/teleport_database.gd")
+	var tp := {}
+	for id in TD.ids():
+		var cd: Dictionary = TD.city(id)
+		tp[id] = {"name": cd.name, "subtitle": cd.subtitle, "gate": [cd.gate.x, cd.gate.y], "arrive_yaw": cd.arrive_yaw,
+			"npc": [cd.npc.x, cd.npc.y], "npc_name": cd.npc_name, "to": TD.destinations(id), "art": _rel(String(cd.art))}
+	var world := {
+		"layers": T.LAYERS, "models": models, "scatter": scatter_index, "people": people, "looks": looks,
+		"monsters": monsters, "monster_looks": mon_looks, "trunks": trunks,
+		"player": {"look": _look(w.player.avatar), "start": _v(Vector3(0, t.height_at(0, 24), 24)), "yaw": PI,
+			"archetype": String(G.current.get("archetype", "western")), "stats": table},
+		"teleport": {"cities": tp, "fee": TD.DEFAULT_FEE, "range": TD.RANGE, "gate_radius": TD.GATE_RADIUS, "charge": TD.CHARGE_TIME},
+		"walk": {"x_min": T.X_MIN + 36.0, "x_max": T.WALK_X_MAX, "z_min": -T.WALK_LIMIT, "z_max": T.WALK_LIMIT},
+	}
+	var jf := FileAccess.open(out_dir.path_join("world.json"), FileAccess.WRITE)
+	jf.store_string(JSON.stringify(world))
+	jf.close()
+	print("EXPORT ", stats, " looks=", looks.size(), " trunks=", trunks.size(), " -> ", out_dir)
+	quit(0)

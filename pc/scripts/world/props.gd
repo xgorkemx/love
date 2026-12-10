@@ -116,6 +116,7 @@ static func place(parent: Node3D, name: String, pos: Vector3, yaw := 0.0, collid
 	parent.add_child(n)
 	if roof != "":
 		set_roof(n, roof)
+		n.set_meta("roof", roof)
 	if collide and manifest().has(name):
 		var body := StaticBody3D.new()
 		n.add_child(body)

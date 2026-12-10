@@ -318,6 +318,7 @@ func _scatter(names: Array, pts: Array, scale: Vector2, shadows: bool, trunk_r :
 				cs.shape = cyl
 				cs.position = p + Vector3(0, 2.0, 0)
 				colliders.add_child(cs)
+		var part_i := 0
 		for part in _mesh_parts(nm):
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -331,3 +332,9 @@ func _scatter(names: Array, pts: Array, scale: Vector2, shadows: bool, trunk_r :
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			mmi.visibility_range_end = vis + 90.0 if vis > 0.0 else 900.0
 			add_child(mmi)
+			# which model this batch draws and that part's place in it (read by
+			# tools/unity/export_world.gd to rebuild the scatter elsewhere)
+			mmi.set_meta("src", nm)
+			mmi.set_meta("part_xf", part[1])
+			mmi.set_meta("part_i", part_i)
+			part_i += 1

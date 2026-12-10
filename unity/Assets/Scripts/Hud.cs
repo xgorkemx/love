@@ -1,0 +1,322 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Jade
+{
+    /// <summary>
+    /// Everything drawn over the world: life and mana, the target, names over
+    /// heads, damage numbers, the message log, the teleport window and the
+    /// fade. Drawn with Unity's immediate GUI on a 900-pixel-high canvas that
+    /// scales with the window.
+    /// </summary>
+    public class Hud : MonoBehaviour
+    {
+        public static Hud I;
+        const float RefH = 900f;
+
+        class Floating
+        {
+            public Vector3 At;
+            public string Text;
+            public Color Colour;
+            public float Age;
+            public bool Big;
+        }
+
+        readonly List<Floating> floats = new List<Floating>();
+        readonly List<string> log = new List<string>();
+        readonly List<float> logAge = new List<float>();
+        readonly List<string> errors = new List<string>();
+        public float Fade;
+        public float Charge = -1f;          // 0..1 while the teleport charges
+        public string Loading = "";         // shown full-screen while the world is built
+        public bool MouseOverUi { get; private set; }
+        public bool TeleportOpen => teleportFrom != "";
+        string teleportFrom = "", teleportTo = "", teleportNote = "";
+        Texture2D white;
+        GUIStyle label, centre, title, small, button;
+        float k = 1f, w = 1600f;
+        bool showDebug;
+        float fps;
+
+        public static Hud Create(Transform parent)
+        {
+            var go = new GameObject("Hud");
+            go.transform.SetParent(parent, false);
+            I = go.AddComponent<Hud>();
+            I.white = new Texture2D(1, 1);
+            I.white.SetPixel(0, 0, Color.white);
+            I.white.Apply();
+            Application.logMessageReceived += I.OnLog;
+            return I;
+        }
+
+        void OnDestroy() => Application.logMessageReceived -= OnLog;
+
+        void OnLog(string message, string stack, LogType type)
+        {
+            if (type != LogType.Error && type != LogType.Exception && type != LogType.Assert) return;
+            string first = stack != null && stack.Length > 0 ? stack.Split('\n')[0] : "";
+            errors.Add(message + (first != "" ? "   [" + first.Trim() + "]" : ""));
+            if (errors.Count > 6) errors.RemoveAt(0);
+        }
+
+        public static void Log(string text)
+        {
+            if (I == null) return;
+            I.log.Add(text);
+            I.logAge.Add(0f);
+            if (I.log.Count > 8)
+            {
+                I.log.RemoveAt(0);
+                I.logAge.RemoveAt(0);
+            }
+        }
+
+        public static void Float(Vector3 at, string text, Color colour, bool big = false)
+        {
+            if (I == null) return;
+            I.floats.Add(new Floating { At = at, Text = text, Colour = colour, Big = big });
+        }
+
+        public void OpenTeleport(string city)
+        {
+            object cities = J.Get(J.Get(G.World, "teleport"), "cities");
+            var to = J.L(J.Get(J.Get(cities, city), "to"));
+            if (to.Count == 0) return;
+            teleportFrom = city;
+            teleportTo = J.S(to[0]);
+            teleportNote = "";
+        }
+
+        public void CloseTeleport() => teleportFrom = "";
+
+        void Update()
+        {
+            float dt = Time.unscaledDeltaTime;
+            fps = Mathf.Lerp(fps, 1f / Mathf.Max(dt, 0.0001f), 0.05f);
+            for (int i = floats.Count - 1; i >= 0; i--)
+            {
+                floats[i].Age += dt;
+                if (floats[i].Age > 1.3f) floats.RemoveAt(i);
+            }
+            for (int i = 0; i < logAge.Count; i++) logAge[i] += dt;
+            if (Input.GetKeyDown(KeyCode.F3)) showDebug = !showDebug;
+            if (Input.GetKeyDown(KeyCode.F4)) errors.Clear();
+            // close the window when the player walks away from the teleporter
+            if (TeleportOpen && Player.Me != null && Player.Me.NearTeleporter() == null) CloseTeleport();
+            Rect win = TeleportRect();
+            Vector2 m = new Vector2(Input.mousePosition.x / k, (Screen.height - Input.mousePosition.y) / k);
+            MouseOverUi = TeleportOpen && win.Contains(m);
+        }
+
+        Rect TeleportRect() => new Rect(w * 0.5f - 230f, 170f, 460f, 470f);
+
+        void Styles()
+        {
+            if (label != null) return;
+            label = new GUIStyle(GUI.skin.label) { fontSize = 15, richText = true, wordWrap = false };
+            label.normal.textColor = Color.white;
+            centre = new GUIStyle(label) { alignment = TextAnchor.MiddleCenter };
+            small = new GUIStyle(centre) { fontSize = 13 };
+            title = new GUIStyle(centre) { fontSize = 24, fontStyle = FontStyle.Bold };
+            button = new GUIStyle(GUI.skin.button) { fontSize = 16 };
+        }
+
+        void Box(Rect r, Color c, float radius = 0f) => GUI.DrawTexture(r, white, ScaleMode.StretchToFill, true, 0f, c, 0f, radius);
+
+        void Text(Rect r, string s, GUIStyle st, Color c)
+        {
+            var old = GUI.color;
+            GUI.color = new Color(0f, 0f, 0f, c.a * 0.85f);
+            GUI.Label(new Rect(r.x + 1f, r.y + 1f, r.width, r.height), s, st);
+            GUI.color = c;
+            GUI.Label(r, s, st);
+            GUI.color = old;
+        }
+
+        void Bar(Rect r, float part, Color fill, string text)
+        {
+            Box(r, new Color(0f, 0f, 0f, 0.6f), 4f);
+            var inner = new Rect(r.x + 2f, r.y + 2f, (r.width - 4f) * Mathf.Clamp01(part), r.height - 4f);
+            if (inner.width > 1f) Box(inner, fill, 3f);
+            Text(r, text, small, Color.white);
+        }
+
+        void OnGUI()
+        {
+            k = Screen.height / RefH;
+            w = Screen.width / k;
+            GUI.matrix = Matrix4x4.Scale(new Vector3(k, k, 1f));
+            Styles();
+
+            if (Loading != "")
+            {
+                Box(new Rect(0f, 0f, w, RefH), new Color(0.05f, 0.06f, 0.08f, 1f));
+                Text(new Rect(0f, RefH * 0.5f - 60f, w, 40f), "Jade Caravan Online", title, new Color(1f, 0.86f, 0.5f));
+                Text(new Rect(0f, RefH * 0.5f - 10f, w, 30f), Loading, centre, Color.white);
+                Errors();
+                return;
+            }
+            var p = Player.Me;
+            var cam = Camera.main;
+            if (p == null || cam == null)
+            {
+                Errors();
+                return;
+            }
+
+            if (Event.current.type == EventType.Repaint) Labels(p, cam);
+
+            // player
+            Box(new Rect(14f, 14f, 300f, 92f), new Color(0.06f, 0.07f, 0.09f, 0.72f), 8f);
+            Text(new Rect(26f, 18f, 280f, 24f), "<b>" + p.Title + "</b>   Lv " + p.Level, label, new Color(1f, 0.9f, 0.65f));
+            Bar(new Rect(24f, 44f, 280f, 22f), p.Hp / (float)p.Stat("maxHP"), new Color(0.78f, 0.16f, 0.14f), p.Hp + " / " + p.Stat("maxHP"));
+            Bar(new Rect(24f, 70f, 280f, 20f), p.Mp / (float)p.Stat("maxMP"), new Color(0.18f, 0.38f, 0.85f), p.Mp + " / " + p.Stat("maxMP"));
+            Text(new Rect(14f, 110f, 300f, 22f), "  Gold: " + p.Gold.ToString("N0"), label, new Color(1f, 0.85f, 0.35f));
+
+            // target
+            if (p.Target != null && p.Target.Alive)
+            {
+                var t = p.Target;
+                float x = w * 0.5f - 170f;
+                Box(new Rect(x, 14f, 340f, 62f), new Color(0.06f, 0.07f, 0.09f, 0.72f), 8f);
+                Text(new Rect(x, 16f, 340f, 24f), t.Title + "   Lv " + t.Level, centre, LevelColour(t.Level - p.Level));
+                Bar(new Rect(x + 12f, 44f, 316f, 22f), t.Hp / (float)t.MaxHp, new Color(0.78f, 0.16f, 0.14f), t.Hp + " / " + t.MaxHp);
+            }
+
+            // experience
+            float need = Mathf.Max(1, p.Stat("expNext"));
+            Bar(new Rect(w * 0.5f - 300f, RefH - 30f, 600f, 16f), p.Level >= p.MaxLevel ? 1f : p.Exp / need,
+                new Color(0.75f, 0.6f, 0.15f), p.Level >= p.MaxLevel ? "MAX" : "EXP " + (100f * p.Exp / need).ToString("0.0") + "%");
+
+            // log
+            for (int i = 0; i < log.Count; i++)
+            {
+                float a = Mathf.Clamp01(12f - logAge[i]);
+                if (a <= 0f) continue;
+                Text(new Rect(18f, RefH - 60f - (log.Count - 1 - i) * 22f, 700f, 22f), log[i], label, new Color(0.95f, 0.93f, 0.85f, a));
+            }
+
+            // prompt
+            if (!TeleportOpen && !p.Travelling && p.Alive)
+            {
+                var near = p.NearTeleporter();
+                if (near != null)
+                {
+                    object cities = J.Get(J.Get(G.World, "teleport"), "cities");
+                    var to = J.L(J.Get(J.Get(cities, near.TeleportCity), "to"));
+                    string dest = to.Count > 0 ? J.S(J.Get(cities, J.S(to[0])), "name") : "";
+                    var r = new Rect(w * 0.5f - 190f, RefH - 150f, 380f, 36f);
+                    Box(r, new Color(0.05f, 0.06f, 0.08f, 0.75f), 8f);
+                    Text(r, "[E] Teleport — " + dest, centre, new Color(0.7f, 0.9f, 1f));
+                }
+            }
+            if (!p.Alive) Text(new Rect(0f, RefH * 0.4f, w, 40f), "You have fallen", title, new Color(1f, 0.4f, 0.35f));
+            if (Charge >= 0f)
+            {
+                Bar(new Rect(w * 0.5f - 160f, RefH - 200f, 320f, 22f), Charge, new Color(0.3f, 0.7f, 1f), "Opening the gate...");
+            }
+
+            if (TeleportOpen) TeleportWindow(p);
+
+            if (showDebug)
+            {
+                Vector3 at = p.transform.position;
+                Text(new Rect(w - 330f, 14f, 316f, 22f), fps.ToString("0") + " fps   x " + (-at.x).ToString("0") + "  z " + at.z.ToString("0") + "  y " + at.y.ToString("0.0"),
+                    label, Color.white);
+            }
+            Text(new Rect(w - 420f, RefH - 26f, 410f, 20f), "Left click: move / attack    Right drag: camera    Wheel: zoom    Tab: target    F3: info",
+                small, new Color(1f, 1f, 1f, 0.55f));
+
+            if (Fade > 0f) Box(new Rect(0f, 0f, w, RefH), new Color(0f, 0f, 0f, Mathf.Clamp01(Fade)));
+            Errors();
+        }
+
+        static Color LevelColour(int diff)
+        {
+            if (diff >= 5) return new Color(1f, 0.35f, 0.3f);
+            if (diff >= 2) return new Color(1f, 0.7f, 0.3f);
+            if (diff <= -5) return new Color(0.7f, 0.7f, 0.7f);
+            return Color.white;
+        }
+
+        void Labels(Player p, Camera cam)
+        {
+            Vector3 eye = cam.transform.position;
+            foreach (var n in Person.All)
+            {
+                float d = (n.transform.position - eye).magnitude;
+                if (d > 45f) continue;
+                Over(cam, n.transform.position + Vector3.up * (n.Height + 0.25f), n.Title, n.Interactive ? new Color(1f, 0.86f, 0.45f) : new Color(0.85f, 0.95f, 0.85f), d, 45f);
+            }
+            foreach (var m in Monster.All)
+            {
+                if (!m.Alive) continue;
+                float d = (m.transform.position - eye).magnitude;
+                if (d > 40f && m != p.Target) continue;
+                Over(cam, m.transform.position + Vector3.up * (m.Height + 0.35f), m.Title + "  Lv " + m.Level,
+                    m == p.Target ? new Color(1f, 0.55f, 0.45f) : LevelColour(m.Level - p.Level), d, 40f);
+            }
+            foreach (var f in floats)
+            {
+                Vector3 s = cam.WorldToScreenPoint(f.At + Vector3.up * f.Age * 1.4f);
+                if (s.z <= 0f) continue;
+                var c = f.Colour;
+                c.a = Mathf.Clamp01(1.6f - f.Age * 1.4f);
+                var st = f.Big ? title : centre;
+                Text(new Rect(s.x / k - 150f, (Screen.height - s.y) / k - 16f, 300f, 32f), f.Text, st, c);
+            }
+        }
+
+        void Over(Camera cam, Vector3 world, string text, Color c, float dist, float max)
+        {
+            Vector3 s = cam.WorldToScreenPoint(world);
+            if (s.z <= 0f) return;
+            c.a = Mathf.Clamp01((max - dist) / 8f);
+            int lines = 1;
+            foreach (char ch in text) if (ch == '\n') lines++;
+            Text(new Rect(s.x / k - 160f, (Screen.height - s.y) / k - 18f * lines, 320f, 18f * lines + 4f), text, small, c);
+        }
+
+        void TeleportWindow(Player p)
+        {
+            object tp = J.Get(G.World, "teleport");
+            object city = J.Get(J.Get(tp, "cities"), teleportTo);
+            int fee = J.I(tp, "fee", 2500);
+            Rect r = TeleportRect();
+            Box(r, new Color(0.07f, 0.08f, 0.1f, 0.95f), 10f);
+            Box(new Rect(r.x, r.y, r.width, 40f), new Color(0.16f, 0.13f, 0.08f, 0.95f), 10f);
+            Text(new Rect(r.x, r.y + 4f, r.width, 32f), "Teleport", title, new Color(1f, 0.86f, 0.5f));
+            var art = new Rect(r.x + 20f, r.y + 54f, r.width - 40f, 200f);
+            var tex = G.Tex(J.S(city, "art"));
+            if (tex != null) GUI.DrawTexture(art, tex, ScaleMode.ScaleAndCrop);
+            else Box(art, new Color(0.16f, 0.2f, 0.26f, 1f), 6f);
+            Text(new Rect(r.x, r.y + 262f, r.width, 32f), J.S(city, "name"), title, Color.white);
+            Text(new Rect(r.x, r.y + 294f, r.width, 22f), J.S(city, "subtitle"), centre, new Color(0.75f, 0.85f, 0.95f));
+            bool enough = p.Gold >= fee;
+            Text(new Rect(r.x, r.y + 326f, r.width, 22f), "Fee: " + fee.ToString("N0") + " gold", centre, new Color(1f, 0.85f, 0.35f));
+            Text(new Rect(r.x, r.y + 348f, r.width, 22f), "Your gold: " + p.Gold.ToString("N0"), centre, enough ? Color.white : new Color(1f, 0.4f, 0.35f));
+            if (teleportNote != "") Text(new Rect(r.x, r.y + 372f, r.width, 22f), teleportNote, centre, new Color(1f, 0.45f, 0.4f));
+            GUI.enabled = !p.Travelling;
+            if (GUI.Button(new Rect(r.x + 40f, r.y + 408f, 180f, 40f), "Teleport", button))
+            {
+                teleportNote = p.TravelProblem(teleportFrom, teleportTo);
+                if (teleportNote == "") p.Travel(teleportFrom, teleportTo);
+            }
+            if (GUI.Button(new Rect(r.x + r.width - 220f, r.y + 408f, 180f, 40f), "Cancel", button)) CloseTeleport();
+            GUI.enabled = true;
+        }
+
+        /// <summary>Script errors are shown on screen, so that they can be reported from a played build.</summary>
+        void Errors()
+        {
+            if (errors.Count == 0) return;
+            float h = 24f + errors.Count * 20f;
+            Box(new Rect(10f, 150f, w - 20f, h), new Color(0.3f, 0.02f, 0.02f, 0.85f), 6f);
+            Text(new Rect(18f, 152f, w - 36f, 20f), "Errors (F4 hides them; please report these lines):", label, new Color(1f, 0.8f, 0.6f));
+            for (int i = 0; i < errors.Count; i++)
+                Text(new Rect(18f, 172f + i * 20f, w - 36f, 20f), errors[i], label, Color.white);
+        }
+    }
+}

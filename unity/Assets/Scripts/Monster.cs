@@ -1,0 +1,421 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Jade
+{
+    /// <summary>
+    /// A monster of the open world: it wanders round its home, notices the
+    /// player (aggressive kinds), chases, strikes, gives up past its leash and
+    /// comes back after the respawn delay. The numbers are the game's own
+    /// (monsters.json and Rules); in this build the simulation is local.
+    /// </summary>
+    public class Monster : MonoBehaviour
+    {
+        public static readonly List<Monster> All = new List<Monster>();
+        enum State { Idle, Chase, Return, Dead }
+
+        static readonly Dictionary<string, Color> Palette = new Dictionary<string, Color>
+        {
+            {"boar", new Color(1f, 0.92f, 0.85f)}, {"fox", new Color(1.6f, 0.9f, 0.5f)}, {"jackal", new Color(1.3f, 1.05f, 0.7f)},
+            {"shadow", new Color(0.4f, 0.38f, 0.45f)}, {"moon", new Color(1.45f, 1.5f, 1.65f)}, {"elite", new Color(0.85f, 0.78f, 0.78f)},
+            {"leopard", new Color(1.12f, 1.1f, 1.08f)}, {"panther", new Color(0.24f, 0.24f, 0.27f)}, {"marsh", new Color(0.8f, 0.86f, 0.68f)},
+            {"highland", new Color(1.15f, 1f, 0.85f)}, {"reed", new Color(1.15f, 1.08f, 0.72f)}, {"redstone", new Color(1.35f, 0.8f, 0.58f)},
+            {"dire", new Color(0.72f, 0.68f, 0.66f)}, {"frost", new Color(1.5f, 1.58f, 1.75f)}, {"hyena", new Color(1.3f, 1.1f, 0.72f)},
+            {"sand", new Color(1.55f, 1.25f, 0.82f)}, {"forest", new Color(0.85f, 1f, 0.62f)}, {"ash", new Color(0.55f, 0.52f, 0.56f)},
+            {"cave", new Color(0.78f, 0.78f, 0.9f)}, {"mire", new Color(0.7f, 0.86f, 0.55f)}, {"ravine", new Color(1.35f, 0.72f, 0.5f)},
+            {"scorpion", new Color(1.3f, 1.02f, 0.62f)}, {"magma", new Color(0.55f, 0.32f, 0.26f)}, {"crab", new Color(1.65f, 0.72f, 0.5f)},
+            {"sandstone", new Color(1.2f, 0.98f, 0.68f)}, {"granite", new Color(0.95f, 0.96f, 1.02f)}, {"redrock", new Color(1.4f, 0.78f, 0.56f)},
+            {"rubble", new Color(1.05f, 1f, 0.92f)}, {"bog", new Color(0.68f, 0.82f, 0.55f)}, {"moss", new Color(0.7f, 0.92f, 0.55f)},
+            {"ice", new Color(0.85f, 1.15f, 1.55f)}, {"flame", new Color(0.5f, 0.38f, 0.36f)}, {"sun", new Color(1.5f, 1.32f, 0.85f)},
+        };
+        static readonly Dictionary<string, float[]> Size = new Dictionary<string, float[]>
+        {
+            {"boar", new[] {1f, 0.45f}}, {"wolf", new[] {1.1f, 0.45f}}, {"cat", new[] {1f, 0.45f}}, {"spider", new[] {1.2f, 0.8f}},
+            {"scorpion", new[] {1.6f, 0.8f}}, {"golem", new[] {2.35f, 0.6f}}, {"humanoid", new[] {1.9f, 0.35f}},
+        };
+        static readonly Dictionary<string, float> HitTime = new Dictionary<string, float>
+        {
+            {"boar", 0.35f}, {"wolf", 0.35f}, {"cat", 0.35f}, {"spider", 0.38f}, {"scorpion", 0.45f}, {"golem", 0.55f}, {"humanoid", 0.35f},
+        };
+        static readonly Dictionary<string, Material> furCache = new Dictionary<string, Material>();
+
+        const float Reaction = 0.3f;        // between noticing the player and charging
+        const float CorpseTime = 3f;
+        const float RespawnTime = 3f;
+        const float DrawRange = 150f;
+        const float ActiveRange = 90f;
+
+        public string Key = "";
+        public string Title = "";
+        public int Level = 1;
+        public int Hp, MaxHp;
+        public float Height = 1f, Radius = 0.45f;
+        public bool Alive => state != State.Dead;
+        public bool Boss;
+
+        object def;
+        Rules.Stats stats;
+        string family = "humanoid";
+        bool human;
+        Vector3 home;
+        State state = State.Idle;
+        float timer, attackCd, notice, wanderWait, blowAt = -1f, stuck;
+        Vector3 wanderTo, lastPos;
+        bool hasWander;
+        GameObject model;
+        AnimPlayer anim;
+        CapsuleCollider col;
+        float speed, attackRange, attackEvery, aggroRange, leash;
+        bool aggressive;
+
+        public static Monster Create(object spawn, Transform parent)
+        {
+            string key = J.S(spawn, "k");
+            object d = J.Get(G.Monsters, key);
+            if (d == null) return null;
+            var go = new GameObject(J.S(d, "name", key));
+            go.layer = G.ActorLayer;
+            go.transform.SetParent(parent, false);
+            var m = go.AddComponent<Monster>();
+            m.Key = key;
+            m.def = d;
+            m.Level = Mathf.Max(1, J.I(spawn, "lv", 1));
+            m.Title = go.name;
+            m.Boss = J.B(d, "boss");
+            m.family = J.S(d, "model", "humanoid");
+            if (key == "leopard" || key == "islePanther") m.family = "cat";
+            m.human = !Size.ContainsKey(m.family) || m.family == "humanoid";
+            if (m.human) m.family = "humanoid";
+            float k = J.F(d, "scale", 1f);
+            m.Height = Size[m.family][0] * k;
+            m.Radius = Size[m.family][1] * k;
+            m.speed = J.F(d, "speed", 4.6f);
+            m.attackRange = J.F(d, "attackRange", 2f);
+            m.attackEvery = J.F(d, "attackCd", 1.8f);
+            m.aggressive = J.B(d, "aggressive");
+            m.aggroRange = J.F(d, "aggroRange", 0f);
+            m.leash = J.F(d, "leash", 34f);
+            m.stats = Rules.MonsterStats(d, m.Level);
+            m.MaxHp = m.Hp = m.stats.MaxHp;
+            m.home = G.OnGround(G.P(J.Get(spawn, "p")));
+            go.transform.position = m.home;
+            go.transform.rotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+            m.col = go.AddComponent<CapsuleCollider>();
+            m.col.radius = Mathf.Max(0.5f, m.Radius);
+            m.col.height = Mathf.Max(m.Height, m.col.radius * 2f);
+            m.col.center = new Vector3(0f, m.col.height * 0.5f, 0f);
+            m.col.isTrigger = true;
+            m.wanderWait = Random.Range(1f, 6f);
+            m.lastPos = m.home;
+            All.Add(m);
+            return m;
+        }
+
+        void BuildModel()
+        {
+            if (human)
+            {
+                int look = J.I(J.Get(G.World, "monster_looks"), Key, -1);
+                if (look < 0) look = J.I(J.Get(G.World, "monster_looks"), "bandit", 0);
+                model = AvatarView.Build(look, transform, out anim);
+                if (model != null) model.transform.localScale = Vector3.one * J.F(def, "scale", 1f);
+            }
+            else
+            {
+                string path = "creatures/" + family + ".glb";
+                var prefab = G.Prefab(path);
+                if (prefab != null)
+                {
+                    model = Instantiate(prefab, transform, false);
+                    float grow = family == "wolf" ? 1.15f : family == "spider" ? 1.45f : family == "scorpion" ? 1.7f : 1f;
+                    model.transform.localScale = prefab.transform.localScale * (J.F(def, "scale", 1f) * grow);
+                    anim = model.AddComponent<AnimPlayer>();
+                    anim.Setup(G.Clips(path));
+                    string pal = J.S(def, "pal");
+                    if (Palette.TryGetValue(pal, out var tint))
+                    {
+                        foreach (var r in model.GetComponentsInChildren<Renderer>(true))
+                        {
+                            var mats = r.sharedMaterials;
+                            for (int i = 0; i < mats.Length; i++)
+                                if (mats[i] != null && mats[i].name.StartsWith("Fur")) mats[i] = Fur(mats[i], pal, tint);
+                            r.sharedMaterials = mats;
+                        }
+                    }
+                }
+            }
+            if (model == null)
+            {
+                model = new GameObject("Missing");
+                model.transform.SetParent(transform, false);
+            }
+            foreach (var t in model.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = G.ActorLayer;
+            Play("Idle");
+        }
+
+        static Material Fur(Material source, string pal, Color tint)
+        {
+            string key = source.GetInstanceID() + pal;
+            if (furCache.TryGetValue(key, out var m)) return m;
+            m = new Material(source);
+            G.Tint(m, tint);
+            furCache[key] = m;
+            return m;
+        }
+
+        string Clip(string n)
+        {
+            if (anim == null) return "";
+            if (human) return n == "Idle" ? anim.Pick("Sword_Idle", "Idle_Loop") : AvatarView.Clip(anim, n);
+            if (n == "Attack")
+            {
+                string[] all = { "Attack", "Attack2", "Attack3" };
+                string pick = all[Random.Range(0, all.Length)];
+                return anim.Has(pick) ? pick : anim.Pick("Attack");
+            }
+            return anim.Pick(n, "Idle");
+        }
+
+        void Play(string n, bool loop = true, float speedScale = 1f, bool restart = false)
+        {
+            string c = Clip(n);
+            if (c != "") anim.Play(c, loop, 0.15f, speedScale, restart);
+        }
+
+        void Update()
+        {
+            var player = Player.Me;
+            if (player == null) return;
+            float dt = Time.deltaTime;
+            Vector3 pos = transform.position;
+            Vector3 toPlayer = player.transform.position - pos;
+            toPlayer.y = 0f;
+            float dist = toPlayer.magnitude;
+
+            if (state == State.Dead)
+            {
+                timer -= dt;
+                if (model != null && model.activeSelf && timer < RespawnTime) model.SetActive(false);
+                if (timer <= 0f) Respawn();
+                return;
+            }
+            // far away: neither drawn nor thinking
+            if (dist > DrawRange)
+            {
+                if (model != null && model.activeSelf) model.SetActive(false);
+                return;
+            }
+            if (model == null)
+            {
+                try
+                {
+                    BuildModel();
+                }
+                catch (System.Exception e)
+                {
+                    Debug.LogException(e);
+                }
+                if (model == null)
+                {
+                    model = new GameObject("Missing");
+                    model.transform.SetParent(transform, false);
+                }
+            }
+            if (!model.activeSelf)
+            {
+                model.SetActive(true);
+                Play("Idle", true, 1f, true);
+            }
+            if (dist > ActiveRange && state == State.Idle) return;
+
+            attackCd -= dt;
+            if (blowAt >= 0f)
+            {
+                blowAt -= dt;
+                if (blowAt < 0f) Strike(player, dist);
+            }
+
+            switch (state)
+            {
+                case State.Idle:
+                    if (aggressive && player.Alive && !player.Travelling && dist < aggroRange)
+                    {
+                        notice += dt;
+                        Face(toPlayer, dt);
+                        if (notice >= Reaction) state = State.Chase;
+                    }
+                    else
+                    {
+                        notice = 0f;
+                        Wander(dt);
+                    }
+                    break;
+                case State.Chase:
+                    if (!player.Alive || player.Travelling || (pos - home).magnitude > leash)
+                    {
+                        state = State.Return;
+                        blowAt = -1f;
+                        break;
+                    }
+                    float reach = attackRange + Radius * 0.5f;
+                    if (dist > reach)
+                    {
+                        if (blowAt < 0f) Step(toPlayer / Mathf.Max(dist, 0.01f), speed, dt, "Run");
+                    }
+                    else
+                    {
+                        Face(toPlayer, dt);
+                        if (attackCd <= 0f && blowAt < 0f)
+                        {
+                            attackCd = attackEvery;
+                            blowAt = HitTime[family];
+                            Play("Attack", false, 1f, true);
+                        }
+                        else if (blowAt < 0f && anim != null && anim.Finished)
+                        {
+                            Play("Idle");
+                        }
+                    }
+                    // stuck against something for two seconds: give up and go home
+                    if ((pos - lastPos).sqrMagnitude > 0.25f || dist <= reach)
+                    {
+                        lastPos = pos;
+                        stuck = 0f;
+                    }
+                    else if ((stuck += dt) > 2f)
+                    {
+                        stuck = 0f;
+                        state = State.Return;
+                    }
+                    break;
+                case State.Return:
+                    Vector3 back = home - pos;
+                    back.y = 0f;
+                    if (back.magnitude < 0.6f)
+                    {
+                        state = State.Idle;
+                        Hp = MaxHp;
+                        notice = 0f;
+                        Play("Idle");
+                    }
+                    else
+                    {
+                        Step(back.normalized, speed * 1.3f, dt, "Run", true);
+                    }
+                    break;
+            }
+        }
+
+        void Wander(float dt)
+        {
+            if (!hasWander)
+            {
+                wanderWait -= dt;
+                if (wanderWait > 0f)
+                {
+                    Play("Idle");
+                    return;
+                }
+                Vector2 r = Random.insideUnitCircle * 7f;
+                wanderTo = home + new Vector3(r.x, 0f, r.y);
+                hasWander = G.Walkable(wanderTo.x, wanderTo.z);
+                if (!hasWander) wanderWait = 1f;
+                return;
+            }
+            Vector3 d = wanderTo - transform.position;
+            d.y = 0f;
+            if (d.magnitude < 0.4f)
+            {
+                hasWander = false;
+                wanderWait = Random.Range(2.5f, 8f);
+                Play("Idle");
+                return;
+            }
+            if (!Step(d.normalized, Mathf.Min(1.6f, speed * 0.4f), dt, "Walk")) hasWander = false;
+        }
+
+        bool Step(Vector3 dir, float v, float dt, string clip, bool anywhere = false)
+        {
+            Vector3 next = transform.position + dir * v * dt;
+            if (!anywhere && !G.Walkable(next.x, next.z))
+            {
+                Play("Idle");
+                return false;
+            }
+            transform.position = G.OnGround(next);
+            Face(dir, dt);
+            Play(clip);
+            return true;
+        }
+
+        void Face(Vector3 dir, float dt)
+        {
+            dir.y = 0f;
+            if (dir.sqrMagnitude < 0.0001f) return;
+            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), Mathf.Clamp01(dt * 10f));
+        }
+
+        void Strike(Player player, float dist)
+        {
+            if (!player.Alive || player.Travelling || dist > attackRange + Radius + 1.5f) return;
+            var blow = Rules.RollDamage(stats.Atk, stats.Hit, player.Stat("parry"), Level - player.Level);
+            if (!blow.Hit)
+            {
+                Hud.Float(player.transform.position + Vector3.up * 2f, "Miss", new Color(0.8f, 0.8f, 0.8f));
+                return;
+            }
+            player.TakeHit(Rules.Mitigate(blow.Raw, player.Stat("def"), Level - player.Level), blow.Crit, this);
+        }
+
+        /// <summary>The player's blow lands. Returns true when it kills.</summary>
+        public bool TakeHit(int damage, bool crit)
+        {
+            if (!Alive) return false;
+            Hp = Mathf.Max(0, Hp - damage);
+            Hud.Float(transform.position + Vector3.up * (Height + 0.3f), damage.ToString(), crit ? new Color(1f, 0.75f, 0.2f) : Color.white, crit);
+            if (Hp <= 0)
+            {
+                state = State.Dead;
+                timer = CorpseTime + RespawnTime;
+                blowAt = -1f;
+                col.enabled = false;
+                Play("Death", false, 1f, true);
+                return true;
+            }
+            if (state != State.Chase)
+            {
+                state = State.Chase;
+                lastPos = transform.position;
+                stuck = 0f;
+            }
+            if (blowAt < 0f && attackCd > 0.5f) Play("Hit", false, 1f, true);
+            return false;
+        }
+
+        void Respawn()
+        {
+            state = State.Idle;
+            Hp = MaxHp;
+            notice = 0f;
+            hasWander = false;
+            wanderWait = Random.Range(1f, 4f);
+            transform.position = home;
+            col.enabled = true;
+            if (model != null)
+            {
+                model.SetActive(true);
+                Play("Idle", true, 1f, true);
+            }
+        }
+
+        public float Exp => J.F(def, "exp", 10f);
+
+        public int RollGold()
+        {
+            var g = J.L(J.Get(def, "gold"));
+            return g.Count >= 2 ? Random.Range(J.I(g[0]), J.I(g[1]) + 1) : 0;
+        }
+
+        void OnDestroy() => All.Remove(this);
+    }
+}

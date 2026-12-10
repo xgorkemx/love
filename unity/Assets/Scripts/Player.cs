@@ -1,0 +1,464 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Jade
+{
+    /// <summary>
+    /// The player's character: click to walk (or hold the button), click a
+    /// monster to fight it, click a person to walk up and talk. Levels, life
+    /// and damage use the game's own tables (world.json "player").
+    /// </summary>
+    public class Player : MonoBehaviour
+    {
+        public static Player Me;
+        const float WalkSpeed = 6.6f;
+        const float AttackEvery = 1.25f;
+        const float AttackRange = 2.4f;
+        const float HitTime = 0.35f;
+        const float TalkRange = 3.2f;
+
+        public string Title = "Wanderer";
+        public int Level = 1, Exp, Gold = 6000;
+        public int Hp, Mp;
+        public bool Alive = true;
+        public bool Travelling;             // locked while the teleport runs
+        public Monster Target;
+        public Person Talking;
+
+        List<object> table;
+        CharacterController body;
+        AnimPlayer anim;
+        Vector3 goal;
+        bool hasGoal;
+        Person walkTo;
+        float attackCd, blowAt = -1f, regen, deadFor, lastHit = -99f;
+        Monster blowOn;
+        Vector3 start;
+        float startYaw;
+        GameObject marker;
+        Material markerMat;
+        float markerLife;
+
+        public static Player Create(Transform parent)
+        {
+            object d = J.Get(G.World, "player");
+            var go = new GameObject("Player");
+            go.transform.SetParent(parent, false);
+            var p = go.AddComponent<Player>();
+            p.table = J.L(J.Get(d, "stats"));
+            p.start = G.OnGroundMin(G.P(J.Get(d, "start")));
+            p.startYaw = J.F(d, "yaw");
+            go.transform.position = p.start;
+            go.transform.rotation = G.Yaw(p.startYaw);
+            p.body = go.AddComponent<CharacterController>();
+            p.body.height = 1.8f;
+            p.body.radius = 0.35f;
+            p.body.center = new Vector3(0f, 0.95f, 0f);
+            p.body.stepOffset = 0.4f;
+            p.body.slopeLimit = 80f;
+            AvatarView.Build(J.I(d, "look", 0), go.transform, out p.anim);
+            p.Hp = p.Stat("maxHP");
+            p.Mp = p.Stat("maxMP");
+            p.markerMat = Shapes.Glow(new Color(1f, 0.85f, 0.35f, 0.9f), true, true);
+            p.markerMat.SetColor("_Color2", new Color(1f, 0.8f, 0.3f));
+            p.marker = Shapes.Object("MoveMarker", Shapes.Quad(1.6f), p.markerMat, parent, Vector3.zero);
+            p.marker.SetActive(false);
+            Me = p;
+            p.Play("Idle");
+            return p;
+        }
+
+        public int Stat(string name)
+        {
+            if (table == null || table.Count == 0) return 1;
+            return J.I(table[Mathf.Clamp(Level - 1, 0, table.Count - 1)], name, 1);
+        }
+
+        public float StatF(string name) => J.F(table[Mathf.Clamp(Level - 1, 0, table.Count - 1)], name);
+        public int MaxLevel => table.Count;
+
+        void Play(string n, bool loop = true, bool restart = false)
+        {
+            if (anim == null) return;
+            string c = n == "Idle" && Target != null && Target.Alive ? anim.Pick("Sword_Idle", "Idle_Loop") : AvatarView.Clip(anim, n);
+            if (c != "") anim.Play(c, loop, 0.15f, 1f, restart);
+        }
+
+        void Update()
+        {
+            float dt = Time.deltaTime;
+            if (markerLife > 0f)
+            {
+                markerLife -= dt;
+                markerMat.SetFloat("_Power", Mathf.Clamp01(markerLife * 2f));
+                markerMat.SetFloat("_Spin", Time.time * 2f);
+                if (markerLife <= 0f) marker.SetActive(false);
+            }
+            if (!Alive)
+            {
+                deadFor += dt;
+                if (deadFor > 4f) Revive();
+                return;
+            }
+            if (Travelling) return;
+
+            attackCd -= dt;
+            Regen(dt);
+            ReadInput();
+            if (Target != null && !Target.Alive) Target = null;
+            if (blowAt >= 0f)
+            {
+                blowAt -= dt;
+                if (blowAt < 0f) Land();
+            }
+
+            Vector3 pos = transform.position;
+            Vector3 move = Vector3.zero;
+            if (hasGoal)
+            {
+                Vector3 d = goal - pos;
+                d.y = 0f;
+                float stop = walkTo != null ? TalkRange - 0.6f : 0.15f;
+                if (d.magnitude <= stop)
+                {
+                    hasGoal = false;
+                    if (walkTo != null)
+                    {
+                        Face(walkTo.transform.position - pos, 1f);
+                        Talk(walkTo);
+                        walkTo = null;
+                    }
+                }
+                else
+                {
+                    move = d.normalized;
+                }
+            }
+            else if (Target != null)
+            {
+                Vector3 d = Target.transform.position - pos;
+                d.y = 0f;
+                float reach = AttackRange + Target.Radius;
+                if (d.magnitude > reach)
+                {
+                    if (blowAt < 0f) move = d.normalized;
+                }
+                else
+                {
+                    Face(d, dt * 12f);
+                    if (attackCd <= 0f && blowAt < 0f)
+                    {
+                        attackCd = AttackEvery;
+                        blowAt = HitTime;
+                        blowOn = Target;
+                        Play("Attack", false, true);
+                    }
+                }
+            }
+
+            if (move != Vector3.zero && blowAt < 0f)
+            {
+                Walk(move, dt);
+                Play("Run");
+            }
+            else if (blowAt < 0f && (anim == null || anim.Finished || anim.Current == AvatarView.Clip(anim, "Run")))
+            {
+                Play("Idle");
+            }
+            Settle();
+        }
+
+        void ReadInput()
+        {
+            if (Input.GetKeyDown(KeyCode.Escape))
+            {
+                if (Hud.I.TeleportOpen) Hud.I.CloseTeleport();
+                else Target = null;
+            }
+            if (Input.GetKeyDown(KeyCode.Tab)) Target = Nearest(40f);
+            if (Input.GetKeyDown(KeyCode.E))
+            {
+                var t = NearTeleporter();
+                if (t != null) Talk(t);
+            }
+            if (Hud.I.MouseOverUi) return;
+            var cam = Camera.main;
+            if (cam == null) return;
+            bool down = Input.GetMouseButtonDown(0);
+            bool held = Input.GetMouseButton(0);
+            if (!down && !held) return;
+            Ray ray = cam.ScreenPointToRay(Input.mousePosition);
+            if (down && Physics.Raycast(ray, out RaycastHit hit, 250f, 1 << G.ActorLayer, QueryTriggerInteraction.Collide))
+            {
+                var m = hit.collider.GetComponentInParent<Monster>();
+                if (m != null && m.Alive)
+                {
+                    Target = m;
+                    hasGoal = false;
+                    walkTo = null;
+                    return;
+                }
+                var person = hit.collider.GetComponentInParent<Person>();
+                if (person != null)
+                {
+                    Target = null;
+                    walkTo = person;
+                    goal = person.transform.position;
+                    hasGoal = true;
+                    return;
+                }
+            }
+            if (G.RayGround(ray, 400f, out Vector3 ground))
+            {
+                goal = ground;
+                hasGoal = true;
+                walkTo = null;
+                if (down)
+                {
+                    Target = null;
+                    marker.transform.position = ground + Vector3.up * 0.08f;
+                    marker.SetActive(true);
+                    markerLife = 0.8f;
+                }
+                if (Hud.I.TeleportOpen && down) Hud.I.CloseTeleport();
+            }
+        }
+
+        void Walk(Vector3 dir, float dt)
+        {
+            Vector3 pos = transform.position;
+            Vector3 step = dir * WalkSpeed * dt;
+            Vector3 next = pos + step;
+            if (!G.Walkable(next.x, next.z))
+            {
+                hasGoal = false;
+                return;
+            }
+            step.y = G.HeightAt(next.x, next.z) - pos.y;
+            body.Move(step);
+            Face(dir, dt * 12f);
+        }
+
+        /// <summary>Keep the feet on the ground (the ground itself has no collider).</summary>
+        void Settle()
+        {
+            Vector3 pos = transform.position;
+            float y = G.HeightAt(pos.x, pos.z);
+            if (Mathf.Abs(pos.y - y) > 0.01f) body.Move(new Vector3(0f, y - pos.y, 0f));
+        }
+
+        void Face(Vector3 dir, float t)
+        {
+            dir.y = 0f;
+            if (dir.sqrMagnitude < 0.0001f) return;
+            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), Mathf.Clamp01(t));
+        }
+
+        void Land()
+        {
+            var m = blowOn;
+            blowOn = null;
+            if (m == null || !m.Alive) return;
+            lastHit = Time.time;
+            int diff = Level - m.Level;
+            var mon = Rules.MonsterStats(J.Get(G.Monsters, m.Key), m.Level);
+            var blow = Rules.RollDamage(Stat("atk"), Stat("hit"), mon.Parry, diff, 1f, StatF("crit"));
+            if (!blow.Hit)
+            {
+                Hud.Float(m.transform.position + Vector3.up * (m.Height + 0.3f), "Miss", new Color(0.8f, 0.8f, 0.8f));
+                return;
+            }
+            if (m.TakeHit(Rules.Mitigate(blow.Raw, mon.Def, diff), blow.Crit))
+            {
+                int gold = m.RollGold();
+                Gold += gold;
+                GainExp(Rules.ExpForKill(m.Exp, Level, m.Level));
+                Hud.Log(m.Title + " defeated." + (gold > 0 ? "  +" + gold + " gold" : ""));
+                if (Target == m) Target = null;
+            }
+        }
+
+        void GainExp(int amount)
+        {
+            Hud.Float(transform.position + Vector3.up * 2.3f, "+" + amount + " EXP", new Color(0.6f, 0.85f, 1f));
+            if (Level >= MaxLevel) return;
+            Exp += amount;
+            while (Level < MaxLevel && Exp >= Stat("expNext"))
+            {
+                Exp -= Stat("expNext");
+                Level++;
+                Hp = Stat("maxHP");
+                Mp = Stat("maxMP");
+                Hud.Log("Level up! You are now level " + Level + ".");
+                Hud.Float(transform.position + Vector3.up * 2.7f, "LEVEL " + Level, new Color(1f, 0.85f, 0.3f), true);
+            }
+        }
+
+        public void TakeHit(int damage, bool crit, Monster from)
+        {
+            if (!Alive || Travelling) return;
+            lastHit = Time.time;
+            Hp = Mathf.Max(0, Hp - damage);
+            Hud.Float(transform.position + Vector3.up * 2f, "-" + damage, new Color(1f, 0.35f, 0.3f), crit);
+            if (Target == null && !hasGoal) Target = from;
+            if (Hp > 0) return;
+            Alive = false;
+            deadFor = 0f;
+            hasGoal = false;
+            Target = null;
+            blowAt = -1f;
+            Hud.I.CloseTeleport();
+            if (anim != null) anim.Play(AvatarView.Clip(anim, "Death"), false, 0.1f, 1f, true);
+            Hud.Log("You have fallen. You will wake at the gate of Dunhuang.");
+        }
+
+        void Revive()
+        {
+            Alive = true;
+            Hp = Stat("maxHP");
+            Mp = Stat("maxMP");
+            Place(start, G.Yaw(startYaw));
+            Play("Idle", true, true);
+        }
+
+        void Regen(float dt)
+        {
+            if (Time.time - lastHit < 6f) return;
+            regen += dt;
+            if (regen < 1f) return;
+            regen = 0f;
+            Hp = Mathf.Min(Stat("maxHP"), Hp + Mathf.Max(1, Stat("maxHP") / 40));
+            Mp = Mathf.Min(Stat("maxMP"), Mp + Mathf.Max(1, Stat("maxMP") / 30));
+        }
+
+        Monster Nearest(float range)
+        {
+            Monster best = null;
+            float bestD = range * range;
+            foreach (var m in Monster.All)
+            {
+                if (!m.Alive || m == Target) continue;
+                float d = (m.transform.position - transform.position).sqrMagnitude;
+                if (d < bestD)
+                {
+                    bestD = d;
+                    best = m;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>The teleporter within reach, if any (the [E] prompt and the E key).</summary>
+        public Person NearTeleporter()
+        {
+            float range = J.F(J.Get(G.World, "teleport"), "range", 8f);
+            foreach (var p in Person.All)
+            {
+                if (p.TeleportCity == "") continue;
+                if ((p.transform.position - transform.position).magnitude <= range) return p;
+            }
+            return null;
+        }
+
+        void Talk(Person p)
+        {
+            Talking = p;
+            if (p.TeleportCity != "")
+            {
+                hasGoal = false;
+                Hud.I.OpenTeleport(p.TeleportCity);
+            }
+            else if (p.Shop != "")
+            {
+                Hud.Log(p.name + ": the shop is not open in this build yet.");
+            }
+            else
+            {
+                Hud.Log(p.name + " nods at you.");
+            }
+        }
+
+        public void Place(Vector3 pos, Quaternion rot)
+        {
+            body.enabled = false;
+            transform.SetPositionAndRotation(pos, rot);
+            body.enabled = true;
+            hasGoal = false;
+            walkTo = null;
+            Target = null;
+            blowAt = -1f;
+        }
+
+        // ---------------------------------------------------------------- teleport
+
+        /// <summary>Why the journey from `from` to `to` cannot start, or "".</summary>
+        public string TravelProblem(string from, string to)
+        {
+            object tp = J.Get(G.World, "teleport");
+            object cities = J.Get(tp, "cities");
+            if (!J.Has(cities, from) || !J.Has(cities, to)) return "That destination is not available.";
+            if (!Alive) return "You cannot travel now.";
+            var npc = J.L(J.Get(J.Get(cities, from), "npc"));
+            Vector3 at = G.P(J.F(npc[0]), 0f, J.F(npc[1]));
+            Vector3 d = at - transform.position;
+            d.y = 0f;
+            if (d.magnitude > J.F(tp, "range", 8f)) return "You are too far from the teleporter.";
+            if (Gold < J.I(tp, "fee", 2500)) return "You do not have enough gold.";
+            return "";
+        }
+
+        public void Travel(string from, string to)
+        {
+            if (Travelling || TravelProblem(from, to) != "") return;
+            StartCoroutine(TravelRun(to));
+        }
+
+        IEnumerator TravelRun(string to)
+        {
+            object tp = J.Get(G.World, "teleport");
+            object city = J.Get(J.Get(tp, "cities"), to);
+            Travelling = true;
+            hasGoal = false;
+            Target = null;
+            blowAt = -1f;
+            Play("Idle", true, true);
+            Hud.I.CloseTeleport();
+            var ringMat = Shapes.Glow(new Color(0.35f, 0.75f, 1f), true, true);
+            var ring = Shapes.Object("TravelRing", Shapes.Quad(4.4f), ringMat, null, transform.position + Vector3.up * 0.1f);
+            float charge = J.F(tp, "charge", 1.6f);
+            for (float t = 0f; t < charge; t += Time.deltaTime)
+            {
+                ringMat.SetFloat("_Spin", t * 3f);
+                ringMat.SetFloat("_Power", 0.4f + 1.6f * t / charge);
+                ring.transform.position = transform.position + Vector3.up * (0.1f + 0.5f * t / charge);
+                Hud.I.Charge = t / charge;
+                yield return null;
+            }
+            Hud.I.Charge = -1f;
+            for (float t = 0f; t < 0.35f; t += Time.deltaTime)
+            {
+                Hud.I.Fade = t / 0.35f;
+                yield return null;
+            }
+            Hud.I.Fade = 1f;
+            Destroy(ring);
+            Destroy(ringMat);
+            Gold -= J.I(tp, "fee", 2500);
+            var gate = J.L(J.Get(city, "gate"));
+            Vector3 at = G.OnGround(G.P(J.F(gate[0]), 0f, J.F(gate[1])));
+            Place(at, G.Yaw(J.F(city, "arrive_yaw")));
+            CameraRig.I.Snap();
+            yield return null;
+            yield return null;
+            Hud.Log("You arrive in " + J.S(city, "name") + ".");
+            for (float t = 0f; t < 0.5f; t += Time.deltaTime)
+            {
+                Hud.I.Fade = 1f - t / 0.5f;
+                yield return null;
+            }
+            Hud.I.Fade = 0f;
+            Travelling = false;
+        }
+    }
+}

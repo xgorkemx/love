@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Copies the game's assets from the Godot project (pc/) into the Unity project
+# (unity/Assets/Resources/G), so both clients are built from one set of files.
+# Run before opening or building the Unity project:  tools/unity/sync_assets.sh
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+python3 - "$ROOT" <<'PY'
+import os, shutil, sys
+root = sys.argv[1]
+src, dst = os.path.join(root, "pc", "assets"), os.path.join(root, "unity", "Assets", "Resources", "G")
+SKIP = (".import", ".uid", ".meta")
+n = 0
+def copy(folder, only=None, base=src):
+    global n
+    for d, _, files in os.walk(os.path.join(base, folder)):
+        for f in files:
+            if f.endswith(SKIP) or (only and f not in only):
+                continue
+            s = os.path.join(d, f)
+            t = os.path.join(dst, os.path.relpath(s, base))
+            os.makedirs(os.path.dirname(t), exist_ok=True)
+            if not os.path.exists(t) or os.path.getmtime(s) > os.path.getmtime(t) or os.path.getsize(s) != os.path.getsize(t):
+                shutil.copy2(s, t)
+            n += 1
+for folder in ["architecture", "nature", "creatures", "characters", "animations", "npcs", "weapons", os.path.join("ui", "teleport")]:
+    copy(folder)
+copy("materials", only={"diff.jpg"})          # texture sets: the colour maps only
+copy("data", base=os.path.join(root, "pc"))   # game data (monsters, items, ...)
+
+# Unity names every asset by the GUID in its .meta file. Writing them here,
+# derived from the path, gives the same GUIDs on every machine and run, so a
+# cached Library stays valid and nothing is imported twice.
+import hashlib
+def meta(path, folder):
+    m = path + ".meta"
+    if os.path.exists(m):
+        return
+    rel = os.path.relpath(path, os.path.join(root, "unity")).replace(os.sep, "/")
+    guid = hashlib.md5(("jade:" + rel).encode()).hexdigest()
+    with open(m, "w", newline="\n") as f:
+        f.write("fileFormatVersion: 2\nguid: %s\n%s" % (guid, "folderAsset: yes\n" if folder else ""))
+meta(dst, True)
+for d, dirs, files in os.walk(dst):
+    for x in dirs:
+        meta(os.path.join(d, x), True)
+    for x in files:
+        if not x.endswith(".meta"):
+            meta(os.path.join(d, x), False)
+print("synced %d files into %s" % (n, dst))
+PY

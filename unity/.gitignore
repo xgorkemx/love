@@ -1,0 +1,14 @@
+# Unity caches and build output
+/Library/
+/Temp/
+/Logs/
+/obj/
+/Build/
+/UserSettings/
+*.csproj
+*.sln
+# game assets copied in from pc/ by tools/unity/sync_assets.sh (one source: pc/assets)
+/Assets/Resources/G/
+/Assets/Resources/G.meta
+/Assets/Scenes/
+/Assets/Scenes.meta

@@ -1,0 +1,75 @@
+# Builds the Unity client (unity/) for Windows with GameCI and keeps the
+# result as a downloadable zip (Actions -> the run -> Artifacts).
+# Needs three repository secrets (Settings -> Secrets and variables -> Actions):
+#   UNITY_LICENSE   the contents of the Unity_lic.ulf licence file
+#   UNITY_EMAIL     the Unity account's e-mail
+#   UNITY_PASSWORD  the Unity account's password
+name: Unity build (Windows)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "unity/**"
+      - "tools/unity/**"
+      - ".github/workflows/unity-build.yml"
+
+concurrency:
+  group: unity-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check the Unity licence secret
+        id: lic
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        run: |
+          if [ -z "$UNITY_LICENSE" ]; then
+            echo "::warning::UNITY_LICENSE is not set: nothing was built. Add UNITY_LICENSE, UNITY_EMAIL and UNITY_PASSWORD under Settings -> Secrets and variables -> Actions, then run this workflow again."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.lic.outputs.ok == 'true'
+
+      - name: Free disk space
+        if: steps.lic.outputs.ok == 'true'
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+
+      - name: Copy the game assets into the Unity project
+        if: steps.lic.outputs.ok == 'true'
+        run: tools/unity/sync_assets.sh
+
+      - uses: actions/cache@v4
+        if: steps.lic.outputs.ok == 'true'
+        with:
+          path: unity/Library
+          key: Library-jade-StandaloneWindows64-${{ hashFiles('pc/assets/**', 'unity/Packages/**', 'unity/ProjectSettings/**') }}
+          restore-keys: |
+            Library-jade-StandaloneWindows64-
+
+      - uses: game-ci/unity-builder@v4
+        if: steps.lic.outputs.ok == 'true'
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: unity
+          targetPlatform: StandaloneWindows64
+          buildMethod: JadeBuild.Windows
+          buildName: JadeCaravan
+          allowDirtyBuild: true
+
+      - uses: actions/upload-artifact@v4
+        if: steps.lic.outputs.ok == 'true'
+        with:
+          name: JadeCaravan-Unity-Windows
+          path: build/StandaloneWindows64
+          if-no-files-found: error
