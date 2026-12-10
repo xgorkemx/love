@@ -272,6 +272,11 @@ func _landmarks() -> void:
 	# the great mosque, its court towards the avenue
 	place("grand_mosque", 10.0, -64.0, 0.0)
 	_reserve(Rect2(-18.0, -102.0, 56.0, 82.0))
+	# an open forecourt between the avenue and the court's gate, cypresses either side
+	_reserve(Rect2(-10.0, -22.0, 40.0, 20.0))
+	for u in [-6.0, 26.0]:
+		for v in [-8.0, -16.0]:
+			place("cypress", u, v, _rng.randf() * TAU)
 	for v in [-30.0, -44.0, -58.0, -72.0, -86.0]:
 		for u in [-22.0, 42.0]:
 			if not on_street(u, v, 1.5):
