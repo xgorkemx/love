@@ -4,9 +4,11 @@ A Unity 6.3 LTS (6000.3) port of the Godot client in `pc/`. The Godot project
 stays the reference; this project reads the same assets and a baked copy of the
 same world.
 
-**State: milestone 1, not yet compiled or run by Unity.** The C# compiles
-against Unity's reference assemblies, but no Unity Editor has opened this
-project so far. Expect first-run faults.
+**State: milestone 1, built and run.** Unity 6000.3.30f1 builds the Windows
+and Linux players with no errors. The Linux player was run here (software
+renderer) with the built-in self test: the world loads, people and monsters
+are animated, walking, a fight, falling and waking, and the teleport work. The
+Windows player was built but has not been run on Windows yet.
 
 ## What is in it
 
@@ -46,6 +48,14 @@ builds the Windows player with GameCI. It needs three repository secrets
 (Settings → Secrets and variables → Actions): `UNITY_LICENSE` (the contents of
 `Unity_lic.ulf`), `UNITY_EMAIL`, `UNITY_PASSWORD`. The result is the artifact
 `JadeCaravan-Unity-Windows` of the run.
+
+**Self test:** start the player with `-jadeshot <folder>`. It walks, fights,
+teleports, saves screenshots and `report.txt` there, and quits (exit code 1 if
+anything logged an error).
+
+**From a terminal with the Unity CLI:** `tools/unity/sync_assets.sh`, then
+`unity build unity --target StandaloneWindows64 --execute-method JadeBuild.Windows --output <folder>/JadeCaravan.exe`
+(or `StandaloneLinux64` and `JadeBuild.Linux`).
 
 **On a PC with Unity 6000.3:** run `tools/unity/sync_assets.sh`, open `unity/`
 in the Editor, then menu **Jade → Build Windows x64**.

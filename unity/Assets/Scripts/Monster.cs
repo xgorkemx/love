@@ -52,6 +52,7 @@ namespace Jade
         public float Height = 1f, Radius = 0.45f;
         public bool Alive => state != State.Dead;
         public bool Boss;
+        public Vector3 Home => home;
 
         object def;
         Rules.Stats stats;

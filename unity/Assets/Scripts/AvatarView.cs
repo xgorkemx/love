@@ -35,10 +35,15 @@ namespace Jade
             object look = looks[id];
             var prefab = G.Prefab("characters/body_" + J.S(look, "gender", "male") + ".gltf");
             if (prefab == null) return null;
-            var body = Object.Instantiate(prefab, parent, false);
-            body.name = "Body";
-            body.transform.localPosition = Vector3.zero;
-            body.transform.localRotation = Quaternion.identity;
+            // The body file has one root node, its armature, which Unity makes the
+            // prefab's root. The clips address bones as "Armature/root/...", so the
+            // armature needs that name and a parent that plays the clips.
+            var body = new GameObject("Body");
+            body.transform.SetParent(parent, false);
+            var armature = Object.Instantiate(prefab, body.transform, false);
+            armature.name = "Armature";
+            armature.transform.localPosition = Vector3.zero;
+            armature.transform.localRotation = Quaternion.identity;
 
             var parts = J.D(J.Get(look, "parts"));
             var slots = new Dictionary<string, List<KeyValuePair<Renderer, int>>>();

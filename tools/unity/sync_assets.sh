@@ -31,8 +31,15 @@ copy("data", base=os.path.join(root, "pc"))   # game data (monsters, items, ...)
 # derived from the path, gives the same GUIDs on every machine and run, so a
 # cached Library stays valid and nothing is imported twice.
 import hashlib
+IMAGES = (".png", ".jpg", ".jpeg", ".tga")
 def meta(path, folder):
     m = path + ".meta"
+    if path.lower().endswith(IMAGES):
+        # Unity must write the .meta of an image itself: one that holds only a
+        # GUID leaves every import setting at zero (cube map, no compression).
+        if os.path.exists(m) and "TextureImporter" not in open(m).read():
+            os.remove(m)
+        return
     if os.path.exists(m):
         return
     rel = os.path.relpath(path, os.path.join(root, "unity")).replace(os.sep, "/")

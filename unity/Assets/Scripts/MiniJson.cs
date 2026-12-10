@@ -111,11 +111,11 @@ namespace Jade
         public static bool Has(object o, string k) => o is Dictionary<string, object> d && d.ContainsKey(k) && d[k] != null;
         public static float F(object o, float def = 0f) => o is double d ? (float)d : o is bool b ? (b ? 1f : 0f) : def;
         public static int I(object o, int def = 0) => o is double d ? (int)Math.Round(d) : def;
-        public static string S(object o, string def = "") => o as string ?? def;
+        public static string S(object o) => o as string ?? "";   // one argument only: S(o, "key") must read a key
         public static bool B(object o, bool def = false) => o is bool b ? b : def;
         public static float F(object o, string k, float def = 0f) => F(Get(o, k), def);
         public static int I(object o, string k, int def = 0) => I(Get(o, k), def);
-        public static string S(object o, string k, string def = "") => S(Get(o, k), def);
+        public static string S(object o, string k, string def = "") => Get(o, k) as string ?? def;
         public static bool B(object o, string k, bool def = false) => B(Get(o, k), def);
     }
 }

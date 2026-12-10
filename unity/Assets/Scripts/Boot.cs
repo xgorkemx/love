@@ -51,6 +51,7 @@ namespace Jade
             yield return null;
             hud.Loading = "";
             Hud.Log("Welcome to Dunhuang. Left click to move; click a monster to fight it.");
+            SelfTest.StartIfAsked(gameObject);
         }
 
         static bool Try(Action step)

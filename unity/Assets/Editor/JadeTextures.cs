@@ -1,0 +1,28 @@
+using System.Text.RegularExpressions;
+using UnityEditor;
+using UnityEngine;
+
+/// Import settings for every image copied from the Godot project, so nobody has
+/// to set them by hand: compressed, at most 1024 px, normal maps marked as such.
+public class JadeTextures : AssetPostprocessor
+{
+    static readonly Regex NormalName = new Regex(@"_[Nn]ormal(_png)?\.(png|jpg)$");
+
+    void OnPreprocessTexture()
+    {
+        if (!assetPath.StartsWith("Assets/Resources/G/")) return;
+        var t = (TextureImporter)assetImporter;
+        bool ui = assetPath.Contains("/ui/");
+        t.textureShape = TextureImporterShape.Texture2D;
+        t.textureType = NormalName.IsMatch(assetPath) ? TextureImporterType.NormalMap : TextureImporterType.Default;
+        t.textureCompression = TextureImporterCompression.Compressed;
+        t.maxTextureSize = ui ? 2048 : 1024;
+        t.mipmapEnabled = !ui;
+        t.npotScale = ui ? TextureImporterNPOTScale.None : TextureImporterNPOTScale.ToNearest;
+        t.wrapMode = ui ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
+        t.filterMode = ui ? FilterMode.Bilinear : FilterMode.Trilinear;
+        t.anisoLevel = assetPath.Contains("/materials/") ? 8 : 2;
+        t.alphaSource = TextureImporterAlphaSource.FromInput;
+        t.isReadable = false;
+    }
+}

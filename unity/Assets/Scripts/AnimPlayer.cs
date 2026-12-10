@@ -57,6 +57,7 @@ namespace Jade
         }
 
         public bool Has(string n) => clips.ContainsKey(n);
+        public string Info => clips.Count + " clips, " + (legacy != null ? "legacy" : graph.IsValid() ? "playables" : "none") + ", playing '" + Current + "'";
 
         /// <summary>The first of `names` this model has, or "".</summary>
         public string Pick(params string[] names)

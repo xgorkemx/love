@@ -41,6 +41,15 @@ namespace Jade
             Apply();
         }
 
+        public void SetView(float newYaw, float newPitch, float newDist)
+        {
+            yaw = newYaw;
+            pitch = newPitch;
+            dist = wantDist = newDist;
+            if (Player.Me != null) focus = Player.Me.transform.position + Vector3.up * 1.5f;
+            Apply();
+        }
+
         void LateUpdate()
         {
             if (Player.Me == null) return;

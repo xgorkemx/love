@@ -29,6 +29,7 @@ namespace Jade
         List<object> table;
         CharacterController body;
         AnimPlayer anim;
+        public string AnimInfo => anim != null ? anim.Info : "no animation player";
         Vector3 goal;
         bool hasGoal;
         Person walkTo;
@@ -377,6 +378,15 @@ namespace Jade
             {
                 Hud.Log(p.name + " nods at you.");
             }
+        }
+
+        /// <summary>Walk to a point, as a click on the ground does.</summary>
+        public void WalkTo(Vector3 point)
+        {
+            goal = point;
+            hasGoal = true;
+            walkTo = null;
+            Target = null;
         }
 
         public void Place(Vector3 pos, Quaternion rot)
