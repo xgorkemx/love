@@ -56,6 +56,9 @@ var stall_spots: Array = []              # [pos, yaw]
 var footprints: Array = []               # [name, x, z, yaw, roof] for the map
 var _taken: Array[Rect2] = []
 var _street_pts: Array = []              # samples along every street: [point, half width]
+var _paved := PackedByteArray()          # 1 m grid over the city: 1 where a street or the plaza is
+const GRID_O := -L - 30.0                # the grid's first cell (u and v)
+const GRID_N := 286
 var _rng := RandomNumberGenerator.new()
 var _client := true
 var _t := 0.0
@@ -107,6 +110,16 @@ func _free(r: Rect2) -> bool:
 	for t in _taken:
 		if t.intersects(r):
 			return false
+	# clear of the streets (their true round-ended shape, from the grid)
+	# (the cells whose centres lie inside r)
+	var i0 := clampi(int(ceil(r.position.x - GRID_O - 0.5)), 0, GRID_N - 1)
+	var i1 := clampi(int(floor(r.end.x - GRID_O - 0.5)), 0, GRID_N - 1)
+	var j0 := clampi(int(ceil(r.position.y - GRID_O - 0.5)), 0, GRID_N - 1)
+	var j1 := clampi(int(floor(r.end.y - GRID_O - 0.5)), 0, GRID_N - 1)
+	for j in range(j0, j1 + 1):
+		for i in range(i0, i1 + 1):
+			if _paved[j * GRID_N + i]:
+				return false
 	return true
 
 
@@ -259,7 +272,18 @@ func _streets() -> void:
 			for j in n + 1:
 				var p := a.lerp(b, float(j) / n)
 				_street_pts.append([p, w])
-				_reserve(Rect2(p.x - w, p.y - w, w * 2.0, w * 2.0))
+	_paved.resize(GRID_N * GRID_N)
+	_paved.fill(0)
+	for sp in _street_pts:
+		var p: Vector2 = sp[0]
+		var w: float = sp[1]
+		for j in range(int(p.y - w - GRID_O) - 1, int(p.y + w - GRID_O) + 2):
+			for i in range(int(p.x - w - GRID_O) - 1, int(p.x + w - GRID_O) + 2):
+				if i < 0 or j < 0 or i >= GRID_N or j >= GRID_N:
+					continue
+				# a cell is paved when its centre lies within the street
+				if Vector2(GRID_O + i + 0.5, GRID_O + j + 0.5).distance_to(p) < w:
+					_paved[j * GRID_N + i] = 1
 	_reserve(PLAZA)
 	# the wall walk: nothing within 10 m of the walls
 	_reserve(Rect2(-L - 30.0, -L - 10.0, 2.0 * L + 40.0, 20.0))
@@ -375,7 +399,13 @@ func _houses() -> void:
 					var depth: float = sz[2]
 					var p: Vector2 = a + dir * s + nrm * (w + 0.8 + depth / 2.0)
 					var used := _house(kind, p, _face(-nrm.x, -nrm.y))
-					s += (float(sz[0]) + 0.6) if used else 3.0
+					if not used:
+						# a narrower house may fit the gap
+						kind = "konak_5"
+						sz = Props.manifest()[kind].size
+						p = a + dir * s + nrm * (w + 0.8 + float(sz[2]) / 2.0)
+						used = _house(kind, p, _face(-nrm.x, -nrm.y))
+					s += (float(sz[0]) + 0.4) if used else 2.0
 				acc = s - seg
 	var v := -L + 12.0
 	while v < L - 10.0:
@@ -384,9 +414,12 @@ func _houses() -> void:
 			var p := Vector2(u + _rng.randf_range(-1.5, 1.5), v + _rng.randf_range(-1.5, 1.5))
 			var ns: Array = _nearest_street(p)
 			var d: Vector2 = (ns[0] as Vector2) - p
-			_house(KONAK[_rng.randi() % KONAK.size()], p, _face(d.x, d.y))
-			u += 11.0
-		v += 11.0
+			var k0 := _rng.randi() % KONAK.size()
+			for k in 3:
+				if _house(KONAK[(k0 + k * 3) % KONAK.size()], p, _face(d.x, d.y)):
+					break
+			u += 6.0
+		v += 6.0
 
 
 func _house(kind: String, p: Vector2, yaw: float) -> bool:

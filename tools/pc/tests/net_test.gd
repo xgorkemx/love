@@ -150,7 +150,7 @@ func _go() -> void:
 		"(%d monsters, %d NPCs, %d ms)" % [server.world.monsters.size(), server.world.npcs.size(), Time.get_ticks_msec() - t0])
 	# the east: the ravine's monsters and Constantinople's people exist on the server too
 	var shops2: int = server.world.npcs.filter(func(n): return n.has_meta("shop") and n.global_position.x > 1100.0).size()
-	var rav: Array = server.world.monsters.filter(func(m): return m.home.x > 1150.0 and not Terrain.in_city2(m.home.x, m.home.z))
+	var rav: Array = server.world.monsters.filter(func(m): return m.home.x > 1150.0 and not load("res://scripts/world/terrain.gd").in_city2(m.home.x, m.home.z))
 	var in_ravine: int = server.world.monsters.filter(func(m): return m.home.x > 600.0 and m.home.x < 1100.0).size()
 	check(49, "the server builds Constantinople with its shops and guards", server.world.city2 != null and shops2 >= 5
 		and server.world.city2.npc_spots.filter(func(s): return s[2] == "janissary").size() >= 4, "(%d shops)" % shops2)
