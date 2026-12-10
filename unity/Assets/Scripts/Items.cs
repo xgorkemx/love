@@ -10,7 +10,17 @@ namespace Jade
     {
         public string Key;
         public int N;
-        public Stack(string key, int n) { Key = key; N = n; }
+        public int Plus;                            // enhancement, +0 .. +10 (equipment only)
+        public Dictionary<string, int> Opts;        // what alchemy stones have added, or null
+        public Stack(string key, int n, int plus = 0, Dictionary<string, int> opts = null)
+        {
+            Key = key;
+            N = n;
+            Plus = plus;
+            Opts = opts != null && opts.Count > 0 ? new Dictionary<string, int>(opts) : null;
+        }
+
+        public bool Plain => Plus == 0 && (Opts == null || Opts.Count == 0);
     }
 
     /// <summary>
@@ -26,6 +36,9 @@ namespace Jade
         public static int PageSize => Cols * Rows;
         public static Stack[] Bag = new Stack[96];
         public static readonly Dictionary<string, string> Worn = new Dictionary<string, string>();
+        /// <summary>The enhancement and the stones of what is worn, by slot (as the bag's Stack carries them).</summary>
+        public static readonly Dictionary<string, int> WornPlus = new Dictionary<string, int>();
+        public static readonly Dictionary<string, Dictionary<string, int>> WornOpts = new Dictionary<string, Dictionary<string, int>>();
         public static readonly List<string> Slots = new List<string>();
         public static string Arch = "eastern";
         /// <summary>Raised on every change to the bag or the equipment.</summary>
@@ -73,6 +86,8 @@ namespace Jade
                 if (ColorUtility.TryParseHtmlString(J.S(kv.Value), out Color c)) rarity[kv.Key] = c;
             Arch = J.S(J.Get(G.World, "player"), "archetype", "eastern");
             Worn.Clear();
+            WornPlus.Clear();
+            WornOpts.Clear();
             foreach (var kv in J.D(J.Get(Data, "default_equip")))
                 if (Has(J.S(kv.Value))) Worn[kv.Key] = J.S(kv.Value);
             Version++;
@@ -81,6 +96,25 @@ namespace Jade
         public static object Item(string k) => k != null && all.TryGetValue(k, out var v) ? v : null;
         public static bool Has(string k) => k != null && all.ContainsKey(k);
         public static string Name(string k) => J.S(Item(k), "name", k);
+        /// <summary>The name with its enhancement: "Recruit Jian +3".</summary>
+        public static string Title(string k, int plus) => Name(k) + (plus > 0 ? " +" + plus : "");
+        public static int PlusOf(string slot) => WornPlus.TryGetValue(slot, out int v) ? v : 0;
+        public static Dictionary<string, int> OptsOf(string slot) => WornOpts.TryGetValue(slot, out var v) ? v : null;
+
+        /// <summary>What is worn in a slot as one piece (null when the slot is empty).</summary>
+        public static Stack WornPiece(string slot) => Worn.TryGetValue(slot, out string k) ? new Stack(k, 1, PlusOf(slot), OptsOf(slot)) : null;
+
+        /// <summary>Put a piece into a slot (or empty it with null), with its enhancement and stones.</summary>
+        public static void SetWorn(string slot, Stack e)
+        {
+            Worn.Remove(slot);
+            WornPlus.Remove(slot);
+            WornOpts.Remove(slot);
+            if (e == null) return;
+            Worn[slot] = e.Key;
+            if (e.Plus > 0) WornPlus[slot] = e.Plus;
+            if (e.Opts != null && e.Opts.Count > 0) WornOpts[slot] = new Dictionary<string, int>(e.Opts);
+        }
         public static string Kind(string k) => J.S(Item(k), "kind");
         public static string SlotLabel(string slot) => slotLabel.TryGetValue(slot, out var s) ? s : slot;
         public static string SlotAccepts(string slot) => slotAccepts.TryGetValue(slot, out var s) ? s : "";
@@ -192,9 +226,9 @@ namespace Jade
             if (slot == "") slot = TargetSlot(e.Key);
             string why = CanEquip(e.Key, slot, level);
             if (why != "") return why;
-            Worn.TryGetValue(slot, out string prev);
-            Worn[slot] = e.Key;
-            Bag[idx] = prev != null ? new Stack(prev, 1) : null;
+            Stack prev = WornPiece(slot);
+            SetWorn(slot, e);
+            Bag[idx] = prev;
             Version++;
             return "";
         }
@@ -208,8 +242,9 @@ namespace Jade
                 string other = Bag[idx].Key;
                 if (CanEquip(other, slot, level) == "")
                 {
-                    Worn[slot] = other;
-                    Bag[idx] = new Stack(k, 1);
+                    Stack mine = WornPiece(slot);
+                    SetWorn(slot, Bag[idx]);
+                    Bag[idx] = mine;
                     Version++;
                     return "";
                 }
@@ -217,8 +252,8 @@ namespace Jade
             }
             if (idx < 0) idx = Array.IndexOf(Bag, null);
             if (idx < 0) return "Your bag is full.";
-            Worn.Remove(slot);
-            Bag[idx] = new Stack(k, 1);
+            Bag[idx] = WornPiece(slot);
+            SetWorn(slot, null);
             Version++;
             return "";
         }
@@ -251,8 +286,9 @@ namespace Jade
             foreach (var src in Bag)
             {
                 if (src == null) continue;
-                var e = new Stack(src.Key, src.N);
-                int mx = MaxStack(e.Key);
+                int mx = MaxStack(src.Key);
+                // a piece of equipment stays the very object it was (the alchemy window may hold it)
+                var e = mx > 1 ? new Stack(src.Key, src.N) : src;
                 if (mx > 1)
                 {
                     foreach (var o in items)
@@ -317,8 +353,12 @@ namespace Jade
                 bonusVersion = Version;
                 bonus.Clear();
                 foreach (var kv in Worn)
-                    foreach (var st in J.D(J.Get(Item(kv.Value), "stats")))
+                {
+                    var stats = J.D(J.Get(Item(kv.Value), "stats"));
+                    foreach (var st in stats)
                         bonus[st.Key] = (bonus.TryGetValue(st.Key, out float v) ? v : 0f) + J.F(st.Value);
+                    Alchemy.PieceBonus(bonus, stats, PlusOf(kv.Key), OptsOf(kv.Key));
+                }
                 bonus["def"] = (bonus.TryGetValue("def", out float d) ? d : 0f) + (bonus.TryGetValue("pdef", out float p) ? p : 0f);
             }
             return bonus.TryGetValue(stat, out float r) ? r : 0f;
@@ -344,17 +384,18 @@ namespace Jade
         static string Capital(string s) => s.Length > 0 ? char.ToUpperInvariant(s[0]) + s.Substring(1) : s;
 
         /// <summary>The lines of an item's tooltip; each is (text, colour).</summary>
-        public static List<KeyValuePair<string, Color>> Tooltip(string k, int n, int level, int price = -1)
+        public static List<KeyValuePair<string, Color>> Tooltip(string k, int n, int level, int price = -1, int plus = 0, Dictionary<string, int> opts = null)
         {
             var o = new List<KeyValuePair<string, Color>>();
             object it = Item(k);
             if (it == null) return o;
             Color white = new Color(0.93f, 0.91f, 0.85f), grey = new Color(0.68f, 0.68f, 0.66f), red = new Color(1f, 0.45f, 0.4f), green = new Color(0.5f, 0.9f, 0.55f);
-            o.Add(new KeyValuePair<string, Color>("<b>" + J.S(it, "name", k) + "</b>" + (n > 1 ? "  ×" + n : ""), RarityColour(k)));
+            o.Add(new KeyValuePair<string, Color>("<b>" + Title(k, plus) + "</b>" + (n > 1 ? "  ×" + n : ""), RarityColour(k)));
             if (J.S(it, "kind") == "equip")
             {
                 o.Add(new KeyValuePair<string, Color>(Capital(J.S(it, "rarity", "common")) + " · " + Capital(J.S(it, "slot")) + " · Lv " + J.I(it, "level", 1), grey));
                 foreach (string s in StatLines(it)) o.Add(new KeyValuePair<string, Color>(s, white));
+                foreach (string s in Alchemy.TooltipLines(plus, opts)) o.Add(new KeyValuePair<string, Color>(s, new Color(0.45f, 0.9f, 0.87f)));
                 if (!CanUseClass(it)) o.Add(new KeyValuePair<string, Color>("Your class cannot use this.", red));
                 else if (level < J.I(it, "level", 1)) o.Add(new KeyValuePair<string, Color>("Requires level " + J.I(it, "level", 1) + ".", red));
                 foreach (var c in CompareWorn(k))

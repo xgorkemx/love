@@ -19,8 +19,12 @@ namespace Jade
         static int dragBag = -1;                // bag slot being dragged
         static string dragWorn = "";            // or the equipment slot
         static string tipKey = "";
-        static int tipN, tipPrice;
+        static int tipN, tipPrice, tipPlus;
+        static Dictionary<string, int> tipOpts;
         static string tipHint = "";
+
+        /// <summary>The bag slot being dragged, or -1.</summary>
+        public static int DragBag => dragBag;
 
         const float Cell = 50f, Gap = 4f, Step = Cell + Gap;
         static readonly Color Panel = new Color(0.07f, 0.08f, 0.1f, 0.94f);
@@ -39,6 +43,7 @@ namespace Jade
         {
             if (BagOpen && BagRect(w).Contains(m)) return true;
             if (ShopOpen && ShopRect().Contains(m)) return true;
+            if (AlchemyUi.Contains(m, w)) return true;
             return QuickRect(w, 0).Contains(m) || QuickRect(w, 1).Contains(m) || dragBag >= 0 || dragWorn != "";
         }
 
@@ -100,6 +105,7 @@ namespace Jade
             tipKey = "";
             var e = Event.current;
             Quick(h, p);
+            AlchemyUi.Draw(h, p);               // first, so that what is let go over its slots lands there
             if (ShopOpen) ShopWindow(h, p);
             if (BagOpen) BagWindow(h, p);
             // what is being carried follows the pointer
@@ -114,7 +120,14 @@ namespace Jade
             if (tipKey != "" && held == "" && e.type == EventType.Repaint) Tooltip(h, p);
         }
 
-        static void Slot(Hud h, Rect r, string key, int n, string ghost)
+        /// <summary>The colour of an enhancement level: its glow's, kept bright enough to read.</summary>
+        public static Color PlusColour(int plus)
+        {
+            Color c = G.Col(J.Get(Wardrobe.Level(plus), "c"));
+            return Color.Lerp(c, Color.white, 0.35f);
+        }
+
+        static void Slot(Hud h, Rect r, string key, int n, string ghost, int plus = 0)
         {
             if (Event.current.type != EventType.Repaint) return;
             h.Box(r, SlotBg, 5f);
@@ -124,6 +137,7 @@ namespace Jade
                 GUI.DrawTexture(r, h.White, ScaleMode.StretchToFill, true, 0f, new Color(rc.r, rc.g, rc.b, 0.7f), 1.5f, 5f);
                 GUI.DrawTexture(new Rect(r.x + 4f, r.y + 4f, r.width - 8f, r.height - 8f), Icons.For(key), ScaleMode.ScaleToFit, true, 0f, Icons.TintFor(key), 0f, 0f);
                 if (n > 1) h.Text(new Rect(r.x, r.yMax - 19f, r.width - 4f, 18f), n.ToString(), h.Right, Color.white);
+                if (plus > 0) h.Text(new Rect(r.x + 4f, r.y + 1f, r.width, 18f), "+" + plus, h.Small2, PlusColour(plus));
             }
             else
             {
@@ -133,8 +147,10 @@ namespace Jade
             }
         }
 
-        static void Tip(string key, int n, int price, string hint)
+        public static void Tip(string key, int n, int price, string hint, int plus = 0, Dictionary<string, int> opts = null)
         {
+            tipPlus = plus;
+            tipOpts = opts;
             tipKey = key;
             tipN = n;
             tipPrice = price;
@@ -169,9 +185,9 @@ namespace Jade
                 var r = new Rect(x0 + (i % 6) * Step, y0 + (i / 6) * Step, Cell, Cell);
                 Items.Worn.TryGetValue(slot, out string key);
                 string accepts = Items.SlotAccepts(slot);
-                Slot(h, r, dragWorn == slot ? "" : (key ?? ""), 1, accepts == "weapon" ? "sword" : accepts);
+                Slot(h, r, dragWorn == slot ? "" : (key ?? ""), 1, accepts == "weapon" ? "sword" : accepts, Items.PlusOf(slot));
                 if (!r.Contains(e.mousePosition)) continue;
-                if (key != null) Tip(key, 1, -1, "Right-click: take off");
+                if (key != null) Tip(key, 1, -1, "Right-click: take off", Items.PlusOf(slot), Items.OptsOf(slot));
                 if (e.type == EventType.MouseDown && key != null)
                 {
                     if (e.button == 1 || e.clickCount >= 2) TakeOff(p, slot, -1);
@@ -207,12 +223,15 @@ namespace Jade
                 }
             }
             GUI.color = Color.white;
-            if (GUI.Button(new Rect(win.xMax - 90f, ty, 80f, 26f), "Sort", h.Button))
+            if (GUI.Button(new Rect(win.xMax - 70f, ty, 60f, 26f), "Sort", h.Button))
             {
                 Items.Sort();
                 Sfx.Play("ui_click", 0.5f);
             }
-            h.Text(new Rect(x0 + 140f, ty + 2f, 190f, 22f), "Gold  " + Economy.Fmt(p.Gold), h.Label, Gold);
+            GUI.color = AlchemyUi.Open ? new Color(0.65f, 1f, 0.92f) : Color.white;
+            if (GUI.Button(new Rect(win.xMax - 164f, ty, 90f, 26f), "Alchemy", h.Button)) AlchemyUi.Show(!AlchemyUi.Open);
+            GUI.color = Color.white;
+            h.Text(new Rect(x0 + 134f, ty + 2f, 150f, 22f), "Gold  " + Economy.Fmt(p.Gold), h.Label, Gold);
 
             // the bag itself
             float gy = ty + 34f;
@@ -223,16 +242,19 @@ namespace Jade
                 if (idx >= Items.Bag.Length) break;
                 var r = new Rect(x0 + (i % Items.Cols) * Step, gy + (i / Items.Cols) * Step, Cell, Cell);
                 var st = Items.Bag[idx];
-                Slot(h, r, st != null && dragBag != idx ? st.Key : "", st != null ? st.N : 0, "");
+                Slot(h, r, st != null && dragBag != idx ? st.Key : "", st != null ? st.N : 0, "", st != null ? st.Plus : 0);
+                if (AlchemyUi.Open && st != null && st == AlchemyUi.Piece && e.type == EventType.Repaint)
+                    GUI.DrawTexture(r, h.White, ScaleMode.StretchToFill, true, 0f, new Color(0.45f, 0.95f, 0.85f, 0.9f), 2f, 5f);
                 if (!r.Contains(e.mousePosition)) continue;
+                bool forAlchemy = AlchemyUi.Open && st != null && (Alchemy.Category(st.Key) != "" || Alchemy.Material(st.Key, out string _) != null);
                 if (st != null)
                 {
                     string kind = Items.Kind(st.Key);
-                    Tip(st.Key, st.N, -1, ShopOpen ? "Right-click: sell" : (kind == "equip" ? "Right-click: wear" : (kind == "consumable" ? "Right-click: use" : "")));
+                    Tip(st.Key, st.N, -1, forAlchemy ? "Right-click: place in the alchemy window" : ShopOpen ? "Right-click: sell" : (kind == "equip" ? "Right-click: wear" : (kind == "consumable" ? "Right-click: use" : "")), st.Plus, st.Opts);
                 }
                 if (e.type == EventType.MouseDown && st != null)
                 {
-                    if (e.button == 1) { if (ShopOpen) SellSlot(p, idx); else p.UseBagSlot(idx); }
+                    if (e.button == 1) { if (forAlchemy) AlchemyUi.Offer(idx); else if (ShopOpen) SellSlot(p, idx); else p.UseBagSlot(idx); }
                     else if (e.clickCount >= 2) p.UseBagSlot(idx);
                     else dragBag = idx;
                     e.Use();
@@ -252,7 +274,7 @@ namespace Jade
         {
             var st = Items.Bag[idx];
             if (st == null) return;
-            string name = Items.Name(st.Key);
+            string name = Items.Title(st.Key, st.Plus);
             string why = Items.EquipFrom(idx, p.Level, slot);
             Say(why != "" ? why : "Equipped " + name + ".", why == "");
             p.EquipmentChanged();
@@ -337,9 +359,9 @@ namespace Jade
             {
                 var r = new Rect(x0 + 94f + i * Step, by, Cell, Cell);
                 var sold = i < Economy.Buyback.Count ? Economy.Buyback[i] : null;
-                Slot(h, r, sold != null ? sold.Key : "", sold != null ? sold.N : 0, "");
+                Slot(h, r, sold != null ? sold.Key : "", sold != null ? sold.N : 0, "", sold != null ? sold.Plus : 0);
                 if (sold == null || !r.Contains(e.mousePosition)) continue;
-                Tip(sold.Key, sold.N, sold.Price, "Click: buy back");
+                Tip(sold.Key, sold.N, sold.Price, "Click: buy back", sold.Plus, sold.Opts);
                 if (e.type == EventType.MouseDown)
                 {
                     bool ok = Economy.BuyBack(p, i, out string msg);
@@ -389,7 +411,7 @@ namespace Jade
 
         static void Tooltip(Hud h, Player p)
         {
-            var lines = Items.Tooltip(tipKey, tipN, p.Level, tipPrice);
+            var lines = Items.Tooltip(tipKey, tipN, p.Level, tipPrice, tipPlus, tipOpts);
             if (tipHint != "") lines.Add(new KeyValuePair<string, Color>(tipHint, new Color(0.65f, 0.8f, 1f)));
             h.TipBox(lines, Items.RarityColour(tipKey));
         }

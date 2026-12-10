@@ -14,7 +14,8 @@ namespace Jade
         public class Sold
         {
             public string Key;
-            public int N, Price;
+            public int N, Price, Plus;
+            public Dictionary<string, int> Opts;
         }
 
         public class Tab
@@ -54,15 +55,15 @@ namespace Jade
         public static List<Tab> Tabs(string shop) => shops.TryGetValue(shop, out var t) ? t : new List<Tab>();
         public static string Title(string shop) => titles.TryGetValue(shop, out var t) ? t : shop;
 
-        /// <summary>
-        /// Whether a merchant's goods can be used in this client. The alchemist's
-        /// elixirs and stones need the alchemy bench, which is not built here.
-        /// </summary>
-        public static bool Open(string shop)
+        /// <summary>Whether a merchant has anything to sell.</summary>
+        public static bool Open(string shop) => Tabs(shop).Count > 0;
+
+        /// <summary>Whether a merchant sells the alchemy's materials (the alchemy window opens with the stall).</summary>
+        public static bool IsAlchemist(string shop)
         {
-            foreach (var t in Tabs(shop))
-                foreach (var e in t.Items)
-                    if (Items.Kind(e.Key) != "alchemy") return true;
+            foreach (var tab in Tabs(shop))
+                foreach (var it in tab.Items)
+                    if (Items.Kind(it.Key) == "alchemy") return true;
             return false;
         }
 
@@ -131,9 +132,9 @@ namespace Jade
             Items.Bag[idx] = null;
             Items.Version++;
             p.Gold += total;
-            Buyback.Insert(0, new Sold { Key = e.Key, N = e.N, Price = total });
+            Buyback.Insert(0, new Sold { Key = e.Key, N = e.N, Price = total, Plus = e.Plus, Opts = e.Opts });
             while (Buyback.Count > BuybackSize) Buyback.RemoveAt(Buyback.Count - 1);
-            msg = "Sold " + Items.Name(e.Key) + (e.N > 1 ? " ×" + e.N : "") + " for " + Fmt(total) + " gold.";
+            msg = "Sold " + Items.Title(e.Key, e.Plus) + (e.N > 1 ? " ×" + e.N : "") + " for " + Fmt(total) + " gold.";
             return true;
         }
 
@@ -157,9 +158,15 @@ namespace Jade
                 return false;
             }
             p.Gold -= e.Price;
-            Items.Add(e.Key, e.N);
+            if (e.Plus > 0 || e.Opts != null)
+            {
+                // an enhanced piece comes back as it was
+                Items.Bag[System.Array.IndexOf(Items.Bag, null)] = new Stack(e.Key, 1, e.Plus, e.Opts);
+                Items.Version++;
+            }
+            else Items.Add(e.Key, e.N);
             Buyback.RemoveAt(i);
-            msg = "Bought back " + Items.Name(e.Key) + " for " + Fmt(e.Price) + " gold.";
+            msg = "Bought back " + Items.Title(e.Key, e.Plus) + " for " + Fmt(e.Price) + " gold.";
             return true;
         }
     }

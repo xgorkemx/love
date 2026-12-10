@@ -227,6 +227,36 @@ namespace Jade
             go.SetActive(true);
         }
 
+        /// <summary>Slow sparks rising out of a box under `parent`, for as long as the parent lives (a +10 weapon).</summary>
+        public static GameObject Sparkles(Transform parent, Vector3 centre, Vector3 size, Color c)
+        {
+            var ps = System("FxSparkles", parent.position, dot, c, true, out var go);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = centre;
+            go.transform.localRotation = Quaternion.identity;
+            var main = ps.main;
+            main.loop = true;
+            main.duration = 1f;
+            main.stopAction = ParticleSystemStopAction.None;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.7f, 1.1f);
+            main.startSpeed = 0f;
+            main.startSize = new ParticleSystem.MinMaxCurve(0.03f, 0.07f);
+            main.maxParticles = 80;
+            var em = ps.emission;
+            em.rateOverTime = 36f;
+            var sh = ps.shape;
+            sh.shapeType = ParticleSystemShapeType.Box;
+            sh.scale = size;
+            var vel = ps.velocityOverLifetime;
+            vel.enabled = true;
+            vel.space = ParticleSystemSimulationSpace.World;
+            vel.x = new ParticleSystem.MinMaxCurve(-0.06f, 0.06f);
+            vel.y = new ParticleSystem.MinMaxCurve(0.08f, 0.3f);
+            vel.z = new ParticleSystem.MinMaxCurve(-0.06f, 0.06f);
+            go.SetActive(true);
+            return go;
+        }
+
         /// <summary>A column of rising light over a circle of ground for a time (fire, healing, an aura).</summary>
         public static GameObject Column(Vector3 pos, float radius, float height, Color c, float seconds, Transform follow = null, float rate = 60f, float size = 0.35f)
         {

@@ -32,7 +32,7 @@ namespace Jade
                 case "trophy":
                     return "trophy";
                 case "alchemy":
-                    return "gem";
+                    return k.EndsWith("_elixir") ? "potion_hp" : "gem";
             }
             string n = k.ToLowerInvariant();
             if (n.Contains("tusk") || n.Contains("fang") || n.Contains("claw") || n.Contains("horn")) return "tusk";

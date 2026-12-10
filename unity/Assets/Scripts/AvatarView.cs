@@ -92,7 +92,7 @@ namespace Jade
         }
 
         /// <summary>One shared copy of `source` per colour and texture.</summary>
-        static Material Tinted(Material source, Color c, string texture)
+        public static Material Tinted(Material source, Color c, string texture)
         {
             string key = source.GetInstanceID() + "|" + ColorUtility.ToHtmlStringRGB(c) + "|" + texture;
             if (tinted.TryGetValue(key, out var m)) return m;

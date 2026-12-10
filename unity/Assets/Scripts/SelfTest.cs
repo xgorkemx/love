@@ -166,6 +166,7 @@ namespace Jade
                 }
             }
             yield return SkillsWalk(p);
+            yield return AlchemyWalk(p);
             if (Sfx.I != null) Note("sound: " + Sfx.I.Info);
             Note("errors " + errors + "  fps " + (1f / Mathf.Max(Time.smoothDeltaTime, 0.0001f)).ToString("0.0"));
             File.WriteAllLines(Path.Combine(dir, "report.txt"), report.ToArray());
@@ -467,6 +468,295 @@ namespace Jade
             string ok = Skills.Reset(p);
             Note("unlearn with 100 gold: '" + poor + "'; with " + gold + ": '" + ok + "' -> spent " + Skills.Spent + ", free " + Skills.Free(p.Level) + ", gold " + p.Gold +
                  " (price " + Skills.ResetPrice(p.Level) + ")");
+        }
+
+        /// <summary>The first (lowest) piece of equipment that fits: a slot, and an armour set or a held model.</summary>
+        static string Gear(string slot, string cat, int band, string model = "")
+        {
+            string best = "";
+            int low = int.MaxValue;
+            foreach (var kv in J.D(J.Get(Items.Data, "items")))
+            {
+                object it = kv.Value;
+                if (J.S(it, "kind") != "equip" || J.S(it, "slot") != slot || !Items.CanUseClass(it)) continue;
+                if (model != "" ? J.S(it, "model") != model : (J.S(it, "category") != cat || J.I(it, "band", 0) != band)) continue;
+                int level = J.I(it, "level", 1);
+                if (level < low || (level == low && string.CompareOrdinal(kv.Key, best) < 0))
+                {
+                    low = level;
+                    best = kv.Key;
+                }
+            }
+            return best;
+        }
+
+        static int Put(string key, int plus = 0)
+        {
+            int i = System.Array.IndexOf(Items.Bag, null);
+            Items.Bag[i] = new Stack(key, 1, plus);
+            Items.Version++;
+            return i;
+        }
+
+        static Alchemy.Result Try(string tab, int idx, string main, float r0, float r1, params string[] extra)
+        {
+            var req = new Alchemy.Request { Tab = tab, Idx = idx, Main = main };
+            req.Extra.AddRange(extra);
+            return Alchemy.Resolve(req, r0, r1);
+        }
+
+        static string Opts(Stack e)
+        {
+            if (e == null || e.Opts == null) return "{}";
+            var o = new List<string>();
+            foreach (var kv in e.Opts) o.Add(kv.Key + " " + kv.Value);
+            return "{" + string.Join(", ", o.ToArray()) + "}";
+        }
+
+        /// <summary>
+        /// Alchemy and what the character wears: the rules with fixed rolls
+        /// (success, keep, drop, destroy, every helper stone, magic and attribute
+        /// stones), what they do to the numbers, the glows +1 .. +10, the armour
+        /// sets on the body, the window, the file.
+        /// </summary>
+        IEnumerator AlchemyWalk(Player p)
+        {
+            Hud.I.CloseTeleport();
+            SkillUi.Open = false;
+            BagUi.CloseShop();
+            p.ClearBuffs();
+            p.Target = null;
+            p.Level = 24;
+            p.Gold = 500000;
+            for (int i = 0; i < Items.Bag.Length; i++) Items.Bag[i] = null;
+            foreach (string slot in new List<string>(Items.Worn.Keys)) Items.SetWorn(slot, null);
+            foreach (var kv in J.D(J.Get(Items.Data, "default_equip"))) Items.SetWorn(kv.Key, new Stack(J.S(kv.Value), 1));
+            Items.Version++;
+            p.Place(G.OnGround(G.P(0f, 0f, 60f)), Quaternion.identity);
+            yield return null;
+            yield return null;
+            var wd = Wardrobe.Me;
+            if (wd == null)
+            {
+                Note("wardrobe: MISSING (the world file has none)");
+                errors++;
+                yield break;
+            }
+            Note("dressed (default): " + wd.Describe());
+
+            // the settings as the window shows them
+            int blade = Put(Gear("weapon", "", 0, "shop/blade_2"));
+            Stack sword = Items.Bag[blade];
+            foreach (var kv in J.D(J.Get(Alchemy.Cfg, "boosters"))) Items.Add(kv.Key, 20);
+            foreach (string tab in Alchemy.Tabs)
+                foreach (string k in Alchemy.MainsFor(tab)) Items.Add(k, 40);
+            string rates = "", fails = "";
+            for (int plus = 0; plus < Alchemy.MaxPlus; plus++)
+            {
+                sword.Plus = plus;
+                var pv = Alchemy.Look(new Alchemy.Request { Tab = "elixir", Idx = blade, Main = "weapon_elixir" });
+                rates += (plus > 0 ? " " : "") + pv.Rate.ToString("0");
+                string kind = Alchemy.FailOutcome(plus + 1, new Dictionary<string, object>(), out int levels);
+                fails += (plus > 0 ? " " : "") + (kind == "drop" ? "-" + levels : kind);
+            }
+            sword.Plus = 0;
+            Note("alchemy: chance for +1..+10: " + rates + "; a failure: " + fails);
+            Note("  refusals: no piece '" + Alchemy.Check(new Alchemy.Request { Tab = "elixir", Idx = -1, Main = "weapon_elixir" }) + "'; armour elixir on a sword '" +
+                 Alchemy.Check(new Alchemy.Request { Tab = "elixir", Idx = blade, Main = "protector_elixir" }) + "'; no material '" +
+                 Alchemy.Check(new Alchemy.Request { Tab = "elixir", Idx = blade }) + "'");
+
+            // enhancement with fixed rolls
+            int elixirs = Items.Count("weapon_elixir");
+            string steps = "";
+            for (int i = 0; i < 3; i++) steps += " +" + Try("elixir", blade, "weapon_elixir", 0f, 0f).PlusTo;
+            var keep = Try("elixir", blade, "weapon_elixir", 0.999f, 0f);                         // at +3: a failure costs a level
+            steps += " fail>+" + keep.PlusTo + "(" + keep.Outcome + ")";
+            var astral = Try("elixir", blade, "weapon_elixir", 0.999f, 0f, "astral_stone");
+            steps += " fail+astral>+" + astral.PlusTo + "(" + astral.Outcome + ")";
+            var guard = Try("elixir", blade, "weapon_elixir", 0.999f, 0f, "protection_stone");
+            steps += " fail+protection>+" + guard.PlusTo + "(" + guard.Outcome + ")";
+            int before = Items.Count("weapon_elixir");
+            var stab = Try("elixir", blade, "weapon_elixir", 0.999f, 0f, "enhancement_stabilizer", "protection_stone");
+            steps += " fail+stabilizer: elixirs " + before + ">" + Items.Count("weapon_elixir");
+            var lucky = Alchemy.Look(new Alchemy.Request { Tab = "elixir", Idx = blade, Main = "weapon_elixir", Extra = new List<string> { "lucky_stone" } });
+            steps += "; lucky chance " + Alchemy.Look(new Alchemy.Request { Tab = "elixir", Idx = blade, Main = "weapon_elixir" }).Rate.ToString("0") + ">" + lucky.Rate.ToString("0");
+            Note("  sword:" + steps + "; elixirs used " + (elixirs - Items.Count("weapon_elixir")));
+            while (sword.Plus < 8) Try("elixir", blade, "weapon_elixir", 0f, 0f);
+            var immortal = Try("elixir", blade, "weapon_elixir", 0.999f, 0f, "immortal_stone");
+            string high = "at +8 fail+immortal>+" + immortal.PlusTo + "(" + immortal.Outcome + ")";
+            while (sword.Plus < 8) Try("elixir", blade, "weapon_elixir", 0f, 0f);
+            high += "; protection at +8 '" + Alchemy.Check(new Alchemy.Request { Tab = "elixir", Idx = blade, Main = "weapon_elixir", Extra = new List<string> { "protection_stone" } }) + "'";
+            int spare = Put(Gear("weapon", "", 0, "shop/blade_1"), 8);
+            var broken = Try("elixir", spare, "weapon_elixir", 0.999f, 0f);
+            high += "; a spare blade at +8 fails bare: destroyed " + broken.Destroyed + ", slot empty " + (Items.Bag[spare] == null) + " ('" + broken.Msg + "')";
+            while (sword.Plus < 10) Try("elixir", blade, "weapon_elixir", 0f, 0f);
+            high += "; then +" + sword.Plus + ", once more '" + Alchemy.Check(new Alchemy.Request { Tab = "elixir", Idx = blade, Main = "weapon_elixir" }) + "'";
+            Note("  " + high);
+
+            // what +10 is worth, worn
+            int atk0 = p.Stat("atk");
+            string plain = Items.Worn["weapon"];
+            p.UseBagSlot(blade);
+            yield return null;
+            int baseAtk = J.I(J.Get(Items.Item(sword.Key), "stats"), "atk");
+            Note("  worn: " + Items.Title(Items.Worn["weapon"], Items.PlusOf("weapon")) + " (base attack " + baseAtk + ", +" + Mathf.RoundToInt(baseAtk * 0.8f) + " from +10); attack " + atk0 +
+                 " with " + Items.Name(plain) + " -> " + p.Stat("atk") + "; glow '" + Wardrobe.GlowName(10) + "', shells " + (wd.Main != null ? wd.Main.GetComponentsInChildren<MeshRenderer>().Length : 0) +
+                 ", light " + (wd.Main != null && wd.Main.GetComponentInChildren<Light>() != null) + ", sparks " + (wd.Main != null && wd.Main.GetComponentInChildren<ParticleSystem>() != null));
+
+            // magic stones (in the bag again: alchemy works on what lies there)
+            Items.Unequip("weapon", p.Level, -1);
+            blade = System.Array.FindIndex(Items.Bag, e => e != null && e.Plus == 10);
+            sword = Items.Bag[blade];
+            var m1 = Try("magic", blade, "stone_patk", 0f, 0.999f);
+            var m2 = Try("magic", blade, "stone_patk", 0.999f, 0f);
+            var m3 = Try("magic", blade, "stone_crit", 0f, 0f, "advanced_alchemy_stone");
+            string wrong = Alchemy.Check(new Alchemy.Request { Tab = "magic", Idx = blade, Main = "stone_pdef" });
+            int tries = 0;
+            while (Alchemy.Check(new Alchemy.Request { Tab = "magic", Idx = blade, Main = "stone_patk" }) == "" && tries++ < 30) Try("magic", blade, "stone_patk", 0f, 0.999f);
+            Note("  magic stones: attack stone took " + m1.Success + " (+" + m1.Value + "), a failed one '" + m2.Msg + "', critical with the advanced stone +" + m3.Value + "; defence stone on a sword '" + wrong +
+                 "'; filled to the limit after " + tries + " more: '" + Alchemy.Check(new Alchemy.Request { Tab = "magic", Idx = blade, Main = "stone_patk" }) + "' " + Opts(sword));
+
+            // attribute stones
+            var a1 = Try("attr", blade, "attr_fire", 0f, 0.5f);
+            string clash = Alchemy.Check(new Alchemy.Request { Tab = "attr", Idx = blade, Main = "attr_ice" });
+            var a2 = Try("attr", blade, "attr_ice", 0f, 0.5f, "elemental_stone");
+            Note("  attribute stones: fire '" + a1.Msg + "'; ice over fire '" + clash + "'; with the elemental stone '" + a2.Msg + "' " + Opts(sword) + ", element " + Alchemy.ElementOf(sword.Opts));
+            float crit0 = p.StatF("crit");
+            p.UseBagSlot(blade);
+            yield return null;
+            Monster dummy = null;
+            foreach (var m in Monster.All)
+                if (m.Alive && (dummy == null || m.MaxHp > dummy.MaxHp)) dummy = m;
+            if (dummy != null)
+            {
+                dummy.Hp = dummy.MaxHp;
+                p.HoldBlows = true;
+                long d0 = p.Dealt;
+                int floats = Hud.I.FloatCount;
+                p.Blow(dummy, 1f, true);
+                Note("  worn with its stones: attack " + p.Stat("atk") + ", critical " + (crit0 * 100f).ToString("0.#") + "% -> " + (p.StatF("crit") * 100f).ToString("0.#") + "%, frost share " + Items.Bonus("el_ice") +
+                     "%; one blow on " + dummy.Title + ": " + (p.Dealt - d0) + " in " + (Hud.I.FloatCount - floats) + " numbers (the blow and the frost)");
+                dummy.Hp = dummy.MaxHp;
+                p.HoldBlows = false;
+            }
+
+            // armour: a stone and an element on a breastplate, an accessory elixir on a ring
+            int chest = Put(Gear("chest", "armor", 1));
+            var c1 = Try("elixir", chest, "protector_elixir", 0f, 0f);
+            var c2 = Try("magic", chest, "stone_pdef", 0f, 0.999f);
+            var c3 = Try("attr", chest, "attr_fire", 0f, 0.999f);
+            int def0 = p.Stat("def"), hp0 = p.Stat("maxHP");
+            string chestKey = Items.Bag[chest].Key, chestOpts = Opts(Items.Bag[chest]);
+            p.UseBagSlot(chest);
+            Note("  armour: " + Items.Title(chestKey, 1) + " " + chestOpts + " ('" + c3.Msg + "'); defence " + def0 + " -> " + p.Stat("def") + ", life " + hp0 + " -> " + p.Stat("maxHP") +
+                 " (a plain one gives pdef " + J.I(J.Get(Items.Item(chestKey), "stats"), "pdef") + ", hp " + J.I(J.Get(Items.Item(chestKey), "stats"), "hp") + ")");
+
+            // the file keeps all of it; an older file has none of it
+            string json = Save.ToJson(p);
+            string wornNow = Items.Title(Items.Worn["weapon"], Items.PlusOf("weapon"));
+            Items.SetWorn("weapon", null);
+            Items.Version++;
+            Save.Apply(p, json);
+            Note("save with alchemy: " + json.Length + " characters, the same after reading back: " + (Save.ToJson(p) == json) + ", weapon " + wornNow + " = " + Items.Title(Items.Worn["weapon"], Items.PlusOf("weapon")) +
+                 " " + Opts(Items.WornPiece("weapon")));
+            Save.Apply(p, "{\"v\":2,\"level\":24,\"exp\":0,\"gold\":1000,\"worn\":{\"weapon\":\"" + Items.Worn["weapon"] + "\"},\"bag\":[[\"" + chestKey + "\",1]],\"skills\":{},\"bar\":[]}");
+            Note("an older file: weapon +" + Items.PlusOf("weapon") + " " + Opts(Items.WornPiece("weapon")) + ", bag piece +" + Items.Bag[0].Plus);
+            Save.Apply(p, json);
+            int g0 = p.Gold;
+            Items.Unequip("weapon", p.Level, -1);
+            int si = System.Array.FindIndex(Items.Bag, e => e != null && e.Plus == 10);
+            bool sold = Economy.Sell(p, si, out string sm);
+            bool back = Economy.BuyBack(p, 0, out string bm);
+            si = System.Array.FindIndex(Items.Bag, e => e != null && e.Plus == 10);
+            Note("sold and bought back: '" + sm + "' " + sold + ", '" + bm + "' " + back + ", it is still +" + (si >= 0 ? Items.Bag[si].Plus + " " + Opts(Items.Bag[si]) : "LOST") + ", gold " + g0 + " -> " + p.Gold);
+            if (si >= 0) p.UseBagSlot(si);
+
+            // pictures: the glows side by side, then the body in each armour set
+            p.Place(G.OnGround(G.P(0f, 0f, 60f)), Quaternion.identity);
+            Hud.I.Hidden = true;
+            var rack = new GameObject("GlowRack");
+            int shells = 0;
+            for (int plus = 0; plus <= 10; plus++)
+            {
+                Vector3 at = p.transform.position + p.transform.right * ((5 - plus) * 0.42f) + p.transform.forward * 1.6f + Vector3.up * 1.05f;
+                var piece = Wardrobe.Piece(plus <= 3 ? "shop/blade_1" : plus <= 7 ? "shop/blade_2" : "shop/blade_3", plus, rack.transform, false);
+                if (piece == null) continue;
+                piece.transform.position = at;
+                piece.transform.rotation = p.transform.rotation;
+                shells += piece.GetComponentsInChildren<MeshRenderer>().Length;
+            }
+            Note("glow rack: blades +0 .. +10 left to right, " + rack.transform.childCount + " pieces, " + shells + " renderers");
+            CameraRig.I.SetView(p.transform.eulerAngles.y + 180f, 4f, 4.4f);
+            yield return Shot("40_glow_rack", 20);
+            Destroy(rack);
+            CameraRig.I.SetView(p.transform.eulerAngles.y + 205f, 6f, 2.5f);
+            yield return Shot("41_worn_plus10", 14);
+            CameraRig.I.SetView(p.transform.eulerAngles.y + 205f, 8f, 3.6f);
+            foreach (string set in new[] { "armor/0", "armor/2", "protector/1", "garment/2" })
+            {
+                string cat = set.Split('/')[0];
+                int band = int.Parse(set.Split('/')[1]);
+                int worn = 0;
+                foreach (string slot in new[] { "head", "shoulders", "chest", "legs", "hands", "feet" })
+                {
+                    string k = Gear(slot, cat, band);
+                    if (k == "") continue;
+                    int i = Put(k);
+                    if (Items.EquipFrom(i, p.Level, slot) == "") worn++;
+                    if (Items.Bag[i] != null) Items.Bag[i] = null;       // what it replaced is not kept
+                }
+                int ws = Put(Gear("shield", "", 0, band == 0 ? "shop/shield_round_1" : band == 1 ? "shop/shield_round_2" : "shop/shield_round_3"), band * 3);
+                Items.EquipFrom(ws, p.Level, "shield");
+                Items.Bag[ws] = null;
+                Items.Version++;
+                p.EquipmentChanged();
+                yield return null;
+                yield return null;
+                Note("set " + set + ": " + worn + " pieces worn -> " + wd.Describe());
+                yield return Shot("42_set_" + cat + "_" + band, 12);
+            }
+            Hud.I.Hidden = false;
+
+            // the window, at the alchemist's stall
+            Person keeper = null;
+            foreach (var n in Person.All)
+                if (keeper == null && Economy.IsAlchemist(n.Shop)) keeper = n;
+            if (keeper == null)
+            {
+                Note("no alchemist found");
+                errors++;
+                yield break;
+            }
+            p.Place(G.OnGround(keeper.transform.position + keeper.transform.forward * 2.6f), Quaternion.LookRotation(-keeper.transform.forward));
+            CameraRig.I.SetView(keeper.transform.eulerAngles.y + 180f, 16f, 7f);
+            int stones = Items.Count("lucky_stone");
+            var shopTabs = Economy.Tabs(keeper.Shop);
+            bool bought = Economy.Buy(p, keeper.Shop, "lucky_stone", 1, out string buyMsg);
+            Note("alchemist (" + keeper.name + "): " + shopTabs.Count + " tabs; " + buyMsg + " ok " + bought + ", lucky stones " + stones + " -> " + Items.Count("lucky_stone"));
+            BagUi.OpenShop(keeper);
+            AlchemyUi.Show(true);
+            int six = Put(Gear("weapon", "", 0, "shop/blade_3"), 6);
+            bool o1 = AlchemyUi.Offer(six), o2 = AlchemyUi.Offer(Items.FirstOf("weapon_elixir")), o3 = AlchemyUi.Offer(Items.FirstOf("lucky_stone")), o4 = AlchemyUi.Offer(Items.FirstOf("immortal_stone"));
+            bool o5 = AlchemyUi.Offer(Items.FirstOf("hpPotion"));
+            var look = Alchemy.Look(AlchemyUi.Request());
+            Note("window: piece " + o1 + ", elixir " + o2 + ", lucky " + o3 + ", immortal " + o4 + ", a potion " + o5 + "; tab " + AlchemyUi.Tab + ", chance " + look.Rate.ToString("0") + "%, '" + look.Fail + "'");
+            yield return Shot("43_alchemy_window", 10);
+            int e0 = Items.Count("weapon_elixir");
+            bool began = AlchemyUi.Begin();
+            yield return Shot("44_alchemy_working", 1);
+            float w0 = Time.unscaledTime;
+            while (AlchemyUi.Busy && Time.unscaledTime - w0 < 20f) yield return null;
+            var res = AlchemyUi.Last;
+            Note("  began " + began + ", worked " + (Time.unscaledTime - w0).ToString("0.0") + " s after the picture; rolled " + (res != null ? res.Roll.ToString("0.0") + " against " + res.Rate.ToString("0") + ": '" + res.Msg + "'" : "NOTHING") +
+                 "; elixirs " + e0 + " -> " + Items.Count("weapon_elixir"));
+            if (res == null) errors++;
+            yield return Shot("45_alchemy_result", 10);
+            AlchemyUi.SetTab("attr");
+            AlchemyUi.Offer(Items.FirstOf("attr_light"));
+            yield return Shot("46_alchemy_attribute", 8);
+            AlchemyUi.Show(false);
+            BagUi.CloseShop();
+            BagUi.BagOpen = false;
         }
 
         void Note(string s)

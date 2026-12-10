@@ -39,6 +39,25 @@ func _c(c: Color) -> Array:
 
 ## The visible parts of an Avatar with their colours, and what it holds.
 func _look(av) -> int:
+	var parts := _parts(av)
+	var held := []
+	for att in [av.right_hand, av.left_hand]:
+		if att == null:
+			continue
+		for ch in att.get_children():
+			if ch is Node3D and String(ch.scene_file_path) != "":
+				held.append({"bone": String(att.bone_name), "m": _rel(ch.scene_file_path), "p": _v(ch.position),
+					"q": _q(ch.basis), "s": _v(ch.basis.get_scale())})
+	var look := {"gender": String(av.appearance.get("gender", "male")), "parts": parts, "held": held}
+	var key := JSON.stringify(look)
+	if not look_ids.has(key):
+		look_ids[key] = looks.size()
+		looks.append(look)
+	return look_ids[key]
+
+
+## The body parts an Avatar shows now: name -> its surfaces' colour and texture.
+func _parts(av) -> Dictionary:
 	var parts := {}
 	for mi: MeshInstance3D in av.skeleton.find_children("*", "MeshInstance3D", true, false):
 		if av.is_attached(mi) or not mi.visible:
@@ -56,20 +75,84 @@ func _look(av) -> int:
 			else:
 				surfs.append({"c": [1, 1, 1], "t": ""})
 		parts[String(mi.name)] = surfs
-	var held := []
-	for att in [av.right_hand, av.left_hand]:
-		if att == null:
+	return parts
+
+
+## Everything the Unity client needs to dress the player's body by what is
+## worn, taken from the Godot Avatar itself: the bare body, the look's own
+## garments (with the equipment slot that replaces each and the body regions
+## each covers), every armour set, the weapon models with their place in the
+## hand, and the enhancement glows.
+func _wardrobe(w, G) -> Dictionary:
+	var Av = load("res://scripts/character/avatar.gd")
+	var AVis = load("res://scripts/character/armor_visual.gd")
+	var IM = load("res://scripts/logic/item_mall.gd")
+	var WG = load("res://scripts/character/weapon_glow.gd")
+	var all: Dictionary = G.data.items.ITEMS
+	var app: Dictionary = w.player.avatar.appearance.duplicate(true)
+	app.erase("equip")
+	for k in IM.SLOT_KEY.values():
+		app.erase(k)
+	var av = Av.new()
+	root.add_child(av)
+	var bare: Dictionary = app.duplicate(true)
+	bare["parts"] = {}
+	av.setup(bare)
+	var naked := _parts(av)
+	await process_frame
+	av.setup(app)
+	var dressed := _parts(av)
+	var garments := {}
+	for n in dressed:
+		if String(n).begins_with("L_"):
+			garments[n] = {"zone": String(Av.ZONE.get(n, "")), "covers": Av.COVERS.get(n, []), "surfaces": dressed[n]}
+	var armour := {}
+	var covers := {}
+	for cat in AVis.LOOKS:
+		for band in 3:
+			var equip := {}
+			for k in all:
+				var it: Dictionary = all[k]
+				if String(it.get("category", "")) == cat and int(it.get("band", -1)) == band and String(it.get("slot", "")) in AVis.SLOTS:
+					equip[String(it.slot)] = k
+			av.set_equipment(equip)
+			var shown := _parts(av)
+			var set_parts := {}
+			for n in shown:
+				if String(n).begins_with("A_"):
+					set_parts[n] = shown[n]
+			armour["%s/%d" % [cat, band]] = {"parts": set_parts, "slots": equip.keys()}
+		for slot in AVis.SLOTS:
+			if not covers.has(slot):
+				covers[slot] = {}
+			covers[slot][cat] = AVis.covers(slot, cat)
+	av.set_equipment({})
+	# what is held: the model of each weapon and shield the class can show
+	var arch: Dictionary = G.ARCHETYPES[String(G.current.get("archetype", "western"))]
+	var models := {}
+	var names := [String(arch.weapon), String(arch.offhand)]
+	for k in all:
+		var m := String(all[k].get("model", ""))
+		if m != "" and String(all[k].get("slot", "")) in ["weapon", "shield"] and not m in names:
+			names.append(m)
+	for m in names:
+		var path := "res://assets/weapons/%s.glb" % m
+		if m == "" or not ResourceLoader.exists(path):
 			continue
-		for ch in att.get_children():
-			if ch is Node3D and String(ch.scene_file_path) != "":
-				held.append({"bone": String(att.bone_name), "m": _rel(ch.scene_file_path), "p": _v(ch.position),
-					"q": _q(ch.basis), "s": _v(ch.basis.get_scale())})
-	var look := {"gender": String(av.appearance.get("gender", "male")), "parts": parts, "held": held}
-	var key := JSON.stringify(look)
-	if not look_ids.has(key):
-		look_ids[key] = looks.size()
-		looks.append(look)
-	return look_ids[key]
+		models[m] = {"m": _rel(path), "kind": Av.held_kind(load(path))}
+	var mounts := {}
+	for kind in ["blade", "shield", "bow"]:
+		var t: Transform3D = Av.mount(kind)
+		mounts[kind] = {"p": _v(t.origin), "q": _q(t.basis), "s": _v(t.basis.get_scale())}
+	var glow := {}
+	for lv in WG.LEVELS:
+		var d: Array = WG.LEVELS[lv]
+		glow[str(lv)] = {"c": _c(d[0]), "energy": d[1], "rim": d[2], "sweep": d[3], "flow": d[4], "pulse": d[5], "rainbow": d[6],
+			"grow": d[7], "speed": d[8], "name": String(WG.NAMES[lv])}
+	av.queue_free()
+	print("WARDROBE naked ", naked.size(), " garments ", garments.size(), " armour sets ", armour.size(), " weapon models ", models.size())
+	return {"gender": String(app.get("gender", "male")), "naked": naked, "garments": garments, "armour": armour, "covers": covers,
+		"models": models, "mounts": mounts, "default_weapon": String(arch.weapon), "default_shield": String(arch.offhand), "glow": glow}
 
 
 ## Adds a mesh the game made in code to the bake, in world space, joined with
@@ -158,7 +241,10 @@ func _items(dir: String, G) -> void:
 	for k in I.EQUIP_SLOTS:
 		slots.append([k, I.EQUIP_SLOTS[k].label, I.EQUIP_SLOTS[k].accepts])
 	var arch := String(G.current.get("archetype", "western"))
+	var alchemy: Dictionary = load("res://scripts/logic/alchemy.gd").cfg().duplicate(true)
+	alchemy.erase("_doc")
 	var out := {
+		"alchemy": alchemy,
 		"items": all, "shops": shops, "rarity": G.data.items.RARITY, "stack": int(G.data.items.STACK),
 		"bag": {"cols": I.PAGE_COLS, "rows": I.PAGE_ROWS, "pages": I.PAGES}, "equip_slots": slots,
 		"default_equip": I.default_equipment(arch, 1),
@@ -167,7 +253,7 @@ func _items(dir: String, G) -> void:
 	var f := FileAccess.open(dir.path_join("items.json"), FileAccess.WRITE)
 	f.store_string(JSON.stringify(out))
 	f.close()
-	print("ITEMS ", all.size(), " shops ", shops.keys(), " drop groups ", groups.keys())
+	print("ITEMS ", all.size(), " shops ", shops.keys(), " drop groups ", groups.keys(), " alchemy keys ", alchemy.size())
 
 
 func _under(n: Node, roots: Array) -> bool:
@@ -354,6 +440,7 @@ func _go() -> void:
 		"teleport": {"cities": tp, "fee": TD.DEFAULT_FEE, "range": TD.RANGE, "gate_radius": TD.GATE_RADIUS, "charge": TD.CHARGE_TIME},
 		"walk": {"x_min": T.X_MIN + 36.0, "x_max": T.WALK_X_MAX, "z_min": -T.WALK_LIMIT, "z_max": T.WALK_LIMIT},
 	}
+	world["wardrobe"] = await _wardrobe(w, G)
 	_items(out_dir, G)
 	var jf := FileAccess.open(out_dir.path_join("world.json"), FileAccess.WRITE)
 	jf.store_string(JSON.stringify(world))

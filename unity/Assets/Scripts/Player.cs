@@ -59,7 +59,8 @@ namespace Jade
             p.body.center = new Vector3(0f, 0.95f, 0f);
             p.body.stepOffset = 0.4f;
             p.body.slopeLimit = 80f;
-            AvatarView.Build(J.I(d, "look", 0), go.transform, out p.anim);
+            // dressed in what is worn; the baked look only where the world file has no wardrobe
+            if (Wardrobe.Build(go.transform, out p.anim) == null) AvatarView.Build(J.I(d, "look", 0), go.transform, out p.anim);
             p.Hp = p.Stat("maxHP");
             p.Mp = p.Stat("maxMP");
             p.markerMat = Shapes.Glow(new Color(1f, 0.85f, 0.35f, 0.9f), true, true);
@@ -84,6 +85,7 @@ namespace Jade
                 case "atk": return Mathf.RoundToInt((v + Items.Bonus("atk")) * (1f + 0.01f * Skills.PathPoints("blade") + BuffSum(b => b.Atk)));
                 case "def": return Mathf.RoundToInt((v + Items.Bonus("def")) * (1f + BuffSum(b => b.Def)));
             }
+            if (name == "hit" || name == "parry") return v + Mathf.RoundToInt(Items.Bonus(name));
             return v;
         }
 
@@ -295,7 +297,19 @@ namespace Jade
             Sfx.At("hit", m.transform.position + Vector3.up, blow.Crit ? 1f : 0.8f);
             int dealt = Rules.Mitigate(blow.Raw, m.Def, diff);
             Dealt += dealt;
-            if (m.TakeHit(dealt, blow.Crit)) Killed(m);
+            if (m.TakeHit(dealt, blow.Crit))
+            {
+                Killed(m);
+                return true;
+            }
+            // an attribute stone in the weapon: each blow adds a share of the attack as its element
+            foreach (string el in Alchemy.Elements)
+            {
+                float pct = Items.Bonus("el_" + el);
+                if (pct <= 0f || !m.Alive) continue;
+                int extra = Mathf.Max(1, Mathf.RoundToInt(Stat("atk") * pct / 100f * mult * Random.Range(0.9f, 1.1f)));
+                Raw(m, extra, Alchemy.ElementColour(el));
+            }
             return true;
         }
 
@@ -347,7 +361,7 @@ namespace Jade
                     break;
                 case "equip":
                     string why = Items.EquipFrom(i, Level);
-                    Hud.Log(why != "" ? why : "Equipped " + Items.Name(k) + ".");
+                    Hud.Log(why != "" ? why : "Equipped " + Items.Title(k, Items.PlusOf(J.S(it, "slot"))) + ".");
                     Sfx.Play("ui_click", 0.6f);
                     EquipmentChanged();
                     break;
@@ -495,6 +509,7 @@ namespace Jade
                 if (Hud.I.MapOpen) Hud.I.MapOpen = false;
                 else if (Hud.I.TeleportOpen) Hud.I.CloseTeleport();
                 else if (SkillUi.Open) SkillUi.Open = false;
+                else if (AlchemyUi.Open && !AlchemyUi.Busy) AlchemyUi.Show(false);
                 else if (BagUi.CloseOne()) { }
                 else Target = null;
             }
@@ -730,7 +745,9 @@ namespace Jade
             {
                 hasGoal = false;
                 if (Economy.Open(p.Shop)) BagUi.OpenShop(p);
-                else Hud.Log(p.name + ": the alchemy bench is not in this build yet.");
+                else Hud.Log(p.name + " has nothing to sell.");
+                // the alchemist's bench: the window opens beside the stall
+                if (Economy.IsAlchemist(p.Shop)) AlchemyUi.Show(true);
             }
             else
             {

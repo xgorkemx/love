@@ -82,8 +82,12 @@ namespace Jade
             }
         }
 
+        /// <summary>How many floating numbers have been shown so far (for the test walk).</summary>
+        public int FloatCount { get; private set; }
+
         public static void Float(Vector3 at, string text, Color colour, bool big = false)
         {
+            if (I != null) I.FloatCount++;
             if (I == null) return;
             I.floats.Add(new Floating { At = at, Text = text, Colour = colour, Big = big });
         }
@@ -122,6 +126,7 @@ namespace Jade
             {
                 BagUi.Tick(Player.Me);
                 SkillUi.Tick(Player.Me);
+                AlchemyUi.Tick(Player.Me);
             }
         }
 
@@ -266,7 +271,7 @@ namespace Jade
                 Text(new Rect(w - 330f, 232f, 316f, 22f), fps.ToString("0") + " fps   x " + (-at.x).ToString("0") + "  z " + at.z.ToString("0") + "  y " + at.y.ToString("0.0"),
                     label, Color.white);
             }
-            Text(new Rect(w - 480f, RefH - 26f, 470f, 20f), "K: skills    I: bag    Q, W: potions    M: map    Tab: target    F6: sound", right, new Color(1f, 1f, 1f, 0.55f));
+            Text(new Rect(w - 560f, RefH - 26f, 550f, 20f), "K: skills    I: bag    A: alchemy    Q, W: potions    M: map    Tab: target    F6: sound", right, new Color(1f, 1f, 1f, 0.55f));
 
             if (Fade > 0f) Box(new Rect(0f, 0f, w, RefH), new Color(0f, 0f, 0f, Mathf.Clamp01(Fade)));
             Errors();
