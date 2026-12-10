@@ -1,0 +1,303 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Jade
+{
+    /// <summary>
+    /// Item pictures, drawn in code as the Godot client does (ItemIcon): one
+    /// white-and-grey pictogram per kind of thing, coloured when shown.
+    /// </summary>
+    public static class Icons
+    {
+        const int Size = 64, Over = 3, Big = Size * Over;
+        static readonly Dictionary<string, Texture2D> cache = new Dictionary<string, Texture2D>();
+        static float[] cover, grey;
+
+        /// <summary>Which pictogram an item uses.</summary>
+        public static string ShapeFor(string k)
+        {
+            object it = Items.Item(k);
+            if (J.Has(it, "look") && Items.Has(J.S(it, "look")) && J.S(it, "look") != k) return ShapeFor(J.S(it, "look"));
+            switch (J.S(it, "kind"))
+            {
+                case "equip":
+                    string s = J.S(it, "slot");
+                    if (s != "weapon") return s;
+                    var cls = J.L(J.Get(it, "cls"));
+                    if (k.StartsWith("archer") || cls.Contains("archer")) return "bow";
+                    return k.StartsWith("eastern") || (cls.Count == 1 && J.S(cls[0]) == "eastern") ? "jian" : "sword";
+                case "consumable":
+                    object heal = J.Get(it, "heal");
+                    return J.Has(heal, "mp") && !J.Has(heal, "hp") ? "potion_mp" : "potion_hp";
+                case "trophy":
+                    return "trophy";
+                case "alchemy":
+                    return "gem";
+            }
+            string n = k.ToLowerInvariant();
+            if (n.Contains("tusk") || n.Contains("fang") || n.Contains("claw") || n.Contains("horn")) return "tusk";
+            if (n.Contains("hide") || n.Contains("pelt") || n.Contains("fur") || n.Contains("leather") || n.Contains("silk")) return "hide";
+            return "ore";
+        }
+
+        static readonly Color[] Metals =
+        {
+            new Color(0.62f, 0.6f, 0.56f), new Color(0.72f, 0.74f, 0.78f), new Color(0.55f, 0.7f, 0.9f),
+            new Color(0.75f, 0.55f, 0.9f), new Color(0.95f, 0.75f, 0.35f), new Color(1f, 0.5f, 0.3f),
+        };
+
+        public static Color TintFor(string k)
+        {
+            object it = Items.Item(k);
+            if (J.Has(it, "look") && Items.Has(J.S(it, "look")) && J.S(it, "look") != k) return TintFor(J.S(it, "look"));
+            string tint = J.S(it, "tint");
+            if (tint != "" && ColorUtility.TryParseHtmlString(tint.StartsWith("#") ? tint : "#" + tint, out Color c)) return c;
+            switch (J.S(it, "kind"))
+            {
+                case "equip":
+                    int cut = k.LastIndexOf('_');
+                    int tier = 1;
+                    if (cut >= 0) int.TryParse(k.Substring(cut + 1), out tier);
+                    return Metals[Mathf.Clamp(tier - 1, 0, 5)];
+                case "consumable":
+                    return ShapeFor(k) == "potion_mp" ? new Color(0.4f, 0.6f, 1f) : new Color(0.95f, 0.35f, 0.32f);
+                case "trophy":
+                    return new Color(1f, 0.82f, 0.35f);
+            }
+            string shape = ShapeFor(k);
+            if (shape == "tusk") return new Color(0.93f, 0.89f, 0.78f);
+            if (shape == "ore") return new Color(0.66f, 0.7f, 0.76f);
+            return new Color(0.72f, 0.58f, 0.42f);
+        }
+
+        public static Texture2D For(string k) => Shape(ShapeFor(k));
+
+        public static Texture2D Shape(string shape)
+        {
+            if (cache.TryGetValue(shape, out var t)) return t;
+            if (cover == null)
+            {
+                cover = new float[Big * Big];
+                grey = new float[Big * Big];
+            }
+            System.Array.Clear(cover, 0, cover.Length);
+            Draw(shape);
+            var px = new Color32[Size * Size];
+            for (int y = 0; y < Size; y++)
+                for (int x = 0; x < Size; x++)
+                {
+                    float a = 0f, g = 0f;
+                    for (int j = 0; j < Over; j++)
+                        for (int i = 0; i < Over; i++)
+                        {
+                            int o = (y * Over + j) * Big + x * Over + i;
+                            a += cover[o];
+                            g += cover[o] * grey[o];
+                        }
+                    byte v = (byte)Mathf.Clamp(a > 0f ? 255f * g / a : 255f, 0f, 255f);
+                    // textures start at the bottom row; the pictures are drawn top down
+                    px[(Size - 1 - y) * Size + x] = new Color32(v, v, v, (byte)(255f * a / (Over * Over)));
+                }
+            t = new Texture2D(Size, Size, TextureFormat.RGBA32, false) { name = "icon_" + shape, wrapMode = TextureWrapMode.Clamp };
+            t.SetPixels32(px);
+            t.Apply();
+            cache[shape] = t;
+            return t;
+        }
+
+        // ------------------------------------------------------------ drawing, in a 0..1 square with y down
+
+        static void Put(int x, int y, float g)
+        {
+            int o = y * Big + x;
+            if (g < 0f)
+            {
+                cover[o] = 0f;
+                return;
+            }
+            cover[o] = 1f;
+            grey[o] = g;
+        }
+
+        static void Each(float x0, float y0, float x1, float y1, float g, System.Func<float, float, bool> inside)
+        {
+            int ax = Mathf.Clamp(Mathf.FloorToInt(x0 * Big), 0, Big - 1), bx = Mathf.Clamp(Mathf.CeilToInt(x1 * Big), 0, Big - 1);
+            int ay = Mathf.Clamp(Mathf.FloorToInt(y0 * Big), 0, Big - 1), by = Mathf.Clamp(Mathf.CeilToInt(y1 * Big), 0, Big - 1);
+            for (int y = ay; y <= by; y++)
+                for (int x = ax; x <= bx; x++)
+                    if (inside((x + 0.5f) / Big, (y + 0.5f) / Big)) Put(x, y, g);
+        }
+
+        /// <summary>A filled outline; `g` is its brightness, below zero rubs out.</summary>
+        static void Poly(float g, params float[] p)
+        {
+            float x0 = 1f, y0 = 1f, x1 = 0f, y1 = 0f;
+            for (int i = 0; i < p.Length; i += 2)
+            {
+                x0 = Mathf.Min(x0, p[i]); x1 = Mathf.Max(x1, p[i]);
+                y0 = Mathf.Min(y0, p[i + 1]); y1 = Mathf.Max(y1, p[i + 1]);
+            }
+            int n = p.Length / 2;
+            Each(x0, y0, x1, y1, g, (x, y) =>
+            {
+                bool c = false;
+                for (int i = 0, j = n - 1; i < n; j = i++)
+                {
+                    float xi = p[i * 2], yi = p[i * 2 + 1], xj = p[j * 2], yj = p[j * 2 + 1];
+                    if ((yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c;
+                }
+                return c;
+            });
+        }
+
+        static void Box(float g, float x0, float y0, float x1, float y1) => Poly(g, x0, y0, x1, y0, x1, y1, x0, y1);
+
+        static void Disc(float g, float cx, float cy, float r) =>
+            Each(cx - r, cy - r, cx + r, cy + r, g, (x, y) => (x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r);
+
+        /// <summary>Part of a circle's rim, between two angles in degrees (0 = right, 90 = down).</summary>
+        static void Arc(float g, float cx, float cy, float r, float w, float a0 = 0f, float a1 = 360f)
+        {
+            float lo = r - w * 0.5f, hi = r + w * 0.5f;
+            Each(cx - hi, cy - hi, cx + hi, cy + hi, g, (x, y) =>
+            {
+                float d = Mathf.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy));
+                if (d < lo || d > hi) return false;
+                if (a1 - a0 >= 360f) return true;
+                float a = Mathf.Atan2(y - cy, x - cx) * Mathf.Rad2Deg;
+                a = Mathf.Repeat(a - a0, 360f);
+                return a <= a1 - a0;
+            });
+        }
+
+        static void Line(float g, float ax, float ay, float bx, float by, float w)
+        {
+            float r = w * 0.5f, dx = bx - ax, dy = by - ay, len = dx * dx + dy * dy;
+            Each(Mathf.Min(ax, bx) - r, Mathf.Min(ay, by) - r, Mathf.Max(ax, bx) + r, Mathf.Max(ay, by) + r, g, (x, y) =>
+            {
+                float t = len > 0f ? Mathf.Clamp01(((x - ax) * dx + (y - ay) * dy) / len) : 0f;
+                float px = ax + dx * t - x, py = ay + dy * t - y;
+                return px * px + py * py <= r * r;
+            });
+        }
+
+        static void Draw(string shape)
+        {
+            switch (shape)
+            {
+                case "sword":
+                    Poly(1f, 0.86f, 0.08f, 0.9f, 0.2f, 0.46f, 0.64f, 0.36f, 0.54f);
+                    Line(0.62f, 0.27f, 0.47f, 0.53f, 0.73f, 0.075f);
+                    Line(0.45f, 0.37f, 0.63f, 0.23f, 0.77f, 0.075f);
+                    Disc(0.75f, 0.19f, 0.81f, 0.065f);
+                    break;
+                case "jian":
+                    Poly(1f, 0.88f, 0.08f, 0.87f, 0.17f, 0.42f, 0.62f, 0.36f, 0.56f);
+                    Line(0.7f, 0.31f, 0.53f, 0.45f, 0.67f, 0.06f);
+                    Line(0.45f, 0.36f, 0.62f, 0.26f, 0.72f, 0.055f);
+                    Disc(0.8f, 0.23f, 0.75f, 0.05f);
+                    Line(0.6f, 0.21f, 0.78f, 0.14f, 0.92f, 0.035f);
+                    Line(0.6f, 0.21f, 0.78f, 0.25f, 0.93f, 0.035f);
+                    break;
+                case "bow":
+                    Arc(1f, 0.16f, 0.5f, 0.52f, 0.075f, -58f, 58f);
+                    Line(0.6f, 0.435f, 0.06f, 0.435f, 0.94f, 0.025f);
+                    Line(0.8f, 0.3f, 0.5f, 0.9f, 0.5f, 0.035f);
+                    Poly(0.8f, 0.95f, 0.5f, 0.82f, 0.42f, 0.82f, 0.58f);
+                    break;
+                case "shield":
+                    Poly(0.72f, 0.5f, 0.08f, 0.84f, 0.2f, 0.82f, 0.56f, 0.5f, 0.93f, 0.18f, 0.56f, 0.16f, 0.2f);
+                    Poly(1f, 0.5f, 0.17f, 0.75f, 0.26f, 0.73f, 0.53f, 0.5f, 0.82f, 0.27f, 0.53f, 0.25f, 0.26f);
+                    Disc(0.6f, 0.5f, 0.44f, 0.09f);
+                    break;
+                case "head":
+                    Disc(0.95f, 0.5f, 0.47f, 0.33f);
+                    Box(-1f, 0f, 0.56f, 1f, 1f);
+                    Box(0.8f, 0.17f, 0.5f, 0.34f, 0.8f);
+                    Box(0.8f, 0.66f, 0.5f, 0.83f, 0.8f);
+                    Box(0.65f, 0.15f, 0.46f, 0.85f, 0.56f);
+                    Line(0.7f, 0.5f, 0.06f, 0.5f, 0.2f, 0.07f);
+                    break;
+                case "shoulders":
+                    Disc(0.95f, 0.29f, 0.52f, 0.23f);
+                    Disc(0.95f, 0.71f, 0.52f, 0.23f);
+                    Box(-1f, 0f, 0.6f, 1f, 1f);
+                    Box(0.7f, 0.06f, 0.56f, 0.52f, 0.68f);
+                    Box(0.7f, 0.48f, 0.56f, 0.94f, 0.68f);
+                    Line(0.6f, 0.3f, 0.3f, 0.7f, 0.3f, 0.06f);
+                    break;
+                case "chest":
+                    Poly(0.92f, 0.3f, 0.12f, 0.42f, 0.2f, 0.58f, 0.2f, 0.7f, 0.12f, 0.88f, 0.3f, 0.76f, 0.44f, 0.73f, 0.88f, 0.27f, 0.88f, 0.24f, 0.44f, 0.12f, 0.3f);
+                    Line(0.62f, 0.5f, 0.22f, 0.5f, 0.86f, 0.035f);
+                    Line(0.7f, 0.29f, 0.62f, 0.71f, 0.62f, 0.035f);
+                    break;
+                case "hands":
+                    Poly(0.9f, 0.32f, 0.42f, 0.7f, 0.42f, 0.68f, 0.78f, 0.34f, 0.78f);
+                    Line(0.9f, 0.37f, 0.44f, 0.37f, 0.2f, 0.085f);
+                    Line(1f, 0.47f, 0.44f, 0.47f, 0.13f, 0.085f);
+                    Line(0.9f, 0.57f, 0.44f, 0.57f, 0.15f, 0.085f);
+                    Line(1f, 0.66f, 0.44f, 0.66f, 0.22f, 0.08f);
+                    Line(0.85f, 0.7f, 0.6f, 0.84f, 0.44f, 0.09f);
+                    Box(0.62f, 0.32f, 0.78f, 0.7f, 0.9f);
+                    break;
+                case "legs":
+                    Poly(0.92f, 0.27f, 0.12f, 0.73f, 0.12f, 0.8f, 0.9f, 0.56f, 0.9f, 0.5f, 0.42f, 0.44f, 0.9f, 0.2f, 0.9f);
+                    Box(0.62f, 0.26f, 0.12f, 0.74f, 0.21f);
+                    break;
+                case "feet":
+                    Poly(0.92f, 0.33f, 0.1f, 0.58f, 0.1f, 0.6f, 0.58f, 0.86f, 0.7f, 0.88f, 0.84f, 0.33f, 0.84f);
+                    Box(0.6f, 0.3f, 0.82f, 0.9f, 0.9f);
+                    Box(0.7f, 0.33f, 0.1f, 0.58f, 0.18f);
+                    break;
+                case "earring":
+                    Arc(0.8f, 0.5f, 0.22f, 0.1f, 0.04f);
+                    Line(0.8f, 0.5f, 0.32f, 0.5f, 0.5f, 0.035f);
+                    Poly(1f, 0.5f, 0.46f, 0.64f, 0.68f, 0.5f, 0.9f, 0.36f, 0.68f);
+                    break;
+                case "necklace":
+                    Arc(0.8f, 0.5f, 0.22f, 0.36f, 0.04f, 10f, 170f);
+                    Poly(1f, 0.5f, 0.56f, 0.61f, 0.72f, 0.5f, 0.9f, 0.39f, 0.72f);
+                    break;
+                case "ring":
+                    Arc(0.85f, 0.5f, 0.6f, 0.24f, 0.08f);
+                    Poly(1f, 0.5f, 0.12f, 0.63f, 0.25f, 0.5f, 0.4f, 0.37f, 0.25f);
+                    break;
+                case "potion_hp":
+                case "potion_mp":
+                    Disc(0.85f, 0.5f, 0.63f, 0.27f);
+                    Box(0.85f, 0.42f, 0.2f, 0.58f, 0.44f);
+                    Box(0.55f, 0.38f, 0.1f, 0.62f, 0.21f);
+                    Disc(1f, 0.4f, 0.55f, 0.065f);
+                    break;
+                case "trophy":
+                    Arc(0.8f, 0.26f, 0.3f, 0.12f, 0.045f);
+                    Arc(0.8f, 0.74f, 0.3f, 0.12f, 0.045f);
+                    Poly(1f, 0.27f, 0.12f, 0.73f, 0.12f, 0.67f, 0.48f, 0.55f, 0.58f, 0.55f, 0.74f, 0.7f, 0.86f, 0.3f, 0.86f, 0.45f, 0.74f, 0.45f, 0.58f, 0.33f, 0.48f);
+                    break;
+                case "tusk":
+                    Arc(1f, 0.74f, 0.22f, 0.5f, 0.14f, 92f, 150f);
+                    Arc(1f, 0.74f, 0.22f, 0.5f, 0.09f, 150f, 172f);
+                    Arc(0.7f, 0.74f, 0.22f, 0.5f, 0.17f, 84f, 96f);
+                    break;
+                case "hide":
+                    Poly(0.9f, 0.3f, 0.1f, 0.5f, 0.18f, 0.7f, 0.1f, 0.72f, 0.34f, 0.9f, 0.4f, 0.75f, 0.55f, 0.82f, 0.88f, 0.61f, 0.76f, 0.5f, 0.9f, 0.39f, 0.76f, 0.18f, 0.88f, 0.25f, 0.55f, 0.1f, 0.4f, 0.28f, 0.34f);
+                    Line(0.68f, 0.5f, 0.26f, 0.5f, 0.78f, 0.03f);
+                    break;
+                case "gem":
+                    Poly(0.8f, 0.5f, 0.1f, 0.84f, 0.4f, 0.5f, 0.92f, 0.16f, 0.4f);
+                    Poly(1f, 0.5f, 0.1f, 0.67f, 0.4f, 0.5f, 0.92f, 0.33f, 0.4f);
+                    break;
+                case "coins":
+                    Disc(0.75f, 0.36f, 0.62f, 0.22f);
+                    Disc(0.9f, 0.62f, 0.66f, 0.22f);
+                    Disc(1f, 0.5f, 0.4f, 0.22f);
+                    break;
+                default:    // ore, and anything unnamed: a rough stone
+                    Poly(0.72f, 0.16f, 0.7f, 0.28f, 0.4f, 0.5f, 0.2f, 0.74f, 0.33f, 0.88f, 0.62f, 0.72f, 0.84f, 0.34f, 0.86f);
+                    Poly(1f, 0.5f, 0.2f, 0.74f, 0.33f, 0.56f, 0.52f, 0.28f, 0.4f);
+                    Poly(0.86f, 0.56f, 0.52f, 0.74f, 0.33f, 0.88f, 0.62f, 0.72f, 0.84f);
+                    break;
+            }
+        }
+    }
+}

@@ -18,6 +18,9 @@ namespace Jade
         readonly List<string> report = new List<string>();
         int errors;
 
+        /// <summary>True when the build was started for a test walk (nothing is saved then).</summary>
+        public static bool Asked => Array.IndexOf(Environment.GetCommandLineArgs(), "-jadeshot") >= 0;
+
         public static void StartIfAsked(GameObject host)
         {
             string[] args = Environment.GetCommandLineArgs();
@@ -90,6 +93,8 @@ namespace Jade
                      " exp " + exp0 + " -> " + p.Exp + " level " + lvl0 + " -> " + p.Level + " gold " + p.Gold);
                 yield return Shot("06_after_fight", 5);
             }
+
+            yield return Things(p);
 
             // a humanoid monster of the plains, for its look
             foreach (var x in Monster.All)
@@ -164,6 +169,111 @@ namespace Jade
             Note("errors " + errors + "  fps " + (1f / Mathf.Max(Time.smoothDeltaTime, 0.0001f)).ToString("0.0"));
             File.WriteAllLines(Path.Combine(dir, "report.txt"), report.ToArray());
             Application.Quit(errors > 0 ? 1 : 0);
+        }
+
+        /// <summary>Loot, the bag, wearing, potions, a merchant and the saved file.</summary>
+        IEnumerator Things(Player p)
+        {
+            Note("items " + J.D(J.Get(Items.Data, "items")).Count + ", bag " + Items.Bag.Length + " slots, worn " + string.Join(",", new List<string>(Items.Worn.Values).ToArray()) +
+                 "; attack " + p.Stat("atk") + " defence " + p.Stat("def") + " life " + p.Stat("maxHP"));
+            Note("drops lying after the fight: " + Drop.All.Count);
+
+            // the rolls themselves: a thousand boars
+            object boar = J.Get(G.Monsters, "boar");
+            var got = new Dictionary<string, int>();
+            int gear = 0;
+            for (int i = 0; i < 1000; i++)
+                foreach (string k in Loot.Roll(boar))
+                {
+                    got[k] = (got.TryGetValue(k, out int n) ? n : 0) + 1;
+                    if (Items.Kind(k) == "equip") gear++;
+                }
+            Note("1000 boars: " + (got.TryGetValue("boarHide", out int hides) ? hides : 0) + " hides (chance 0.5), " +
+                 (got.TryGetValue("tusk", out int tusks) ? tusks : 0) + " tusks (0.25), " + gear + " pieces of gear, " + got.Count + " different things");
+
+            // something on the ground: walk over it
+            Vector3 at = p.transform.position + new Vector3(0f, 0f, 5f);
+            Drop.Spawn("boarHide", 3, at);
+            Drop.Spawn("drop_eastern_weapon_3", 1, at + new Vector3(1.2f, 0f, 0.4f));
+            Drop.Spawn("hpPotion", 2, at + new Vector3(-1.2f, 0f, 0.4f));
+            p.Target = null;
+            CameraRig.I.SetView(0f, 28f, 8f);
+            yield return Shot("14_drops", 12);
+            int lying = Drop.All.Count;
+            foreach (var d in new List<Drop>(Drop.All))
+            {
+                p.WalkTo(d.transform.position);
+                float t0 = Time.time;
+                while (d != null && Time.time - t0 < 6f) yield return null;
+            }
+            Note("picked up: " + lying + " lying -> " + Drop.All.Count + "; hides " + Items.Count("boarHide") + ", draughts " + Items.Count("hpPotion") +
+                 ", jian " + Items.Count("drop_eastern_weapon_3"));
+
+            // wear the jian that was found (level 3 is asked for)
+            int slot = Items.FirstOf("drop_eastern_weapon_3");
+            int atk0 = p.Stat("atk"), lvl = p.Level;
+            p.UseBagSlot(slot);
+            Note("wearing at level " + lvl + ": weapon " + Items.Worn["weapon"] + ", attack " + atk0 + " -> " + p.Stat("atk"));
+            p.Level = Mathf.Max(p.Level, 3);
+            p.UseBagSlot(Items.FirstOf("drop_eastern_weapon_3"));
+            Note("wearing at level " + p.Level + ": weapon " + Items.Worn["weapon"] + ", attack " + atk0 + " -> " + p.Stat("atk") + ", old one in the bag: " + Items.Count("eastern_weapon_1"));
+
+            // a draught
+            p.Hp = 10;
+            p.UsePotion("hpPotion");
+            Note("draught: life 10 -> " + p.Hp + " of " + p.Stat("maxHP") + ", left " + Items.Count("hpPotion") + ", wait " + p.PotionWait.ToString("0.0"));
+
+            // merchants
+            foreach (string shop in new[] { "apothecary", "armorer" })
+            {
+                Person keeper = null;
+                foreach (var n in Person.All)
+                    if (n.Shop == shop && keeper == null) keeper = n;
+                if (keeper == null)
+                {
+                    Note("no " + shop + " found");
+                    continue;
+                }
+                p.Place(G.OnGround(keeper.transform.position + keeper.transform.forward * 2.6f), Quaternion.LookRotation(-keeper.transform.forward));
+                CameraRig.I.SetView(keeper.transform.eulerAngles.y + 180f, 16f, 7f);
+                BagUi.OpenShop(keeper);
+                var tabs = Economy.Tabs(shop);
+                string item = tabs[0].Items[0].Key;
+                int price = tabs[0].Items[0].Value, gold = p.Gold, had = Items.Count(item);
+                int many = Items.MaxStack(item) > 1 ? 10 : 1;
+                bool ok = Economy.Buy(p, shop, item, many, out string msg);
+                Note(shop + " (" + keeper.name + "): " + msg + " ok " + ok + "; gold " + gold + " -> " + p.Gold + " (price " + price + " x" + many + "), in bag " + had + " -> " + Items.Count(item));
+                if (shop == "armorer")
+                {
+                    int def0 = p.Stat("def"), hp0 = p.Stat("maxHP");
+                    p.UseBagSlot(Items.FirstOf(item));
+                    Note("  worn " + item + ": defence " + def0 + " -> " + p.Stat("def") + ", life " + hp0 + " -> " + p.Stat("maxHP"));
+                    int g1 = p.Gold, i1 = Items.FirstOf("eastern_weapon_1");
+                    bool sold = Economy.Sell(p, i1, out string m1);
+                    Note("  " + m1 + " ok " + sold + "; gold " + g1 + " -> " + p.Gold);
+                    bool back = Economy.BuyBack(p, 0, out string m2);
+                    Note("  " + m2 + " ok " + back + "; gold -> " + p.Gold + ", in bag " + Items.Count("eastern_weapon_1"));
+                    bool poor = Economy.Buy(p, shop, tabs[0].Items[tabs[0].Items.Count - 1].Key, 1, out string m3);
+                    int all = p.Gold;
+                    p.Gold = 5;
+                    bool broke = Economy.Buy(p, shop, item, 1, out string m4);
+                    p.Gold = all;
+                    Note("  with 5 gold: " + m4 + " ok " + broke + " (last item bought with full purse: " + poor + ")");
+                    Items.Sort();
+                }
+                yield return Shot(shop == "armorer" ? "16_armorer" : "15_apothecary", 12);
+                BagUi.CloseShop();
+            }
+            BagUi.BagOpen = false;
+
+            // the saved file: write, spoil, read back
+            string json = Save.ToJson(p);
+            int goldNow = p.Gold;
+            p.Gold = 1;
+            Items.Bag[0] = null;
+            Items.Worn.Clear();
+            Save.Apply(p, json);
+            Note("save: " + json.Length + " characters, the same after reading back: " + (Save.ToJson(p) == json) + ", gold " + goldNow + " = " + p.Gold);
         }
 
         void Note(string s)

@@ -12,7 +12,7 @@ namespace Jade
     public class Hud : MonoBehaviour
     {
         public static Hud I;
-        const float RefH = 900f;
+        public const float RefH = 900f;
 
         class Floating
         {
@@ -36,8 +36,15 @@ namespace Jade
         public bool TeleportOpen => teleportFrom != "";
         string teleportFrom = "", teleportTo = "", teleportNote = "";
         Texture2D white;
-        GUIStyle label, centre, title, small, button;
+        GUIStyle label, centre, title, small, button, left, right, head;
         float k = 1f, w = 1600f;
+        public float W => w;
+        public Texture2D White => white;
+        public GUIStyle Label => label;
+        public GUIStyle Button => button;
+        public GUIStyle Small2 => left;
+        public GUIStyle Right => right;
+        public GUIStyle Head => head;
         bool showDebug;
         float fps;
 
@@ -110,7 +117,8 @@ namespace Jade
             if (TeleportOpen && Player.Me != null && Player.Me.NearTeleporter() == null) CloseTeleport();
             Rect win = TeleportRect();
             Vector2 m = new Vector2(Input.mousePosition.x / k, (Screen.height - Input.mousePosition.y) / k);
-            MouseOverUi = (TeleportOpen && win.Contains(m)) || MapOpen || MapRect().Contains(m);
+            MouseOverUi = (TeleportOpen && win.Contains(m)) || MapOpen || MapRect().Contains(m) || BagUi.Contains(m, w);
+            if (Player.Me != null && Loading == "") BagUi.Tick(Player.Me);
         }
 
         Rect MapRect() => new Rect(w - 204f, 14f, 190f, 190f);
@@ -126,11 +134,14 @@ namespace Jade
             small = new GUIStyle(centre) { fontSize = 13 };
             title = new GUIStyle(centre) { fontSize = 24, fontStyle = FontStyle.Bold };
             button = new GUIStyle(GUI.skin.button) { fontSize = 16 };
+            left = new GUIStyle(label) { fontSize = 14 };
+            right = new GUIStyle(left) { alignment = TextAnchor.MiddleRight };
+            head = new GUIStyle(centre) { fontSize = 20, fontStyle = FontStyle.Bold };
         }
 
-        void Box(Rect r, Color c, float radius = 0f) => GUI.DrawTexture(r, white, ScaleMode.StretchToFill, true, 0f, c, 0f, radius);
+        public void Box(Rect r, Color c, float radius = 0f) => GUI.DrawTexture(r, white, ScaleMode.StretchToFill, true, 0f, c, 0f, radius);
 
-        void Text(Rect r, string s, GUIStyle st, Color c)
+        public void Text(Rect r, string s, GUIStyle st, Color c)
         {
             var old = GUI.color;
             GUI.color = new Color(0f, 0f, 0f, c.a * 0.85f);
@@ -235,6 +246,7 @@ namespace Jade
                 Text(new Rect(0f, RefH - 70f, w, 24f), "M or Esc: close", centre, new Color(1f, 1f, 1f, 0.8f));
             }
 
+            if (!MapOpen) BagUi.Draw(this, p);
             if (TeleportOpen) TeleportWindow(p);
 
             if (showDebug)
@@ -243,8 +255,7 @@ namespace Jade
                 Text(new Rect(w - 330f, 232f, 316f, 22f), fps.ToString("0") + " fps   x " + (-at.x).ToString("0") + "  z " + at.z.ToString("0") + "  y " + at.y.ToString("0.0"),
                     label, Color.white);
             }
-            Text(new Rect(w - 640f, RefH - 26f, 630f, 20f), "Left click: move / attack    Right drag: camera    Wheel: zoom    Tab: target    M: map    F3: info    F6: sound",
-                small, new Color(1f, 1f, 1f, 0.55f));
+            Text(new Rect(w - 480f, RefH - 26f, 470f, 20f), "I: bag    1, 2: potions    M: map    Tab: target    F3: info    F6: sound", right, new Color(1f, 1f, 1f, 0.55f));
 
             if (Fade > 0f) Box(new Rect(0f, 0f, w, RefH), new Color(0f, 0f, 0f, Mathf.Clamp01(Fade)));
             Errors();
@@ -274,6 +285,11 @@ namespace Jade
                 if (d > 40f && m != p.Target) continue;
                 Over(cam, m.transform.position + Vector3.up * (m.Height + 0.35f), m.Title + "  Lv " + m.Level,
                     m == p.Target ? new Color(1f, 0.55f, 0.45f) : LevelColour(m.Level - p.Level), d, 40f);
+            }
+            foreach (var d in Drop.All)
+            {
+                float dist = (d.transform.position - eye).magnitude;
+                if (dist < 34f) Over(cam, d.transform.position + Vector3.up * 0.75f, d.Title, d.Colour, dist, 34f);
             }
             foreach (var f in floats)
             {

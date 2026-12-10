@@ -50,10 +50,13 @@ namespace Jade
             Apply();
         }
 
+        bool turning;
+
         void LateUpdate()
         {
             if (Player.Me == null) return;
-            if (Input.GetMouseButton(1))
+            if (Input.GetMouseButtonDown(1)) turning = !Hud.I.MouseOverUi;     // a right click in a window is not a turn
+            if (Input.GetMouseButton(1) && turning)
             {
                 yaw += Input.GetAxis("Mouse X") * 4f;
                 pitch = Mathf.Clamp(pitch - Input.GetAxis("Mouse Y") * 3f, 6f, 78f);

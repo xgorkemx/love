@@ -25,6 +25,7 @@ namespace Jade
         public bool Travelling;             // locked while the teleport runs
         public Monster Target;
         public Person Talking;
+        public float PotionWait;            // seconds until the next potion can be drunk
 
         List<object> table;
         CharacterController body;
@@ -70,14 +71,76 @@ namespace Jade
             return p;
         }
 
+        /// <summary>A number of the character at its level, with what it wears added (CharacterStats.compute).</summary>
         public int Stat(string name)
         {
             if (table == null || table.Count == 0) return 1;
-            return J.I(table[Mathf.Clamp(Level - 1, 0, table.Count - 1)], name, 1);
+            int v = J.I(table[Mathf.Clamp(Level - 1, 0, table.Count - 1)], name, 1);
+            switch (name)
+            {
+                case "maxHP": return v + Mathf.RoundToInt(Items.Bonus("hp"));
+                case "maxMP": return v + Mathf.RoundToInt(Items.Bonus("mp"));
+                case "atk": return v + Mathf.RoundToInt(Items.Bonus("atk"));
+                case "def": return v + Mathf.RoundToInt(Items.Bonus("def"));
+            }
+            return v;
         }
 
-        public float StatF(string name) => J.F(table[Mathf.Clamp(Level - 1, 0, table.Count - 1)], name);
+        public float StatF(string name)
+        {
+            float v = J.F(table[Mathf.Clamp(Level - 1, 0, table.Count - 1)], name);
+            return name == "crit" ? Mathf.Min(0.5f, v + Items.Bonus("crit")) : v;
+        }
+
+        /// <summary>After a change of equipment: life and mana cannot stay above their new tops.</summary>
+        public void EquipmentChanged()
+        {
+            Hp = Mathf.Min(Hp, Stat("maxHP"));
+            Mp = Mathf.Min(Mp, Stat("maxMP"));
+        }
+
+        /// <summary>Use or wear what lies in a bag slot (a right click or a double click in the bag).</summary>
+        public void UseBagSlot(int i)
+        {
+            if (i < 0 || i >= Items.Bag.Length || Items.Bag[i] == null || !Alive) return;
+            string k = Items.Bag[i].Key;
+            object it = Items.Item(k);
+            switch (J.S(it, "kind"))
+            {
+                case "consumable":
+                    if (PotionWait > 0f) return;
+                    object heal = J.Get(it, "heal");
+                    Hp = Mathf.Min(Stat("maxHP"), Hp + (int)(Stat("maxHP") * J.F(heal, "hp")));
+                    Mp = Mathf.Min(Stat("maxMP"), Mp + (int)(Stat("maxMP") * J.F(heal, "mp")));
+                    Items.RemoveOne(i);
+                    PotionWait = J.F(it, "cooldown", 1.5f);
+                    Hud.Log("Used " + Items.Name(k) + ".");
+                    Hud.Float(transform.position + Vector3.up * 2.2f, J.Has(heal, "hp") ? "+" + (int)(Stat("maxHP") * J.F(heal, "hp")) : "+" + (int)(Stat("maxMP") * J.F(heal, "mp")),
+                        J.Has(heal, "hp") ? new Color(0.5f, 1f, 0.55f) : new Color(0.55f, 0.75f, 1f));
+                    Sfx.Play("cast_3", 0.5f);
+                    break;
+                case "equip":
+                    string why = Items.EquipFrom(i, Level);
+                    Hud.Log(why != "" ? why : "Equipped " + Items.Name(k) + ".");
+                    Sfx.Play("ui_click", 0.6f);
+                    EquipmentChanged();
+                    break;
+                default:
+                    Hud.Log(Items.Name(k) + " cannot be used.");
+                    break;
+            }
+        }
+
+        /// <summary>Drink the first potion of a kind in the bag (keys 1 and 2).</summary>
+        public void UsePotion(string key)
+        {
+            int i = Items.FirstOf(key);
+            if (i >= 0) UseBagSlot(i);
+            else Hud.Log("No " + Items.Name(key) + " left.");
+        }
         public int MaxLevel => table.Count;
+
+        void OnApplicationQuit() => Save.Write(this, true);
 
         void Play(string n, bool loop = true, bool restart = false)
         {
@@ -103,8 +166,10 @@ namespace Jade
                 return;
             }
             if (Travelling) return;
+            Save.Write(this);
 
             attackCd -= dt;
+            PotionWait = Mathf.Max(0f, PotionWait - dt);
             Regen(dt);
             ReadInput();
             if (Target != null && !Target.Alive) Target = null;
@@ -177,9 +242,12 @@ namespace Jade
             {
                 if (Hud.I.MapOpen) Hud.I.MapOpen = false;
                 else if (Hud.I.TeleportOpen) Hud.I.CloseTeleport();
+                else if (BagUi.CloseOne()) { }
                 else Target = null;
             }
             if (Input.GetKeyDown(KeyCode.Tab)) Target = Nearest(40f);
+            if (Input.GetKeyDown(KeyCode.Alpha1)) UsePotion("hpPotion");
+            if (Input.GetKeyDown(KeyCode.Alpha2)) UsePotion("mpPotion");
             if (Input.GetKeyDown(KeyCode.E))
             {
                 var t = NearTeleporter();
@@ -200,6 +268,12 @@ namespace Jade
                     Target = m;
                     hasGoal = false;
                     walkTo = null;
+                    return;
+                }
+                var drop = hit.collider.GetComponentInParent<Drop>();
+                if (drop != null)
+                {
+                    WalkTo(drop.transform.position);
                     return;
                 }
                 var person = hit.collider.GetComponentInParent<Person>();
@@ -231,7 +305,7 @@ namespace Jade
         void Walk(Vector3 dir, float dt)
         {
             Vector3 pos = transform.position;
-            Vector3 step = dir * WalkSpeed * dt;
+            Vector3 step = dir * WalkSpeed * (1f + Items.Bonus("speed")) * dt;
             Vector3 next = pos + step;
             if (!G.Walkable(next.x, next.z))
             {
@@ -280,7 +354,22 @@ namespace Jade
                 if (gold > 0) Sfx.Play("coin", 0.6f);
                 GainExp(Rules.ExpForKill(m.Exp, Level, m.Level));
                 Hud.Log(m.Title + " defeated." + (gold > 0 ? "  +" + gold + " gold" : ""));
+                DropLoot(m);
                 if (Target == m) Target = null;
+            }
+        }
+
+        /// <summary>What the monster leaves lies on the ground around where it fell.</summary>
+        void DropLoot(Monster m)
+        {
+            var counts = new Dictionary<string, int>();
+            foreach (string k in Loot.Roll(J.Get(G.Monsters, m.Key)))
+                counts[k] = (counts.TryGetValue(k, out int n) ? n : 0) + 1;
+            int i = 0;
+            foreach (var kv in counts)
+            {
+                float a = (i++ * 2.4f) + Random.value;
+                Drop.Spawn(kv.Key, kv.Value, m.transform.position + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (0.6f + 0.25f * i));
             }
         }
 
@@ -316,6 +405,7 @@ namespace Jade
             Target = null;
             blowAt = -1f;
             Hud.I.CloseTeleport();
+            BagUi.CloseShop();
             if (anim != null) anim.Play(AvatarView.Clip(anim, "Death"), false, 0.1f, 1f, true);
             Hud.Log("You have fallen. You will wake at the gate of Dunhuang.");
         }
@@ -378,7 +468,9 @@ namespace Jade
             }
             else if (p.Shop != "")
             {
-                Hud.Log(p.name + ": the shop is not open in this build yet.");
+                hasGoal = false;
+                if (Economy.Open(p.Shop)) BagUi.OpenShop(p);
+                else Hud.Log(p.name + ": the alchemy bench is not in this build yet.");
             }
             else
             {

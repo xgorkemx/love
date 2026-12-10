@@ -4,11 +4,12 @@ A Unity 6.3 LTS (6000.3) port of the Godot client in `pc/`. The Godot project
 stays the reference; this project reads the same assets and a baked copy of the
 same world.
 
-**State: milestone 1, built and run.** Unity 6000.3.30f1 builds the Windows
+**State: milestone 3, built and run.** Unity 6000.3.30f1 builds the Windows
 and Linux players with no errors. The Linux player was run here (software
 renderer) with the built-in self test: the world loads, people and monsters
-are animated, walking, a fight, falling and waking, and the teleport work. The
-Windows player was built but has not been run on Windows yet.
+are animated, walking, a fight, loot, the bag, wearing, potions, two
+merchants, the saved file, falling and waking, and the teleport work. The
+Windows player was built but has not been run on Windows here.
 
 ## What is in it
 
@@ -28,17 +29,36 @@ Windows player was built but has not been run on Windows yet.
 - The meshes the Godot client makes in code that are plain and opaque (tents,
   footbridges, stalls), baked into `built.bin`.
 
+- Items: the game's whole item table (1 873 things, with the shop and field
+  gear the Godot client makes at start-up), baked into `items.json`.
+- Loot: a kill leaves what `Rules.roll_loot` and `DropGear.roll` give, lying
+  on the ground for a minute; walk over it or click it.
+- The bag (I or B): three pages of 32, drag to move, right-click or
+  double-click to wear or use, sorting, tooltips that compare with what is
+  worn. Twelve equipment slots; what is worn adds to attack, defence, life,
+  mana, critical chance and speed, by the game's own sums.
+- Potions on keys 1 and 2, with the game's 1.5 s wait.
+- Merchants: the armorers, weaponsmiths, jewellers and apothecaries of both
+  cities, with the Godot catalogues and prices. Buying costs real gold here
+  (the Godot development build has purchases free); selling pays the item's
+  value; the last five things sold can be bought back.
+- The character is kept between sittings in one file on the computer
+  (`character.json` beside `Player.log`): level, experience, gold, bag,
+  equipment. Delete the file to start anew.
+
 ## What is not in it yet
 
-Login and server play (this build is single-player), shops, inventory,
-skills, quests, alchemy, pets and mounts, grass and flowers, the horizon, and
-walking on the footbridges (the player follows the ground under them).
+Login and server play (this build is single-player, and its saved file is
+local), skills, quests, alchemy (the alchemists' goods are not sold), pets
+and mounts, the look of worn equipment (the character keeps its first
+weapon and clothes to the eye), grass and flowers, the horizon, and walking
+on the footbridges (the player follows the ground under them).
 
 ## How it is put together
 
 | Part | Where |
 | --- | --- |
-| World data baked from the Godot client | `Assets/StreamingAssets/world/` (made by `tools/unity/export_world.gd`) |
+| World and item data baked from the Godot client | `Assets/StreamingAssets/world/` (made by `tools/unity/export_world.gd`) |
 | Models, textures, animations, game data | copied from `pc/` by `tools/unity/sync_assets.sh` into `Assets/Resources/G/` (not in git) |
 | Game code | `Assets/Scripts/` (namespace `Jade`; `Boot.cs` builds the scene at start-up) |
 | Shaders | `Assets/Resources/Shaders/` |
@@ -56,8 +76,9 @@ builds the Windows player with GameCI. It needs three repository secrets
 `JadeCaravan-Unity-Windows` of the run.
 
 **Self test:** start the player with `-jadeshot <folder>`. It walks, fights,
-teleports, saves screenshots and `report.txt` there, and quits (exit code 1 if
-anything logged an error).
+picks up loot, buys and sells, teleports, saves screenshots and `report.txt`
+there, and quits (exit code 1 if anything logged an error). A test walk does
+not read or write the saved character.
 
 **From a terminal with the Unity CLI:** `tools/unity/sync_assets.sh`, then
 `unity build unity --target StandaloneWindows64 --execute-method JadeBuild.Windows --output <folder>/JadeCaravan.exe`

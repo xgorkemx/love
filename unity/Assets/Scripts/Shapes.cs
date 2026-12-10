@@ -57,6 +57,34 @@ namespace Jade
             return m;
         }
 
+        /// <summary>A shape turned about the up axis from a profile of (radius, height) points, bottom to top.</summary>
+        public static Mesh Lathe(Vector2[] profile, int seg = 14)
+        {
+            int rows = profile.Length;
+            var v = new Vector3[rows * (seg + 1)];
+            var tri = new int[(rows - 1) * seg * 6];
+            for (int r = 0; r < rows; r++)
+                for (int i = 0; i <= seg; i++)
+                {
+                    float a = i * Mathf.PI * 2f / seg;
+                    v[r * (seg + 1) + i] = new Vector3(Mathf.Cos(a) * profile[r].x, profile[r].y, Mathf.Sin(a) * profile[r].x);
+                }
+            int o = 0;
+            for (int r = 0; r < rows - 1; r++)
+                for (int i = 0; i < seg; i++)
+                {
+                    int a0 = r * (seg + 1) + i, a1 = a0 + 1, b0 = a0 + seg + 1, b1 = b0 + 1;
+                    tri[o++] = a0; tri[o++] = b0; tri[o++] = a1;
+                    tri[o++] = a1; tri[o++] = b0; tri[o++] = b1;
+                }
+            var m = new Mesh { name = "lathe" };
+            m.vertices = v;
+            m.triangles = tri;
+            m.RecalculateNormals();
+            m.RecalculateBounds();
+            return m;
+        }
+
         public static Material Glow(Color c, bool additive, bool ring = false)
         {
             var m = new Material(G.Shader("JadeGlow"));

@@ -125,6 +125,51 @@ func _built_mesh(mi: MeshInstance3D, built: Dictionary) -> bool:
 	return any
 
 
+## items.json: every item the game knows once the shops and the field gear
+## have registered theirs, what each merchant sells, and the tables a kill's
+## gear drop is rolled from, so the Unity client needs none of that code.
+func _items(dir: String, G) -> void:
+	var I = load("res://scripts/logic/items.gd")
+	var S = load("res://scripts/logic/shops.gd")
+	var DG = load("res://scripts/logic/drop_gear.gd")
+	var all: Dictionary = G.data.items.ITEMS
+	var shops := {}
+	for shop in ["armorer", "weaponsmith", "jeweller", "apothecary", "alchemist"]:
+		var tabs := []
+		for cat in S.order(shop):
+			var list := []
+			for k in S.list(shop, cat):
+				var e: Dictionary = S.entry(shop, k)
+				if not e.is_empty() and not I.item(k).is_empty():
+					list.append([k, int(e.price)])
+			if not list.is_empty():
+				tabs.append({"label": S.label(shop, cat), "items": list})
+		shops[shop] = {"title": S.title(shop), "tabs": tabs}
+	var groups := {}
+	for line in DG.lines():
+		var keys := []
+		for lv in range(1, DG.MAX_LEVEL + 1):
+			keys.append(DG.at(line, lv))
+		var g := String(DG._lines[line].group)
+		if not groups.has(g):
+			groups[g] = []
+		groups[g].append(keys)
+	var slots := []
+	for k in I.EQUIP_SLOTS:
+		slots.append([k, I.EQUIP_SLOTS[k].label, I.EQUIP_SLOTS[k].accepts])
+	var arch := String(G.current.get("archetype", "western"))
+	var out := {
+		"items": all, "shops": shops, "rarity": G.data.items.RARITY, "stack": int(G.data.items.STACK),
+		"bag": {"cols": I.PAGE_COLS, "rows": I.PAGE_ROWS, "pages": I.PAGES}, "equip_slots": slots,
+		"default_equip": I.default_equipment(arch, 1),
+		"drop": {"chance": DG.CHANCE, "boss_rolls": DG.BOSS_ROLLS, "weights": DG.GROUP_WEIGHT, "groups": groups},
+	}
+	var f := FileAccess.open(dir.path_join("items.json"), FileAccess.WRITE)
+	f.store_string(JSON.stringify(out))
+	f.close()
+	print("ITEMS ", all.size(), " shops ", shops.keys(), " drop groups ", groups.keys())
+
+
 func _under(n: Node, roots: Array) -> bool:
 	var cur := n
 	while cur:
@@ -309,6 +354,7 @@ func _go() -> void:
 		"teleport": {"cities": tp, "fee": TD.DEFAULT_FEE, "range": TD.RANGE, "gate_radius": TD.GATE_RADIUS, "charge": TD.CHARGE_TIME},
 		"walk": {"x_min": T.X_MIN + 36.0, "x_max": T.WALK_X_MAX, "z_min": -T.WALK_LIMIT, "z_max": T.WALK_LIMIT},
 	}
+	_items(out_dir, G)
 	var jf := FileAccess.open(out_dir.path_join("world.json"), FileAccess.WRITE)
 	jf.store_string(JSON.stringify(world))
 	jf.close()
