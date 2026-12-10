@@ -8,11 +8,18 @@ extends Node3D
 ## a near and a far level of detail; collision is one HeightMapShape3D. Surface
 ## layers are blended in a shader from two control maps (8 PBR layers).
 
-const SIZE := 1280.0          # metres, square, centred on the city
 const CELL := 2.0
-const N := int(SIZE / CELL) + 1
 const CHUNK := 32             # cells per chunk side (64 m)
-const HALF := SIZE / 2.0
+const HALF := 640.0           # the home region: a square 1280 m across, centred on Dunhuang
+## The whole land: the home region plus the east (the ravine and Constantinople)
+const X_MIN := -HALF
+const X_MAX := 1472.0
+const Z_MIN := -HALF
+const Z_MAX := HALF
+const WIDTH := X_MAX - X_MIN
+const DEPTH := Z_MAX - Z_MIN
+const NX := int(WIDTH / CELL) + 1
+const NZ := int(DEPTH / CELL) + 1
 const CITY_HALF := 138.0
 const CITY_Y := 4.0
 const LAYERS := ["grass", "steppe", "sand", "rock", "gravel", "paving", "dryground", "forest"]
@@ -48,10 +55,23 @@ const FOOTBRIDGES := [[0, Vector2(-120, -252)], [1, Vector2(145, 282)], [-1, Vec
 const ROADS := [
 	[Vector2(0, -CITY_HALF), Vector2(10, -260), Vector2(-30, -420), Vector2(-20, -620)],
 	[Vector2(0, CITY_HALF), Vector2(0, 260), Vector2(30, 420), Vector2(10, 640)],
-	[Vector2(CITY_HALF, 0), Vector2(250, 10), Vector2(330, 2), Vector2(450, -30), Vector2(640, -20)],
+	[Vector2(CITY_HALF, 0), Vector2(250, 10), Vector2(330, 2), Vector2(450, -30), Vector2(560, -30), Vector2(640, -14),
+		Vector2(700, 14), Vector2(770, 22), Vector2(840, -6), Vector2(900, -44), Vector2(965, -52), Vector2(1030, -28),
+		Vector2(1085, -6), Vector2(CITY2.x - CITY2_HALF, 0)],
 	[Vector2(-CITY_HALF, 0), Vector2(-260, 20), Vector2(-420, -10), Vector2(-640, 0)],
 ]
 const ROAD_W := 7.0
+## The east: past the meadows the road enters the mountains through a narrow,
+## dark ravine (cliffs 70-120 m high, a few wider hollows off the track) and
+## comes out on the plateau of Constantinople, the walled Ottoman city.
+const CITY2 := Vector2(1270, 0)
+const CITY2_HALF := 130.0
+const CITY2_Y := 10.0
+const RAVINE := [Vector2(500, -32), Vector2(560, -30), Vector2(640, -14), Vector2(700, 14), Vector2(770, 22),
+	Vector2(840, -6), Vector2(900, -44), Vector2(965, -52), Vector2(1030, -28), Vector2(1085, -6), Vector2(1150, 0)]
+## Hollows off the ravine floor (x, z, radius): the hunting grounds.
+const RAVINE_ROOMS := [Vector3(735, 52, 30.0), Vector3(860, -48, 34.0), Vector3(985, -98, 32.0), Vector3(1040, 34, 26.0)]
+const RAVINE_FLOOR := 9.0
 ## Canal through the southern part of the city (east-west), between stone
 ## embankments; the region's water plane fills it.
 const CANAL_Z := 78.0
@@ -59,6 +79,9 @@ const CANAL_HALF := 8.0        # bank line; the quays cover the outer 2.6 m
 const CANAL_X := CITY_HALF - 10.0
 
 var heights := PackedFloat32Array()
+var ravine := PackedFloat32Array()   # 0..1 per grid point: how deep in the ravine (dark rock)
+## The ravine's rock: darker and colder than the sunlit land (multiplies the layers)
+const RAVINE_TINT := Color(0.38, 0.36, 0.42)
 var control_a: Image
 var control_b: Image
 var material: ShaderMaterial
@@ -74,6 +97,28 @@ var clearings: Array = []
 ## How far anything may walk: the rim mountains rise well inside this line and
 ## an invisible wall (and the server) hold everyone inside it.
 const WALK_LIMIT := HALF - 36.0
+const WALK_X_MAX := X_MAX - 36.0
+
+
+## Whether (x, z) is inside the walkable land.
+static func walkable(x: float, z: float) -> bool:
+	return x > X_MIN + 36.0 and x < WALK_X_MAX and absf(z) < WALK_LIMIT
+
+
+## 0..1: how deep into the ravine (x, z) lies (1 on its floor and walls,
+## 0 out in the meadows or on Constantinople's plateau).
+static func ravine_at(x: float, z: float) -> float:
+	if x < 480.0 or x > 1200.0:
+		return 0.0
+	var d := line_dist(Vector2(x, z), RAVINE)
+	for r: Vector3 in RAVINE_ROOMS:
+		d = minf(d, maxf(Vector2(x - r.x, z - r.y).length() - r.z, 0.0))
+	return smoothstep(500.0, 600.0, x) * (1.0 - smoothstep(30.0, 90.0, d)) * (1.0 - smoothstep(1090.0, 1150.0, x))
+
+
+## Inside Constantinople's walls (with a margin, m).
+static func in_city2(x: float, z: float, margin := 0.0) -> bool:
+	return maxf(absf(x - CITY2.x), absf(z - CITY2.y)) < CITY2_HALF + margin
 
 
 func build() -> void:
@@ -191,6 +236,9 @@ func _site_pads() -> void:
 ## land nor the map shows a square frame; only the outer ~100 m rise all the
 ## way round, up to the walk limit and past it.
 func rim(x: float, z: float, wx := 0.0, wz := 0.0) -> float:
+	if x > HALF:
+		# the east: mountains everywhere (the ravine and the plateau are cut in later)
+		return 1.0
 	var cheb := maxf(absf(x), absf(z))
 	var m := maxf(cheb, Vector2(x, z).length() * 0.82) + (wx + wz) * 0.35
 	var a := atan2(z, x)
@@ -224,7 +272,7 @@ func _raw_height(x: float, z: float, pads := true) -> Dictionary:
 	var crest := 0.5 + 0.5 * sin(x * 0.028 + z * 0.009 + sin(z * 0.013 + x * 0.004) * 2.6 + wx * 0.02)
 	h += desert * desert * (pow(crest, 3.0) * 7.0 - 1.5)
 	# gentle meadows east
-	var meadow := smoothstep(180.0, 260.0, x + wz * 0.8) * (1.0 - north)
+	var meadow := smoothstep(180.0, 260.0, x + wz * 0.8) * (1.0 - north) * (1.0 - smoothstep(560.0, 660.0, x))
 	h = lerpf(h, 4.0 + _noise.get_noise_2d(x * 1.5, z * 1.5) * 9.0, meadow * 0.6)
 	# the city plateau: flat inside the walls; outside, the slope back to the
 	# land follows the distance to the walls (round at the corners) and
@@ -287,30 +335,84 @@ func _raw_height(x: float, z: float, pads := true) -> Dictionary:
 			if int(s.ground) >= 0 and g > site:
 				site = g
 				site_layer = int(s.ground)
-	return {"h": h, "north": north, "edge": edge, "desert": desert, "meadow": meadow, "city": city, "inside": inside,
-		"road": rw, "bank": bank, "rd": rd, "sd": sd, "canal": canal, "site": site, "site_layer": site_layer}
+	# the east: the ravine and Constantinople's plateau
+	var rav := 0.0
+	var floor_w := 0.0
+	var inside2 := 0.0
+	if x > 470.0:
+		var e := _east(x, z, h, wx)
+		h = e.h
+		rav = e.rav
+		floor_w = e.floor
+		inside2 = e.inside
+		city = maxf(city, e.city)
+		rw = maxf(rw * (1.0 - e.city), e.road)
+	return {"h": h, "north": north, "edge": edge, "desert": desert, "meadow": meadow, "city": city, "inside": maxf(inside, inside2),
+		"road": rw, "bank": bank, "rd": rd, "sd": sd, "canal": canal, "site": site, "site_layer": site_layer,
+		"ravine": rav, "floor": floor_w}
+
+
+## The ravine cut through the eastern mountains and the city plateau at its
+## end. h: the land's height so far (mountains here). Returns the new height,
+## how far into the ravine (darkness), its floor and road weights, and the
+## plateau / paving weights of Constantinople.
+func _east(x: float, z: float, h: float, wx: float) -> Dictionary:
+	var p := Vector2(x, z)
+	var cd := line_dist(p, RAVINE)
+	# the floor: the track (about 20 m wide, wandering) and the hollows
+	var jag := _detail.get_noise_2d(x * 0.08, z * 0.08)
+	var dd := cd - (10.0 + jag * 3.0)
+	for r: Vector3 in RAVINE_ROOMS:
+		dd = minf(dd, Vector2(x - r.x, z - r.y).length() - r.z - jag * 4.0)
+	var floor_y := RAVINE_FLOOR + _noise.get_noise_2d(x * 2.0, z * 2.0) * 1.2 + smoothstep(1060.0, 1140.0, x) * (CITY2_Y - RAVINE_FLOOR)
+	# the walls: sheer at the foot, ragged, 70-120 m up to the ridges
+	var rr := _ridge.get_noise_2d(x * 1.6, z * 1.6) * 0.5 + 0.5
+	var top := maxf(h, floor_y + 70.0 + rr * 50.0)
+	var w := smoothstep(0.0, 14.0 + rr * 10.0, dd + _detail.get_noise_2d(x * 0.3, z * 0.3) * 3.0)
+	# ledges: the cliff climbs in steps
+	var stepped := w + sin(w * 9.0 + rr * 4.0) * 0.035 * w
+	var hc := lerpf(floor_y, top, clampf(pow(stepped, 0.55), 0.0, 1.0))
+	if dd < 0.0:
+		hc = floor_y - minf(-dd * 0.04, 0.6)          # a little dip in the hollows
+	var mouth := smoothstep(480.0, 600.0, x)
+	# the mouth: the meadow road runs on into the floor
+	var out_h := lerpf(h, hc, mouth)
+	if x < 600.0:
+		out_h = lerpf(out_h, minf(out_h, lerpf(h, floor_y, 0.7)), (1.0 - smoothstep(0.0, 30.0, dd)) * (1.0 - mouth))
+	# Constantinople: a level plateau, the land falling back to the
+	# mountains over 40-90 m round the walls
+	var o2 := Vector2(maxf(absf(x - CITY2.x) - CITY2_HALF - 2.0, 0.0), maxf(absf(z - CITY2.y) - CITY2_HALF - 2.0, 0.0)).length()
+	var c2 := 1.0 - smoothstep(0.0, 65.0 + wx * 0.5, o2)
+	out_h = lerpf(out_h, CITY2_Y, c2)
+	var in2 := 1.0 - smoothstep(4.0, 10.0, o2)
+	var rav := mouth * (1.0 - smoothstep(30.0, 90.0, cd)) * (1.0 - c2)
+	var flr := (1.0 - smoothstep(-2.0, 6.0, dd)) * mouth * (1.0 - c2)
+	var road := (1.0 - smoothstep(ROAD_W * 0.5, ROAD_W * 0.5 + 4.0, cd)) * smoothstep(520.0, 560.0, x) * (1.0 - in2)
+	return {"h": out_h, "rav": rav, "floor": flr, "inside": in2, "city": c2, "road": road}
 
 
 func _bake() -> void:
-	heights.resize(N * N)
-	control_a = Image.create(N, N, false, Image.FORMAT_RGBA8)
-	control_b = Image.create(N, N, false, Image.FORMAT_RGBA8)
+	heights.resize(NX * NZ)
+	ravine.resize(NX * NZ)
+	control_a = Image.create(NX, NZ, false, Image.FORMAT_RGBA8)
+	control_b = Image.create(NX, NZ, false, Image.FORMAT_RGBA8)
 	var info := []
-	info.resize(N * N)
-	for j in N:
-		var z := -HALF + j * CELL
-		for i in N:
-			var x := -HALF + i * CELL
+	info.resize(NX * NZ)
+	for j in NZ:
+		var z := Z_MIN + j * CELL
+		for i in NX:
+			var x := X_MIN + i * CELL
 			var r := _raw_height(x, z)
-			heights[j * N + i] = r.h
-			info[j * N + i] = r
-	for j in N:
-		var z := -HALF + j * CELL
-		for i in N:
-			var x := -HALF + i * CELL
-			var r: Dictionary = info[j * N + i]
-			var hx := heights[j * N + mini(i + 1, N - 1)] - heights[j * N + maxi(i - 1, 0)]
-			var hz := heights[mini(j + 1, N - 1) * N + i] - heights[maxi(j - 1, 0) * N + i]
+			heights[j * NX + i] = r.h
+			ravine[j * NX + i] = r.ravine
+			info[j * NX + i] = r
+	for j in NZ:
+		var z := Z_MIN + j * CELL
+		for i in NX:
+			var x := X_MIN + i * CELL
+			var r: Dictionary = info[j * NX + i]
+			var hx := heights[j * NX + mini(i + 1, NX - 1)] - heights[j * NX + maxi(i - 1, 0)]
+			var hz := heights[mini(j + 1, NZ - 1) * NX + i] - heights[maxi(j - 1, 0) * NX + i]
 			var slope := Vector2(hx, hz).length() / (2.0 * CELL)
 			var h: float = r.h
 			var n2 := _detail.get_noise_2d(x * 0.4, z * 0.4)
@@ -329,6 +431,12 @@ func _bake() -> void:
 			w[4] = r.road * 4.0 * (1.0 - r.inside)
 			w[4] += smoothstep(STREAM_W * 0.75, STREAM_W * 0.35, r.sd) * 3.0   # pebbles in the brooks
 			w[5] = r.inside * 8.0 * (1.0 - r.canal)
+			# the ravine: grey scree on the floor, bare rock up the walls
+			w[4] += r.floor * 2.5
+			w[6] += r.ravine * (1.0 - r.floor) * 1.5
+			w[3] += r.ravine * smoothstep(0.25, 0.6, slope) * 6.0
+			w[0] *= 1.0 - r.ravine * 0.95
+			w[1] *= 1.0 - r.ravine * 0.9
 			w[4] += r.canal * 10.0
 			if r.site_layer >= 0:
 				w[r.site_layer] += r.site * 6.0
@@ -346,16 +454,16 @@ static func canal_mask(x: float, z: float) -> float:
 
 
 func height_at(x: float, z: float) -> float:
-	var fx := clampf((x + HALF) / CELL, 0.0, N - 1.001)
-	var fz := clampf((z + HALF) / CELL, 0.0, N - 1.001)
+	var fx := clampf((x - X_MIN) / CELL, 0.0, NX - 1.001)
+	var fz := clampf((z - Z_MIN) / CELL, 0.0, NZ - 1.001)
 	var i := int(fx)
 	var j := int(fz)
 	var u := fx - i
 	var v := fz - j
-	var a := heights[j * N + i]
-	var b := heights[j * N + i + 1]
-	var c := heights[(j + 1) * N + i]
-	var d := heights[(j + 1) * N + i + 1]
+	var a := heights[j * NX + i]
+	var b := heights[j * NX + i + 1]
+	var c := heights[(j + 1) * NX + i]
+	var d := heights[(j + 1) * NX + i + 1]
 	return lerpf(lerpf(a, b, u), lerpf(c, d, u), v)
 
 
@@ -365,8 +473,8 @@ func normal_at(x: float, z: float) -> Vector3:
 
 
 func layer_at(x: float, z: float) -> int:
-	var i := clampi(roundi((x + HALF) / CELL), 0, N - 1)
-	var j := clampi(roundi((z + HALF) / CELL), 0, N - 1)
+	var i := clampi(roundi((x - X_MIN) / CELL), 0, NX - 1)
+	var j := clampi(roundi((z - Z_MIN) / CELL), 0, NZ - 1)
 	var a := control_a.get_pixel(i, j)
 	var b := control_b.get_pixel(i, j)
 	var w := [a.r, a.g, a.b, a.a, b.r, b.g, b.b, b.a]
@@ -413,7 +521,8 @@ func _build_material() -> void:
 	material.set_shader_parameter("arm_layers", arrays.arm)
 	material.set_shader_parameter("control_a", ImageTexture.create_from_image(control_a))
 	material.set_shader_parameter("control_b", ImageTexture.create_from_image(control_b))
-	material.set_shader_parameter("terrain_size", SIZE)
+	material.set_shader_parameter("terrain_origin", Vector2(X_MIN, Z_MIN))
+	material.set_shader_parameter("terrain_size", Vector2(WIDTH, DEPTH))
 	material.set_shader_parameter("layer_scale", PackedFloat32Array([0.16, 0.14, 0.1, 0.05, 0.22, 0.2, 0.12, 0.15]))
 	# grass greener, steppe grass a fresher olive, the rest as photographed
 	material.set_shader_parameter("layer_tint", PackedVector3Array([Vector3(0.5, 0.86, 0.36), Vector3(0.95, 1.35, 0.7),
@@ -423,18 +532,20 @@ func _build_material() -> void:
 func _chunk_mesh(ci: int, cj: int, step: int) -> ArrayMesh:
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
+	var cols := PackedColorArray()
 	var idx := PackedInt32Array()
 	var i0 := ci * CHUNK
 	var j0 := cj * CHUNK
 	var n := CHUNK / step + 1
 	for b in n:
 		for a in n:
-			var i := mini(i0 + a * step, N - 1)
-			var j := mini(j0 + b * step, N - 1)
-			var x := -HALF + i * CELL
-			var z := -HALF + j * CELL
-			verts.append(Vector3(x, heights[j * N + i], z))
+			var i := mini(i0 + a * step, NX - 1)
+			var j := mini(j0 + b * step, NZ - 1)
+			var x := X_MIN + i * CELL
+			var z := Z_MIN + j * CELL
+			verts.append(Vector3(x, heights[j * NX + i], z))
 			norms.append(_grid_normal(i, j))
+			cols.append(RAVINE_TINT.lerp(Color.WHITE, 1.0 - ravine[j * NX + i]))
 	for b in n - 1:
 		for a in n - 1:
 			var k := b * n + a
@@ -463,6 +574,7 @@ func _chunk_mesh(ci: int, cj: int, step: int) -> ArrayMesh:
 		var v := verts[border[k]]
 		verts.append(v - Vector3(0, depth, 0))
 		norms.append(norms[border[k]])
+		cols.append(cols[border[k]])
 	for k in border.size() - 1:
 		var a1: int = border[k]
 		var a2: int = border[k + 1]
@@ -473,6 +585,7 @@ func _chunk_mesh(ci: int, cj: int, step: int) -> ArrayMesh:
 	arrs.resize(Mesh.ARRAY_MAX)
 	arrs[Mesh.ARRAY_VERTEX] = verts
 	arrs[Mesh.ARRAY_NORMAL] = norms
+	arrs[Mesh.ARRAY_COLOR] = cols
 	arrs[Mesh.ARRAY_INDEX] = idx
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrs)
@@ -480,18 +593,17 @@ func _chunk_mesh(ci: int, cj: int, step: int) -> ArrayMesh:
 
 
 func _grid_normal(i: int, j: int) -> Vector3:
-	var hl := heights[j * N + maxi(i - 1, 0)]
-	var hr := heights[j * N + mini(i + 1, N - 1)]
-	var hu := heights[maxi(j - 1, 0) * N + i]
-	var hd := heights[mini(j + 1, N - 1) * N + i]
+	var hl := heights[j * NX + maxi(i - 1, 0)]
+	var hr := heights[j * NX + mini(i + 1, NX - 1)]
+	var hu := heights[maxi(j - 1, 0) * NX + i]
+	var hd := heights[mini(j + 1, NZ - 1) * NX + i]
 	return Vector3(hl - hr, 2.0 * CELL, hu - hd).normalized()
 
 
 func _build_meshes() -> void:
-	var chunks := (N - 1) / CHUNK
-	for cj in chunks:
-		for ci in chunks:
-			var center := Vector3(-HALF + (ci + 0.5) * CHUNK * CELL, 0, -HALF + (cj + 0.5) * CHUNK * CELL)
+	for cj in (NZ - 1) / CHUNK:
+		for ci in (NX - 1) / CHUNK:
+			var center := Vector3(X_MIN + (ci + 0.5) * CHUNK * CELL, 0, Z_MIN + (cj + 0.5) * CHUNK * CELL)
 			for lod in [[1, 0.0, 230.0], [4, 230.0, 0.0]]:
 				var mi := MeshInstance3D.new()
 				mi.mesh = _chunk_mesh(ci, cj, lod[0])
@@ -540,10 +652,11 @@ func _build_collision() -> void:
 	body.name = "TerrainBody"
 	var cs := CollisionShape3D.new()
 	var hs := HeightMapShape3D.new()
-	hs.map_width = N
-	hs.map_depth = N
+	hs.map_width = NX
+	hs.map_depth = NZ
 	hs.map_data = heights
 	cs.shape = hs
 	cs.scale = Vector3(CELL, 1.0, CELL)
+	cs.position = Vector3((X_MIN + X_MAX) / 2.0, 0.0, (Z_MIN + Z_MAX) / 2.0)
 	body.add_child(cs)
 	add_child(body)

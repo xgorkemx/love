@@ -149,6 +149,27 @@
    "authors": [
     "Rob Tuytel"
    ]
+  },
+  "brick": {
+   "slug": "medieval_red_brick",
+   "url": "https://polyhaven.com/a/medieval_red_brick",
+   "authors": [
+    "Rob Tuytel"
+   ]
+  },
+  "marble": {
+   "slug": "marble_01",
+   "url": "https://polyhaven.com/a/marble_01",
+   "authors": [
+    "Rob Tuytel"
+   ]
+  },
+  "darkrock": {
+   "slug": "dark_rock",
+   "url": "https://polyhaven.com/a/dark_rock",
+   "authors": [
+    "Amal Kumar"
+   ]
   }
  },
  "hdri": {

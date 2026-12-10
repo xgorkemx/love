@@ -2,7 +2,7 @@ class_name Horizon
 extends MeshInstance3D
 ## Distant ranges beyond the edge of the region (client only, no collision).
 ##
-## One ring mesh starts exactly on the terrain's square border, at the height
+## One ring mesh starts exactly on the terrain's border, at the height
 ## the rim mountains end at, and runs out ~1.8 km into ridged peaks with snow
 ## caps, then sinks towards the horizon. The fog hazes it into blue-grey
 ## silhouettes, so the world reads as one valley inside a larger mountain land
@@ -11,6 +11,7 @@ extends MeshInstance3D
 const OUTER := 2350.0
 const SEGMENTS := 288      # around
 const RINGS := 22          # outwards
+const C := Vector2((Terrain.X_MIN + Terrain.X_MAX) / 2.0, (Terrain.Z_MIN + Terrain.Z_MAX) / 2.0)
 
 
 func build(t: Terrain) -> void:
@@ -32,12 +33,13 @@ func build(t: Terrain) -> void:
 	for i in SEGMENTS + 1:
 		var a := TAU * float(i % SEGMENTS) / SEGMENTS
 		var d := Vector2(cos(a), sin(a))
-		var r0 := Terrain.HALF / maxf(absf(d.x), absf(d.y))    # on the square border
-		var e := d * r0
-		var h0 := t.height_at(clampf(e.x, -Terrain.HALF, Terrain.HALF), clampf(e.y, -Terrain.HALF, Terrain.HALF))
+		# on the land's border (a rectangle round its centre C)
+		var r0 := minf(Terrain.WIDTH / 2.0 / maxf(absf(d.x), 1e-4), Terrain.DEPTH / 2.0 / maxf(absf(d.y), 1e-4))
+		var e := C + d * r0
+		var h0 := t.height_at(clampf(e.x, Terrain.X_MIN, Terrain.X_MAX), clampf(e.y, Terrain.Z_MIN, Terrain.Z_MAX))
 		for k in RINGS + 1:
 			var f := float(k) / RINGS
-			var p := d * lerpf(r0, OUTER, pow(f, 1.25))
+			var p := C + d * lerpf(r0, OUTER, pow(f, 1.25))
 			# peaks: highest a few hundred metres out, lower again at the horizon
 			var env := smoothstep(0.0, 0.3, f) * (1.0 - 0.45 * smoothstep(0.55, 1.0, f))
 			var peak := 110.0 + (ridge.get_noise_2d(p.x, p.y) * 0.5 + 0.5) * 230.0 + lump.get_noise_2d(p.x, p.y) * 90.0
@@ -79,12 +81,18 @@ static func add_walls(parent: Node3D) -> void:
 	var body := StaticBody3D.new()
 	body.name = "WorldEdge"
 	parent.add_child(body)
-	var L := Terrain.WALK_LIMIT
-	for s in [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]:
+	var cx := (Terrain.X_MIN + Terrain.X_MAX) / 2.0
+	# [centre, size]: north, south, west, east
+	var walls := [
+		[Vector3(cx, 200.0, -Terrain.WALK_LIMIT - 2.0), Vector3(Terrain.WIDTH, 600.0, 4.0)],
+		[Vector3(cx, 200.0, Terrain.WALK_LIMIT + 2.0), Vector3(Terrain.WIDTH, 600.0, 4.0)],
+		[Vector3(Terrain.X_MIN + 34.0, 200.0, 0.0), Vector3(4.0, 600.0, Terrain.DEPTH)],
+		[Vector3(Terrain.WALK_X_MAX + 2.0, 200.0, 0.0), Vector3(4.0, 600.0, Terrain.DEPTH)],
+	]
+	for w: Array in walls:
 		var cs := CollisionShape3D.new()
 		var box := BoxShape3D.new()
-		var along_x := absf(s.z) > 0.5
-		box.size = Vector3(Terrain.SIZE if along_x else 4.0, 600.0, 4.0 if along_x else Terrain.SIZE)
+		box.size = w[1]
 		cs.shape = box
-		cs.position = s * (L + 2.0) + Vector3(0, 200.0, 0)
+		cs.position = w[0]
 		body.add_child(cs)

@@ -22,14 +22,15 @@ func build(t: Terrain) -> void:
 	terrain = t
 	name = "GrassField"
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var hm := Image.create_from_data(Terrain.N, Terrain.N, false, Image.FORMAT_RF, t.heights.to_byte_array())
+	var hm := Image.create_from_data(Terrain.NX, Terrain.NZ, false, Image.FORMAT_RF, t.heights.to_byte_array())
 	_mat = ShaderMaterial.new()
 	_mat.shader = load("res://shaders/grass_field.gdshader")
 	_mat.set_shader_parameter("height_map", ImageTexture.create_from_image(hm))
 	_mat.set_shader_parameter("control_a", t.material.get_shader_parameter("control_a"))
 	_mat.set_shader_parameter("control_b", t.material.get_shader_parameter("control_b"))
-	_mat.set_shader_parameter("terrain_size", Terrain.SIZE)
-	_mat.set_shader_parameter("cells", float(Terrain.N))
+	_mat.set_shader_parameter("terrain_origin", Vector2(Terrain.X_MIN, Terrain.Z_MIN))
+	_mat.set_shader_parameter("terrain_size", Vector2(Terrain.WIDTH, Terrain.DEPTH))
+	_mat.set_shader_parameter("cells", Vector2(Terrain.NX, Terrain.NZ))
 	_mat.set_shader_parameter("water_y", Terrain.RIVER_Y)
 	material_override = _mat
 	apply_quality(Gfx.level())

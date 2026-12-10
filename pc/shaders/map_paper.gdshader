@@ -12,7 +12,7 @@ uniform sampler2D control_a : filter_linear;
 uniform sampler2D control_b : filter_linear;
 uniform sampler2D paper_noise : filter_linear, repeat_enable;
 uniform float water_level = 1.2;
-uniform float texel = 0.00156;     // 1 / height map size
+uniform vec2 texel = vec2(0.00156);   // 1 / height map size (x, z)
 
 const vec3 INK = vec3(0.24, 0.16, 0.09);
 
@@ -52,8 +52,8 @@ void fragment() {
 	float rip = sin((uv.x * 1.0 + uv.y * 0.35 + N(uv * 3.0) * 0.06) * 1400.0);
 	col *= 1.0 - smoothstep(0.75, 1.0, rip) * 0.07 * sand;
 	// relief: soft light from the north-west, deeper in the steep valleys
-	float dx = H(uv + vec2(texel, 0.0)) - H(uv - vec2(texel, 0.0));
-	float dz = H(uv + vec2(0.0, texel)) - H(uv - vec2(0.0, texel));
+	float dx = H(uv + vec2(texel.x, 0.0)) - H(uv - vec2(texel.x, 0.0));
+	float dz = H(uv + vec2(0.0, texel.y)) - H(uv - vec2(0.0, texel.y));
 	vec3 n = normalize(vec3(-dx, 3.2, -dz));
 	float light = dot(n, normalize(vec3(-0.62, 0.62, -0.48)));
 	float shade = 0.66 + clamp(light, 0.0, 1.0) * 0.46;

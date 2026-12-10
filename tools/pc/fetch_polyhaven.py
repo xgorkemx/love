@@ -22,6 +22,8 @@ MATERIALS = {
     'rammed': 'rough_plaster_03', 'paving': 'monastery_stone_floor', 'granite': 'granite_tile',
     'rooftiles': 'clay_roof_tiles', 'roofgrey': 'grey_roof_tiles', 'lacquer': 'lacquered_cherry_wood',
     'darkwood': 'dark_wood', 'planks': 'old_wood_floor', 'castle': 'castle_wall_slates',
+    # Constantinople and the ravine: banded brick walls, marble, dark canyon rock
+    'brick': 'medieval_red_brick', 'marble': 'marble_01', 'darkrock': 'dark_rock',
 }
 HDRIS = {'day': 'kloofendal_48d_partly_cloudy_puresky'}
 

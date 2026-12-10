@@ -8,7 +8,13 @@ const ARCH_DIR := "res://assets/architecture/"
 const TILE := {
 	"wallstone": 3.0, "rammed": 6.0, "plaster": 3.0, "paving": 3.0, "rooftiles": 2.2, "roofgrey": 2.2,
 	"lacquer": 1.5, "darkwood": 2.0, "planks": 2.0, "granite": 2.0, "sandstone": 3.0, "castle": 3.0,
-	"rock": 4.0, "dryground": 3.0,
+	"rock": 4.0, "dryground": 3.0, "marble": 2.5, "brick": 2.0, "darkrock": 4.0,
+}
+## Material names that reuse a texture set with a tint (Constantinople's
+## painted plaster and its terracotta roofs).
+const ALIAS := {
+	"plaster_ochre": ["plaster", Color(1.0, 0.8, 0.52)], "plaster_rose": ["plaster", Color(1.0, 0.72, 0.68)],
+	"plaster_blue": ["plaster", Color(0.74, 0.86, 1.0)], "roofclay": ["rooftiles", Color(1.55, 0.78, 0.5)],
 }
 const TINT := {"rammed": Color(1.0, 0.9, 0.78), "lacquer": Color(1.0, 0.55, 0.5), "rooftiles": Color(0.62, 0.72, 0.6), "roofgrey": Color(0.78, 0.78, 0.8)}
 ## Glazed roof colours: the roof-tile texture with a colour (models name these
@@ -46,6 +52,13 @@ static func _fix_materials(n: Node) -> void:
 				_roof_surfaces[mesh].append(s)
 			if ROOF_MAT.has(id):
 				mesh.surface_set_material(s, roof_material(ROOF_MAT[id]))
+			elif ALIAS.has(id):
+				var src: String = ALIAS[id][0]
+				var ta: float = TILE[src]
+				var am := Mats.pbr(src, Vector3(1.0 / ta, 1.0 / ta, 1), false, ALIAS[id][1])
+				if src == "rooftiles":
+					am.cull_mode = BaseMaterial3D.CULL_DISABLED
+				mesh.surface_set_material(s, am)
 			elif TILE.has(id):
 				var t: float = TILE[id]
 				var pm := Mats.pbr(id, Vector3(1.0 / t, 1.0 / t, 1), false, TINT.get(id, Color.WHITE))

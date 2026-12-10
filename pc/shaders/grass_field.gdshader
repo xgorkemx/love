@@ -9,8 +9,9 @@ render_mode cull_disabled;
 uniform sampler2D height_map : filter_linear;
 uniform sampler2D control_a : filter_linear;
 uniform sampler2D control_b : filter_linear;
-uniform float terrain_size = 1280.0;
-uniform float cells = 641.0;           // texels per side of the height / control maps
+uniform vec2 terrain_origin = vec2(-640.0);
+uniform vec2 terrain_size = vec2(1280.0);
+uniform vec2 cells = vec2(641.0);      // texels of the height / control maps
 uniform float water_y = 1.2;
 uniform float spacing = 0.9;
 uniform vec2 centre;                   // the field's world centre (x, z)
@@ -31,7 +32,7 @@ void vertex() {
 	vec3 root = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 	vec2 cell = floor(root.xz / spacing + 0.5);
 	vec2 wp = cell * spacing + (vec2(hash(cell), hash(cell + 17.3)) - 0.5) * spacing * 0.9;
-	vec2 uv = (wp + terrain_size * 0.5) / terrain_size * ((cells - 1.0) / cells) + 0.5 / cells;
+	vec2 uv = (wp - terrain_origin) / terrain_size * ((cells - 1.0) / cells) + 0.5 / cells;
 	vec4 a = texture(control_a, uv);
 	vec4 b = texture(control_b, uv);
 	float h = texture(height_map, uv).r;

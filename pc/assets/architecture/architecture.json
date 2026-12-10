@@ -3703,5 +3703,980 @@
   ],
   "license": "project-original",
   "source": "tools/pc/build_architecture.py"
+ },
+ "byz_wall": {
+  "file": "byz_wall.glb",
+  "size": [
+   22.0,
+   11.8,
+   4.6
+  ],
+  "tris": 318,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     5.4,
+     -0.0
+    ],
+    "size": [
+     22.0,
+     12.8,
+     4.6
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_ottoman.py"
+ },
+ "byz_tower": {
+  "file": "byz_tower.glb",
+  "size": [
+   12.5,
+   18.6,
+   12.5
+  ],
+  "tris": 672,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     8.8,
+     -0.0
+    ],
+    "size": [
+     12.0,
+     19.6,
+     12.0
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_ottoman.py"
+ },
+ "byz_gate": {
+  "file": "byz_gate.glb",
+  "size": [
+   33.6,
+   22.6,
+   13.5
+  ],
+  "tris": 1174,
+  "colliders": [
+   {
+    "pos": [
+     -11.0,
+     10.8,
+     -0.0
+    ],
+    "size": [
+     11.0,
+     23.6,
+     12.0
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     11.0,
+     10.8,
+     -0.0
+    ],
+    "size": [
+     11.0,
+     23.6,
+     12.0
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     -4.5,
+     7.5,
+     -0.0
+    ],
+    "size": [
+     2.0,
+     17.0,
+     13.0
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     4.5,
+     7.5,
+     -0.0
+    ],
+    "size": [
+     2.0,
+     17.0,
+     13.0
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     0.0,
+     15.05,
+     -0.0
+    ],
+    "size": [
+     11.0,
+     5.1,
+     13.0
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_ottoman.py"
+ },
+ "grand_mosque": {
+  "file": "grand_mosque.glb",
+  "size": [
+   43.3,
+   54.5,
+   65.3
+  ],
+  "tris": 12031,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     6.5,
+     -12.0
+    ],
+    "size": [
+     34.0,
+     15.0,
+     34.0
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     0.0,
+     23.0,
+     -12.0
+    ],
+    "size": [
+     24.0,
+     18.0,
+     24.0
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     0.0,
+     3.7,
+     33.0
+    ],
+    "size": [
+     34.0,
+     7.0,
+     1.2
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     -17.0,
+     3.7,
+     19.0
+    ],
+    "size": [
+     28.0,
+     7.0,
+     1.2
+    ],
+    "yaw": -1.5708
+   },
+   {
+    "pos": [
+     17.0,
+     3.7,
+     19.0
+    ],
+    "size": [
+     28.0,
+     7.0,
+     1.2
+    ],
+    "yaw": 1.5708
+   },
+   {
+    "pos": [
+     0.0,
+     1.3,
+     19.0
+    ],
+    "size": [
+     5.0,
+     2.2,
+     5.0
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     -19.2,
+     3.5,
+     -28.0
+    ],
+    "size": [
+     3.64,
+     7.0,
+     3.64
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     -19.2,
+     25.9,
+     -28.0
+    ],
+    "size": [
+     2.24,
+     37.8,
+     2.24
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     -19.2,
+     3.5,
+     32.0
+    ],
+    "size": [
+     3.25,
+     7.0,
+     3.25
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     -19.2,
+     22.4,
+     32.0
+    ],
+    "size": [
+     2.0,
+     30.8,
+     2.0
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     19.2,
+     3.5,
+     -28.0
+    ],
+    "size": [
+     3.64,
+     7.0,
+     3.64
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     19.2,
+     25.9,
+     -28.0
+    ],
+    "size": [
+     2.24,
+     37.8,
+     2.24
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     19.2,
+     3.5,
+     32.0
+    ],
+    "size": [
+     3.25,
+     7.0,
+     3.25
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     19.2,
+     22.4,
+     32.0
+    ],
+    "size": [
+     2.0,
+     30.8,
+     2.0
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_ottoman.py"
+ },
+ "small_mosque": {
+  "file": "small_mosque.glb",
+  "size": [
+   17.2,
+   31.0,
+   17.7
+  ],
+  "tris": 2008,
+  "colliders": [
+   {
+    "pos": [
+     8.5,
+     3.5,
+     -4.5
+    ],
+    "size": [
+     2.6,
+     7.0,
+     2.6
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     8.5,
+     17.5,
+     -4.5
+    ],
+    "size": [
+     1.6,
+     21.0,
+     1.6
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     0.0,
+     4.0,
+     -0.0
+    ],
+    "size": [
+     13.0,
+     10.0,
+     13.0
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     0.0,
+     4.9,
+     8.6
+    ],
+    "size": [
+     13.0,
+     1.0,
+     4.2
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_ottoman.py"
+ },
+ "bazaar": {
+  "file": "bazaar.glb",
+  "size": [
+   44.7,
+   10.0,
+   15.8
+  ],
+  "tris": 1962,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     2.85,
+     -0.0
+    ],
+    "size": [
+     44.0,
+     7.7,
+     13.0
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_ottoman.py"
+ },
+ "bazaar_stall": {
+  "file": "bazaar_stall.glb",
+  "size": [
+   3.7,
+   3.0,
+   2.8
+  ],
+  "tris": 212,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     0.5,
+     0.8
+    ],
+    "size": [
+     3.6,
+     1.0,
+     0.8
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_ottoman.py"
+ },
+ "house_ochre": {
+  "file": "house_ochre.glb",
+  "size": [
+   10.0,
+   9.1,
+   10.3
+  ],
+  "tris": 723,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     1.2,
+     -0.0
+    ],
+    "size": [
+     8.0,
+     4.0,
+     7.0
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     0.0,
+     5.15,
+     -0.0
+    ],
+    "size": [
+     8.2,
+     3.9,
+     8.2
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_ottoman.py"
+ },
+ "house_rose": {
+  "file": "house_rose.glb",
+  "size": [
+   11.2,
+   12.3,
+   12.5
+  ],
+  "tris": 1385,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     1.2,
+     -0.0
+    ],
+    "size": [
+     9.0,
+     4.0,
+     8.0
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     0.0,
+     6.6,
+     -0.0
+    ],
+    "size": [
+     9.4,
+     6.8,
+     10.4
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_ottoman.py"
+ },
+ "house_blue": {
+  "file": "house_blue.glb",
+  "size": [
+   9.7,
+   11.9,
+   12.0
+  ],
+  "tris": 1237,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     1.2,
+     -0.0
+    ],
+    "size": [
+     7.5,
+     4.0,
+     7.5
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     0.0,
+     6.6,
+     -0.0
+    ],
+    "size": [
+     7.9,
+     6.8,
+     9.9
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_ottoman.py"
+ },
+ "house_shop": {
+  "file": "house_shop.glb",
+  "size": [
+   12.0,
+   9.1,
+   10.0
+  ],
+  "tris": 795,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     1.2,
+     -0.0
+    ],
+    "size": [
+     10.0,
+     4.0,
+     7.0
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     0.0,
+     5.15,
+     -0.0
+    ],
+    "size": [
+     10.2,
+     3.9,
+     8.2
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_ottoman.py"
+ },
+ "house_white": {
+  "file": "house_white.glb",
+  "size": [
+   13.2,
+   12.5,
+   12.5
+  ],
+  "tris": 1636,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     1.2,
+     -0.0
+    ],
+    "size": [
+     11.0,
+     4.0,
+     8.0
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     0.0,
+     6.6,
+     -0.0
+    ],
+    "size": [
+     11.4,
+     6.8,
+     10.4
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_ottoman.py"
+ },
+ "hammam": {
+  "file": "hammam.glb",
+  "size": [
+   22.0,
+   12.2,
+   16.2
+  ],
+  "tris": 1255,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     2.5,
+     -3.0
+    ],
+    "size": [
+     16.0,
+     7.0,
+     10.0
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     0.0,
+     3.0,
+     5.0
+    ],
+    "size": [
+     18.0,
+     8.0,
+     6.0
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_ottoman.py"
+ },
+ "round_tower": {
+  "file": "round_tower.glb",
+  "size": [
+   13.6,
+   45.2,
+   13.6
+  ],
+  "tris": 1975,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     17.0,
+     -0.0
+    ],
+    "size": [
+     9.6,
+     36.0,
+     9.6
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_ottoman.py"
+ },
+ "palace_gate": {
+  "file": "palace_gate.glb",
+  "size": [
+   28.4,
+   27.7,
+   13.7
+  ],
+  "tris": 680,
+  "colliders": [
+   {
+    "pos": [
+     -10.6,
+     7.5,
+     -0.0
+    ],
+    "size": [
+     5.6,
+     17.0,
+     5.6
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     10.6,
+     7.5,
+     -0.0
+    ],
+    "size": [
+     5.6,
+     17.0,
+     5.6
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     -5.15,
+     4.5,
+     -0.0
+    ],
+    "size": [
+     5.7,
+     11.0,
+     10.0
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     5.15,
+     4.5,
+     -0.0
+    ],
+    "size": [
+     5.7,
+     11.0,
+     10.0
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     0.0,
+     9.0,
+     -0.0
+    ],
+    "size": [
+     4.6,
+     5.6,
+     10.0
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_ottoman.py"
+ },
+ "obelisk": {
+  "file": "obelisk.glb",
+  "size": [
+   5.6,
+   25.4,
+   5.6
+  ],
+  "tris": 116,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     1.8,
+     -0.0
+    ],
+    "size": [
+     5.6,
+     4.6,
+     5.6
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     0.0,
+     14.3,
+     -0.0
+    ],
+    "size": [
+     2.6,
+     20.6,
+     2.6
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_ottoman.py"
+ },
+ "sebil": {
+  "file": "sebil.glb",
+  "size": [
+   8.0,
+   7.6,
+   8.0
+  ],
+  "tris": 594,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     1.7,
+     -0.0
+    ],
+    "size": [
+     5.2,
+     4.4,
+     5.2
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_ottoman.py"
+ },
+ "oil_lamp": {
+  "file": "oil_lamp.glb",
+  "size": [
+   0.6,
+   3.8,
+   0.6
+  ],
+  "tris": 102,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     1.5,
+     -0.0
+    ],
+    "size": [
+     0.5,
+     3.6,
+     0.5
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_ottoman.py"
+ },
+ "cypress": {
+  "file": "cypress.glb",
+  "size": [
+   2.2,
+   11.5,
+   2.2
+  ],
+  "tris": 128,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     1.3,
+     -0.0
+    ],
+    "size": [
+     0.5,
+     3.0,
+     0.5
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_ottoman.py"
+ },
+ "brazier": {
+  "file": "brazier.glb",
+  "size": [
+   1.1,
+   1.4,
+   1.0
+  ],
+  "tris": 162,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     0.65,
+     -0.0
+    ],
+    "size": [
+     0.8,
+     1.3,
+     0.8
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_ottoman.py"
+ },
+ "hanging_cage": {
+  "file": "hanging_cage.glb",
+  "size": [
+   2.7,
+   5.3,
+   1.1
+  ],
+  "tris": 458,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     2.25,
+     -0.0
+    ],
+    "size": [
+     0.5,
+     5.5,
+     0.5
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_ottoman.py"
+ },
+ "ravine_post": {
+  "file": "ravine_post.glb",
+  "size": [
+   6.5,
+   5.5,
+   7.2
+  ],
+  "tris": 148,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     1.5,
+     -0.0
+    ],
+    "size": [
+     5.0,
+     5.0,
+     5.0
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_ottoman.py"
  }
 }

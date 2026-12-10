@@ -53,9 +53,11 @@ func _player_uv() -> Vector2:
 
 func _view_rect() -> Rect2:
 	## where the whole map texture is drawn on screen
-	var side := minf(size.x - 40.0, size.y - 110.0) * zoom
-	var origin := size / 2.0 - Vector2(0, 30) - center * side
-	return Rect2(origin, Vector2(side, side))
+	var aspect := float(WorldMapArt.SW) / WorldMapArt.SH
+	var w := minf(size.x - 40.0, (size.y - 110.0) * aspect) * zoom
+	var dim := Vector2(w, w / aspect)
+	var origin := size / 2.0 - Vector2(0, 30) - center * dim
+	return Rect2(origin, dim)
 
 
 func _gui_input(e: InputEvent) -> void:
@@ -72,7 +74,7 @@ func _gui_input(e: InputEvent) -> void:
 	elif e is InputEventMouseButton and not e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 		_drag = false
 	elif e is InputEventMouseMotion and _drag:
-		center -= e.relative / _view_rect().size.x
+		center -= e.relative / _view_rect().size
 		_clamp()
 	accept_event()
 
@@ -101,7 +103,8 @@ func _draw() -> void:
 	var vis := r.intersection(clip)
 	if vis.size.x <= 0:
 		return
-	var src := Rect2((vis.position - r.position) / r.size * WorldMapArt.S, vis.size / r.size * WorldMapArt.S)
+	var tex_size := Vector2(WorldMapArt.SW, WorldMapArt.SH)
+	var src := Rect2((vis.position - r.position) / r.size * tex_size, vis.size / r.size * tex_size)
 	draw_texture_rect_region(art.get_texture(), vis, src)
 	draw_rect(vis, Color(0.55, 0.42, 0.22), false, 3.0)
 	art.draw_labels(self, r, vis)
@@ -132,7 +135,7 @@ func _level_colour(lv: int) -> Color:
 
 
 func _draw_monsters(r: Rect2, clip: Rect2) -> void:
-	var px := r.size.x / WorldMapArt.S                # screen pixels per map pixel
+	var px := r.size.x / WorldMapArt.SW               # screen pixels per map pixel
 	var m_per_uv := WorldMapArt.to_uv(1000.0, 0.0).x - WorldMapArt.to_uv(0.0, 0.0).x
 	var scale := r.size.x * m_per_uv / 1000.0          # screen pixels per metre
 	var spawns: Array = world.get_script().get_script_constant_map().get("SPAWNS", []) if world else []

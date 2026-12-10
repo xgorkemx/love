@@ -705,9 +705,20 @@ func take_hit(from: Node3D, att: Dictionary) -> void:
 	changed.emit()
 
 
+## Where a fallen character wakes: the nearer town (Dunhuang or, past the
+## ravine's middle, Constantinople, just inside its west gate).
+static func town_spawn(at: Vector3) -> Vector3:
+	if at.x > 900.0:
+		return Vector3(Terrain.CITY2.x - 88.0, 0.0, 4.0)     # inside the great gate
+	return Vector3(0, 0, 24)
+
+
 func _die() -> void:
 	hp = 0
 	_dead = true
+	_respawn_at = town_spawn(global_position)
+	if terrain:
+		_respawn_at.y = terrain.height_at(_respawn_at.x, _respawn_at.z) + 0.1
 	if ItemMall.dismount(c):
 		sync_pets()
 	casting = ""
@@ -1491,7 +1502,7 @@ func net_move(pos: Vector3, yaw: float) -> bool:
 	var maxd := move_speed() * dt * 1.6 + 1.0
 	if flat > maxd:
 		return false
-	if maxf(absf(pos.x), absf(pos.z)) > Terrain.WALK_LIMIT:
+	if not Terrain.walkable(pos.x, pos.z):
 		return false             # beyond the rim of the region
 	_net_t = now
 	var gy := terrain.height_at(pos.x, pos.z)

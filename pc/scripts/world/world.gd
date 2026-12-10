@@ -33,6 +33,14 @@ const SPAWNS := [
 	["colossus", Vector2(215, 480), 4.0, 1],
 	["gorgeStalker", Vector2(-200, 420), 40.0, 6],
 	["redScorpion", Vector2(-245, 335), 35.0, 6],
+	# Lv 26-35: the Nightshade Ravine (east road, on to Constantinople)
+	["mineRaider", Vector2(655, -10), 4.0, 4],
+	["caveSpider", Vector2(735, 52), 14.0, 6],
+	["marauder", Vector2(785, 18), 4.0, 4],
+	["boneSoldier", Vector2(860, -48), 15.0, 6],
+	["ravineSpider", Vector2(935, -50), 4.0, 4],
+	["echoWyrm", Vector2(985, -98), 4.0, 1],
+	["rubbleGolem", Vector2(1040, 34), 12.0, 5],
 ]
 
 const STREAM_NAMES := ["Pinewind Brook", "Willow Creek", "Ashen Run", "Dune Spring"]   # Terrain.STREAMS
@@ -56,10 +64,25 @@ const NPC_LOOKS := {
 	"apothecary": {"archetype": "eastern", "outfit": 2, "weapon": "", "offhand": "", "names": ["Apothecary Su He"], "shop": "apothecary",
 		"gender": "female", "hat": true},
 	"townsfolk": {"archetype": "eastern", "outfit": -1, "weapon": "", "offhand": "", "names": ["Tea Seller", "Caravan Porter", "Pilgrim"]},
+	# Constantinople
+	"janissary": {"archetype": "western", "outfit": 1, "weapon": "longsword", "offhand": "shield_round", "names": ["Janissary"],
+		"equip": {"head": "shop_armor_head_2", "shoulders": "shop_armor_shoulders_2", "chest": "shop_armor_chest_2",
+			"hands": "shop_armor_hands_2", "legs": "shop_armor_legs_2", "feet": "shop_armor_feet_2"}},
+	"c_armorer": {"archetype": "western", "outfit": 1, "weapon": "", "offhand": "", "names": ["Armorer Kemal"], "shop": "armorer",
+		"model": "res://assets/npcs/armorer.glb", "height": 1.85},
+	"c_weaponsmith": {"archetype": "western", "outfit": 1, "weapon": "", "offhand": "", "names": ["Swordsmith Orhan"], "shop": "weaponsmith",
+		"model": "res://assets/npcs/weaponsmith.glb", "height": 1.85},
+	"c_jeweller": {"archetype": "western", "outfit": 1, "weapon": "", "offhand": "", "names": ["Jeweller Leyla"], "shop": "jeweller",
+		"model": "res://assets/npcs/jeweller.glb", "height": 1.8},
+	"c_apothecary": {"archetype": "western", "outfit": 2, "weapon": "", "offhand": "", "names": ["Herbalist Nilufer"], "shop": "apothecary",
+		"gender": "female", "hat": true},
+	"c_blacksmith": {"archetype": "western", "outfit": 2, "weapon": "longsword", "offhand": "", "names": ["Smith Ferhat"], "shop": "alchemist"},
+	"c_townsfolk": {"archetype": "western", "outfit": -1, "weapon": "", "offhand": "", "names": ["Simit Seller", "Water Carrier", "Scribe", "Porter", "Spice Trader"]},
 }
 
 var terrain: Terrain
 var city: City
+var city2: Constantinople
 var outskirts: Outskirts
 var horizon: Horizon
 var wilds: Wilds
@@ -81,6 +104,11 @@ var time_of_day := 9.5             # hours
 var _ready_done := false
 var _debug_cam: Camera3D
 var _lod_t := 0.0
+## 0..1: the gloom of the ravine round the camera (dim sun, dark cold fog)
+var gloom := 0.0
+var _fog0 := 0.0011
+var _vfog0 := 0.0011
+var _sat0 := 1.06
 
 
 func _ready() -> void:
@@ -113,6 +141,11 @@ func _ready() -> void:
 	city = City.new()
 	add_child(city)
 	city.build(terrain)
+	await loading.step(0.55, "Raising Constantinople…")
+	city2 = Constantinople.new()
+	add_child(city2)
+	city2.build(terrain, true)
+	city.lights.append_array(city2.lights)
 	await loading.step(0.6, "Raising the camps, ruins and villages…")
 	outskirts = Outskirts.new()
 	add_child(outskirts)
@@ -172,6 +205,9 @@ func _build_server_world() -> void:
 	city = City.new()
 	add_child(city)
 	city.build(terrain)
+	city2 = Constantinople.new()
+	add_child(city2)
+	city2.build(terrain, false)
 	outskirts = Outskirts.new()
 	add_child(outskirts)
 	outskirts.build(terrain, false)
@@ -230,6 +266,8 @@ func _process(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if grass and cam:
 		grass.follow(cam.global_position)
+	if cam:
+		gloom = move_toward(gloom, Terrain.ravine_at(cam.global_position.x, cam.global_position.z), dt * 0.4)
 	_lod_t -= dt
 	if _lod_t <= 0.0:
 		_lod_t = 0.4
@@ -251,6 +289,9 @@ func apply_gfx() -> void:
 		get_tree().call_group("avatars", "refresh_materials")
 	if grass:
 		grass.apply_quality(Gfx.level())
+	_fog0 = env.fog_density
+	_vfog0 = env.volumetric_fog_density
+	_sat0 = env.adjustment_saturation
 	var vs := Gfx.veg_scale()
 	for mmi: MultiMeshInstance3D in nature.find_children("*", "MultiMeshInstance3D", true, false):
 		if not mmi.has_meta("vis"):
@@ -286,6 +327,17 @@ func _apply_time() -> void:
 		sky_mat.energy_multiplier = sky_e
 	env.ambient_light_energy = lerpf(0.55, 0.85, clampf(day * 2.0 + 0.15, 0.0, 1.0))
 	env.fog_light_color = Color(0.78, 0.74, 0.66).lerp(Color(0.9, 0.6, 0.4), warm * dl).lerp(Color(0.1, 0.12, 0.18), night)
+	# the ravine: the sky shrinks to a strip, light falls grey and cold, the
+	# air thickens into a dark haze
+	var g := gloom
+	if g > 0.001:
+		sun.light_energy *= lerpf(1.0, 0.35, g)
+		moon.light_energy *= lerpf(1.0, 0.5, g)
+		env.ambient_light_energy *= lerpf(1.0, 0.42, g)
+		env.fog_light_color = env.fog_light_color.lerp(Color(0.13, 0.13, 0.17), g * 0.85)
+	env.fog_density = _fog0 * lerpf(1.0, 9.0, g)
+	env.volumetric_fog_density = _vfog0 * lerpf(1.0, 6.0, g)
+	env.adjustment_saturation = _sat0 * lerpf(1.0, 0.7, g)
 	if horizon:
 		horizon.set_haze(env.fog_light_color)
 	var lamps := 1.0 - clampf(day * 4.0 + 0.2, 0.0, 1.0)
@@ -306,6 +358,12 @@ func clock_text() -> String:
 func area_name(p: Vector3) -> String:
 	if maxf(absf(p.x), absf(p.z)) < Terrain.CITY_HALF:
 		return "Dunhuang Gate"
+	if Terrain.in_city2(p.x, p.z):
+		return "Constantinople"
+	if p.x > 1100.0:
+		return "Plains of Constantinople"
+	if Terrain.ravine_at(p.x, p.z) > 0.3:
+		return "Nightshade Ravine"
 	if Terrain.line_dist(Vector2(p.x, p.z), Terrain.RIVER) < 60.0:
 		return "Jade River"
 	if p.z < -220.0:
@@ -350,8 +408,8 @@ func _build_water() -> void:
 	# basin below it (the lakes the map shows); the terrain hides the rest
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var H := Terrain.HALF
-	var q := [Vector2(-H, -H), Vector2(H, -H), Vector2(H, H), Vector2(-H, H)]
+	var q := [Vector2(Terrain.X_MIN, Terrain.Z_MIN), Vector2(Terrain.X_MAX, Terrain.Z_MIN),
+		Vector2(Terrain.X_MAX, Terrain.Z_MAX), Vector2(Terrain.X_MIN, Terrain.Z_MAX)]
 	for k in [0, 1, 2, 0, 2, 3]:
 		st.set_normal(Vector3.UP)
 		st.add_vertex(Vector3(q[k].x, Terrain.RIVER_Y, q[k].y))
@@ -494,7 +552,7 @@ func _box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material, collide: b
 # ------------------------------------------------------------------ actors
 func _spawn_npcs() -> void:
 	var counters := {}
-	for spot in city.npc_spots:
+	for spot in city.npc_spots + city2.npc_spots:
 		var role: String = spot[2]
 		var look: Dictionary = NPC_LOOKS[role]
 		var k: int = counters.get(role, 0)
@@ -510,12 +568,12 @@ func _spawn_npcs() -> void:
 		else:
 			var av := Avatar.new()
 			n.add_child(av)
-			av.setup({"archetype": look.archetype, "gender": look.get("gender", "female" if (role == "townsfolk" and k % 2 == 1) or role == "merchant" else "male"),
+			av.setup({"archetype": look.archetype, "gender": look.get("gender", "female" if (role.ends_with("townsfolk") and k % 2 == 1) or role == "merchant" else "male"),
 				"hair": k % 4, "hairColor": (k * 3) % 5, "skin": k % 4, "outfit": look.outfit if look.outfit >= 0 else (k / 2) % 3,
-				"hat": look.get("hat", role == "townsfolk" and k % 4 == 0),
+				"hat": look.get("hat", role.ends_with("townsfolk") and k % 4 == 0),
 				"equip": look.get("equip", {})})
 			av.set_weapons(Props.weapon(look.weapon), Props.weapon(look.offhand))
-			av.play_base(&"Idle_FoldArms" if role == "blacksmith" else &"Idle")     # all stand upright
+			av.play_base(&"Idle_FoldArms" if role.ends_with("blacksmith") else &"Idle")     # all stand upright
 			av.anim.seek(fmod(k * 0.73, 2.0), true)
 		var names: Array = look.names
 		var lbl := Label3D.new()
@@ -581,7 +639,7 @@ func update_quest_markers() -> void:
 ## the mouse ray), each one dressed differently (see _vendor_look).
 func _spawn_vendors() -> void:
 	var i := 0
-	for spot in city.stall_spots:
+	for spot in city.stall_spots + city2.stall_spots:
 		var n := Node3D.new()
 		var pos: Vector3 = spot[0]
 		pos.y = terrain.height_at(pos.x, pos.z)
@@ -684,7 +742,8 @@ func _npc_model(n: Node3D, look: Dictionary) -> void:
 static func _clearings() -> Array:
 	var out := []
 	for z in SPAWNS:
-		out.append(Vector3(z[1].x, z[1].y, float(z[2]) + 18.0))
+		if z[1].x < 480.0:          # (the ravine's grounds are cut into the mountains already)
+			out.append(Vector3(z[1].x, z[1].y, float(z[2]) + 18.0))
 	for s: Dictionary in Sites.SITES:
 		out.append(Vector3(s.x, s.z, float(s.r) * 1.3))
 	return out

@@ -48,7 +48,7 @@ func setup(a: WorldMapArt, p: Player, w: Node3D) -> void:
 	sh.code = """
 shader_type canvas_item;
 uniform vec2 centre = vec2(0.5);
-uniform float span = 0.17;
+uniform vec2 span = vec2(0.17);
 void fragment() {
 	vec2 d = UV - 0.5;
 	float r = length(d);
@@ -94,7 +94,7 @@ func _process(_dt: float) -> void:
 		return
 	var p := player.global_position
 	_mat.set_shader_parameter("centre", WorldMapArt.to_uv(p.x, p.z))
-	_mat.set_shader_parameter("span", span / Terrain.SIZE)
+	_mat.set_shader_parameter("span", Vector2(span / Terrain.WIDTH, span / Terrain.DEPTH))
 	_region.text = world.area_name(p)
 	_coords.text = "X %d   Y %d" % [roundi(p.x), roundi(-p.z)]
 	_overlay.queue_redraw()

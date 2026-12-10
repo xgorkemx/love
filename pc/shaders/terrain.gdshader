@@ -7,7 +7,8 @@ uniform sampler2DArray normal_layers : hint_normal, filter_linear_mipmap_anisotr
 uniform sampler2DArray arm_layers : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D control_a : filter_linear;
 uniform sampler2D control_b : filter_linear;
-uniform float terrain_size = 1280.0;
+uniform vec2 terrain_origin = vec2(-640.0);
+uniform vec2 terrain_size = vec2(1280.0);
 uniform float layer_scale[8];
 // per-layer colour (linear multiplier): the photo grass is greened, so the
 // land between the dunes and the pines reads as a meadow, not as sand
@@ -18,10 +19,12 @@ uniform bool lite = false;
 
 varying vec3 wpos;
 varying vec3 wnorm;
+varying vec3 tint_v;   // vertex colour: the ravine darkens its rock
 
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnorm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	tint_v = COLOR.rgb;
 	TANGENT = normalize(cross(NORMAL, vec3(0.0, 0.0, 1.0)));
 	BINORMAL = normalize(cross(TANGENT, NORMAL));
 }
@@ -34,7 +37,7 @@ float vnoise(vec2 p) {
 }
 
 void fragment() {
-	vec2 cuv = (wpos.xz + terrain_size * 0.5) / terrain_size;
+	vec2 cuv = (wpos.xz - terrain_origin) / terrain_size;
 	vec4 wa = texture(control_a, cuv);
 	vec4 wb = texture(control_b, cuv);
 	float w[8] = float[8](wa.r, wa.g, wa.b, wa.a, wb.r, wb.g, wb.b, wb.a);
@@ -75,7 +78,7 @@ void fragment() {
 	}
 	}
 	float tint = vnoise(wpos.xz * 0.012) * 0.5 + vnoise(wpos.xz * 0.05) * 0.5;
-	alb *= mix(0.74, 0.96, tint);
+	alb *= mix(0.74, 0.96, tint) * tint_v;
 	ALBEDO = alb;
 	NORMAL_MAP = nrm;
 	NORMAL_MAP_DEPTH = 1.0;
