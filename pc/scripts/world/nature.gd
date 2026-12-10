@@ -152,7 +152,7 @@ func _regional() -> void:
 			continue
 		var y := terrain.height_at(p.x, p.y)
 		Props.place(self, "rock_arch", Vector3(p.x, y - 0.4, p.y), rng.randf() * TAU)
-	for k in 14:
+	for k in 24:
 		var p := Vector2(rng.randf_range(-580, -370), rng.randf_range(-260, 300))
 		if Sites.clear_at(p.x, p.y) or terrain.layer_at(p.x, p.y) != 2:
 			continue

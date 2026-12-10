@@ -80,7 +80,8 @@ func _go() -> void:
 	check("rim mountains leave every monster ground and site open", shut.is_empty(), str(shut.slice(0, 4)))
 	var stuck := 0
 	for m in w.monsters:
-		if t.rim(m.global_position.x, m.global_position.z) > 0.35:
+		# (the Nightshade Ravine's grounds are cut into the eastern mountains)
+		if t.rim(m.global_position.x, m.global_position.z) > 0.35 and TerrainS.ravine_at(m.global_position.x, m.global_position.z) < 0.3:
 			stuck += 1
 	check("no monster spawns on the rim slopes", stuck == 0, "%d" % stuck)
 	var open_edge := 0
@@ -102,15 +103,16 @@ func _go() -> void:
 	# ---- the edge: walls on the client, the walk limit on the server side
 	var L: float = TerrainS.WALK_LIMIT
 	var space: PhysicsDirectSpaceState3D = w.get_world_3d().direct_space_state
-	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(L - 6.0, 60.0, 30.0), Vector3(L + 12.0, 60.0, 30.0)))
+	# (the west edge: the east now runs on through the ravine to Constantinople)
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(-L + 6.0, 60.0, 30.0), Vector3(-L - 12.0, 60.0, 30.0)))
 	check("an invisible wall stands at the walk limit", not hit.is_empty() and String(hit.collider.name) == "WorldEdge", str(hit.get("collider")))
 	var p = w.player
 	var home: Vector3 = p.global_position
-	p.global_position = Vector3(L - 1.0, t.height_at(L - 1.0, 0.0), 0.0)
+	p.global_position = Vector3(-L + 1.0, t.height_at(-L + 1.0, 0.0), 0.0)
 	p._net_t = Time.get_ticks_msec() - 500
-	var out_ok: bool = p.net_move(Vector3(L + 0.8, t.height_at(L + 0.8, 0.0), 0.0), 0.0)
+	var out_ok: bool = p.net_move(Vector3(-L - 0.8, t.height_at(-L - 0.8, 0.0), 0.0), 0.0)
 	p._net_t = Time.get_ticks_msec() - 500
-	var in_ok: bool = p.net_move(Vector3(L - 1.6, t.height_at(L - 1.6, 0.0), 0.0), 0.0)
+	var in_ok: bool = p.net_move(Vector3(-L + 1.6, t.height_at(-L + 1.6, 0.0), 0.0), 0.0)
 	check("the server refuses a step past the walk limit", not out_ok and in_ok, "out %s in %s" % [out_ok, in_ok])
 	p.global_position = home
 
@@ -166,6 +168,8 @@ func _go() -> void:
 		for gz in range(-170, 470, 23):
 			if maxf(absf(gx), absf(gz)) < TerrainS.CITY_HALF + 20.0 or Sites.clear_at(gx, gz) or t.height_at(gx, gz) < TerrainS.RIVER_Y + 0.5:
 				continue
+			if gx > 470 and TerrainS.line_dist(Vector2(gx, gz), TerrainS.RAVINE) < 100.0:
+				continue                # the Nightshade Ravine's mouth: rock and dry ground
 			var lay: int = t.layer_at(gx, gz)
 			if lay == 4 or lay == 5:
 				continue
