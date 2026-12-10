@@ -36,6 +36,7 @@ SPEC = {
     'boar':     dict(mod='build_creatures', fit='z', tris=9000, low=0.12, follow=1.0),
     'wolf':     dict(mod='build_creatures', fit='z', tris=9000, low=0.10, follow=1.0),
     'cat':      dict(mod='build_creatures', fit='z', tris=9000, low=0.10, follow=1.0),
+    'horse':    dict(mod='build_creatures', fit='z', tris=12000, low=0.07, follow=1.0),
     'spider':   dict(mod='build_monsters', fit='xy', tris=9000, low=0.16, follow=0.25),
     'scorpion': dict(mod='build_monsters', fit='y', tris=9000, low=0.12, follow=0.35),
     'golem':    dict(mod='build_monsters', fit='z', tris=10000, low=0.08, follow=1.0),

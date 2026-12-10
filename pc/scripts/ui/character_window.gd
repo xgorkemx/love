@@ -528,7 +528,7 @@ func refresh() -> void:
 		_rows[k].text = "%d %%" % roundi(float(s.get(k, 0)))
 	for k in ["fire_dmg", "ice_dmg", "light_dmg"]:
 		_rows[k].text = pct.call(k)
-	_rows.move.text = "%.1f m/s" % (Player.WALK_SPEED * (1.0 + float(s.speedBonus)))
+	_rows.move.text = "%.1f m/s" % player.move_speed()
 	_rows.aspd_b.text = "+%d %%" % roundi(float(s.get("aspd", 0)))
 	_rows.cspd_b.text = "+%d %%" % roundi(float(s.get("cspd", 0)))
 	# worn equipment

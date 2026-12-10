@@ -103,6 +103,7 @@ var anim: AnimationPlayer
 var right_hand: BoneAttachment3D
 var left_hand: BoneAttachment3D
 var jewels: Array[Node3D] = []      # earring / necklace attachments (JewelryVisual)
+var pose: PoseLayer               # run lean and riding seat on top of the clips
 var _base_anim := &"Idle"
 var _oneshot := false
 
@@ -128,10 +129,78 @@ static func anim_library() -> AnimationLibrary:
 					a.remove_track(t)
 			_anim_lib.add_animation(n, a)
 		scene.free()
+	_anim_lib.add_animation(RUN, _make_run(_anim_lib.get_animation(&"Jog_Fwd")))
+	var ride: Animation = _anim_lib.get_animation(&"Driving").duplicate()
+	ride.loop_mode = Animation.LOOP_LINEAR
+	_anim_lib.add_animation(RIDE, ride)
 	for n in ["Idle", "Walk", "Jog_Fwd", "Sprint", "Sword_Idle", "Idle_Shield", "Swim_Idle", "Swim_Fwd", "Crouch_Idle", "Sitting_Idle", "Idle_FoldArms", "Idle_Talking", "Spell_Simple_Idle", "Dance"]:
 		if _anim_lib.has_animation(n):
 			_anim_lib.get_animation(n).loop_mode = Animation.LOOP_LINEAR
 	return _anim_lib
+
+
+## The run used while moving: Jog_Fwd is a bounding, cartoon run (2.8 m per
+## step, long airborne phases, big splits). This calms it into a natural run:
+## every joint swings RUN_AMP of its original arc around its average pose,
+## the hips bounce less, and the clip is sped up so that the planted foot
+## slides back exactly at the ground speed (Player.WALK_SPEED, about 170
+## steps a minute). The tempo is baked in, so speed 1.0 is right everywhere
+## (remote players too).
+const RUN := &"Run"
+## In the saddle (Mount): seated with the hands forward on the reins; the
+## PoseLayer turns the chair seat into a riding seat.
+const RIDE := &"Ride"
+const RUN_AMP := {"thigh": 0.74, "calf": 0.8, "foot": 0.75, "ball": 0.7, "upperarm": 0.72, "lowerarm": 0.85,
+	"clavicle": 0.7, "spine": 0.6, "neck": 0.5, "Head": 0.5, "pelvis": 0.7}
+const RUN_BOB := 0.55             # share of the hips' up-down bounce kept
+const RUN_NATURAL := 6.2          # Jog_Fwd's own ground speed (planted foot, m/s)
+const RUN_STRIDE := 0.795         # its step length after RUN_AMP (measured: planted-foot speed)
+const RUN_SPEED := 6.6            # = Player.WALK_SPEED
+
+
+static func _make_run(src: Animation) -> Animation:
+	var a: Animation = src.duplicate()
+	# the stride shrinks with the leg swing: the clip must run that much
+	# faster (and a little more for the higher speed) to keep the feet planted
+	var tempo := RUN_SPEED / (RUN_NATURAL * RUN_STRIDE)
+	for t in a.get_track_count():
+		var path := String(a.track_get_path(t))
+		var bone := path.get_slice(":", 1)
+		var typ := a.track_get_type(t)
+		var n := a.track_get_key_count(t)
+		if typ == Animation.TYPE_ROTATION_3D and n > 1:
+			var amp := 1.0
+			for k in RUN_AMP:
+				if bone.begins_with(k):
+					amp = float(RUN_AMP[k])
+					break
+			if amp < 1.0:
+				var q0: Quaternion = a.track_get_key_value(t, 0)
+				var acc := Vector4.ZERO
+				for i in n:
+					var q: Quaternion = a.track_get_key_value(t, i)
+					if q.dot(q0) < 0.0:
+						q = -q
+					acc += Vector4(q.x, q.y, q.z, q.w)
+				var mean := Quaternion(acc.x, acc.y, acc.z, acc.w).normalized()
+				for i in n:
+					var q: Quaternion = a.track_get_key_value(t, i)
+					a.track_set_key_value(t, i, mean.slerp(q, amp))
+		elif typ == Animation.TYPE_POSITION_3D and bone == "pelvis" and n > 1:
+			var my := 0.0
+			for i in n:
+				my += (a.track_get_key_value(t, i) as Vector3).y
+			my /= n
+			for i in n:
+				var p: Vector3 = a.track_get_key_value(t, i)
+				p.y = my + (p.y - my) * RUN_BOB
+				a.track_set_key_value(t, i, p)
+		# bake the tempo: keys earlier, clip shorter
+		for i in n:
+			a.track_set_key_time(t, i, a.track_get_key_time(t, i) / tempo)
+	a.length = src.length / tempo
+	a.loop_mode = Animation.LOOP_LINEAR
+	return a
 
 
 static func texture(file: String) -> Texture2D:
@@ -153,6 +222,9 @@ func setup(app: Dictionary) -> Avatar:
 	model.add_child(anim)
 	anim.add_animation_library("", anim_library())
 	anim.animation_finished.connect(_on_anim_finished)
+	pose = PoseLayer.new()
+	pose.avatar = self
+	skeleton.add_child(pose)
 	right_hand = _attach("hand_r")
 	left_hand = _attach("hand_l")
 	jewels.clear()

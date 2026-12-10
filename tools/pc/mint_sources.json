@@ -152,5 +152,108 @@
    "stride": 0.75
   }
  },
- "_doc_pets": "Item Mall pets (tools/pc/rig_pets.py): each CC0 mesh is rigged onto the four-legged skeleton and actions of 'rig' (build_creatures.py)."
+ "_doc_pets": "Item Mall pets (tools/pc/rig_pets.py): each CC0 mesh is rigged onto the four-legged skeleton and actions of 'rig' (build_creatures.py).",
+ "_doc_mounts": "Item Mall mounts (tools/pc/rig_mounts.py): each CC0 mesh is rigged onto the four-legged skeleton and actions of 'rig' (build_creatures.py; 'horse' walks four-beat and gallops).",
+ "mounts": {
+  "arabian_horse": {
+   "slug": "arabian-horse",
+   "name": "Arabian Horse",
+   "page": "https://mint.gg/free-3d-models/arabian-horse",
+   "download": "https://mint.gg/free-3d-models/download/arabian-horse",
+   "created": "2026-12-03",
+   "triangles": 19656,
+   "rig": "horse",
+   "stride": 1.0
+  },
+  "black_stallion": {
+   "slug": "black-stallion-horse",
+   "name": "Black Stallion Horse",
+   "page": "https://mint.gg/free-3d-models/black-stallion-horse",
+   "download": "https://mint.gg/free-3d-models/download/black-stallion-horse",
+   "created": "2026-12-02",
+   "triangles": 18998,
+   "rig": "horse",
+   "stride": 1.0
+  },
+  "steppe_horse": {
+   "slug": "przewalskis-horse",
+   "name": "Przewalski's Horse",
+   "page": "https://mint.gg/free-3d-models/przewalskis-horse",
+   "download": "https://mint.gg/free-3d-models/download/przewalskis-horse",
+   "created": "2026-12-05",
+   "triangles": 19100,
+   "rig": "horse",
+   "stride": 1.0
+  },
+  "bactrian_camel": {
+   "slug": "bactrian-camel",
+   "name": "Bactrian Camel",
+   "page": "https://mint.gg/free-3d-models/bactrian-camel",
+   "download": "https://mint.gg/free-3d-models/download/bactrian-camel",
+   "created": "2026-12-02",
+   "triangles": 19968,
+   "rig": "horse",
+   "stride": 0.85
+  },
+  "dromedary": {
+   "slug": "dromedary-camel",
+   "name": "Dromedary Camel",
+   "page": "https://mint.gg/free-3d-models/dromedary-camel",
+   "download": "https://mint.gg/free-3d-models/download/dromedary-camel",
+   "created": "2026-12-01",
+   "triangles": 19496,
+   "rig": "horse",
+   "stride": 0.85
+  },
+  "wild_yak": {
+   "slug": "wild-yak",
+   "name": "Wild Yak",
+   "page": "https://mint.gg/free-3d-models/wild-yak",
+   "download": "https://mint.gg/free-3d-models/download/wild-yak",
+   "created": "2026-12-05",
+   "triangles": 18936,
+   "rig": "horse",
+   "stride": 0.75
+  },
+  "zebra": {
+   "slug": "plains-zebra",
+   "name": "Plains Zebra",
+   "page": "https://mint.gg/free-3d-models/plains-zebra",
+   "download": "https://mint.gg/free-3d-models/download/plains-zebra",
+   "created": "2026-11-24",
+   "triangles": 19396,
+   "rig": "horse",
+   "stride": 1.0
+  },
+  "reindeer": {
+   "slug": "reindeer",
+   "name": "Reindeer",
+   "page": "https://mint.gg/free-3d-models/reindeer",
+   "download": "https://mint.gg/free-3d-models/download/reindeer",
+   "created": "2026-12-04",
+   "triangles": 19258,
+   "rig": "horse",
+   "stride": 0.9
+  },
+  "war_tiger": {
+   "slug": "siberian-tiger",
+   "name": "Siberian Tiger",
+   "page": "https://mint.gg/free-3d-models/siberian-tiger",
+   "download": "https://mint.gg/free-3d-models/download/siberian-tiger",
+   "created": "2026-12-04",
+   "triangles": 19400,
+   "rig": "cat",
+   "stride": 0.6
+  },
+  "dire_wolf": {
+   "slug": "dire-wolf",
+   "name": "Dire Wolf",
+   "page": "https://mint.gg/free-3d-models/dire-wolf",
+   "download": "https://mint.gg/free-3d-models/download/dire-wolf",
+   "created": "2026-12-05",
+   "triangles": 19462,
+   "rig": "wolf",
+   "stride": 0.8
+  }
+ }
 }

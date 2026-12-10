@@ -38,6 +38,30 @@ const DEFS := {
 		"idle": "Idle", "walk": "Walk", "move": "Run", "act": "Attack", "acts": ["Attack", "Attack2", "Attack3"], "h": 0.78},
 	"wild_dog": {"file": "res://assets/pets/wild_dog.glb", "scale": 0.545, "yaw": 0.0, "lift": 0.0,
 		"idle": "Idle", "walk": "Walk", "move": "Run", "act": "Attack", "acts": ["Attack", "Attack2", "Attack3"], "h": 0.74},
+	# Item Mall mounts (tools/pc/rig_mounts.py): CC0 animals on the horse /
+	# cat / wolf skeletons. h = in-game height (head or antler tips);
+	# "run_v" / "walk_v": the ground speed (m/s) at which the clip plays at
+	# speed 1 (Mount scales the playback to the real speed, so hooves do not slide)
+	"arabian_horse": {"file": "res://assets/mounts/arabian_horse.glb", "scale": 0.933, "yaw": 0.0, "lift": 0.0,
+		"idle": "Idle", "walk": "Walk", "move": "Run", "act": "Idle", "h": 2.20, "mount": true, "walk_v": 1.8, "run_v": 9.5},
+	"black_stallion": {"file": "res://assets/mounts/black_stallion.glb", "scale": 0.975, "yaw": 0.0, "lift": 0.0,
+		"idle": "Idle", "walk": "Walk", "move": "Run", "act": "Idle", "h": 2.30, "mount": true, "walk_v": 1.8, "run_v": 9.5},
+	"steppe_horse": {"file": "res://assets/mounts/steppe_horse.glb", "scale": 0.869, "yaw": 0.0, "lift": 0.0,
+		"idle": "Idle", "walk": "Walk", "move": "Run", "act": "Idle", "h": 2.05, "mount": true, "walk_v": 1.8, "run_v": 9.5},
+	"bactrian_camel": {"file": "res://assets/mounts/bactrian_camel.glb", "scale": 1.102, "yaw": 0.0, "lift": 0.0,
+		"idle": "Idle", "walk": "Walk", "move": "Run", "act": "Idle", "h": 2.60, "mount": true, "walk_v": 1.8, "run_v": 9.5},
+	"dromedary": {"file": "res://assets/mounts/dromedary.glb", "scale": 1.081, "yaw": 0.0, "lift": 0.0,
+		"idle": "Idle", "walk": "Walk", "move": "Run", "act": "Idle", "h": 2.55, "mount": true, "walk_v": 1.8, "run_v": 9.5},
+	"wild_yak": {"file": "res://assets/mounts/wild_yak.glb", "scale": 0.848, "yaw": 0.0, "lift": 0.0,
+		"idle": "Idle", "walk": "Walk", "move": "Run", "act": "Idle", "h": 2.00, "mount": true, "walk_v": 1.8, "run_v": 9.5},
+	"zebra": {"file": "res://assets/mounts/zebra.glb", "scale": 0.890, "yaw": 0.0, "lift": 0.0,
+		"idle": "Idle", "walk": "Walk", "move": "Run", "act": "Idle", "h": 2.10, "mount": true, "walk_v": 1.8, "run_v": 9.5},
+	"reindeer": {"file": "res://assets/mounts/reindeer.glb", "scale": 0.996, "yaw": 0.0, "lift": 0.0,
+		"idle": "Idle", "walk": "Walk", "move": "Run", "act": "Idle", "h": 2.35, "mount": true, "walk_v": 1.8, "run_v": 9.5},
+	"war_tiger": {"file": "res://assets/mounts/war_tiger.glb", "scale": 1.619, "yaw": 0.0, "lift": 0.0,
+		"idle": "Idle", "walk": "Walk", "move": "Run", "act": "Idle", "h": 1.80, "mount": true, "walk_v": 2.0, "run_v": 8.0},
+	"dire_wolf": {"file": "res://assets/mounts/dire_wolf.glb", "scale": 1.398, "yaw": 0.0, "lift": 0.0,
+		"idle": "Idle", "walk": "Walk", "move": "Run", "act": "Idle", "h": 1.90, "mount": true, "walk_v": 2.0, "run_v": 8.0},
 }
 
 var def: Dictionary

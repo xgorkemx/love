@@ -36,6 +36,24 @@ SPECIES = {
     'cat': dict(len=1.25, height=0.8, girth=0.2, head=0.12, snout=0.07, neck=0.17, leg=0.052, tail=0.95,
                 radii=[0.045, 0.06, 0.17, 0.19, 0.21, 0.18, 0.125, 0.075, 0.05],
                 back=(0.74, 0.7, 0.62), belly=(0.93, 0.91, 0.86), tusks=False, ears=0.06, mane=False, gait=1.35, spots=True),
+    # riding animals (rig_mounts.py: horses, camels, yak, zebra, reindeer):
+    # long legs, a neck that rises (neck_up, radians) and a long head that
+    # points down; a four-beat walk and a rotary gallop instead of the trot
+    'horse': dict(len=1.45, height=1.55, girth=0.3, head=0.2, snout=0.3, neck=0.6, leg=0.06, tail=0.55,
+                  radii=[0.03, 0.06, 0.3, 0.33, 0.36, 0.3, 0.16, 0.1, 0.07],
+                  back=(0.4, 0.27, 0.16), belly=(0.55, 0.4, 0.28), tusks=False, ears=0.12, mane=False, gait=1.0,
+                  neck_up=0.85, walk='four_beat', run='gallop'),
+}
+
+## Leg phases (share of the cycle at which each leg is furthest forward).
+## trot: diagonal pairs together. four_beat: the walk of horses and camels,
+## hind then front on one side, then the other (LH, LF, RH, RF a quarter
+## apart). gallop: a rotary gallop, hind pair then front pair, each pair a
+## little apart (one beat with all four feet off the ground).
+PHASES = {
+    'trot': {'FL': 0.0, 'BR': 0.0, 'FR': 0.5, 'BL': 0.5},
+    'four_beat': {'BL': 0.0, 'FL': 0.25, 'BR': 0.5, 'FR': 0.75},
+    'gallop': {'BL': 0.0, 'BR': 0.12, 'FR': 0.42, 'FL': 0.54},
 }
 
 
@@ -47,8 +65,13 @@ def build(name, sp):
     hip = Vector((0, L * 0.42, leg_top + G * 0.25))
     chest = Vector((0, -L * 0.3, leg_top + G * 0.35))
     neck_base = chest + Vector((0, -G * 0.4, G * 0.35))
-    head_c = neck_base + Vector((0, -sp['neck'] - sp['head'] * 0.8, sp['neck'] * 0.4 + 0.05))
-    nose = head_c + Vector((0, -sp['head'] - sp['snout'], -sp['head'] * 0.35))
+    if 'neck_up' in sp:          # a neck that rises at an angle, the head hangs down from it
+        a = sp['neck_up']
+        head_c = neck_base + Vector((0, -sp['neck'] * math.cos(a) - sp['head'] * 0.5, sp['neck'] * math.sin(a)))
+        nose = head_c + Vector((0, -sp['head'] - sp['snout'] * 0.8, -sp['head'] * 0.4 - sp['snout'] * 0.55))
+    else:
+        head_c = neck_base + Vector((0, -sp['neck'] - sp['head'] * 0.8, sp['neck'] * 0.4 + 0.05))
+        nose = head_c + Vector((0, -sp['head'] - sp['snout'], -sp['head'] * 0.35))
     # ---------------- armature
     arm_data = bpy.data.armatures.new(name + '_rig')
     arm = bpy.data.objects.new('Armature', arm_data)
@@ -347,15 +370,37 @@ def build(name, sp):
     # round body take less, or the skin of the belly follows the legs)
     stride = sp.get('stride', 1.0)
 
-    def legs_cycle(f, t, amp, lift, bob):
+    def legs_cycle(f, t, amp, lift, bob, phases='trot', flex=0.0):
         ph = t * 2 * math.pi
         poses = {}
-        for n, off in (('FL', 0), ('BR', 0), ('FR', math.pi), ('BL', math.pi)):
+        for n, frac in PHASES[phases].items():
+            off = -frac * 2 * math.pi
             s = math.sin(ph + off)
             c = max(0.0, math.cos(ph + off))
             poses['upper' + n] = (s * amp, 0, 0)
             poses['lower' + n] = (-c * lift * (1 if n[0] == 'F' else -1), 0, 0)
             poses['foot' + n] = (c * lift * 0.5, 0, 0)
+        if phases == 'gallop':
+            # once per stride: the back gathers (hind legs under) and
+            # stretches (front legs reach); the head and neck pump with it
+            # and the body rises in the suspension after the front pair
+            poses['spine'] = (math.sin(ph - 1.2) * flex, 0, 0)
+            poses['neck'] = (math.sin(ph - 2.2) * flex * 1.6, 0, 0)
+            poses['head'] = (math.sin(ph - 2.6) * flex * 0.8, 0, 0)
+            poses['tail1'] = (0.35 + math.sin(ph) * 0.15, 0, math.sin(ph * 0.5) * 0.1)
+            poses['tail2'] = (0.2 + math.sin(ph - 0.8) * 0.2, 0, 0)
+            key(f, poses)
+            keyloc(f, 'hips', (0, 0, (0.5 + 0.5 * math.sin(ph - 0.6 * math.pi)) * bob))
+            return
+        if phases == 'four_beat':
+            # the head nods twice a stride, the back sways side to side
+            poses['spine'] = (0, 0, math.sin(ph) * 0.03)
+            poses['neck'] = (math.sin(ph * 2) * 0.06, 0, math.sin(ph) * 0.03)
+            poses['tail1'] = (0.15, 0, math.sin(ph) * 0.12)
+            poses['tail2'] = (0.05, 0, math.sin(ph - 0.6) * 0.15)
+            key(f, poses)
+            keyloc(f, 'hips', (0, 0, (0.5 + 0.5 * math.cos(ph * 4)) * bob))
+            return
         poses['spine'] = (math.sin(ph * 2) * 0.03, 0, math.sin(ph) * 0.04)
         poses['neck'] = (math.sin(ph * 2 + 0.5) * 0.05, 0, 0)
         poses['tail1'] = (0.2, 0, math.sin(ph) * 0.25)
@@ -363,8 +408,13 @@ def build(name, sp):
         key(f, poses)
         keyloc(f, 'hips', (0, 0, abs(math.sin(ph)) * bob))
 
-    action('Walk', 30, lambda f, t: legs_cycle(f, t, 0.38 * stride, 0.5 * stride, 0.025))
-    action('Run', 16, lambda f, t: legs_cycle(f, t, 0.75 * gait * stride, 0.9 * stride, 0.06))
+    wk, rn = sp.get('walk', 'trot'), sp.get('run', 'trot')
+    action('Walk', 36 if wk == 'four_beat' else 30,
+           lambda f, t: legs_cycle(f, t, 0.3 * stride if wk == 'four_beat' else 0.38 * stride, 0.5 * stride, 0.02 if wk == 'four_beat' else 0.025, wk))
+    if rn == 'gallop':
+        action('Run', 14, lambda f, t: legs_cycle(f, t, 0.5 * gait * stride, 0.95 * stride, 0.09, 'gallop', 0.07), step=1)
+    else:
+        action('Run', 16, lambda f, t: legs_cycle(f, t, 0.75 * gait * stride, 0.9 * stride, 0.06))
 
     def idle(f, t):
         ph = t * 2 * math.pi

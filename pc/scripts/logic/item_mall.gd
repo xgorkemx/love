@@ -75,6 +75,30 @@ const PETS := [
 	{"id": "pet_wild_dog", "name": "Painted Wild Dog", "sub": "growth_pet", "kind": "attack", "model": "wild_dog", "price": 1100, "tag": "N",
 		"mult": 0.45, "cd": 1.3, "crit": 0.08, "finisher": 0.6,
 		"desc": "A pack hunter: bites 60 % harder once the target is below half health."},
+	# ---- mounts (the Vehicle tab): double-click the item to mount or
+	# dismount. speed: added to your movement speed while riding (+60 % =
+	# 1.6 x). Built in Blender from CC0 meshes (tools/pc/rig_mounts.py).
+	# Attacking or casting dismounts you; so does dying.
+	{"id": "mount_arabian", "name": "Desert Arabian", "sub": "vehicle", "kind": "mount", "model": "arabian_horse", "price": 1800, "tag": "N",
+		"speed": 0.7, "desc": "A swift grey Arabian horse: +70 % movement speed."},
+	{"id": "mount_black_stallion", "name": "Black Stallion", "sub": "vehicle", "kind": "mount", "model": "black_stallion", "price": 2200, "tag": "H",
+		"speed": 0.75, "desc": "A proud black warhorse, the fastest of the horses: +75 % movement speed."},
+	{"id": "mount_steppe_horse", "name": "Steppe Wild Horse", "sub": "vehicle", "kind": "mount", "model": "steppe_horse", "price": 1500, "tag": "N",
+		"speed": 0.65, "desc": "A sturdy dun pony of the open steppe: +65 % movement speed."},
+	{"id": "mount_bactrian", "name": "Silk Road Bactrian", "sub": "vehicle", "kind": "mount", "model": "bactrian_camel", "price": 1600, "tag": "H",
+		"speed": 0.55, "desc": "The two-humped caravan camel of the Silk Road: +55 % movement speed."},
+	{"id": "mount_dromedary", "name": "Desert Dromedary", "sub": "vehicle", "kind": "mount", "model": "dromedary", "price": 1500, "tag": "N",
+		"speed": 0.55, "desc": "A one-humped racing camel of the dunes: +55 % movement speed."},
+	{"id": "mount_yak", "name": "Highland Yak", "sub": "vehicle", "kind": "mount", "model": "wild_yak", "price": 1400, "tag": "N",
+		"speed": 0.5, "desc": "A shaggy mountain yak, slow but unshakeable: +50 % movement speed."},
+	{"id": "mount_zebra", "name": "Savanna Zebra", "sub": "vehicle", "kind": "mount", "model": "zebra", "price": 1700, "tag": "N",
+		"speed": 0.65, "desc": "A striped runner from far lands: +65 % movement speed."},
+	{"id": "mount_reindeer", "name": "Frost Reindeer", "sub": "vehicle", "kind": "mount", "model": "reindeer", "price": 1900, "tag": "H",
+		"speed": 0.6, "desc": "A great-antlered reindeer of the north: +60 % movement speed."},
+	{"id": "mount_war_tiger", "name": "Siberian War Tiger", "sub": "vehicle", "kind": "mount", "model": "war_tiger", "price": 2600, "tag": "H",
+		"speed": 0.7, "desc": "A huge tamed tiger that bounds rather than gallops: +70 % movement speed."},
+	{"id": "mount_dire_wolf", "name": "Dire Wolf", "sub": "vehicle", "kind": "mount", "model": "dire_wolf", "price": 2400, "tag": "N",
+		"speed": 0.65, "desc": "A wolf the size of a pony, ridden by steppe raiders: +65 % movement speed."},
 ]
 ## Defaults for the pet abilities above (the first four pets use these).
 const PET_DEFAULTS := {"range": 14.0, "speed": 9.0, "prefer": "", "mult": 0.4, "cd": 1.5, "crit": 0.05, "finisher": 0.0}
@@ -83,7 +107,7 @@ const PET_DEFAULTS := {"range": 14.0, "speed": 9.0, "prefer": "", "mult": 0.4, "
 ## Ability `key` of pet `p` (PETS entry), or its default.
 static func pet_stat(p: Dictionary, key: String) -> Variant:
 	return p.get(key, PET_DEFAULTS.get(key))
-const PET_KIND_LABEL := {"pickup": "Pickup pet", "attack": "Attack pet"}
+const PET_KIND_LABEL := {"pickup": "Pickup pet", "attack": "Attack pet", "mount": "Mount"}
 const SLOT_KEY := {"hat": "avatar_hat", "dress": "avatar", "attachment": "avatar_att"}
 const GENDERS := ["male", "female"]
 const ALL := ["Torso", "UpperArms", "LowerArms", "Hips", "Thighs", "Calves", "Feet"]
@@ -303,7 +327,8 @@ static func bag_item(k: String) -> Dictionary:
 	var pt := pet(id_of(k))
 	if not pt.is_empty():
 		return {"name": pt.name, "kind": "pet", "mall_id": pt.id, "pet_kind": pt.kind, "rarity": "legendary", "nosell": true, "value": 0,
-			"desc": "%s. %s%s Double-click to call or send away." % [PET_KIND_LABEL[pt.kind], pt.desc,
+			"desc": ("%s. %s Double-click to mount or dismount. Attacking or casting dismounts you." % [PET_KIND_LABEL[pt.kind], pt.desc]) if pt.kind == "mount"
+				else "%s. %s%s Double-click to call or send away." % [PET_KIND_LABEL[pt.kind], pt.desc,
 				" It grows from level 1 up to your level, getting bigger and stronger." if pt.kind == "attack" else ""]}
 	var a := item("", id_of(k))
 	if a.is_empty():
@@ -418,7 +443,21 @@ static func pets_for(sub: String, query := "") -> Array:
 	return PETS.filter(func(p): return p.sub == sub and (query == "" or String(p.name).to_lower().contains(query.to_lower())))
 
 
-## The pet out of kind `kind` ("pickup" / "attack"), or "".
+## Movement speed added by the mount being ridden (0.7 = +70 %), or 0.
+static func mount_speed(c: Dictionary) -> float:
+	var m := pet(pet_out(c, "mount"))
+	return float(m.get("speed", 0.0))
+
+
+## Get off the mount (attacking, casting, dying); true when there was one.
+static func dismount(c: Dictionary) -> bool:
+	if pet_out(c, "mount") == "":
+		return false
+	c.pets_out.erase("mount")
+	return true
+
+
+## The pet out of kind `kind` ("pickup" / "attack" / "mount": the one ridden), or "".
 static func pet_out(c: Dictionary, kind: String) -> String:
 	var o = c.get("pets_out", {})
 	return String(o.get(kind, "")) if typeof(o) == TYPE_DICTIONARY else ""
@@ -434,7 +473,9 @@ static func toggle_pet(c: Dictionary, id: String) -> Dictionary:
 		c.pets_out = {}
 	if pet_out(c, p.kind) == id:
 		c.pets_out.erase(p.kind)
-		return {"ok": true, "msg": "%s goes back to rest." % p.name}
+		return {"ok": true, "msg": ("You dismount %s." if p.kind == "mount" else "%s goes back to rest.") % p.name}
 	var old := pet(pet_out(c, p.kind))
 	c.pets_out[p.kind] = id
+	if p.kind == "mount":
+		return {"ok": true, "msg": ("You mount %s." % p.name) if old.is_empty() else "You change to %s." % p.name}
 	return {"ok": true, "msg": ("%s is here (%s goes back to rest)." % [p.name, old.name]) if not old.is_empty() else "%s is here." % p.name}

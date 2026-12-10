@@ -146,6 +146,9 @@ func _look(c: Dictionary) -> Dictionary:
 			"avatar_hat", "avatar", "avatar_att"]:
 		if c.has(k):
 			d[k] = c[k]
+	var mount := ItemMall.pet_out(c, "mount")      # others see the rider on it
+	if mount != "":
+		d.mount = mount
 	return d
 
 

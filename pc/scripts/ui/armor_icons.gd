@@ -250,7 +250,9 @@ func _pet_icon(key: String) -> void:
 	pm.anim.pause()
 	await get_tree().process_frame
 	var h := float(pm.def.h)
-	var centre := Vector3(0, h * 0.5, 0)
+	if pm.def.get("mount", false):              # long animals: frame the length
+		h = maxf(h, float(Mount.info(String(pt.model)).get("len", 2.0)) * float(pm.def.scale) * 0.75)
+	var centre := Vector3(0, float(pm.def.h) * 0.5, 0)
 	var dist := h * 0.62 / sin(deg_to_rad(_cam.fov * 0.5))
 	_cam.look_at_from_position(centre + Vector3(0.75, 0.35, 1.0).normalized() * dist, centre, Vector3.UP)
 	render_target_update_mode = SubViewport.UPDATE_ONCE

@@ -15,7 +15,7 @@ signal skill_window_toggle          # S tapped (held S walks backwards)
 signal skills_changed               # learned skills, points or hotbar changed
 signal alchemy_result(res: Dictionary) # an alchemy attempt finished (here or on the server)
 
-const WALK_SPEED := 6.2
+const WALK_SPEED := 6.6
 const ATTACK_CD := 1.25
 
 var c: Dictionary                # the character save record (Game.current)
@@ -49,6 +49,7 @@ var cam_yaw := 0.0
 var cam_pitch := -0.32
 var cam_dist := 9.0
 var _rmb := false
+var mount: Mount                 # the animal ridden (c.pets_out.mount), or null
 var pets := {}                # "pickup" / "attack" -> Pet
 
 
@@ -139,6 +140,8 @@ func _update_camera(dt: float) -> void:
 ## Upright idle; the crouched sword stance only while fighting (a few seconds
 ## after the last blow, or with an attacking target).
 func _idle_anim() -> StringName:
+	if riding():
+		return Avatar.RIDE
 	var fighting := _combat_timer > 0.0 or _auto_attack or (target and is_instance_valid(target) and not target.is_dead() and target.target == self)
 	return &"Sword_Idle" if fighting and c.archetype != "archer" else &"Idle"
 
@@ -396,7 +399,7 @@ func _physics_process(dt: float) -> void:
 	if input.length() > 0.05:
 		pending_npc = null
 	var vel := Vector3.ZERO
-	var speed: float = WALK_SPEED * (1.0 + float(stats.speedBonus))
+	var speed: float = move_speed()
 	if input.length() > 0.05:
 		_move_to = Vector3.INF
 		_auto_attack = false
@@ -427,7 +430,7 @@ func _physics_process(dt: float) -> void:
 		vel = Vector3.ZERO
 	if vel.length() > 0.1:
 		_face(global_position + vel, minf(1.0, dt * 12.0))
-		avatar.play_base(&"Jog_Fwd", 0.15, 1.05)
+		avatar.play_base(Avatar.RIDE if riding() else Avatar.RUN, 0.15)
 	else:
 		avatar.play_base(_idle_anim())
 	velocity = Vector3(vel.x, velocity.y - 30.0 * dt if not is_on_floor() else -2.0, vel.z)
@@ -501,6 +504,7 @@ func shot_origin() -> Vector3:
 
 
 func _basic_attack() -> void:
+	_dismount_to_fight()
 	_attack_cd = attack_interval()
 	_combat_timer = 6.0
 	var sp := ATTACK_CD / attack_interval()
@@ -571,6 +575,7 @@ func _cast(id: String) -> void:
 	Sound.play("cast", 1.0, -6.0)
 	if skill_ready(id) != "" or casting != "":
 		return
+	_dismount_to_fight()
 	var s := SkillData.skill(id)
 	var lv := SkillBook.skill_level(c, id)
 	var t := target
@@ -703,6 +708,8 @@ func take_hit(from: Node3D, att: Dictionary) -> void:
 func _die() -> void:
 	hp = 0
 	_dead = true
+	if ItemMall.dismount(c):
+		sync_pets()
 	casting = ""
 	effects.clear()
 	_auto_attack = false
@@ -878,8 +885,43 @@ func toggle_pet(id: String) -> Dictionary:
 	return r
 
 
+## Movement speed (m/s): the base run, skills and buffs, and the mount ridden.
+## The server checks moves against the same number.
+func move_speed() -> float:
+	return WALK_SPEED * (1.0 + float(stats.get("speedBonus", 0)) + ItemMall.mount_speed(c))
+
+
+func riding() -> bool:
+	return ItemMall.pet_out(c, "mount") != ""
+
+
+## Attacking or casting from the saddle: get off first (on the server too,
+## where the same attack runs on its copy of the character).
+func _dismount_to_fight() -> void:
+	if ItemMall.dismount(c):
+		sync_pets()
+		message.emit("You dismount to fight.", UI.GOLD)
+
+
+## The mount ridden (c.pets_out.mount) is shown under the character. The
+## server keeps no model: it only checks the speed.
+func _sync_mount() -> void:
+	var want := ItemMall.pet_out(c, "mount")
+	if mount and is_instance_valid(mount) and mount.id != want:
+		mount.release()
+		mount = null
+	if want != "" and not (mount and is_instance_valid(mount)) and avatar and not Game.server_mode \
+			and PetModel.DEFS.has(String(ItemMall.pet(want).get("model", ""))):
+		mount = Mount.new()
+		add_child(mount)
+		mount.setup(avatar, want)
+	if not _dead and avatar:
+		avatar.play_base(_idle_anim())
+
+
 ## Pets out (c.pets_out) are spawned, the others sent away.
 func sync_pets() -> void:
+	_sync_mount()
 	for kind in ["pickup", "attack"]:
 		var want := ItemMall.pet_out(c, kind)
 		var cur: Pet = pets.get(kind)
@@ -1446,7 +1488,7 @@ func net_move(pos: Vector3, yaw: float) -> bool:
 	var now := Time.get_ticks_msec()
 	var dt := clampf((now - _net_t) / 1000.0, 0.05, 2.0)
 	var flat := Vector2(pos.x - global_position.x, pos.z - global_position.z).length()
-	var maxd := WALK_SPEED * (1.0 + float(stats.get("speedBonus", 0))) * dt * 1.6 + 1.0
+	var maxd := move_speed() * dt * 1.6 + 1.0
 	if flat > maxd:
 		return false
 	if maxf(absf(pos.x), absf(pos.z)) > Terrain.WALK_LIMIT:

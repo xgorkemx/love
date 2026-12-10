@@ -12,6 +12,10 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
 
 ## What works now (tested)
 
+- **Running:** the run (`Avatar.RUN`) is built from the Jog clip with a
+  shorter stride, less bounce and a quicker cadence (about 172 steps a
+  minute), tuned so the planted foot does not slide at 6.6 m/s (was 6.2). A
+  small forward lean of the upper body eases in while running (`PoseLayer`).
 - **Title, login, realm list, character select, character creation and delete.**
   - Login uses the same account hashes as the web client, with a lockout after
     5 failed tries.
@@ -469,7 +473,33 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
           server counts the kills, so the server's copy grows and the
           client receives it with the character sync.
         - Pets bought before this change start at level 1.
-      - Vehicle is empty for now.
+      - **Vehicle: ten mounts** (`ItemMall.PETS`, `kind "mount"`), paid in Silk:
+
+        | Mount | Silk | Speed |
+        |---|---|---|
+        | Desert Arabian | 1 800 | +70 % |
+        | Black Stallion | 2 200 | +75 % |
+        | Steppe Wild Horse | 1 500 | +65 % |
+        | Silk Road Bactrian (two humps) | 1 600 | +55 % |
+        | Desert Dromedary | 1 500 | +55 % |
+        | Highland Yak | 1 400 | +50 % |
+        | Savanna Zebra | 1 700 | +65 % |
+        | Frost Reindeer | 1 900 | +60 % |
+        | Siberian War Tiger | 2 600 | +70 % |
+        | Dire Wolf | 2 400 | +65 % |
+
+        - Double-click the mount's item (or press Ride in the mall) to get on;
+          again to get off. Attacking, casting or dying gets you off first.
+        - Riding is server-side: the server keeps `pets_out.mount`, uses the
+          faster speed when it checks your moves (`Player.move_speed()`), and
+          sends the mount in your look, so other players see you riding.
+        - The rider sits on the mount's back (`Mount`, the seat measured on
+          each model) with a riding pose: legs spread round the barrel,
+          knees bent, heels down (`PoseLayer`). The mount walks, trots or
+          gallops to match your speed; the horses use a four-beat walk and a
+          real gallop (diagonal pairs with a lead leg).
+        - The bodies are Mint.gg CC0 models, rigged onto the project's own
+          quadruped skeletons and animations by `tools/pc/rig_mounts.py`.
       - A bought pet's item goes into the inventory and stays there.
         Double-click it (or press Call pet in the mall) to call the pet;
         double-click again to send it back. One pickup pet and one attack
@@ -1190,6 +1220,7 @@ blender -b --factory-startup --python tools/pc/build_architecture.py
 blender -b --factory-startup --python tools/pc/build_outskirts.py
 blender -b --factory-startup --python tools/pc/build_wilds.py
 python3 tools/pc/build_sounds.py         # sounds, music and ambience
+blender -b --factory-startup --python tools/pc/rig_mounts.py   # the ten mounts (Mint CC0 bodies)
 blender -b --factory-startup --python tools/pc/build_props.py
 blender -b --factory-startup --python tools/pc/build_creatures.py
 node tools/pc/export_logic.mjs           # game data from src/logic -> pc/data

@@ -9,7 +9,9 @@ extends SceneTree
 ## server's monster takes damage and dies, exp lands on the server's record),
 ## party (limit 8, shared exp in range), a full trade with the server's
 ## escrow, that the character is saved in the server's database, and that an
-## attack pet grows on the server from its owner's kills (PetGrowth).
+## attack pet grows on the server from its owner's kills (PetGrowth), and
+## that a mount is ridden on the server (faster moves, seen by others,
+## dismounted by attacking).
 ## Uses a temporary data folder; no player save is touched.
 ##   godot --headless --path pc -s ../tools/pc/tests/net_test.gd
 
@@ -243,6 +245,33 @@ func _go() -> void:
 	cl[0].send({"t": "act", "op": "pet", "a": ["pet_tiger"], "seq": 6})
 	await until(func(): return pa.pet_of("attack") != null)
 	check(37, "the server calls the bought attack pet (level 1)", pa.pet_of("attack") != null and pa.pet_of("attack").level == 1)
+	# a mount from the mall's Vehicle tab: ridden through the server's actions
+	var walk_v: float = pa.move_speed()
+	pa.c.silk = int(pa.c.silk) + 3000
+	cl[0].send({"t": "act", "op": "mall_buy", "a": ["mount_steppe_horse"], "seq": 11})
+	await pump(10)
+	cl[0].send({"t": "act", "op": "pet", "a": ["mount_steppe_horse"], "seq": 12})
+	await until(func(): return pa.riding())
+	var a_id := -1
+	for id in cl[1].players:
+		if String(cl[1].players[id].get("name", "")) == "Alicia":
+			a_id = int(id)
+	await until(func(): return a_id >= 0 and String(cl[1].players[a_id].get("look", {}).get("mount", "")) == "mount_steppe_horse")
+	check(45, "the server puts the bought mount under its rider and tells the others",
+		String(pa.c.get("pets_out", {}).get("mount", "")) == "mount_steppe_horse" and a_id >= 0
+		and String(cl[1].players[a_id].get("look", {}).get("mount", "")) == "mount_steppe_horse")
+	check(46, "riding is faster on the server", pa.move_speed() > walk_v * 1.5, "(%.1f -> %.1f m/s)" % [walk_v, pa.move_speed()])
+	# 8 m in half a second: too far on foot (max ~6.3 m), fine in the saddle
+	var from: Vector3 = pa.global_position
+	var fixes := _count(0, "posfix")
+	pa._net_t = Time.get_ticks_msec() - 500
+	cl[0].send_position(from + Vector3(8, 0, 0), 0.0, "Ride")
+	await pump(10)
+	check(47, "the server accepts a rider's faster move", pa.global_position.distance_to(from) > 7.0 and _count(0, "posfix") == fixes,
+		"(%.1f m)" % pa.global_position.distance_to(from))
+	pa.global_position = spot
+	pa._net_t = Time.get_ticks_msec()
+	await pump(5)
 	# party first, so the kill is shared
 	cl[0].invite_name("Bobor")
 	await until(func(): return _has(1, "invite"))
@@ -255,6 +284,8 @@ func _go() -> void:
 	cl[0].send({"t": "attack", "m": int(mon.net_id)})
 	var hit := await until(func(): return int(mon.hp) < hp0, 600)
 	check(20, "the client's attack hurts the server's monster", hit, "(%d → %d)" % [hp0, int(mon.hp)])
+	var off := await until(func(): return not pa.riding(), 300)
+	check(48, "attacking from the saddle dismounts on the server", off)
 	var seen := await until(func():
 		for e in got[0]:
 			if e[0] == "mons":

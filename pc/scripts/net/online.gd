@@ -158,7 +158,8 @@ func _make_remote(id: int) -> void:
 	root.add_child(lb)
 	var pos: Vector3 = p.pos if p.pos is Vector3 else Vector3.ZERO
 	root.global_position = pos
-	remotes[id] = {"root": root, "avatar": av, "label": lb, "to": pos, "yaw": float(p.get("yaw", 0.0)), "anim": ""}
+	remotes[id] = {"root": root, "avatar": av, "label": lb, "to": pos, "yaw": float(p.get("yaw", 0.0)), "anim": "", "mount": null}
+	_sync_mount(id, app)
 	_label(id)
 
 
@@ -187,7 +188,26 @@ func _on_look(id: int) -> void:
 	av.appearance = app
 	av.apply_appearance()
 	av.hold_equipment(_held_record(app))
+	_sync_mount(id, app)
 	_label(id)
+
+
+## Another player rides (look.mount, from the server's record): the animal
+## goes under their character; the "Ride" clip comes with their position.
+func _sync_mount(id: int, app: Dictionary) -> void:
+	var r: Dictionary = remotes[id]
+	var want := String(app.get("mount", ""))
+	var cur = r.get("mount")
+	if cur and is_instance_valid(cur) and cur.id != want:
+		cur.release()
+		cur = null
+		r.mount = null
+	if want != "" and not (cur and is_instance_valid(cur)) and PetModel.DEFS.has(String(ItemMall.pet(want).get("model", ""))):
+		var m := Mount.new()
+		r.root.add_child(m)
+		m.setup(r.avatar, want)
+		r.mount = m
+	r.label.position.y = 3.3 if r.mount else 2.25
 
 
 func _tint_labels() -> void:

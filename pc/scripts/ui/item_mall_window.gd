@@ -362,6 +362,9 @@ func _preview_app(id: String) -> void:
 		_pv_pivot.add_child(_pv_pet)
 		_pv_pet.setup(pt.model)
 		var k := 1.05 / float(_pv_pet.def.h)
+		if _pv_pet.def.get("mount", false):      # long animals: fit the length too
+			var ln := float(Mount.info(String(pt.model)).get("len", 2.0)) * float(_pv_pet.def.scale)
+			k = 1.5 / maxf(float(_pv_pet.def.h), ln)
 		_pv_pet.scale = Vector3.ONE * k
 		_pv_pet.position.y = 0.55 if PetModel.DEFS.has(pt.model) and pt.model in ["bee", "hummingbird"] else 0.0
 		_pv_pet.play("idle" if pt.model != "dog" else "move")
@@ -568,14 +571,17 @@ func _update_side() -> void:
 		var w := ItemMall.item(g, ItemMall.worn_id(c, sub))
 		any = any or not w.is_empty()
 		lines.append("%s: %s" % [ItemMall.SUB_LABEL[sub], w.name if not w.is_empty() else "none"])
-	for kind in ["pickup", "attack"]:
+	for kind in ["pickup", "attack", "mount"]:
 		var pp := ItemMall.pet(ItemMall.pet_out(c, kind))
 		lines.append("%s: %s" % [ItemMall.PET_KIND_LABEL[kind], pp.name if not pp.is_empty() else "none"])
 	_worn.text = "\n".join(lines)
 	var pt := ItemMall.pet(_sel)
 	if not pt.is_empty():
 		_buy.disabled = false
-		_buy.text = ("Send back" if ItemMall.pet_out(c, pt.kind) == _sel else "Call pet") if ItemMall.owns(c, _sel) else "Buy"
+		if pt.kind == "mount":
+			_buy.text = ("Dismount" if ItemMall.pet_out(c, pt.kind) == _sel else "Ride") if ItemMall.owns(c, _sel) else "Buy"
+		else:
+			_buy.text = ("Send back" if ItemMall.pet_out(c, pt.kind) == _sel else "Call pet") if ItemMall.owns(c, _sel) else "Buy"
 		return
 	var it := ItemMall.item("", _sel)
 	if not it.is_empty() and it.gender != g:
