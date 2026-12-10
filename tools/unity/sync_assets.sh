@@ -22,7 +22,7 @@ def copy(folder, only=None, base=src):
             if not os.path.exists(t) or os.path.getmtime(s) > os.path.getmtime(t) or os.path.getsize(s) != os.path.getsize(t):
                 shutil.copy2(s, t)
             n += 1
-for folder in ["architecture", "nature", "creatures", "characters", "animations", "npcs", "weapons", os.path.join("ui", "teleport")]:
+for folder in ["architecture", "nature", "creatures", "characters", "animations", "npcs", "weapons", "audio", os.path.join("ui", "teleport")]:
     copy(folder)
 copy("materials", only={"diff.jpg"})          # texture sets: the colour maps only
 copy("data", base=os.path.join(root, "pc"))   # game data (monsters, items, ...)
@@ -31,13 +31,14 @@ copy("data", base=os.path.join(root, "pc"))   # game data (monsters, items, ...)
 # derived from the path, gives the same GUIDs on every machine and run, so a
 # cached Library stays valid and nothing is imported twice.
 import hashlib
-IMAGES = (".png", ".jpg", ".jpeg", ".tga")
+OWN_META = (".png", ".jpg", ".jpeg", ".tga", ".wav", ".ogg", ".mp3")
 def meta(path, folder):
     m = path + ".meta"
-    if path.lower().endswith(IMAGES):
-        # Unity must write the .meta of an image itself: one that holds only a
-        # GUID leaves every import setting at zero (cube map, no compression).
-        if os.path.exists(m) and "TextureImporter" not in open(m).read():
+    if path.lower().endswith(OWN_META):
+        # Unity must write the .meta of an image or a sound itself: one that
+        # holds only a GUID leaves every import setting at zero (for an image:
+        # cube map, no compression).
+        if os.path.exists(m) and "Importer:" not in open(m).read():
             os.remove(m)
         return
     if os.path.exists(m):

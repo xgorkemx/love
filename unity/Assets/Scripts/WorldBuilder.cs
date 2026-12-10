@@ -77,6 +77,60 @@ namespace Jade
             }
         }
 
+        /// <summary>
+        /// What the Godot client makes in code (tents, footbridges, stalls): one
+        /// mesh per material, already in world space (built.bin).
+        /// </summary>
+        public static void Built(Transform parent)
+        {
+            string file = Path.Combine(Application.streamingAssetsPath, "world", "built.bin");
+            var list = J.L(J.Get(G.World, "built"));
+            if (list.Count == 0 || !File.Exists(file)) return;
+            var root = new GameObject("Built").transform;
+            root.SetParent(parent, false);
+            byte[] raw = File.ReadAllBytes(file);
+            int at = 0;
+            foreach (object b in list)
+            {
+                int vc = J.I(b, "v"), ic = J.I(b, "i");
+                if (at + vc * 24 + ic * 4 > raw.Length) break;
+                var f = new float[vc * 6];
+                System.Buffer.BlockCopy(raw, at, f, 0, vc * 24);
+                at += vc * 24;
+                var idx = new int[ic];
+                System.Buffer.BlockCopy(raw, at, idx, 0, ic * 4);
+                at += ic * 4;
+                var v = new Vector3[vc];
+                var n = new Vector3[vc];
+                for (int k = 0; k < vc; k++)
+                {
+                    v[k] = G.P(f[k * 3], f[k * 3 + 1], f[k * 3 + 2]);
+                    n[k] = new Vector3(-f[vc * 3 + k * 3], f[vc * 3 + k * 3 + 1], f[vc * 3 + k * 3 + 2]);
+                }
+                // both engines wind front faces clockwise, and mirroring x turns each
+                // triangle over, so their order is kept and the material shows both sides
+                var mesh = new Mesh { name = "built" };
+                if (vc > 65000) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+                mesh.vertices = v;
+                mesh.normals = n;
+                mesh.triangles = idx;
+                mesh.RecalculateBounds();
+                var m = new Material(G.Shader("JadeTriplanar"));
+                string tex = J.S(b, "t");
+                var t = tex != "" ? G.Tex(tex) : null;
+                m.mainTexture = t != null ? t : Texture2D.whiteTexture;
+                Color c = G.Col(J.Get(b, "c"));
+                var e = J.L(J.Get(b, "e"));
+                if (e.Count == 3) c += new Color(J.F(e[0]), J.F(e[1]), J.F(e[2])) * 0.5f;
+                m.SetColor("_Color", c);
+                float tile = J.F(b, "tile");
+                m.SetFloat("_Tile", tile > 0f ? tile : 0.5f);
+                m.SetFloat("_Cull", 0f);
+                var go = Shapes.Object("built", mesh, m, root, Vector3.zero);
+                go.GetComponent<MeshRenderer>().receiveShadows = true;
+            }
+        }
+
         public static void Trunks(Transform parent)
         {
             var root = new GameObject("Trunks").transform;

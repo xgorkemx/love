@@ -100,6 +100,16 @@ namespace Jade
             return Mathf.Lerp(Mathf.Lerp(a, b, tx), Mathf.Lerp(c, d, tx), tz);
         }
 
+        /// <summary>The ground layer ("grass", "sand", "paving", ...) at a Unity-space point.</summary>
+        public static string LayerName(float ux, float uz)
+        {
+            int i = Mathf.Clamp(Mathf.RoundToInt((-ux - XMin) / Cell), 0, NX - 1);
+            int j = Mathf.Clamp(Mathf.RoundToInt((uz - ZMin) / Cell), 0, NZ - 1);
+            var names = J.L(J.Get(World, "layers"));
+            int l = Layers[j * NX + i];
+            return l < names.Count ? J.S(names[l]) : "";
+        }
+
         public static Vector3 OnGround(Vector3 p, float lift = 0f) => new Vector3(p.x, HeightAt(p.x, p.z) + lift, p.z);
 
         /// <summary>On the ground, but never lower than the point itself (floors and platforms above the terrain).</summary>

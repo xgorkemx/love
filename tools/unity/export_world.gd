@@ -13,7 +13,7 @@ extends SceneTree
 var out_dir := ""
 var looks: Array = []
 var look_ids := {}
-var stats := {"models": 0, "scatter": 0, "people": 0, "monsters": 0, "loose_meshes": 0, "unbaked_multimesh": 0}
+var stats := {"models": 0, "scatter": 0, "people": 0, "monsters": 0, "built_meshes": 0, "loose_meshes": 0, "unbaked_multimesh": 0}
 
 
 func _initialize() -> void:
@@ -70,6 +70,59 @@ func _look(av) -> int:
 		look_ids[key] = looks.size()
 		looks.append(look)
 	return look_ids[key]
+
+
+## Adds a mesh the game made in code to the bake, in world space, joined with
+## the others of its material. Returns false for what the Unity client makes
+## itself (teleport gates, water, the horizon) or cannot show (shader effects).
+func _built_mesh(mi: MeshInstance3D, built: Dictionary) -> bool:
+	if not mi.is_visible_in_tree():
+		return false
+	var cur: Node = mi
+	while cur:
+		if String(cur.name).begins_with("TeleportGate_"):
+			return false
+		cur = cur.get_parent()
+	var g: Transform3D = mi.global_transform
+	var nb: Basis = g.basis.inverse().transposed()
+	var any := false
+	for s in mi.mesh.get_surface_count():
+		var m: Material = mi.material_override
+		if m == null:
+			m = mi.get_surface_override_material(s)
+		if m == null:
+			m = mi.mesh.surface_get_material(s)
+		if not (m is BaseMaterial3D) or (m as BaseMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+			continue
+		var bm := m as BaseMaterial3D
+		var tex := ""
+		if bm.albedo_texture and bm.albedo_texture.resource_path != "":
+			tex = _rel(bm.albedo_texture.resource_path)
+		var em := _c(bm.emission * bm.emission_energy_multiplier) if bm.emission_enabled else []
+		var tile: float = snappedf(bm.uv1_scale.x, 0.001) if bm.uv1_triplanar else 0.0
+		var key := JSON.stringify([_c(bm.albedo_color), tex, tile, em])
+		if not built.has(key):
+			built[key] = {"c": _c(bm.albedo_color), "t": tex, "tile": tile, "e": em,
+				"v": PackedFloat32Array(), "n": PackedFloat32Array(), "i": PackedInt32Array()}
+		var arrays := mi.mesh.surface_get_arrays(s)
+		var vs: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var ns = arrays[Mesh.ARRAY_NORMAL]
+		var idx = arrays[Mesh.ARRAY_INDEX]
+		var b: Dictionary = built[key]
+		var base: int = b.v.size() / 3
+		for k in vs.size():
+			var p: Vector3 = g * vs[k]
+			var nn: Vector3 = (nb * (ns[k] as Vector3)).normalized() if ns != null else Vector3.UP
+			b.v.append_array(PackedFloat32Array([p.x, p.y, p.z]))
+			b.n.append_array(PackedFloat32Array([nn.x, nn.y, nn.z]))
+		if idx != null:
+			for k in (idx as PackedInt32Array):
+				b.i.append(base + k)
+		else:
+			for k in vs.size():
+				b.i.append(base + k)
+		any = true
+	return any
 
 
 func _under(n: Node, roots: Array) -> bool:
@@ -129,6 +182,7 @@ func _go() -> void:
 		skip.append(w.grass)
 	# ---- placed models and the scatter
 	var models := []
+	var built := {}                   # material key -> {c, t, tile, e, v, n, i}
 	var scatter := {}                 # model -> PackedFloat32Array (10 per instance)
 	var stack: Array = [w]
 	while not stack.is_empty():
@@ -164,7 +218,10 @@ func _go() -> void:
 			else:
 				stats.unbaked_multimesh += 1
 		elif n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
-			stats.loose_meshes += 1
+			if _built_mesh(n as MeshInstance3D, built):
+				stats.built_meshes += 1
+			else:
+				stats.loose_meshes += 1
 		for ch in n.get_children():
 			stack.append(ch)
 	var sf := FileAccess.open(out_dir.path_join("scatter.bin"), FileAccess.WRITE)
@@ -174,6 +231,16 @@ func _go() -> void:
 		scatter_index.append({"m": path, "n": arr.size() / 10})
 		sf.store_buffer(arr.to_byte_array())
 	sf.close()
+	# ---- the meshes the game makes in code (tents, footbridges, stalls), one per material
+	var bf := FileAccess.open(out_dir.path_join("built.bin"), FileAccess.WRITE)
+	var built_index := []
+	for key in built:
+		var b: Dictionary = built[key]
+		built_index.append({"c": b.c, "t": b.t, "tile": b.tile, "e": b.e, "v": b.v.size() / 3, "i": b.i.size()})
+		bf.store_buffer((b.v as PackedFloat32Array).to_byte_array())
+		bf.store_buffer((b.n as PackedFloat32Array).to_byte_array())
+		bf.store_buffer((b.i as PackedInt32Array).to_byte_array())
+	bf.close()
 	# ---- people: every avatar and model NPC that is not the player or a monster
 	var people := []
 	var done := {}
@@ -235,7 +302,7 @@ func _go() -> void:
 		tp[id] = {"name": cd.name, "subtitle": cd.subtitle, "gate": [cd.gate.x, cd.gate.y], "arrive_yaw": cd.arrive_yaw,
 			"npc": [cd.npc.x, cd.npc.y], "npc_name": cd.npc_name, "to": TD.destinations(id), "art": _rel(String(cd.art))}
 	var world := {
-		"layers": T.LAYERS, "models": models, "scatter": scatter_index, "people": people, "looks": looks,
+		"layers": T.LAYERS, "models": models, "built": built_index, "scatter": scatter_index, "people": people, "looks": looks,
 		"monsters": monsters, "monster_looks": mon_looks, "trunks": trunks,
 		"player": {"look": _look(w.player.avatar), "start": _v(Vector3(0, t.height_at(0, 24), 24)), "yaw": PI,
 			"archetype": String(G.current.get("archetype", "western")), "stats": table},

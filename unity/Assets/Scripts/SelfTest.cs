@@ -129,7 +129,38 @@ namespace Jade
                 yield return Shot("10_constantinople", 20);
                 CameraRig.I.SetView(120f, 40f, 34f);
                 yield return Shot("11_constantinople_wide", 10);
+                // pictures without the interface, for the teleport window's art
+                Hud.I.Hidden = true;
+                CameraRig.I.SetView(120f, 24f, 46f);
+                yield return Shot("art_constantinople", 6);
+                p.Place(G.OnGround(G.P(0f, 0f, 24f)), Quaternion.identity);
+                CameraRig.I.SetView(200f, 22f, 44f);
+                yield return Shot("art_dunhuang", 30);
+                Hud.I.Hidden = false;
             }
+
+            // the whole map
+            Hud.I.MapOpen = true;
+            yield return Shot("12_map", 4);
+            Hud.I.MapOpen = false;
+
+            // what the Godot client builds in code (tents, footbridges): stand at the largest piece
+            var built = GameObject.Find("Built");
+            if (built != null)
+            {
+                MeshFilter big = null;
+                foreach (var mf in built.GetComponentsInChildren<MeshFilter>())
+                    if (big == null || mf.sharedMesh.vertexCount > big.sharedMesh.vertexCount) big = mf;
+                Note("built meshes " + built.transform.childCount + (big != null ? ", largest " + big.sharedMesh.vertexCount + " vertices" : ""));
+                if (big != null)
+                {
+                    Vector3 v0 = big.sharedMesh.vertices[0];
+                    p.Place(G.OnGround(v0 + new Vector3(4f, 0f, 6f)), Quaternion.LookRotation(new Vector3(-4f, 0f, -6f)));
+                    CameraRig.I.SetView(Quaternion.LookRotation(new Vector3(-4f, 0f, -6f)).eulerAngles.y, 22f, 14f);
+                    yield return Shot("13_built", 12);
+                }
+            }
+            if (Sfx.I != null) Note("sound: " + Sfx.I.Info);
             Note("errors " + errors + "  fps " + (1f / Mathf.Max(Time.smoothDeltaTime, 0.0001f)).ToString("0.0"));
             File.WriteAllLines(Path.Combine(dir, "report.txt"), report.ToArray());
             Application.Quit(errors > 0 ? 1 : 0);

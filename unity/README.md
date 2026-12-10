@@ -22,11 +22,17 @@ Windows player was built but has not been run on Windows yet.
 - The Dunhuang ↔ Constantinople teleport: teleporter NPCs, platforms, the
   window, the fee, the charge and the fade.
 
+- A small map in the corner and the whole map on M, painted from the terrain.
+- Sound: music, an ambience that follows the ground, hits, swings, coins,
+  level-up, the teleport (F6 turns it off).
+- The meshes the Godot client makes in code that are plain and opaque (tents,
+  footbridges, stalls), baked into `built.bin`.
+
 ## What is not in it yet
 
 Login and server play (this build is single-player), shops, inventory,
-skills, quests, alchemy, pets and mounts, sound, the minimap, grass and the
-meshes the Godot client makes in code (bridges, quays, paving, the horizon).
+skills, quests, alchemy, pets and mounts, grass and flowers, the horizon, and
+walking on the footbridges (the player follows the ground under them).
 
 ## How it is put together
 

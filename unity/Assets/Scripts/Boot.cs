@@ -42,12 +42,14 @@ namespace Jade
 
             hud.Loading = "Waking the people...";
             yield return null;
+            Try(() => WorldBuilder.Built(transform));
             Try(() => WorldBuilder.Trunks(transform));
             Try(() => WorldBuilder.Gates(transform));
             Try(() => WorldBuilder.People(transform));
             Try(() => WorldBuilder.Monsters(transform));
             if (!Try(() => Player.Create(transform))) yield break;
             Try(() => CameraRig.Create().Snap());
+            Try(() => Sfx.Create(transform));
             yield return null;
             hud.Loading = "";
             Hud.Log("Welcome to Dunhuang. Left click to move; click a monster to fight it.");

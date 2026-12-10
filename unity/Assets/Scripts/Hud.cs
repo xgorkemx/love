@@ -31,6 +31,8 @@ namespace Jade
         public float Charge = -1f;          // 0..1 while the teleport charges
         public string Loading = "";         // shown full-screen while the world is built
         public bool MouseOverUi { get; private set; }
+        public bool Hidden;                 // nothing is drawn (for pictures of the world)
+        public bool MapOpen;
         public bool TeleportOpen => teleportFrom != "";
         string teleportFrom = "", teleportTo = "", teleportNote = "";
         Texture2D white;
@@ -103,12 +105,15 @@ namespace Jade
             for (int i = 0; i < logAge.Count; i++) logAge[i] += dt;
             if (Input.GetKeyDown(KeyCode.F3)) showDebug = !showDebug;
             if (Input.GetKeyDown(KeyCode.F4)) errors.Clear();
+            if (Input.GetKeyDown(KeyCode.M) && Loading == "") MapOpen = !MapOpen;
             // close the window when the player walks away from the teleporter
             if (TeleportOpen && Player.Me != null && Player.Me.NearTeleporter() == null) CloseTeleport();
             Rect win = TeleportRect();
             Vector2 m = new Vector2(Input.mousePosition.x / k, (Screen.height - Input.mousePosition.y) / k);
-            MouseOverUi = TeleportOpen && win.Contains(m);
+            MouseOverUi = (TeleportOpen && win.Contains(m)) || MapOpen || MapRect().Contains(m);
         }
+
+        Rect MapRect() => new Rect(w - 204f, 14f, 190f, 190f);
 
         Rect TeleportRect() => new Rect(w * 0.5f - 230f, 170f, 460f, 470f);
 
@@ -149,6 +154,7 @@ namespace Jade
             w = Screen.width / k;
             GUI.matrix = Matrix4x4.Scale(new Vector3(k, k, 1f));
             Styles();
+            if (Hidden) return;
 
             if (Loading != "")
             {
@@ -218,15 +224,26 @@ namespace Jade
                 Bar(new Rect(w * 0.5f - 160f, RefH - 200f, 320f, 22f), Charge, new Color(0.3f, 0.7f, 1f), "Opening the gate...");
             }
 
+            // map
+            Rect mr = MapRect();
+            MapView.Small(mr, p, white, k);
+            Text(new Rect(mr.x, mr.yMax + 4f, mr.width, 18f), "M: map", small, new Color(1f, 1f, 1f, 0.55f));
+            if (MapOpen)
+            {
+                Box(new Rect(0f, 0f, w, RefH), new Color(0f, 0f, 0f, 0.45f));
+                MapView.Whole(new Rect(60f, 70f, w - 120f, RefH - 150f), p, white, k, centre);
+                Text(new Rect(0f, RefH - 70f, w, 24f), "M or Esc: close", centre, new Color(1f, 1f, 1f, 0.8f));
+            }
+
             if (TeleportOpen) TeleportWindow(p);
 
             if (showDebug)
             {
                 Vector3 at = p.transform.position;
-                Text(new Rect(w - 330f, 14f, 316f, 22f), fps.ToString("0") + " fps   x " + (-at.x).ToString("0") + "  z " + at.z.ToString("0") + "  y " + at.y.ToString("0.0"),
+                Text(new Rect(w - 330f, 232f, 316f, 22f), fps.ToString("0") + " fps   x " + (-at.x).ToString("0") + "  z " + at.z.ToString("0") + "  y " + at.y.ToString("0.0"),
                     label, Color.white);
             }
-            Text(new Rect(w - 420f, RefH - 26f, 410f, 20f), "Left click: move / attack    Right drag: camera    Wheel: zoom    Tab: target    F3: info",
+            Text(new Rect(w - 640f, RefH - 26f, 630f, 20f), "Left click: move / attack    Right drag: camera    Wheel: zoom    Tab: target    M: map    F3: info    F6: sound",
                 small, new Color(1f, 1f, 1f, 0.55f));
 
             if (Fade > 0f) Box(new Rect(0f, 0f, w, RefH), new Color(0f, 0f, 0f, Mathf.Clamp01(Fade)));
@@ -301,10 +318,15 @@ namespace Jade
             GUI.enabled = !p.Travelling;
             if (GUI.Button(new Rect(r.x + 40f, r.y + 408f, 180f, 40f), "Teleport", button))
             {
+                Sfx.Play("ui_click", 0.7f);
                 teleportNote = p.TravelProblem(teleportFrom, teleportTo);
                 if (teleportNote == "") p.Travel(teleportFrom, teleportTo);
             }
-            if (GUI.Button(new Rect(r.x + r.width - 220f, r.y + 408f, 180f, 40f), "Cancel", button)) CloseTeleport();
+            if (GUI.Button(new Rect(r.x + r.width - 220f, r.y + 408f, 180f, 40f), "Cancel", button))
+            {
+                Sfx.Play("ui_click", 0.7f);
+                CloseTeleport();
+            }
             GUI.enabled = true;
         }
 

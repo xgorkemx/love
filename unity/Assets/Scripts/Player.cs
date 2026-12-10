@@ -154,6 +154,7 @@ namespace Jade
                         blowAt = HitTime;
                         blowOn = Target;
                         Play("Attack", false, true);
+                        Sfx.At("swing", transform.position + Vector3.up, 0.7f);
                     }
                 }
             }
@@ -174,7 +175,8 @@ namespace Jade
         {
             if (Input.GetKeyDown(KeyCode.Escape))
             {
-                if (Hud.I.TeleportOpen) Hud.I.CloseTeleport();
+                if (Hud.I.MapOpen) Hud.I.MapOpen = false;
+                else if (Hud.I.TeleportOpen) Hud.I.CloseTeleport();
                 else Target = null;
             }
             if (Input.GetKeyDown(KeyCode.Tab)) Target = Nearest(40f);
@@ -270,10 +272,12 @@ namespace Jade
                 Hud.Float(m.transform.position + Vector3.up * (m.Height + 0.3f), "Miss", new Color(0.8f, 0.8f, 0.8f));
                 return;
             }
+            Sfx.At("hit", m.transform.position + Vector3.up, blow.Crit ? 1f : 0.8f);
             if (m.TakeHit(Rules.Mitigate(blow.Raw, mon.Def, diff), blow.Crit))
             {
                 int gold = m.RollGold();
                 Gold += gold;
+                if (gold > 0) Sfx.Play("coin", 0.6f);
                 GainExp(Rules.ExpForKill(m.Exp, Level, m.Level));
                 Hud.Log(m.Title + " defeated." + (gold > 0 ? "  +" + gold + " gold" : ""));
                 if (Target == m) Target = null;
@@ -291,6 +295,7 @@ namespace Jade
                 Level++;
                 Hp = Stat("maxHP");
                 Mp = Stat("maxMP");
+                Sfx.Play("levelup", 0.9f);
                 Hud.Log("Level up! You are now level " + Level + ".");
                 Hud.Float(transform.position + Vector3.up * 2.7f, "LEVEL " + Level, new Color(1f, 0.85f, 0.3f), true);
             }
@@ -300,6 +305,7 @@ namespace Jade
         {
             if (!Alive || Travelling) return;
             lastHit = Time.time;
+            Sfx.At("hit", transform.position + Vector3.up, 0.7f);
             Hp = Mathf.Max(0, Hp - damage);
             Hud.Float(transform.position + Vector3.up * 2f, "-" + damage, new Color(1f, 0.35f, 0.3f), crit);
             if (Target == null && !hasGoal) Target = from;
@@ -434,6 +440,7 @@ namespace Jade
             blowAt = -1f;
             Play("Idle", true, true);
             Hud.I.CloseTeleport();
+            Sfx.Play("cast_2", 0.8f);
             var ringMat = Shapes.Glow(new Color(0.35f, 0.75f, 1f), true, true);
             var ring = Shapes.Object("TravelRing", Shapes.Quad(4.4f), ringMat, null, transform.position + Vector3.up * 0.1f);
             float charge = J.F(tp, "charge", 1.6f);
@@ -455,6 +462,7 @@ namespace Jade
             Destroy(ring);
             Destroy(ringMat);
             Gold -= J.I(tp, "fee", 2500);
+            Sfx.Play("cast", 0.9f);
             var gate = J.L(J.Get(city, "gate"));
             Vector3 at = G.OnGround(G.P(J.F(gate[0]), 0f, J.F(gate[1])));
             Place(at, G.Yaw(J.F(city, "arrive_yaw")));
