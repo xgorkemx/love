@@ -13,7 +13,7 @@ const CHUNK := 32             # cells per chunk side (64 m)
 const HALF := 640.0           # the home region: a square 1280 m across, centred on Dunhuang
 ## The whole land: the home region plus the east (the ravine and Constantinople)
 const X_MIN := -HALF
-const X_MAX := 1472.0
+const X_MAX := 1600.0
 const Z_MIN := -HALF
 const Z_MAX := HALF
 const WIDTH := X_MAX - X_MIN
@@ -81,6 +81,9 @@ const CANAL_X := CITY_HALF - 10.0
 var heights := PackedFloat32Array()
 var ravine := PackedFloat32Array()   # 0..1 per grid point: how deep in the ravine (dark rock)
 ## The ravine's rock: darker and colder than the sunlit land (multiplies the layers)
+## The open country round Constantinople (north, south and east of its walls):
+## rolling grassland out to a rounded box, then the mountains again.
+const PLAINS := Rect2(1150.0, -500.0, 370.0, 1000.0)
 const RAVINE_TINT := Color(0.38, 0.36, 0.42)
 var control_a: Image
 var control_b: Image
@@ -381,6 +384,13 @@ func _east(x: float, z: float, h: float, wx: float) -> Dictionary:
 		out_h = lerpf(out_h, minf(out_h, lerpf(h, floor_y, 0.7)), (1.0 - smoothstep(0.0, 30.0, dd)) * (1.0 - mouth))
 	# Constantinople: a level plateau, the land falling back to the
 	# mountains over 40-90 m round the walls
+	# the plains round the city: rolling grass, falling back into the
+	# mountains over 50-80 m past the box
+	var po := Vector2(maxf(maxf(PLAINS.position.x - x, x - PLAINS.end.x), 0.0),
+		maxf(maxf(PLAINS.position.y - z, z - PLAINS.end.y), 0.0)).length()
+	var open := 1.0 - smoothstep(0.0, 65.0 + wx * 0.25, po)
+	var plains_h := CITY2_Y + 2.0 + _noise.get_noise_2d(x * 1.3, z * 1.3) * 9.0 + _detail.get_noise_2d(x * 0.5, z * 0.5) * 1.2
+	out_h = lerpf(out_h, plains_h, open)
 	var o2 := Vector2(maxf(absf(x - CITY2.x) - CITY2_HALF - 2.0, 0.0), maxf(absf(z - CITY2.y) - CITY2_HALF - 2.0, 0.0)).length()
 	var c2 := 1.0 - smoothstep(0.0, 65.0 + wx * 0.5, o2)
 	out_h = lerpf(out_h, CITY2_Y, c2)
@@ -388,8 +398,8 @@ func _east(x: float, z: float, h: float, wx: float) -> Dictionary:
 	var sdb := 1.0 - smoothstep(STREAM_W * 0.5 + 2.0, STREAM_W * 0.5 + 16.0, stream_dist(p, 40.0))
 	out_h = lerpf(out_h, minf(out_h, h), sdb)
 	var in2 := 1.0 - smoothstep(4.0, 10.0, o2)
-	var rav := mouth * (1.0 - smoothstep(30.0, 90.0, cd)) * (1.0 - c2)
-	var flr := (1.0 - smoothstep(-2.0, 6.0, dd)) * mouth * (1.0 - c2)
+	var rav := mouth * (1.0 - smoothstep(30.0, 90.0, cd)) * (1.0 - c2) * (1.0 - open)
+	var flr := (1.0 - smoothstep(-2.0, 6.0, dd)) * mouth * (1.0 - c2) * (1.0 - open)
 	var road := (1.0 - smoothstep(ROAD_W * 0.5, ROAD_W * 0.5 + 4.0, cd)) * smoothstep(520.0, 560.0, x) * (1.0 - in2)
 	return {"h": out_h, "rav": rav, "floor": flr, "inside": in2, "city": c2, "road": road}
 

@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://dxvkihadqt2vi"
-path="res://.godot/imported/house_ochre.glb-c9e7f1cd8090f38ee0f773a869fd151d.scn"
+uid="uid://bwywt6hwk6i62"
+path="res://.godot/imported/han.glb-8173900f31641a224c4a695fbeb5c9f4.scn"
 
 [deps]
 
-source_file="res://assets/architecture/house_ochre.glb"
-dest_files=["res://.godot/imported/house_ochre.glb-c9e7f1cd8090f38ee0f773a869fd151d.scn"]
+source_file="res://assets/architecture/han.glb"
+dest_files=["res://.godot/imported/han.glb-8173900f31641a224c4a695fbeb5c9f4.scn"]
 
 [params]
 

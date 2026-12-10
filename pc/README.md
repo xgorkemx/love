@@ -69,10 +69,10 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
     without gaps.
 - **The east: the Nightshade Ravine and Constantinople** (`Terrain._east`,
   `Constantinople`; models from `tools/pc/build_ottoman.py`).
-  - The terrain runs on east past the old border (x -640…1472, z ±640) as
+  - The terrain runs on east past the old border (x -640…1600, z ±640) as
     one heightfield, so the server, the walls, the map and the minimap all
-    cover it. The east is mountains; the ravine and the city plateau are
-    cut out of them.
+    cover it. The east is mountains; the ravine, the city plateau and the
+    plains round the city (`Terrain.PLAINS`) are cut out of them.
   - The Caravan Road (the east road) runs into the Nightshade Ravine: a
     track about 20 m wide wandering between sheer walls 70-120 m high,
     stepped with ledges, opening into four hollows. Its rock is darkened
@@ -80,29 +80,45 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
     thickens and colours drain (`World.gloom`, from `Terrain.ravine_at`).
     Braziers burn along the track day and night with flickering light; a
     ruined watch post at the mouth, gibbets with cages, wrecked carts,
-    bones, broken columns, dead trees and fallen rock line the way.
-  - Monsters, Lv 26-35: Mine Raiders at the mouth, Cave Spiders and
-    Canyon Marauders, Bone Soldiers in the second hollow, Ravine Widows,
-    Rubble Golems, and the Echo Wyrm (Lv 34) in the deepest hollow.
-  - Constantinople, the Ottoman city at the road's end, on a level plateau:
-    banded stone-and-brick land walls with square towers and the great
-    marble gate on the west; a straight avenue east to the palace gate (two
-    pointed towers, a cypress garden); the plaza with an obelisk, a street
-    fountain, six shops and stalls with sellers; the great mosque (a
-    central dome on a windowed drum, half domes, corner domes, a court with
-    a domed portico and an ablution fountain, four minarets with
-    balconies); a covered bazaar under lead domes, a bath house, a
-    neighbourhood mosque, a round watch tower, and quarters of timber
-    houses with jettied upper floors, bay windows and clay roofs, painted
-    ochre, rose, blue and white. Oil lamps light the streets at dusk.
-  - People: Janissaries at the great gate and the palace gate; the
+    bones, broken columns, dead trees and fallen rock line the way. The
+    ravine is a quiet passage: no monsters live in it.
+  - The Plains of Constantinople: open grassland north, east and south of
+    the city's walls, reached through its north, east and south gates.
+    Monsters, Lv 26-35: Canyon Marauders and their archers, Cave Spiders,
+    Red Golems and Kasgar in the north; Rubble Golems and Plateau Hyenas
+    to the east; Bone Soldiers, Ravine Widows, Mine Raiders and the Echo
+    Wyrm (Lv 34) in the south.
+  - Constantinople, the Ottoman city at the road's end, on a level plateau.
+    Land walls of limestone banded with brick, square and octagonal
+    towers, a lower outer wall before the west side; four gates: the great
+    triple-arched marble gate on the west and lesser gates north, south
+    and east. The avenue bends gently from the great gate past the plaza
+    to the palace gate (octagonal towers with pointed lead caps, a
+    portico of marble columns, a cypress garden behind); streets wind to
+    the other gates and lanes link them. The plaza: an obelisk, a square
+    fountain kiosk, two arcades of shops with sellers, stalls. The great
+    mosque: a central lead dome on a drum of windows, half domes and
+    exedrae, weight turrets, corner domes, arcaded side galleries, a court
+    ringed by a domed arcade on marble columns round an ablution fountain,
+    four minarets with galleries on corbels and tall lead spires. A
+    covered bazaar under lead domes, a two-storey caravanserai round a
+    court, a bath house with glass oculi, a neighbourhood mosque with a
+    domed porch and its graveyard, a round watch tower. Timber houses
+    (konak, eight kinds) line every street facing it: stone ground floors,
+    jettied upper floors in painted weatherboarding with white trim, sash
+    and latticed windows, bay windows on braces, broad eaves, hipped clay
+    roofs and chimneys. Plane trees and cypresses fill the gaps; iron
+    lamps light the streets at dusk. The models are smooth-shaded where
+    curved, with real open arches and windows built out from the walls.
+  - People: Janissaries at all four gates and the palace gate; the
     armorer, the swordsmith, the jeweller, the herbalist and the smith keep
     shops on the plaza (the same shops as in Dunhuang); townsfolk in the
     streets. Dying past the ravine's middle brings you back inside the
     great gate (`Player.town_spawn`).
-  - The world map and the minimap draw the city (walls and towers, domes,
-    minarets, roofs) and the ravine road; the area name shows
-    "Nightshade Ravine", "Plains of Constantinople" and "Constantinople".
+  - The world map and the minimap draw the city (walls, towers and gates,
+    streets, domes, minarets, roofs) and the ravine road; the area name
+    shows "Nightshade Ravine", "Plains of Constantinople" and
+    "Constantinople".
 - **The land outside the walls** (`Sites`, `Outskirts`, `Horizon`, `Wilds`,
   `Nature._regional`; models from `tools/pc/build_outskirts.py` and
   `tools/pc/build_wilds.py`).

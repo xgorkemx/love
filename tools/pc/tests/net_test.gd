@@ -150,14 +150,15 @@ func _go() -> void:
 		"(%d monsters, %d NPCs, %d ms)" % [server.world.monsters.size(), server.world.npcs.size(), Time.get_ticks_msec() - t0])
 	# the east: the ravine's monsters and Constantinople's people exist on the server too
 	var shops2: int = server.world.npcs.filter(func(n): return n.has_meta("shop") and n.global_position.x > 1100.0).size()
-	var rav: Array = server.world.monsters.filter(func(m): return m.home.x > 600.0 and m.home.x < 1100.0)
+	var rav: Array = server.world.monsters.filter(func(m): return m.home.x > 1150.0 and not Terrain.in_city2(m.home.x, m.home.z))
+	var in_ravine: int = server.world.monsters.filter(func(m): return m.home.x > 600.0 and m.home.x < 1100.0).size()
 	check(49, "the server builds Constantinople with its shops and guards", server.world.city2 != null and shops2 >= 5
 		and server.world.city2.npc_spots.filter(func(s): return s[2] == "janissary").size() >= 4, "(%d shops)" % shops2)
-	check(50, "the Nightshade Ravine's monsters live on the server (with the Echo Wyrm)", rav.size() >= 20
-		and rav.any(func(m): return m.key == "echoWyrm"), "(%d)" % rav.size())
+	check(50, "the Lv 26-35 monsters live on the plains round Constantinople (with the Echo Wyrm), none in the ravine",
+		rav.size() >= 40 and in_ravine == 0 and rav.any(func(m): return m.key == "echoWyrm"), "(%d plains, %d ravine)" % [rav.size(), in_ravine])
 	var tr = server.world.terrain
-	check(51, "the ravine and the city are walkable; past the east wall is not",
-		tr.walkable(800.0, 20.0) and tr.walkable(1300.0, 0.0) and not tr.walkable(1460.0, 0.0)
+	check(51, "the ravine, the city and the plains are walkable; past the world edge is not",
+		tr.walkable(800.0, 20.0) and tr.walkable(1300.0, 0.0) and tr.walkable(1460.0, -300.0) and not tr.walkable(1590.0, 0.0)
 		and absf(tr.height_at(1270.0, 0.0) - 10.0) < 0.6)
 
 	# ---------------------------------------------------------------- accounts

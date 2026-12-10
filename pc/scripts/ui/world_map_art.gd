@@ -655,41 +655,26 @@ func _city2(c: Control) -> void:
 	var inner := Rect2(to_px(cx - L, cz - L), Vector2(L, L) * 2.0 * K)
 	c.draw_rect(inner, GROUND)
 	c.draw_rect(inner.grow(-6.0 * K), Color(0.8, 0.73, 0.6))
-	# the avenue, the north-south street, the plaza
-	c.draw_rect(Rect2(to_px(cx - L, cz - 10.0), Vector2(L * 2.0, 20.0) * K), Color(0.9, 0.85, 0.73))
-	c.draw_rect(Rect2(to_px(cx + 34.0, cz - L), Vector2(12.0, L * 2.0) * K), Color(0.9, 0.85, 0.73))
-	var plaza := Rect2(to_px(cx - 64.0, cz - 31.0), Vector2(48.0, 62.0) * K)
+	# the streets and the plaza
+	var paving := Color(0.9, 0.85, 0.73)
+	for st in Constantinople.STREETS:
+		var pts := PackedVector2Array()
+		for q in st[0]:
+			var p: Vector2 = q
+			pts.append(to_px(cx + clampf(p.x, -L - 20.0, L + 20.0), cz + clampf(p.y, -L - 20.0, L + 20.0)))
+		c.draw_polyline(pts, paving, float(st[1]) * 2.0 * K, true)
+	var pr: Rect2 = Constantinople.PLAZA
+	var plaza := Rect2(to_px(cx + pr.position.x, cz + pr.position.y), pr.size * K)
 	c.draw_rect(plaza, Color(0.92, 0.87, 0.76))
 	c.draw_rect(plaza, Color(INK, 0.4), false, 1.2 * u)
 	var fps: Array = city2.footprints if city2 else []
 	for f in fps:
-		if f[0] in ["bazaar_stall", "sebil", "obelisk"]:
+		if f[0] in ["bazaar_stall", "obelisk", "graves"]:
 			continue
 		var r := _rect(f[0], f[1], f[2], f[3])
 		c.draw_rect(Rect2(r.position + Vector2(2.0, 2.4) * K, r.size), SHADOW)
 	for f in fps:
 		_ottoman(c, String(f[0]), float(f[1]), float(f[2]), float(f[3]))
-	# the land walls: a thick banded line with square towers
-	var t := 2.3
-	var outer := Rect2(to_px(cx - L - t, cz - L - t), Vector2(L + t, L + t) * 2.0 * K)
-	c.draw_rect(Rect2(outer.position + Vector2(3, 3) * K, outer.size), SHADOW, false, t * 2.0 * K)
-	c.draw_rect(outer.grow(-t * K), STONE, false, t * 2.0 * K)
-	c.draw_rect(outer, INK, false, 2.0 * u)
-	for side in 4:
-		for tt in [-L, -L + 34.0, -L + 68.0, 0.0, L - 68.0, L - 34.0, L]:
-			if side == 3 and absf(tt) < 1.0:
-				continue
-			var p: Vector2 = [Vector2(tt, -L - 1.0), Vector2(L + 1.0, tt), Vector2(tt, L + 1.0), Vector2(-L - 1.0, tt)][side]
-			var r := Rect2(to_px(cx + p.x - 6.0, cz + p.y - 6.0), Vector2(12.0, 12.0) * K)
-			c.draw_rect(Rect2(r.position + Vector2(2.5, 2.5) * K, r.size), SHADOW)
-			c.draw_rect(r, STONE.darkened(0.1))
-			c.draw_rect(r, INK, false, 1.2 * u)
-	# the great gate (west)
-	var g := _rect("byz_gate", cx - L, cz, PI / 2)
-	c.draw_rect(Rect2(g.position + Vector2(3, 3) * K, g.size), SHADOW)
-	c.draw_rect(g, MARBLE)
-	c.draw_rect(g, INK, false, 1.4 * u)
-	c.draw_rect(Rect2(to_px(cx - L - 7.0, cz - 3.5), Vector2(14.0, 7.0) * K), Color(0.28, 0.2, 0.13, 0.55))
 
 
 ## One of Constantinople's buildings seen from above.
@@ -705,49 +690,70 @@ func _ottoman(c: Control, kind: String, x: float, z: float, yaw: float) -> void:
 		c.draw_arc(p, 2.0 * K, 0, TAU, 12, INK, 1.0 * u, true)
 	match kind:
 		"grand_mosque":
-			# hall (local z -12), court (local z +19), four minarets
-			_quad(c, _corners(x + -12.0 * sin(yaw), z - 12.0 * cos(yaw), yaw, 35.0, 35.0), STONE, 1.2)
-			_quad(c, _corners(x + 19.0 * sin(yaw), z + 19.0 * cos(yaw), yaw, 35.0, 29.0), MARBLE, 1.2)
-			dome.call(0.0, -12.0, 12.4)
+			# hall (local z -14), court (local z +24), four minarets
+			_quad(c, _corners(x - 14.0 * sin(yaw), z - 14.0 * cos(yaw), yaw, 42.0, 42.0), STONE, 1.2)
+			_quad(c, _corners(x + 24.0 * sin(yaw), z + 24.0 * cos(yaw), yaw, 42.0, 34.0), MARBLE, 1.2)
+			dome.call(0.0, -14.0, 14.5)
 			for s in [-1.0, 1.0]:
-				dome.call(s * 9.0, -12.0, 5.0)
+				dome.call(0.0, -14.0 + s * 9.0, 9.3)
 				for t in [-1.0, 1.0]:
-					dome.call(s * 11.5, -12.0 + t * 11.5, 3.6)
-			dome.call(0.0, 19.0, 3.5)
+					dome.call(s * 17.0, -14.0 + t * 17.0, 3.5)
+			dome.call(0.0, 24.0, 3.0)
 			for s in [-1.0, 1.0]:
-				minaret.call(s * 19.2, -28.0)
-				minaret.call(s * 19.2, 32.0)
+				minaret.call(s * 23.6, 4.6)
+				minaret.call(s * 23.6, 41.4)
 		"small_mosque":
-			_quad(c, _corners(x, z, yaw, 13.6, 13.6), STONE, 1.2)
-			dome.call(0.0, 0.0, 5.6)
-			minaret.call(8.5, -4.5)
+			_quad(c, _corners(x, z, yaw, 14.0, 14.0), STONE, 1.2)
+			dome.call(0.0, 0.0, 6.2)
+			minaret.call(9.4, -4.6)
 		"hammam":
-			_quad(c, _corners(x, z, yaw, 22.0, 16.0), STONE, 1.2)
-			dome.call(0.0, -3.0, 4.4)
-			dome.call(0.0, 5.0, 3.3)
+			_quad(c, _corners(x, z, yaw, 22.0, 18.0), STONE, 1.2)
+			dome.call(0.0, -4.0, 4.8)
+			dome.call(0.0, 5.0, 3.6)
 		"bazaar":
-			_quad(c, _corners(x, z, yaw, 44.0, 13.0), STONE, 1.2)
+			_quad(c, _corners(x, z, yaw, 48.0, 15.0), STONE, 1.2)
 			for i in 8:
-				dome.call(-22.0 + 44.0 * (i + 0.5) / 8.0, 0.0, 2.5)
+				dome.call(-24.0 + 48.0 * (i + 0.5) / 8.0, 0.0, 2.8)
+		"han":
+			_quad(c, _corners(x, z, yaw, 34.0, 34.0), STONE, 1.2)
+			_quad(c, _corners(x, z, yaw, 15.0, 15.0), Color(0.86, 0.8, 0.68), 1.0)
+			for s in 4:
+				for i in 6:
+					var t := -17.0 + 34.0 * (i + 0.5) / 6.0
+					var lp: Vector2 = [Vector2(t, 3.5), Vector2(t, -3.5), Vector2(3.5, t), Vector2(-3.5, t)][s]
+					var e: Vector2 = [Vector2(0, -17), Vector2(0, 17), Vector2(-17, 0), Vector2(17, 0)][s]
+					dome.call(e.x + lp.x if s >= 2 else lp.x, e.y + lp.y if s < 2 else lp.y, 2.1)
 		"round_tower":
 			var p := to_px(x, z)
-			c.draw_circle(p, 6.4 * K, STONE)
-			c.draw_circle(p, 5.4 * K, LEAD)
-			c.draw_arc(p, 6.4 * K, 0, TAU, 24, INK, 1.2 * u, true)
+			c.draw_circle(p, 7.0 * K, STONE)
+			c.draw_circle(p, 6.0 * K, LEAD)
+			c.draw_arc(p, 7.0 * K, 0, TAU, 24, INK, 1.2 * u, true)
 		"palace_gate":
-			_quad(c, _corners(x, z, yaw, 16.0, 10.0), MARBLE, 1.2)
+			_quad(c, _corners(x, z, yaw, 17.0, 11.0), MARBLE, 1.2)
 			for s in [-1.0, 1.0]:
-				dome.call(s * 10.6, 0.0, 3.4)
+				dome.call(s * 11.5, 0.0, 3.6)
+		"cesme":
+			_quad(c, _corners(x, z, yaw, 10.0, 10.0), LEAD, 1.0)
+			dome.call(0.0, 0.0, 1.4)
 		"obelisk":
-			c.draw_rect(Rect2(to_px(x - 2.8, z - 2.8), Vector2(5.6, 5.6) * K), MARBLE)
+			c.draw_rect(Rect2(to_px(x - 3.0, z - 3.0), Vector2(6.0, 6.0) * K), MARBLE)
 			c.draw_circle(to_px(x, z), 1.3 * K, INK)
-		"sebil":
-			c.draw_circle(to_px(x, z), 3.2 * K, MARBLE)
-			dome.call(0.0, 0.0, 2.0)
 		"bazaar_stall":
 			_quad(c, _corners(x, z, yaw, 3.6, 2.4), Color(0.62, 0.16, 0.12), 0.8)
-		"byz_gate":
-			pass
+		"graves":
+			_quad(c, _corners(x, z, yaw, 12.0, 8.0), Color(0.6, 0.62, 0.5), 0.6)
+		"land_wall", "outer_wall", "tower_sq", "tower_oct", "outer_tower":
+			var r := _rect(kind, x, z, yaw)
+			c.draw_rect(r, STONE.darkened(0.08 if kind.begins_with("tower") else 0.0))
+			c.draw_rect(r, INK, false, 1.0 * u)
+		"great_gate", "side_gate":
+			var r := _rect(kind, x, z, yaw)
+			c.draw_rect(r, MARBLE)
+			c.draw_rect(r, INK, false, 1.4 * u)
+			var hw := 4.0 if kind == "great_gate" else 2.6
+			_quad(c, _corners(x, z, yaw, hw * 2.0, 18.0), Color(0.28, 0.2, 0.13, 0.55), 0.0)
+		"shop_row":
+			_roof(c, _rect(kind, x, z, yaw).grow(-0.3 * K), TERRACOTTA)
 		_:
 			# houses: a terracotta hipped roof
 			_roof(c, _rect(kind, x, z, yaw).grow(-0.6 * K), TERRACOTTA)

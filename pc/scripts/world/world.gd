@@ -33,14 +33,19 @@ const SPAWNS := [
 	["colossus", Vector2(215, 480), 4.0, 1],
 	["gorgeStalker", Vector2(-200, 420), 40.0, 6],
 	["redScorpion", Vector2(-245, 335), 35.0, 6],
-	# Lv 26-35: the Nightshade Ravine (east road, on to Constantinople)
-	["mineRaider", Vector2(655, -10), 4.0, 4],
-	["caveSpider", Vector2(735, 52), 14.0, 6],
-	["marauder", Vector2(785, 18), 4.0, 4],
-	["boneSoldier", Vector2(860, -48), 15.0, 6],
-	["ravineSpider", Vector2(935, -50), 4.0, 4],
-	["echoWyrm", Vector2(985, -98), 4.0, 1],
-	["rubbleGolem", Vector2(1040, 34), 12.0, 5],
+	# Lv 26-35: the plains round Constantinople (north, east and south of its
+	# walls); the Nightshade Ravine itself is a quiet, dark passage
+	["marauder", Vector2(1185, -300), 30.0, 6],
+	["marauderArcher", Vector2(1220, -430), 24.0, 5],
+	["caveSpider", Vector2(1345, -340), 30.0, 6],
+	["redGolem", Vector2(1470, -300), 28.0, 5],
+	["kasgar", Vector2(1460, -455), 4.0, 1],
+	["rubbleGolem", Vector2(1475, -70), 28.0, 5],
+	["plateauHyena", Vector2(1475, 110), 30.0, 6],
+	["boneSoldier", Vector2(1460, 300), 30.0, 6],
+	["ravineSpider", Vector2(1325, 345), 30.0, 6],
+	["mineRaider", Vector2(1190, 320), 30.0, 6],
+	["echoWyrm", Vector2(1300, 465), 4.0, 1],
 ]
 
 const STREAM_NAMES := ["Pinewind Brook", "Willow Creek", "Ashen Run", "Dune Spring"]   # Terrain.STREAMS
@@ -360,7 +365,7 @@ func area_name(p: Vector3) -> String:
 		return "Dunhuang Gate"
 	if Terrain.in_city2(p.x, p.z):
 		return "Constantinople"
-	if p.x > 1100.0:
+	if Terrain.PLAINS.has_point(Vector2(p.x, p.z)):
 		return "Plains of Constantinople"
 	if Terrain.ravine_at(p.x, p.z) > 0.3:
 		return "Nightshade Ravine"

@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://d1rt5e5newjpl"
-path="res://.godot/imported/house_blue.glb-6d81adc7b681ee65fe248d523277dee3.scn"
+uid="uid://bto6vhd6d7utf"
+path="res://.godot/imported/konak_8.glb-303552b3ba399a179dca000809954f98.scn"
 
 [deps]
 
-source_file="res://assets/architecture/house_blue.glb"
-dest_files=["res://.godot/imported/house_blue.glb-6d81adc7b681ee65fe248d523277dee3.scn"]
+source_file="res://assets/architecture/konak_8.glb"
+dest_files=["res://.godot/imported/konak_8.glb-303552b3ba399a179dca000809954f98.scn"]
 
 [params]
 

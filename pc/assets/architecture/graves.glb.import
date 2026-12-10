@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://c8sysgmyg2ybl"
-path="res://.godot/imported/sebil.glb-38cc6c44722ba958b94584acb97ab908.scn"
+uid="uid://bmy2csroc3f5w"
+path="res://.godot/imported/graves.glb-53c62fe6f95955b5d337e4616a7eddb3.scn"
 
 [deps]
 
-source_file="res://assets/architecture/sebil.glb"
-dest_files=["res://.godot/imported/sebil.glb-38cc6c44722ba958b94584acb97ab908.scn"]
+source_file="res://assets/architecture/graves.glb"
+dest_files=["res://.godot/imported/graves.glb-53c62fe6f95955b5d337e4616a7eddb3.scn"]
 
 [params]
 

@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://b0bhp4od4dq70"
-path="res://.godot/imported/byz_wall.glb-0b98dfed049f5fef1b023cf1547d5522.scn"
+uid="uid://da1l3r8t7ive8"
+path="res://.godot/imported/land_wall.glb-8d854d3ed4eb3164a8b7443da3a856e5.scn"
 
 [deps]
 
-source_file="res://assets/architecture/byz_wall.glb"
-dest_files=["res://.godot/imported/byz_wall.glb-0b98dfed049f5fef1b023cf1547d5522.scn"]
+source_file="res://assets/architecture/land_wall.glb"
+dest_files=["res://.godot/imported/land_wall.glb-8d854d3ed4eb3164a8b7443da3a856e5.scn"]
 
 [params]
 

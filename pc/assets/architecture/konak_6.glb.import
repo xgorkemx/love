@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://f1osr7jwx4ar"
-path="res://.godot/imported/byz_gate.glb-bbde970e7f5f2e6d2276fce4c49378e5.scn"
+uid="uid://cd6yyxr6vjcp2"
+path="res://.godot/imported/konak_6.glb-2078f8b8bfedb52cd0428348a0a23f2f.scn"
 
 [deps]
 
-source_file="res://assets/architecture/byz_gate.glb"
-dest_files=["res://.godot/imported/byz_gate.glb-bbde970e7f5f2e6d2276fce4c49378e5.scn"]
+source_file="res://assets/architecture/konak_6.glb"
+dest_files=["res://.godot/imported/konak_6.glb-2078f8b8bfedb52cd0428348a0a23f2f.scn"]
 
 [params]
 

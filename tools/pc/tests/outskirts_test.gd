@@ -80,8 +80,12 @@ func _go() -> void:
 	check("rim mountains leave every monster ground and site open", shut.is_empty(), str(shut.slice(0, 4)))
 	var stuck := 0
 	for m in w.monsters:
-		# (the Nightshade Ravine's grounds are cut into the eastern mountains)
-		if t.rim(m.global_position.x, m.global_position.z) > 0.35 and TerrainS.ravine_at(m.global_position.x, m.global_position.z) < 0.3:
+		var mp := Vector2(m.global_position.x, m.global_position.z)
+		if mp.x > TerrainS.HALF:
+			# the east is mountains with the plains round Constantinople cut in
+			if not TerrainS.PLAINS.grow(-10.0).has_point(mp):
+				stuck += 1
+		elif t.rim(mp.x, mp.y) > 0.35:
 			stuck += 1
 	check("no monster spawns on the rim slopes", stuck == 0, "%d" % stuck)
 	var open_edge := 0

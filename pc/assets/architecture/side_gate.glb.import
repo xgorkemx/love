@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://d2bca6pxwgr7g"
-path="res://.godot/imported/house_rose.glb-a4ab5a40a6ef1324ac76649bf13b3e7b.scn"
+uid="uid://j1wb4t4mt4k"
+path="res://.godot/imported/side_gate.glb-6fa632711d7ed3d72f744bf7c63c1523.scn"
 
 [deps]
 
-source_file="res://assets/architecture/house_rose.glb"
-dest_files=["res://.godot/imported/house_rose.glb-a4ab5a40a6ef1324ac76649bf13b3e7b.scn"]
+source_file="res://assets/architecture/side_gate.glb"
+dest_files=["res://.godot/imported/side_gate.glb-6fa632711d7ed3d72f744bf7c63c1523.scn"]
 
 [params]
 
