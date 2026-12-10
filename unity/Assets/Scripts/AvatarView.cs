@@ -12,7 +12,6 @@ namespace Jade
     public static class AvatarView
     {
         static AnimationClip[] humanClips;
-        static readonly Dictionary<string, Material> tinted = new Dictionary<string, Material>();
 
         public static AnimationClip[] HumanClips()
         {
@@ -72,6 +71,14 @@ namespace Jade
                     int slot = kv.Value[i].Value;
                     if (mats[slot] != null) mats[slot] = Tinted(mats[slot], G.Col(J.Get(surfaces[i], "c")), J.S(surfaces[i], "t"));
                 }
+                // a surface the look does not colour keeps its own colour, in the same shader
+                for (int i = surfaces.Count; i < kv.Value.Count; i++)
+                {
+                    Renderer r = kv.Value[i].Key;
+                    if (!perRenderer.TryGetValue(r, out var mats)) perRenderer[r] = mats = r.sharedMaterials;
+                    int slot = kv.Value[i].Value;
+                    if (mats[slot] != null) mats[slot] = Tinted(mats[slot], CharMat.SourceColour(mats[slot]), "");
+                }
                 foreach (var pr in perRenderer) pr.Key.sharedMaterials = pr.Value;
             }
 
@@ -91,20 +98,18 @@ namespace Jade
             return body;
         }
 
-        /// <summary>One shared copy of `source` per colour and texture.</summary>
+        /// <summary>
+        /// The Jade/Character material for a surface of a body model: its kind
+        /// from the model's own material ("M_Silk" is silk; armour by its
+        /// grain), in colour `c`, with `texture` or the model's own.
+        /// </summary>
         public static Material Tinted(Material source, Color c, string texture)
         {
-            string key = source.GetInstanceID() + "|" + ColorUtility.ToHtmlStringRGB(c) + "|" + texture;
-            if (tinted.TryGetValue(key, out var m)) return m;
-            m = new Material(source);
-            G.Tint(m, c);
-            if (texture != "")
-            {
-                var tex = G.Tex(texture);
-                if (tex != null) G.SetTex(m, tex);
-            }
-            tinted[key] = m;
-            return m;
+            string kind = CharMat.KindOf(source.name, texture);
+            Texture tex = texture != "" ? G.Tex(texture) : CharMat.SourceTexture(source);
+            if (tex == null) tex = CharMat.SourceTexture(source);
+            c.a = 1f;
+            return CharMat.Make(kind, c, tex) ?? source;
         }
 
         public static Transform Find(Transform root, string name)

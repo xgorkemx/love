@@ -121,12 +121,13 @@ namespace Jade
             if (TeleportOpen && Player.Me != null && Player.Me.NearTeleporter() == null) CloseTeleport();
             Rect win = TeleportRect();
             Vector2 m = new Vector2(Input.mousePosition.x / k, (Screen.height - Input.mousePosition.y) / k);
-            MouseOverUi = (TeleportOpen && win.Contains(m)) || MapOpen || MapRect().Contains(m) || BagUi.Contains(m, w) || SkillUi.Contains(m, w);
+            MouseOverUi = (TeleportOpen && win.Contains(m)) || MapOpen || MapRect().Contains(m) || BagUi.Contains(m, w) || SkillUi.Contains(m, w) || LookUi.Contains(m, w);
             if (Player.Me != null && Loading == "")
             {
                 BagUi.Tick(Player.Me);
                 SkillUi.Tick(Player.Me);
                 AlchemyUi.Tick(Player.Me);
+                LookUi.Tick(Player.Me);
             }
         }
 
@@ -260,6 +261,7 @@ namespace Jade
             if (!MapOpen)
             {
                 SkillUi.Draw(this, p);
+                LookUi.Draw(this, p);
                 BagUi.Draw(this, p);
                 SkillUi.Last(this, p);
             }
@@ -271,7 +273,7 @@ namespace Jade
                 Text(new Rect(w - 330f, 232f, 316f, 22f), fps.ToString("0") + " fps   x " + (-at.x).ToString("0") + "  z " + at.z.ToString("0") + "  y " + at.y.ToString("0.0"),
                     label, Color.white);
             }
-            Text(new Rect(w - 560f, RefH - 26f, 550f, 20f), "K: skills    I: bag    A: alchemy    Q, W: potions    M: map    Tab: target    F6: sound", right, new Color(1f, 1f, 1f, 0.55f));
+            Text(new Rect(w - 650f, RefH - 26f, 640f, 20f), "C: look    K: skills    I: bag    A: alchemy    M: map    Tab: target    F6: sound", right, new Color(1f, 1f, 1f, 0.55f));
 
             if (Fade > 0f) Box(new Rect(0f, 0f, w, RefH), new Color(0f, 0f, 0f, Mathf.Clamp01(Fade)));
             Errors();

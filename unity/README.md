@@ -4,12 +4,13 @@ A Unity 6.3 LTS (6000.3) port of the Godot client in `pc/`. The Godot project
 stays the reference; this project reads the same assets and a baked copy of the
 same world.
 
-**State: milestone 5, built and run.** Unity 6000.3.30f1 builds the Windows
+**State: milestone 6, built and run.** Unity 6000.3.30f1 builds the Windows
 and Linux players with no errors. The Linux player was run here (software
 renderer) with the built-in self test: the world loads, people and monsters
 are animated, walking, a fight, loot, the bag, wearing, potions, two
 merchants, the saved file, falling and waking, the teleport, all
-eighteen skills, alchemy and the dressing of the character work. The
+eighteen skills, alchemy, the dressing of the character, the look window,
+every outfit and costume on both bodies and the worn jewellery work. The
 Windows player was built but has not been run on Windows here.
 
 ## What is in it
@@ -17,8 +18,8 @@ Windows player was built but has not been run on Windows here.
 - The whole world of the Godot client: terrain (height field and ground
   layers), 956 placed buildings and props, 11 878 trees, rocks and bushes,
   82 townspeople, 178 monster spawns, both cities.
-- The player's character with the same look, click-to-move, an MMO camera,
-  basic attacks, levels and experience (the game's own formulas and tables).
+- The player's character, click-to-move, an MMO camera, basic attacks, levels
+  and experience (the game's own formulas and tables).
 - Monsters with the game's numbers: wander, aggro, chase, attack, leash,
   death and respawn.
 - The Dunhuang ↔ Constantinople teleport: teleporter NPCs, platforms, the
@@ -45,10 +46,13 @@ Windows player was built but has not been run on Windows here.
   value; the last five things sold can be bought back.
 - The character is kept between sittings in one file on the computer
   (`character.json` beside `Player.log`): level, experience, gold, bag,
-  equipment, skills. Delete the file to start anew.
+  equipment, skills, the look and the costumes owned. Delete the file to
+  start anew.
 
 - Skills, designed anew for this client (they are not the Godot client's
   skills): see below.
+- The character, the clothes and the jewellery, designed anew for this
+  client: see "The character" below.
 
 ## Skills
 
@@ -104,15 +108,60 @@ Not used in a fight yet: the resistances that attribute stones give armour,
 and the Magical Attack and Magical Defense stones (monsters here deal no
 elemental or magical damage). They are stored and shown.
 
-## What the character wears
+## The character
 
-`Wardrobe.cs` builds the player's body with every part of the model and
-shows them by the Godot client's rules, baked by the exporter as
-`world.json` "wardrobe": the cloth outfit, the nine armour sets of the
-shops (Armor, Protector and Garment in three tiers, six slots each), skin
-only where nothing covers it, hair hidden under a helmet. The weapon and the
-shield are the worn items' own models (seventeen of them), seated in the
-fist by the baked mounts.
+The body models are the Godot client's (two bodies with every garment as a
+part of one skinned model); what is made of them is this client's own
+design: the materials, the outfits, the costumes, the jewellery and the
+window that chooses among them.
+
+**Materials** (`Resources/Shaders/JadeCharacter.shader`, `CharMat.cs`). One
+surface shader with its own lighting, steered by numbers, gives each kind of
+surface its look: skin (soft wrapped light with a warm edge to the shadow),
+hair (a highlight that runs along the strands), eyes (the iris recoloured in
+the shader), cloth, silk, leather, lacquer, plates, polished metal, gems,
+jade, fur, veils and ice (`JadeCharacterFade.shader` for the see-through
+ones). Polished kinds reflect a made-up sky, since this build has no
+reflection probes. The townspeople and the humanoid monsters use the same
+materials (`AvatarView.Tinted`).
+
+**The look** (`Looks.cs`, kept in the saved file, version 4):
+
+- body: man or woman, six skins, four hair styles each, ten hair colours,
+  six eye colours, headwear (headband, topknot wrap, hair ornament, straw
+  hat), and for the man a beard and a chest tattoo;
+- five outfits for each body (Indigo Caravaner, River Scholar, Steppe
+  Wrestler, Dune Courier, Jade Envoy; Oasis Scout, Lotus Dancer, Court
+  Archivist, Silk Road Trader, Pass Ranger), each with a dye of nine colours
+  for its main cloth;
+- the nine armour sets of the shops in their own materials (Blackened Iron,
+  Bronze Scale, Dawn Plate; Rawhide, Oxblood Hide, Stormhide; Hemp Robe,
+  Cloudsilk, Sunweave). Armour takes the outfit's place where it is worn;
+- ten costumes of three pieces each (outfit, headpiece, companion piece),
+  bought with gold in the look window and worn over the armour without
+  changing its numbers: Moonshadow, Jade Ceremony, Dune Wind, Harvest Fair,
+  Midnight Court, Stargazer, River Corsair, Imperial Dawn, Snowpass, Sun
+  Oracle. A costume can be tried on before it is bought.
+
+`Wardrobe.cs` shows the parts by these choices: skin only where nothing
+covers it, hair hidden under a helmet or a hood, the tattoo only on a bare
+chest. The weapon and the shield are the worn items' own models (seventeen
+of them), seated in the fist by the baked mounts.
+
+**Jewellery** (`Jewels.cs`, `MeshKit.cs`). Worn earrings, necklaces and
+rings are built in code, in three designs (Caravan Copper: hoops and a
+disc; Silver Lotus: petals and a drop; Golden Phoenix: feathers and a cut
+stone), plus plain bands, stone rings and signets for the shop's simple
+rings. The necklace lies on whatever is worn on the chest: `tools/unity/bake_body.py`
+reads the body models and writes `body.json` (the top and the front surface
+of every chest-covering part), and the chain is laid over the parts that
+show. Gloves hide the rings, a helmet or a hood the earrings; an enhanced
+piece glows like an enhanced weapon. The bag's icons are drawn to match
+(`Icons.cs`).
+
+**The look window** (`LookUi.cs`, key C): the body, the outfit and the
+costumes on three pages, beside a picture of the character from a camera of
+its own that can be turned and brought close to the face.
 
 Enhanced weapons and shields glow (`Resources/Shaders/JadeEnhance.shader`,
 a port of `pc/shaders/enhance_glow.gdshader` with the ten levels of
@@ -125,9 +174,12 @@ clipping to white.
 ## What is not in it yet
 
 Login and server play (this build is single-player, and its saved file is
-local), quests, pets and mounts, the look of worn jewellery, bows in
-use (the player is the eastern swordsman), grass and flowers, the horizon,
-and walking on the footbridges (the player follows the ground under them).
+local), quests, pets and mounts, bows in use (the player is the eastern
+swordsman), grass and flowers, the horizon, and walking on the footbridges
+(the player follows the ground under them). The townspeople keep the
+clothes the Godot client gave them (in the new materials); only the player
+chooses a look. The necklace hangs from the chest bone, so in a deep bend
+it can stand a little off the cloth.
 
 ## How it is put together
 
@@ -151,9 +203,11 @@ builds the Windows player with GameCI. It needs three repository secrets
 `JadeCaravan-Unity-Windows` of the run.
 
 **Self test:** start the player with `-jadeshot <folder>`. It walks, fights,
-picks up loot, buys and sells, teleports, uses every skill, saves screenshots and `report.txt`
-there, and quits (exit code 1 if anything logged an error). A test walk does
-not read or write the saved character.
+picks up loot, buys and sells, teleports, uses every skill, walks through
+alchemy and the look, saves screenshots and `report.txt` there, and quits
+(exit code 1 if anything logged an error). With `-jadelook` as well it walks
+only through the look: every outfit, costume and jewellery set on both
+bodies. A test walk does not read or write the saved character.
 
 **From a terminal with the Unity CLI:** `tools/unity/sync_assets.sh`, then
 `unity build unity --target StandaloneWindows64 --execute-method JadeBuild.Windows --output <folder>/JadeCaravan.exe`
@@ -162,8 +216,10 @@ not read or write the saved character.
 **On a PC with Unity 6000.3:** run `tools/unity/sync_assets.sh`, open `unity/`
 in the Editor, then menu **Jade → Build Windows x64**.
 
-To bake the world again after changing the Godot world:
+To bake the world again after changing the Godot world, and the bodies'
+shape after changing the body models:
 
 ```
 cd pc && godot --path . -s ../tools/unity/export_world.gd
+python3 tools/unity/bake_body.py
 ```

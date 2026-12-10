@@ -59,6 +59,7 @@ namespace Jade
             p.body.center = new Vector3(0f, 0.95f, 0f);
             p.body.stepOffset = 0.4f;
             p.body.slopeLimit = 80f;
+            Looks.Reset();
             // dressed in what is worn; the baked look only where the world file has no wardrobe
             if (Wardrobe.Build(go.transform, out p.anim) == null) AvatarView.Build(J.I(d, "look", 0), go.transform, out p.anim);
             p.Hp = p.Stat("maxHP");
@@ -382,8 +383,13 @@ namespace Jade
 
         void OnApplicationQuit() => Save.Write(this, true);
 
+        string lastPlayed = "Idle";
+        bool lastLoop = true;
+
         void Play(string n, bool loop = true, bool restart = false)
         {
+            lastPlayed = n;
+            lastLoop = loop;
             if (anim == null) return;
             string c = n == "Idle" && Target != null && Target.Alive ? anim.Pick("Sword_Idle", "Idle_Loop") : AvatarView.Clip(anim, n);
             if (c != "") anim.Play(c, loop, 0.15f, 1f, restart);
@@ -392,6 +398,13 @@ namespace Jade
         void Update()
         {
             float dt = Time.deltaTime;
+            if (Wardrobe.Me != null && Wardrobe.Me.Stale)
+            {
+                // the other body: a new model, dressed the same
+                Destroy(Wardrobe.Me.gameObject);
+                Wardrobe.Build(transform, out anim);
+                Play(lastLoop ? lastPlayed : "Idle", true, true);
+            }
             if (markerLife > 0f)
             {
                 markerLife -= dt;
@@ -510,6 +523,7 @@ namespace Jade
                 else if (Hud.I.TeleportOpen) Hud.I.CloseTeleport();
                 else if (SkillUi.Open) SkillUi.Open = false;
                 else if (AlchemyUi.Open && !AlchemyUi.Busy) AlchemyUi.Show(false);
+                else if (LookUi.Open) LookUi.Show(false);
                 else if (BagUi.CloseOne()) { }
                 else Target = null;
             }

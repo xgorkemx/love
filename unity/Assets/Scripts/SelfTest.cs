@@ -49,6 +49,15 @@ namespace Jade
             Note("player animation: " + p.AnimInfo);
             Note("start " + p.transform.position + " ground " + G.HeightAt(p.transform.position.x, p.transform.position.z));
             yield return Shot("01_start", 40);
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-jadelook") >= 0)
+            {
+                // only the look (a short run, for working on it)
+                yield return LookWalk(p);
+                Note("errors " + errors + "  fps " + (1f / Mathf.Max(Time.smoothDeltaTime, 0.0001f)).ToString("0.0"));
+                File.WriteAllLines(Path.Combine(dir, "report.txt"), report.ToArray());
+                Application.Quit(errors > 0 ? 1 : 0);
+                yield break;
+            }
 
             CameraRig.I.SetView(200f, 38f, 30f);
             yield return Shot("02_city_wide", 10);
@@ -167,6 +176,7 @@ namespace Jade
             }
             yield return SkillsWalk(p);
             yield return AlchemyWalk(p);
+            yield return LookWalk(p);
             if (Sfx.I != null) Note("sound: " + Sfx.I.Info);
             Note("errors " + errors + "  fps " + (1f / Mathf.Max(Time.smoothDeltaTime, 0.0001f)).ToString("0.0"));
             File.WriteAllLines(Path.Combine(dir, "report.txt"), report.ToArray());
@@ -759,10 +769,491 @@ namespace Jade
             BagUi.BagOpen = false;
         }
 
+        void Check(bool ok, string what)
+        {
+            if (ok) return;
+            errors++;
+            Note("  WRONG: " + what);
+        }
+
+        static void Wear(string slot, string key, int plus = 0)
+        {
+            Items.SetWorn(slot, key == "" ? null : new Stack(key, 1, plus));
+            Items.Version++;
+        }
+
+        IEnumerator Frames(int n)
+        {
+            for (int i = 0; i < n; i++) yield return null;
+        }
+
+        /// <summary>
+        /// The look: both bodies, every outfit, the dyes, hair and headwear, the
+        /// armour's materials, every costume (bought, tried, worn over armour),
+        /// the jewellery on the body and over every kind of chest, the window,
+        /// the file, and the people of the city in the same materials.
+        /// </summary>
+        IEnumerator LookWalk(Player p)
+        {
+            Hud.I.CloseTeleport();
+            SkillUi.Open = false;
+            AlchemyUi.Show(false);
+            BagUi.CloseShop();
+            BagUi.BagOpen = false;
+            p.ClearBuffs();
+            p.Target = null;
+            p.Level = 24;
+            p.Gold = 0;
+            for (int i = 0; i < Items.Bag.Length; i++) Items.Bag[i] = null;
+            foreach (string slot in new List<string>(Items.Worn.Keys)) Items.SetWorn(slot, null);
+            foreach (var kv in J.D(J.Get(Items.Data, "default_equip"))) Items.SetWorn(kv.Key, new Stack(J.S(kv.Value), 1));
+            Items.Version++;
+            Looks.Reset();
+            p.Place(G.OnGround(G.P(0f, 0f, 60f)), Quaternion.identity);
+            p.EquipmentChanged();
+            yield return Frames(3);
+            var wd = Wardrobe.Me;
+            if (wd == null)
+            {
+                Note("look: NO WARDROBE");
+                errors++;
+                yield break;
+            }
+            Hud.I.Hidden = true;
+            float yaw = p.transform.eulerAngles.y + 200f;
+            CameraRig.I.SetView(yaw, 8f, 3.1f);
+            Note("look: body parts " + wd.PartCount + ", shaders " + wd.Shaders() + ", materials made " + CharMat.Count);
+            Note("  default " + wd.Describe());
+            Check(wd.Shaders().StartsWith("Jade/Character") && !wd.Shaders().Contains("glTF"), "a shown surface is not in the character shader");
+            Check(wd.Kinds("Body_Head") == "skin" && wd.Kinds("Eyes") == "eyes" && wd.Kinds("Brows") == "hair", "skin, eyes or brows have the wrong material: " + wd.Kinds("Body_Head") + " " + wd.Kinds("Eyes") + " " + wd.Kinds("Brows"));
+
+            // every outfit of both bodies: its parts show, the skin under them does not
+            for (int g = 0; g < 2; g++)
+            {
+                Looks.SetGender(g);
+                yield return Frames(3);
+                wd = Wardrobe.Me;
+                Check(wd != null && wd.BuiltGender == g, "the body was not rebuilt for " + Looks.GenderName);
+                if (wd == null) yield break;
+                if (g == 0) Check(wd.Fitted, "the man's long hair was not seated on his head");
+                Note("  " + Looks.GenderName + ": parts " + wd.PartCount + ", hairs " + Looks.Hairs.Length + ", headwear " + Looks.Headwears.Length + ", outfits " + Looks.Outfits.Length);
+                for (int o = 0; o < Looks.Outfits.Length; o++)
+                {
+                    Looks.Outfit0 = o;
+                    Looks.Hair = o % Looks.Hairs.Length;
+                    Looks.HairColour = (o * 2 + g) % Looks.HairColours.Length;
+                    Looks.Skin = (o + g) % Looks.Skins.Length;
+                    Looks.Eyes = o % Looks.EyeColours.Length;
+                    Looks.Touch();
+                    yield return Frames(2);
+                    int shownParts = 0, wrong = 0;
+                    string kinds = "";
+                    foreach (var kv in Looks.Worn.Parts)
+                    {
+                        if (wd.Shown(kv.Key)) shownParts++; else wrong++;
+                        if (Looks.Covers.TryGetValue(kv.Key, out string cv))
+                            foreach (string r in cv.Split(',')) if (wd.Shown("Body_" + r)) wrong++;
+                        kinds += (kinds == "" ? "" : " ") + kv.Key.Substring(2) + ":" + wd.Kinds(kv.Key);
+                    }
+                    Note("  outfit " + Looks.Worn.Name + ": " + shownParts + "/" + Looks.Worn.Parts.Count + " parts, hair " + Looks.Hairs[Looks.Hair].Name + " " + Looks.HairColours[Looks.HairColour].Name +
+                         ", skin " + Looks.Skins[Looks.Skin].Name + ", eyes " + Looks.EyeColours[Looks.Eyes].Name + " | " + kinds);
+                    Check(wrong == 0, "outfit " + Looks.Worn.Name + ": " + wrong + " parts missing or skin showing through");
+                    yield return Shot("50_outfit_" + (g == 0 ? "m" : "f") + o, 8);
+                    yield return Portrait("70_body_" + (g == 0 ? "m" : "f") + o, false, 200f);
+                    yield return Portrait("71_face_" + (g == 0 ? "m" : "f") + o, true, 205f);
+                }
+                // the dyes: the first surface of the first dyed part takes the dye's colour
+                Looks.Outfit0 = 0;
+                string dyed = "";
+                foreach (var kv in Looks.Worn.Parts) if (dyed == "" && kv.Value[0].StartsWith("*")) dyed = kv.Key;
+                string dyes = "";
+                for (int d = 0; d < Looks.Dyes.Length; d++)
+                {
+                    Looks.Dye = d;
+                    Looks.Touch();
+                    yield return null;
+                    yield return null;
+                    var m = wd.MaterialOf(dyed, 0);
+                    string hex = m != null ? ColorUtility.ToHtmlStringRGB(m.GetColor("_Color")).ToLowerInvariant() : "none";
+                    dyes += " " + Looks.Dyes[d].Name + "=" + hex;
+                    if (d > 0) Check(hex == Looks.Dyes[d].Hex, "dye " + Looks.Dyes[d].Name + " gave " + hex + " on " + dyed);
+                }
+                Note("  dyes on " + dyed + ":" + dyes);
+                Looks.Dye = 2;
+                // headwear, and what a helmet does to it
+                string heads = "";
+                for (int hw = 0; hw < Looks.Headwears.Length; hw++)
+                {
+                    Looks.Headwear = hw;
+                    Looks.Hair = 1;                                   // long hair
+                    Looks.Touch();
+                    yield return null;
+                    yield return null;
+                    bool all = true;
+                    foreach (string part in Looks.Headwears[hw][1].Split('|')) if (part != "" && !wd.Shown(part)) all = false;
+                    heads += " " + Looks.Headwears[hw][0] + (all ? "" : " MISSING") + (Looks.Headwears[hw][1] == "East_StrawHat" ? " (long hair " + (wd.Shown("Hair_Long") ? "shown" : "tucked away") + ")" : "");
+                    Check(all, "headwear " + Looks.Headwears[hw][0] + " does not show");
+                }
+                Looks.Headwear = 1;
+                Looks.Touch();
+                yield return null;
+                yield return null;
+                string helm = Gear("head", "armor", 1);
+                Wear("head", helm);
+                yield return null;
+                yield return null;
+                string first = Looks.Headwears[1][1].Split('|')[0];
+                heads += "; under a helmet: " + first + " " + (wd.Shown(first) ? "SHOWN" : "hidden") + ", hair " + (wd.Shown("Hair_Long") ? "SHOWN" : "hidden") + ", helmet " + wd.Shown("A_armor_head");
+                Check(!wd.Shown(first) && !wd.Shown("Hair_Long") && wd.Shown("A_armor_head"), "a helmet does not cover the hair and the headwear");
+                Wear("head", "");
+                Note("  headwear:" + heads);
+                yield return Shot("51_dyed_" + (g == 0 ? "m" : "f"), 8);
+                if (g == 0)
+                {
+                    // beard and tattoo: the tattoo only on a bare chest
+                    Looks.Beard = Looks.Tattoo = true;
+                    Looks.Outfit0 = 0;
+                    Looks.Touch();
+                    yield return null;
+                    yield return null;
+                    bool shirtTattoo = wd.Shown("L_Tattoo"), beard = wd.Shown("Hair_Beard");
+                    Looks.Outfit0 = 2;
+                    Looks.Dye = 0;
+                    Looks.Headwear = 0;
+                    Looks.Hair = 2;
+                    Looks.Touch();
+                    yield return null;
+                    yield return null;
+                    Note("  marks: beard " + beard + ", tattoo under a shirt " + shirtTattoo + ", on a bare chest " + wd.Shown("L_Tattoo") + " (" + wd.Kinds("L_Tattoo") + ")");
+                    Check(beard && !shirtTattoo && wd.Shown("L_Tattoo"), "beard or tattoo shown wrongly");
+                    yield return Shot("52_marks", 8);
+                    Looks.Beard = Looks.Tattoo = false;
+                }
+            }
+
+            // armour in its materials, on the woman (the alchemy walk shows four sets on the man)
+            Looks.Dye = 0;
+            Looks.Headwear = 0;
+            Looks.Outfit0 = 1;
+            Looks.Touch();
+            foreach (string set in new[] { "armor/1", "protector/2", "garment/1" })
+            {
+                string cat = set.Split('/')[0];
+                int band = int.Parse(set.Split('/')[1]);
+                foreach (string slot in new[] { "head", "shoulders", "chest", "legs", "hands", "feet" }) Wear(slot, Gear(slot, cat, band));
+                yield return Frames(2);
+                Note("  armour " + set + " (" + Looks.Armours[set].Name + "): chest " + wd.Kinds("A_" + cat + "_chest") + ", skirt " + wd.Kinds("A_" + cat + "_chest_Skirt") + ", helmet " + wd.Kinds("A_" + cat + "_head") +
+                     "; outfit parts still shown: " + CountShown(wd, "L_"));
+                Check(wd.Shown("A_" + cat + "_chest") && wd.Shown("A_" + cat + "_legs") && wd.Kinds("A_" + cat + "_chest") != "", "armour " + set + " does not show");
+                yield return Shot("53_armour_f_" + cat + "_" + band, 8);
+            }
+
+            // costumes: the price, buying, taking off, wearing again; over armour; trying on
+            var t0 = Looks.Themes[0];
+            string acts = LookUi.Act(p, t0, 0);
+            int total = Looks.PriceOf(t0, 0) + Looks.PriceOf(t0, 1) + Looks.PriceOf(t0, 2);
+            p.Gold = 100000;
+            acts += " " + LookUi.Act(p, t0, 0) + " " + LookUi.Act(p, t0, 1) + " " + LookUi.Act(p, t0, 2);
+            int paid = 100000 - p.Gold;
+            acts += " " + LookUi.Act(p, t0, 0) + " " + LookUi.Act(p, t0, 0);
+            yield return Frames(2);
+            Note("  costume " + t0.Name + ": " + acts + "; paid " + paid + " of " + total + ", gold after wearing again " + p.Gold + "; armour parts shown under it: " + CountShown(wd, "A_") +
+                 ", outfit parts: " + CountShown(wd, "L_") + ", weapon " + (wd.Main != null) + ", stats unchanged: defence " + p.Stat("def"));
+            Check(acts == "poor bought bought bought off worn" && paid == total && p.Gold == 100000 - total, "buying a costume went wrong: " + acts);
+            Check(CountShown(wd, "A_") == 0 && wd.Main != null, "a costume does not cover the armour, or hides the weapon");
+            for (int s = 0; s < 3; s++) Looks.Wear(s, "");
+            Looks.Trying = Looks.Themes[3].Key;
+            Looks.Touch();
+            yield return Frames(2);
+            bool tried = wd.Shown(Looks.Part(Looks.Themes[3].Key, "dress")), ownedTried = Looks.Has(Looks.Themes[3].Key, "dress");
+            LookUi.Open = true;
+            LookUi.Show(false);
+            yield return Frames(2);
+            Note("  trying on " + Looks.Themes[3].Name + ": shown " + tried + ", owned " + ownedTried + ", after closing the window shown " + wd.Shown(Looks.Part(Looks.Themes[3].Key, "dress")) + ", armour back " + (CountShown(wd, "A_") > 0));
+            Check(tried && !ownedTried && !wd.Shown(Looks.Part(Looks.Themes[3].Key, "dress")) && CountShown(wd, "A_") > 0, "trying a costume on went wrong");
+            foreach (string slot in new[] { "head", "shoulders", "chest", "legs", "hands", "feet" }) Wear(slot, "");
+            foreach (var kv in J.D(J.Get(Items.Data, "default_equip"))) Items.SetWorn(kv.Key, new Stack(J.S(kv.Value), 1));
+            Items.Version++;
+            for (int g = 0; g < 2; g++)
+            {
+                Looks.SetGender(g);
+                Looks.Hair = g == 0 ? 0 : 1;
+                Looks.HairColour = g == 0 ? 1 : 0;
+                Looks.Skin = 1;
+                yield return Frames(3);
+                wd = Wardrobe.Me;
+                foreach (var t in Looks.Themes)
+                {
+                    int have = 0;
+                    for (int s = 0; s < 3; s++)
+                    {
+                        if (!Looks.CostumeExists(Looks.Part(t.Key, Looks.Slots[s]))) continue;
+                        Looks.Owned.Add(t.Key + "/" + Looks.Slots[s]);
+                        Looks.Wear(s, t.Key);
+                        have++;
+                    }
+                    yield return Frames(2);
+                    int on = 0;
+                    string kinds = "";
+                    for (int s = 0; s < 3; s++)
+                    {
+                        string part = Looks.Part(t.Key, Looks.Slots[s]);
+                        if (wd.Shown(part)) on++;
+                        if (s == 0) kinds = wd.Kinds(part);
+                    }
+                    string hatPart = Looks.Part(t.Key, "hat");
+                    Note("  " + Looks.GenderName + " " + t.Name + ": " + on + "/" + have + " pieces (" + Looks.PieceName(t, 0) + ": " + kinds + "), hair " +
+                         (wd.Shown(Looks.Hairs[Looks.Hair].Hex) ? "shown" : "covered") + (Looks.CostumeFlag(hatPart, 'h') ? " (the headpiece leaves it)" : "") + ", shaders " + wd.Shaders());
+                    Check(on == have && have == 3, t.Name + " for " + Looks.GenderName + " shows " + on + " of " + have + " pieces");
+                    Check(wd.Shown(Looks.Hairs[Looks.Hair].Hex) == Looks.CostumeFlag(hatPart, 'h'), t.Name + ": the hair is shown or covered against the headpiece's rule");
+                    yield return Shot("54_costume_" + (g == 0 ? "m" : "f") + "_" + t.Key, 8);
+                    yield return Portrait("72_costume_" + (g == 0 ? "m" : "f") + "_" + t.Key, false, 200f);
+                }
+                for (int s = 0; s < 3; s++) Looks.Wear(s, "");
+            }
+
+            // jewellery: every set on both bodies, over a bare chest, cloth, armour and a costume
+            for (int g = 0; g < 2; g++)
+            {
+                Looks.SetGender(g);
+                Looks.Outfit0 = g == 0 ? 2 : 0;                          // the least on the chest
+                Looks.Hair = g == 0 ? 2 : 3;
+                Looks.Touch();
+                yield return Frames(3);
+                wd = Wardrobe.Me;
+                for (int tier = 1; tier <= 3; tier++)
+                {
+                    Wear("earring", "jewel_earring_" + tier);
+                    Wear("necklace", "jewel_necklace_" + tier);
+                    Wear("ring", "jewel_ring_" + tier);
+                    Wear("ring2", tier == 1 ? "ring_1" : tier == 2 ? "ring_2" : "ring_3");
+                    yield return Frames(2);
+                    Note("  " + Looks.GenderName + " jewellery " + tier + ": " + wd.Jewels.Pieces + " pieces: " + wd.Jewels.Info + "; the hand's bones are " + wd.Rest("ring_01_l").lossyScale.x.ToString("0.###") + " of a metre");
+                    Check(wd.Jewels.Pieces == 5, "jewellery set " + tier + " made " + wd.Jewels.Pieces + " pieces, not 5");
+                    Check(wd.Jewels.NecklaceGap > -0.0005f && wd.Jewels.NecklaceGap < 0.03f, "the necklace is " + (wd.Jewels.NecklaceGap * 1000f).ToString("0.0") + " mm off the bare chest");
+                    string tag = (g == 0 ? "m" : "f") + tier;
+                    yield return Portrait("55_jewels_" + tag, true, 205f);
+                    yield return Portrait("55_jewels_side_" + tag, true, 150f);
+                    yield return Portrait("56_ring_" + tag, true, 120f, wd.Bone("ring_01_l"));
+                    yield return Portrait("56_ring2_" + tag, true, 250f, wd.Bone("ring_01_r"));
+                    if (tier == 3)
+                    {
+                        // open hands show the rings on the fingers
+                        Wear("weapon", "");
+                        Wear("shield", "");
+                        yield return Frames(3);
+                        yield return Portrait("56_ring_bare_" + tag, true, 120f, wd.Bone("ring_01_l"));
+                        yield return Portrait("56_ring2_bare_" + tag, true, 250f, wd.Bone("ring_01_r"));
+                        foreach (var kv in J.D(J.Get(Items.Data, "default_equip"))) if (kv.Key == "weapon" || kv.Key == "shield") Items.SetWorn(kv.Key, new Stack(J.S(kv.Value), 1));
+                        Items.Version++;
+                        yield return null;
+                    }
+                }
+                // the necklace over what is worn on the chest
+                string gaps = "bare " + (wd.Jewels.NecklaceGap * 1000f).ToString("0.0");
+                for (int o = 0; o < Looks.Outfits.Length; o++)
+                {
+                    Looks.Outfit0 = o;
+                    Looks.Touch();
+                    yield return null;
+                    yield return null;
+                    gaps += ", " + Looks.Worn.Name + " " + (wd.Jewels.NecklaceGap * 1000f).ToString("0.0");
+                    Check(wd.Jewels.NecklaceGap > -0.0005f, "the necklace cuts into " + Looks.Worn.Name);
+                }
+                foreach (string cat in new[] { "armor", "protector", "garment" })
+                {
+                    Wear("chest", Gear("chest", cat, 1));
+                    yield return null;
+                    yield return null;
+                    gaps += ", " + cat + " " + (wd.Jewels.NecklaceGap * 1000f).ToString("0.0");
+                    Check(wd.Jewels.NecklaceGap > -0.0005f, "the necklace cuts into the " + cat + " chest piece");
+                }
+                yield return Portrait("57_necklace_on_armour_" + (g == 0 ? "m" : "f"), true, 200f);
+                Wear("chest", "");
+                yield return null;
+                yield return null;
+                Looks.Outfit0 = 1;
+                Looks.Touch();
+                yield return Portrait("57_necklace_on_outfit_" + (g == 0 ? "m" : "f"), true, 200f);
+                foreach (var t in Looks.Themes)
+                {
+                    Looks.Wear(0, t.Key);
+                    yield return null;
+                    yield return null;
+                    gaps += ", " + t.Name + " " + (wd.Jewels.NecklaceGap * 1000f).ToString("0.0");
+                    Check(wd.Jewels.NecklaceGap > -0.0005f, "the necklace cuts into " + t.Name);
+                }
+                Looks.Wear(0, "");
+                Note("  " + Looks.GenderName + " necklace, mm off the chest: " + gaps);
+                // gloves hide the rings, a helmet the earrings; an enhanced piece glows
+                Wear("hands", Gear("hands", "armor", 1));
+                Wear("head", Gear("head", "armor", 1));
+                yield return null;
+                yield return null;
+                int covered = wd.Jewels.Pieces;
+                Wear("hands", "");
+                Wear("head", "");
+                Wear("necklace", "jewel_necklace_3", 7);
+                yield return null;
+                yield return null;
+                int glowing = 0;
+                foreach (var tr in wd.Bone("spine_03").GetComponentsInChildren<Transform>()) if (tr.name == "Glow") glowing++;
+                Note("  " + Looks.GenderName + ": with gloves and a helmet " + covered + " piece shows; a +7 necklace has " + glowing + " glowing shells");
+                Check(covered == 1 && glowing >= 2, "gloves, helmet or the glow of jewellery went wrong (" + covered + " pieces, " + glowing + " shells)");
+                Wear("necklace", "jewel_necklace_3");
+            }
+
+            // the icons of the jewellery, each set its own drawing
+            string icons = "";
+            var seen = new HashSet<string>();
+            foreach (string k in new[] { "jewel_earring_1", "jewel_earring_2", "jewel_earring_3", "jewel_necklace_1", "jewel_necklace_2", "jewel_necklace_3", "jewel_ring_1", "jewel_ring_2", "jewel_ring_3", "ring_1", "ring_2", "ring_3", "ring_4", "ring_5", "ring_6" })
+            {
+                if (!Items.Has(k)) continue;
+                Put(k);
+                seen.Add(Icons.ShapeFor(k));
+                icons += " " + Icons.ShapeFor(k) + (Icons.For(k) != null ? "" : "(NO PICTURE)");
+            }
+            Note("  icons:" + icons + " (" + seen.Count + " drawings)");
+            Check(seen.Count >= 11, "the jewellery icons are not distinct");
+
+            // the file: the look goes in and comes back; an older file keeps the first look
+            Looks.SetGender(1);
+            Looks.Outfit0 = 3;
+            Looks.Dye = 4;
+            Looks.Skin = 3;
+            Looks.Hair = 0;
+            Looks.HairColour = 7;
+            Looks.Eyes = 4;
+            Looks.Headwear = 1;
+            Looks.Wear(0, "royal");
+            Looks.Wear(1, "royal");
+            string json = Save.ToJson(p);
+            string lookNow = Looks.ToJson();
+            Looks.Reset();
+            Save.Apply(p, json);
+            bool same = Save.ToJson(p) == json && Looks.ToJson() == lookNow;
+            yield return Frames(3);
+            wd = Wardrobe.Me;
+            bool back = wd.BuiltGender == 1 && wd.Shown("X_f_dress_royal") && wd.Shown("X_f_hat_royal");
+            Save.Apply(p, "{\"v\":3,\"level\":24,\"exp\":0,\"gold\":1000,\"worn\":{},\"bag\":[],\"skills\":{},\"bar\":[]}");
+            string old = Looks.GenderName + " " + Looks.Worn.Name + ", costume '" + Looks.Dress + "', owned " + Looks.Owned.Count;
+            Save.Apply(p, "{\"v\":4,\"level\":24,\"exp\":0,\"gold\":1000,\"worn\":{},\"bag\":[],\"skills\":{},\"bar\":[],\"look\":{\"gender\":0,\"dress\":\"royal\",\"hat\":\"nonsense\",\"owned\":[]}}");
+            string cheat = "costume '" + Looks.Dress + "' hat '" + Looks.Hat + "'";
+            Save.Apply(p, json);
+            yield return Frames(3);
+            wd = Wardrobe.Me;
+            Note("  save with the look: " + json.Length + " characters, the same after reading back: " + same + ", the body rebuilt and dressed: " + back + "; an older file: " + old +
+                 "; a file wearing what it does not own: " + cheat);
+            Check(same && back && old == "male Indigo Caravaner, costume '', owned 0" && cheat == "costume '' hat ''", "the look does not survive the file");
+
+            // the window's three pages
+            Hud.I.Hidden = false;
+            p.Gold = 4321;
+            LookUi.Open = false;
+            LookUi.Show(true);
+            LookUi.Turn = 200f;
+            LookUi.Tab = 0;
+            yield return Shot("58_look_body", 8);
+            LookUi.Tab = 1;
+            yield return Shot("59_look_outfit", 6);
+            LookUi.Tab = 2;
+            Looks.Trying = "wizard";
+            Looks.Touch();
+            yield return Shot("60_look_costumes", 8);
+            Check(LookUi.Picture != null && LookUi.Picture.IsCreated(), "the look window has no picture");
+            LookUi.Show(false);
+            BagUi.BagOpen = true;
+            yield return Shot("61_jewel_icons", 6);
+            BagUi.BagOpen = false;
+
+            // the people of the city wear the same materials
+            int people = 0, surfaces = 0, other = 0;
+            string others = "";
+            foreach (var n in Person.All)
+            {
+                bool any = false;
+                foreach (var r in n.GetComponentsInChildren<SkinnedMeshRenderer>())
+                {
+                    if (!r.enabled) continue;
+                    foreach (var m in r.sharedMaterials)
+                    {
+                        if (m == null) continue;
+                        surfaces++;
+                        if (m.shader.name.StartsWith("Jade/Character")) any = true;
+                        else
+                        {
+                            other++;
+                            if (others.Length < 300) others += " " + n.name + "/" + r.name + ":" + m.name + "(" + m.shader.name + ")";
+                        }
+                    }
+                }
+                if (any) people++;
+            }
+            Note("  people in the character shader: " + people + " of " + Person.All.Count + ", surfaces " + surfaces + ", in another shader " + other + others + "; materials made " + CharMat.Count);
+            Check(people > 0 && other == 0, "people are not in the character shader");
+            Person someone = null;
+            foreach (var n in Person.All)
+                if (someone == null || (n.transform.position - p.transform.position).sqrMagnitude < (someone.transform.position - p.transform.position).sqrMagnitude) someone = n;
+            if (someone != null)
+            {
+                Hud.I.Hidden = true;
+                p.Place(someone.transform.position + someone.transform.forward * 2.2f + someone.transform.right * 0.9f, Quaternion.LookRotation(-someone.transform.forward));
+                CameraRig.I.SetView(someone.transform.eulerAngles.y + 165f, 6f, 3.4f);
+                yield return Shot("62_person_and_player", 12);
+                Hud.I.Hidden = false;
+            }
+
+            // leave things as a new character has them
+            foreach (string slot in new List<string>(Items.Worn.Keys)) Items.SetWorn(slot, null);
+            foreach (var kv in J.D(J.Get(Items.Data, "default_equip"))) Items.SetWorn(kv.Key, new Stack(J.S(kv.Value), 1));
+            for (int i = 0; i < Items.Bag.Length; i++) Items.Bag[i] = null;
+            Items.Version++;
+            Looks.Reset();
+            p.EquipmentChanged();
+            yield return Frames(3);
+        }
+
+        static int CountShown(Wardrobe wd, string prefix)
+        {
+            int n = 0;
+            foreach (string part in wd.ShownParts) if (part.StartsWith(prefix)) n++;
+            return n;
+        }
+
         void Note(string s)
         {
             report.Add(s);
             Debug.Log("[SelfTest] " + s);
+        }
+
+        /// <summary>The look window's own picture of the character, saved as it is drawn.</summary>
+        IEnumerator Portrait(string shot, bool close, float turn, Transform focus = null)
+        {
+            bool was = LookUi.Open;
+            LookUi.Open = true;
+            LookUi.Close = close;
+            LookUi.Turn = turn;
+            LookUi.Focus = focus;
+            for (int i = 0; i < 4; i++) yield return null;
+            yield return new WaitForEndOfFrame();
+            var rt = LookUi.Picture;
+            if (rt != null)
+            {
+                var before = RenderTexture.active;
+                RenderTexture.active = rt;
+                var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+                tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+                tex.Apply();
+                RenderTexture.active = before;
+                File.WriteAllBytes(Path.Combine(dir, shot + ".png"), tex.EncodeToPNG());
+                Destroy(tex);
+                Note("portrait " + shot);
+            }
+            else Check(false, "no picture for " + shot);
+            LookUi.Focus = null;
+            LookUi.Close = false;
+            LookUi.Open = was;
+            yield return null;
         }
 
         IEnumerator Shot(string shot, int frames)

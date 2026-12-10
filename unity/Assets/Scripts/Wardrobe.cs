@@ -4,38 +4,48 @@ using UnityEngine;
 namespace Jade
 {
     /// <summary>
-    /// The player's body, dressed in what is worn. The whole body model is kept
-    /// (skin, the cloth outfit, every armour set) and the parts are shown by the
-    /// Godot client's rules, baked as world.json "wardrobe": a garment shows
-    /// unless armour is worn over its zone, skin shows where nothing covers it,
-    /// hair hides under a helmet, and the weapon and shield are the models of
-    /// the worn items, with the glow of their enhancement (+1 .. +10).
+    /// The player's body, dressed. The whole body model is kept (skin, every
+    /// garment, every armour set, every costume) and its parts are shown and
+    /// coloured by the Unity client's own design (Looks): the chosen body,
+    /// skin, hair and eyes; the chosen outfit unless armour is worn over it;
+    /// the armour sets in their materials; a costume over everything; the
+    /// jewellery (Jewels); and the weapon and shield of the worn items with
+    /// the glow of their enhancement (+1 .. +10).
     /// </summary>
     public class Wardrobe : MonoBehaviour
     {
+        public const int Layer = 10;             // the player's body: what the look window's camera draws
         public static Wardrobe Me;
         static readonly Dictionary<int, Material> glows = new Dictionary<int, Material>();
 
         readonly Dictionary<string, List<KeyValuePair<Renderer, int>>> parts = new Dictionary<string, List<KeyValuePair<Renderer, int>>>();
         readonly Dictionary<Renderer, Material[]> plain = new Dictionary<Renderer, Material[]>();
         readonly HashSet<string> shown = new HashSet<string>();
+        readonly Dictionary<string, Transform> bones = new Dictionary<string, Transform>();
+        readonly Dictionary<string, Matrix4x4> rest = new Dictionary<string, Matrix4x4>();
+        readonly Dictionary<string, string> kinds = new Dictionary<string, string>();     // part -> the kinds of its surfaces (for the test)
+        readonly Jewels jewels = new Jewels();
         Transform handR, handL;
         GameObject main, off;
         string mainSig = "", offSig = "";
-        int version = -1;
+        int version = -1, lookVersion = -1;
 
         public static object Data => J.Get(G.World, "wardrobe");
         public GameObject Main => main;
         public GameObject Off => off;
         public string MainModel { get; private set; } = "";
         public string OffModel { get; private set; } = "";
+        public int BuiltGender { get; private set; }
+        public bool Stale => BuiltGender != Looks.Gender;
+        public Jewels Jewels => jewels;
+        public int PartCount => parts.Count;
 
         /// <summary>The player's body under `parent`, or null when the world file has no wardrobe.</summary>
         public static GameObject Build(Transform parent, out AnimPlayer anim)
         {
             anim = null;
             if (Data == null) return null;
-            var prefab = G.Prefab("characters/body_" + J.S(Data, "gender", "male") + ".gltf");
+            var prefab = G.Prefab("characters/body_" + Looks.GenderName + ".gltf");
             if (prefab == null) return null;
             var body = new GameObject("Body");
             body.transform.SetParent(parent, false);
@@ -44,18 +54,29 @@ namespace Jade
             armature.transform.localPosition = Vector3.zero;
             armature.transform.localRotation = Quaternion.identity;
             var w = body.AddComponent<Wardrobe>();
+            w.BuiltGender = Looks.Gender;
             foreach (var r in body.GetComponentsInChildren<Renderer>(true))
             {
                 // a mesh with several surfaces may be split over the part's object and children of it
                 Transform t = r.transform;
                 string part = t.parent != null && t.parent.GetComponent<Renderer>() != null ? t.parent.name : t.name;
                 if (r is SkinnedMeshRenderer smr) smr.updateWhenOffscreen = false;
+                r.gameObject.layer = Layer;
                 if (!w.parts.TryGetValue(part, out var list)) w.parts[part] = list = new List<KeyValuePair<Renderer, int>>();
                 w.plain[r] = r.sharedMaterials;
                 for (int i = 0; i < r.sharedMaterials.Length; i++) list.Add(new KeyValuePair<Renderer, int>(r, i));
             }
-            w.handR = AvatarView.Find(body.transform, "hand_r");
-            w.handL = AvatarView.Find(body.transform, "hand_l");
+            // the bones things hang on, and the body's space seen from each while it stands at rest
+            foreach (string name in new[] { "hand_r", "hand_l", "Head", "spine_03", "ring_01_l", "ring_01_r" })
+            {
+                Transform b = AvatarView.Find(body.transform, name);
+                if (b == null) continue;
+                w.bones[name] = b;
+                w.rest[name] = b.worldToLocalMatrix * body.transform.localToWorldMatrix;
+            }
+            if (Looks.Male) w.Fit("Hair_Long", new Vector3(0f, 0.043f, 0.004f));
+            w.bones.TryGetValue("hand_r", out w.handR);
+            w.bones.TryGetValue("hand_l", out w.handL);
             anim = body.AddComponent<AnimPlayer>();
             anim.Setup(AvatarView.HumanClips());
             Me = w;
@@ -63,9 +84,45 @@ namespace Jade
             return body;
         }
 
+        /// <summary>
+        /// Move a part that hangs on the head by `by` (body space, metres). The long
+        /// hair is one mesh for both bodies, made for the woman's head; the man's
+        /// skull stands higher. The part's bones are replaced by shifted stand-ins.
+        /// </summary>
+        void Fit(string part, Vector3 by)
+        {
+            if (!parts.TryGetValue(part, out var list) || !bones.TryGetValue("Head", out Transform head)) return;
+            Transform stand = null;
+            foreach (var kv in list)
+            {
+                if (!(kv.Key is SkinnedMeshRenderer r)) continue;
+                var bs = r.bones;
+                bool changed = false;
+                for (int i = 0; i < bs.Length; i++)
+                {
+                    if (bs[i] != head) continue;
+                    if (stand == null)
+                    {
+                        stand = new GameObject("Head " + part).transform;
+                        stand.SetParent(head, false);
+                        stand.localPosition = Rest("Head").MultiplyVector(by);
+                    }
+                    bs[i] = stand;
+                    changed = true;
+                }
+                if (changed) r.bones = bs;
+                if (r.rootBone == head && stand != null) r.rootBone = stand;
+            }
+            Fitted = stand != null;
+        }
+
+        public bool Fitted { get; private set; }
+        public Transform Bone(string name) => bones.TryGetValue(name, out var b) ? b : null;
+        public Matrix4x4 Rest(string name) => rest.TryGetValue(name, out var m) ? m : Matrix4x4.identity;
+
         void LateUpdate()
         {
-            if (version != Items.Version) Dress();
+            if (!Stale && (version != Items.Version || lookVersion != Looks.Version)) Dress();
         }
 
         /// <summary>The armour set a worn piece shows: "armor/1", or "" for a piece with no model of its own.</summary>
@@ -75,63 +132,131 @@ namespace Jade
             string cat = J.S(it, "category");
             if (cat == "") return "";
             string set = cat + "/" + Mathf.Clamp(J.I(it, "band", 0), 0, 2);
-            return J.Has(J.Get(Data, "armour"), set) ? set : "";
+            return Looks.Armours.ContainsKey(set) && J.Has(J.Get(Data, "armour"), set) ? set : "";
         }
 
-        /// <summary>Show the parts for what is worn now, and hold the worn weapon and shield.</summary>
+        /// <summary>Show the parts for the look and for what is worn now, in their colours, and hold the worn weapon and shield.</summary>
         public void Dress()
         {
             version = Items.Version;
+            lookVersion = Looks.Version;
             object data = Data;
-            var naked = J.D(J.Get(data, "naked"));
-            var garments = J.D(J.Get(data, "garments"));
             var worn = new Dictionary<string, string>();        // slot -> "armor/1"
             foreach (var kv in Items.Worn)
             {
                 string set = SetOf(kv.Value);
                 if (set != "") worn[kv.Key] = set;
             }
+            bool gloves = worn.ContainsKey("hands");
+            // a costume: the outfit piece goes over the armour, the headpiece over the helmet
+            bool trying = Looks.Trying != "";
+            string dress = Looks.Part(trying ? Looks.Trying : Looks.Dress, "dress"), hat = Looks.Part(trying ? Looks.Trying : Looks.Hat, "hat"),
+                extra = Looks.Part(trying ? Looks.Trying : Looks.Extra, "att");
+            if (!parts.ContainsKey(dress)) dress = "";
+            if (!parts.ContainsKey(hat)) hat = "";
+            if (!parts.ContainsKey(extra)) extra = "";
+            if (dress != "") worn.Clear();
+            if (hat != "") worn.Remove("head");
+            bool helmet = worn.ContainsKey("head") || hat != "";
+            bool hideHair = worn.ContainsKey("head") || (hat != "" && !Looks.CostumeFlag(hat, 'h'));
+            bool hideBeard = hat != "" && Looks.CostumeFlag(hat, 'f');
+
             var covered = new HashSet<string>();
-            var cloth = new HashSet<string>();
-            foreach (var kv in garments)
-            {
-                if (worn.ContainsKey(J.S(kv.Value, "zone"))) continue;
-                cloth.Add(kv.Key);
-                foreach (object r in J.L(J.Get(kv.Value, "covers"))) covered.Add(J.S(r));
-            }
+            var cloth = new Dictionary<string, string[]>();     // garment part -> its surfaces' colours
+            if (dress == "")
+                foreach (var kv in Looks.Worn.Parts)
+                {
+                    if (Looks.Zone.TryGetValue(kv.Key, out string zone) && worn.ContainsKey(zone)) continue;
+                    cloth[kv.Key] = kv.Value;
+                    if (Looks.Covers.TryGetValue(kv.Key, out string cv)) foreach (string r in cv.Split(',')) covered.Add(r);
+                }
+            bool strawHat = false;
+            var head = Looks.Headwears[Mathf.Clamp(Looks.Headwear, 0, Looks.Headwears.Length - 1)];
+            if (!helmet && head[1] != "")
+                foreach (string p in head[1].Split('|'))
+                {
+                    cloth[p] = head[2].Split(',');
+                    strawHat |= p == "East_StrawHat";
+                }
+            foreach (string r in Looks.CostumeCovers(dress)) covered.Add(r);
             foreach (var kv in worn)
                 foreach (object r in J.L(J.Get(J.Get(J.Get(data, "covers"), kv.Key), kv.Value.Split('/')[0])))
                     covered.Add(J.S(r));
-            bool helmet = worn.ContainsKey("head");
+            if (Looks.Tattoo && Looks.Male && dress == "" && !worn.ContainsKey("chest") && !covered.Contains("Torso")) cloth["L_Tattoo"] = new[] { "ffffff" };
+            string hair = Looks.Hairs[Mathf.Clamp(Looks.Hair, 0, Looks.Hairs.Length - 1)].Hex;
+
+            Color skin = Looks.SkinTint;
+            Color hairCol = Looks.HairTint;
+            skin.a = hairCol.a = 1f;
+            var eye = Looks.EyeColours[Mathf.Clamp(Looks.Eyes, 0, Looks.EyeColours.Length - 1)];
 
             shown.Clear();
+            kinds.Clear();
             foreach (var kv in parts)
             {
                 string n = kv.Key;
-                object surfaces = null;
-                if (n == "Eyes" || n == "Brows") surfaces = J.Get(naked, n);
-                else if (n.StartsWith("Body_")) surfaces = covered.Contains(n.Substring(5)) ? null : J.Get(naked, n);
-                else if (n.StartsWith("Hair_")) surfaces = helmet && n != "Hair_Beard" ? null : J.Get(naked, n);
-                else if (n.StartsWith("L_")) surfaces = cloth.Contains(n) ? J.Get(garments[n], "surfaces") : null;
+                bool show;
+                string[] specs = null;
+                Looks.Armour armour = null;
+                Dictionary<string, Color> costume = null;
+                if (n == "Eyes" || n == "Brows") show = true;
+                else if (n.StartsWith("Body_")) show = !covered.Contains(n.Substring(5));
+                else if (n == "Hair_Beard") show = Looks.Beard && Looks.Male && !hideBeard;
+                else if (n.StartsWith("Hair_")) show = n == hair && !hideHair && !(strawHat && n == "Hair_Long");
+                else if (n.StartsWith("L_") || n == "East_StrawHat") show = cloth.TryGetValue(n, out specs);
                 else if (n.StartsWith("A_"))
+                {
                     foreach (var s in worn)
-                        if (n.StartsWith("A_" + s.Value.Split('/')[0] + "_" + s.Key))
-                            surfaces = J.Get(J.Get(J.Get(J.Get(data, "armour"), s.Value), "parts"), n);
-                bool show = surfaces != null;
+                        if (n.StartsWith("A_" + s.Value.Split('/')[0] + "_" + s.Key)) armour = Looks.Armours[s.Value];
+                    show = armour != null;
+                }
+                else if (n.StartsWith("X_"))
+                {
+                    show = n == dress || n == hat || n == extra;
+                    if (show) costume = Looks.CostumeColours(n);
+                }
+                else show = false;
                 if (show) shown.Add(n);
-                var list = J.L(surfaces);
                 var mats = new Dictionary<Renderer, Material[]>();
+                var used = new List<string>();
                 for (int i = 0; i < kv.Value.Count; i++)
                 {
                     Renderer r = kv.Value[i].Key;
                     r.enabled = show;
-                    if (!show || i >= list.Count) continue;
+                    if (!show) continue;
                     if (!mats.TryGetValue(r, out var m)) mats[r] = m = (Material[])plain[r].Clone();
                     int slot = kv.Value[i].Value;
-                    if (m[slot] != null) m[slot] = AvatarView.Tinted(m[slot], G.Col(J.Get(list[i], "c")), J.S(list[i], "t"));
+                    Material src = plain[r][slot];
+                    if (src == null) continue;
+                    string name = CharMat.Clean(src.name), kind = CharMat.KindOf(name), over;
+                    Texture tex = CharMat.SourceTexture(src);
+                    Material made;
+                    if (n == "Eyes") made = CharMat.Make("eyes", Color.white, tex, Looks.Eyes > 0, eye.Colour);
+                    else if (n.StartsWith("Body_")) made = CharMat.Make(kind = "skin", skin, tex);
+                    else if (n == "Brows" || n.StartsWith("Hair_")) made = CharMat.Make(kind = "hair", hairCol, tex);
+                    else if (specs != null)
+                    {
+                        Color c = Looks.Design(specs[Mathf.Min(i, specs.Length - 1)], out over);
+                        if (over != "") { kind = over; tex = null; }
+                        made = CharMat.Make(kind, c, tex);
+                    }
+                    else if (armour != null)
+                    {
+                        Color c = Looks.Design(name == "AM_trim" ? armour.Trim : name == "AM_accent" ? armour.Accent : armour.Main, out over);
+                        made = CharMat.Make(kind = over != "" ? over : kind, c);
+                    }
+                    else if (costume != null) made = CharMat.Make(kind, costume.TryGetValue(name, out Color cc) ? cc : Color.white, tex);
+                    else made = null;
+                    if (made != null) m[slot] = made;
+                    used.Add(kind);
                 }
                 foreach (var pr in mats) pr.Key.sharedMaterials = pr.Value;
+                if (show) kinds[n] = string.Join(",", used.ToArray());
             }
+
+            // the jewellery: rings stay under gloves, earrings under a helmet or a hood
+            bool gloved = (gloves && dress == "") || covered.Contains("Hands");
+            jewels.Apply(this, shown, gloved, hideHair);
 
             // the weapon and the shield: the worn item's own model, or the plain one of the class
             string wm = "", sm = "";
@@ -145,6 +270,36 @@ namespace Jade
             OffModel = sm;
         }
 
+        /// <summary>The material now on surface `i` of a part, or null.</summary>
+        public Material MaterialOf(string part, int i)
+        {
+            if (!parts.TryGetValue(part, out var list) || i < 0 || i >= list.Count) return null;
+            var m = list[i].Key.sharedMaterials;
+            return list[i].Value < m.Length ? m[list[i].Value] : null;
+        }
+
+        /// <summary>How many shown surfaces use each shader: "Jade/Character 14".</summary>
+        public string Shaders()
+        {
+            var count = new SortedDictionary<string, int>(System.StringComparer.Ordinal);
+            foreach (var kv in parts)
+            {
+                if (!shown.Contains(kv.Key)) continue;
+                for (int i = 0; i < kv.Value.Count; i++)
+                {
+                    var m = MaterialOf(kv.Key, i);
+                    string n = m != null && m.shader != null ? m.shader.name : "none";
+                    count[n] = (count.TryGetValue(n, out int c) ? c : 0) + 1;
+                }
+            }
+            var a = new List<string>();
+            foreach (var kv in count) a.Add(kv.Key + " " + kv.Value);
+            return string.Join(", ", a.ToArray());
+        }
+
+        /// <summary>The kinds of material on a shown part's surfaces: "silk,trim".</summary>
+        public string Kinds(string part) => kinds.TryGetValue(part, out string k) ? k : "";
+
         void Hold(ref GameObject held, ref string sig, string model, int plus, Transform hand)
         {
             string now = model == "" ? "" : model + "+" + plus + "@" + (hand != null ? hand.name : "");
@@ -154,6 +309,7 @@ namespace Jade
             held = null;
             if (model == "" || hand == null) return;
             held = Piece(model, plus, hand, true);
+            if (held != null) foreach (var t in held.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = Layer;
         }
 
         /// <summary>
@@ -253,13 +409,14 @@ namespace Jade
         }
 
         public bool Shown(string part) => shown.Contains(part);
+        public IEnumerable<string> ShownParts => shown;
 
         /// <summary>What shows now, in a line (for the test walk).</summary>
         public string Describe()
         {
             var a = new List<string>(shown);
             a.Sort(System.StringComparer.Ordinal);
-            return string.Join(" ", a.ToArray()) + " | weapon " + (MainModel == "" ? "none" : MainModel + " +" + Items.PlusOf("weapon")) + " | shield " + (OffModel == "" ? "none" : OffModel + " +" + Items.PlusOf("shield"));
+            return Looks.GenderName + ": " + string.Join(" ", a.ToArray()) + " | weapon " + (MainModel == "" ? "none" : MainModel + " +" + Items.PlusOf("weapon")) + " | shield " + (OffModel == "" ? "none" : OffModel + " +" + Items.PlusOf("shield"));
         }
     }
 }

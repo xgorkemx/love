@@ -22,6 +22,8 @@ namespace Jade
             {
                 case "equip":
                     string s = J.S(it, "slot");
+                    var jewel = Jewels.Of(k);
+                    if (jewel != null) return s + "_" + jewel.Form;      // every set has its own drawing
                     if (s != "weapon") return s;
                     var cls = J.L(J.Get(it, "cls"));
                     if (k.StartsWith("archer") || cls.Contains("archer")) return "bow";
@@ -52,6 +54,8 @@ namespace Jade
             if (J.Has(it, "look") && Items.Has(J.S(it, "look")) && J.S(it, "look") != k) return TintFor(J.S(it, "look"));
             string tint = J.S(it, "tint");
             if (tint != "" && ColorUtility.TryParseHtmlString(tint.StartsWith("#") ? tint : "#" + tint, out Color c)) return c;
+            var jewel = Jewels.Of(k);
+            if (jewel != null) return Color.Lerp(jewel.MetalColour, Color.white, 0.15f);
             switch (J.S(it, "kind"))
             {
                 case "equip":
@@ -381,6 +385,69 @@ namespace Jade
                 case "ring":
                     Arc(0.85f, 0.5f, 0.6f, 0.24f, 0.08f);
                     Poly(1f, 0.5f, 0.12f, 0.63f, 0.25f, 0.5f, 0.4f, 0.37f, 0.25f);
+                    break;
+                case "earring_hoop":
+                    Arc(0.7f, 0.5f, 0.16f, 0.07f, 0.035f);
+                    Arc(0.9f, 0.5f, 0.5f, 0.24f, 0.06f);
+                    Disc(1f, 0.5f, 0.82f, 0.08f);
+                    break;
+                case "earring_lotus":
+                    Disc(0.85f, 0.5f, 0.14f, 0.07f);
+                    Line(0.7f, 0.5f, 0.2f, 0.5f, 0.42f, 0.03f);
+                    Poly(0.75f, 0.5f, 0.4f, 0.3f, 0.58f, 0.36f, 0.8f, 0.5f, 0.66f);
+                    Poly(0.75f, 0.5f, 0.4f, 0.7f, 0.58f, 0.64f, 0.8f, 0.5f, 0.66f);
+                    Poly(1f, 0.5f, 0.44f, 0.6f, 0.68f, 0.5f, 0.92f, 0.4f, 0.68f);
+                    break;
+                case "earring_phoenix":
+                    Poly(1f, 0.5f, 0.06f, 0.6f, 0.15f, 0.5f, 0.24f, 0.4f, 0.15f);
+                    Line(0.7f, 0.5f, 0.24f, 0.5f, 0.36f, 0.03f);
+                    Poly(0.8f, 0.5f, 0.34f, 0.3f, 0.62f, 0.24f, 0.84f, 0.42f, 0.62f);
+                    Poly(0.8f, 0.5f, 0.34f, 0.7f, 0.62f, 0.76f, 0.84f, 0.58f, 0.62f);
+                    Poly(0.95f, 0.5f, 0.34f, 0.58f, 0.66f, 0.5f, 0.94f, 0.42f, 0.66f);
+                    break;
+                case "necklace_hoop":
+                    Arc(0.75f, 0.5f, 0.2f, 0.36f, 0.035f, 10f, 170f);
+                    Arc(0.95f, 0.5f, 0.7f, 0.15f, 0.09f);
+                    Disc(1f, 0.5f, 0.7f, 0.05f);
+                    break;
+                case "necklace_lotus":
+                    Arc(0.75f, 0.5f, 0.2f, 0.36f, 0.03f, 10f, 170f);
+                    for (int i = 0; i < 5; i++)
+                    {
+                        float a = (-90f + i * 72f) * Mathf.Deg2Rad;
+                        Disc(0.8f, 0.5f + Mathf.Cos(a) * 0.12f, 0.7f + Mathf.Sin(a) * 0.12f, 0.085f);
+                    }
+                    Disc(1f, 0.5f, 0.7f, 0.07f);
+                    break;
+                case "necklace_phoenix":
+                    Arc(0.75f, 0.5f, 0.18f, 0.36f, 0.045f, 10f, 170f);
+                    Poly(0.85f, 0.46f, 0.7f, 0.1f, 0.5f, 0.2f, 0.7f, 0.34f, 0.8f);
+                    Poly(0.85f, 0.54f, 0.7f, 0.9f, 0.5f, 0.8f, 0.7f, 0.66f, 0.8f);
+                    Poly(1f, 0.5f, 0.58f, 0.6f, 0.7f, 0.5f, 0.94f, 0.4f, 0.7f);
+                    break;
+                case "ring_band":
+                    Arc(0.9f, 0.5f, 0.55f, 0.27f, 0.11f);
+                    break;
+                case "ring_hoop":
+                case "ring_stone":
+                    Arc(0.85f, 0.5f, 0.6f, 0.24f, 0.08f);
+                    Disc(1f, 0.5f, 0.27f, 0.11f);
+                    break;
+                case "ring_lotus":
+                    Arc(0.85f, 0.5f, 0.62f, 0.23f, 0.07f);
+                    Disc(0.8f, 0.38f, 0.3f, 0.08f);
+                    Disc(0.8f, 0.62f, 0.3f, 0.08f);
+                    Disc(1f, 0.5f, 0.24f, 0.1f);
+                    break;
+                case "ring_phoenix":
+                    Arc(0.85f, 0.5f, 0.62f, 0.23f, 0.08f);
+                    Poly(0.8f, 0.5f, 0.34f, 0.2f, 0.22f, 0.34f, 0.4f);
+                    Poly(0.8f, 0.5f, 0.34f, 0.8f, 0.22f, 0.66f, 0.4f);
+                    Poly(1f, 0.5f, 0.1f, 0.62f, 0.24f, 0.5f, 0.4f, 0.38f, 0.24f);
+                    break;
+                case "ring_signet":
+                    Arc(0.85f, 0.5f, 0.62f, 0.23f, 0.09f);
+                    Box(1f, 0.34f, 0.18f, 0.66f, 0.4f);
                     break;
                 case "potion_hp":
                 case "potion_mp":

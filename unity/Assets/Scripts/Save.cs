@@ -54,7 +54,7 @@ namespace Jade
         public static string ToJson(Player p)
         {
             var sb = new StringBuilder();
-            sb.Append("{\"v\":3,\"level\":").Append(p.Level).Append(",\"exp\":").Append(p.Exp).Append(",\"gold\":").Append(p.Gold);
+            sb.Append("{\"v\":4,\"level\":").Append(p.Level).Append(",\"exp\":").Append(p.Exp).Append(",\"gold\":").Append(p.Gold);
             sb.Append(",\"worn\":{");
             bool first = true;
             foreach (var kv in Items.Worn)
@@ -109,7 +109,7 @@ namespace Jade
             sb.Append("},\"bar\":[");
             for (int i = 0; i < Skills.BarSize; i++)
                 sb.Append(i > 0 ? "," : "").Append(Skills.Bar[i] == null ? "null" : "\"" + Skills.Bar[i] + "\"");
-            sb.Append("]}");
+            sb.Append("],\"look\":").Append(Looks.ToJson()).Append('}');
             return sb.ToString();
         }
 
@@ -164,6 +164,8 @@ namespace Jade
                 string id = bar[i] == null ? null : J.S(bar[i]);
                 if (id != null && Skills.RankOf(id) > 0 && System.Array.IndexOf(Skills.Bar, id) < 0) Skills.Bar[i] = id;
             }
+            // the look (a file from before there was a choice keeps the first one)
+            Looks.FromSave(J.Get(d, "look"));
             p.ClearBuffs();
             Skills.ClearWaits();
             Items.Version++;
