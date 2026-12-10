@@ -980,7 +980,8 @@ func _label(c: Control, text: String, p: Vector2, fs: int, col: Color, f: Font) 
 	c.draw_string(f, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 
 
-const REGIONS := [["Pinewind Heights", Vector2(0, -430), 58], ["Singing Dunes", Vector2(-440, -40), 58],
+const REGIONS := [["Nightshade Ravine", Vector2(850, 120), 44], ["Constantinople", Vector2(1270, 168), 50],
+	["Pinewind Heights", Vector2(0, -430), 58], ["Singing Dunes", Vector2(-440, -40), 58],
 	["Eastern Meadows", Vector2(220, 300), 52], ["Jade River", Vector2(410, -250), 48],
 	["Bandit Road", Vector2(-90, 470), 44], ["Dunhuang Outskirts", Vector2(-220, 240), 40]]
 

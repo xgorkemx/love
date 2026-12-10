@@ -50,7 +50,7 @@ func _process(dt: float) -> void:
 	_t += dt
 	for i in fires.size():
 		var f := fires[i]
-		f.light_energy = 2.4 + sin(_t * 9.0 + i * 1.7) * 0.35 + sin(_t * 23.0 + i) * 0.2
+		f.light_energy = 5.0 + sin(_t * 9.0 + i * 1.7) * 0.7 + sin(_t * 23.0 + i) * 0.4
 
 
 # ------------------------------------------------------------------ helpers
@@ -100,7 +100,7 @@ func _light(n: Node3D, at: Vector3, colour: Color, rng: float, always := false) 
 		return
 	var l := OmniLight3D.new()
 	l.light_color = colour
-	l.light_energy = 2.4 if always else 0.0
+	l.light_energy = 5.0 if always else 0.0
 	l.omni_range = rng
 	l.shadow_enabled = false
 	l.position = at
@@ -308,9 +308,9 @@ func _ravine() -> void:
 			var p := a + dir * s + nrm * side * 7.5
 			if p.x > 560.0 and p.x < 1120.0:
 				var n := Props.place(self, "brazier", Vector3(p.x, terrain.height_at(p.x, p.y), p.y), 0.0, true)
-				_light(n, Vector3(0, 1.6, 0), Color(1.0, 0.42, 0.14), 16.0, true)
+				_light(n, Vector3(0, 1.8, 0), Color(1.0, 0.45, 0.16), 24.0, true)
 			side = -side
-			s += 58.0
+			s += 42.0
 		acc = s - seg
 	var post := Vector2(612.0, -2.0)
 	Props.place(self, "ravine_post", Vector3(post.x, terrain.height_at(post.x, post.y), post.y), 0.4, true)

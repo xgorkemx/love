@@ -148,6 +148,17 @@ func _go() -> void:
 	await until(func(): return server.world.get("_ready_done") == true, 2000)
 	check(2, "server world has monsters and NPCs", server.world.monsters.size() > 50 and server.world.npcs.size() > 3,
 		"(%d monsters, %d NPCs, %d ms)" % [server.world.monsters.size(), server.world.npcs.size(), Time.get_ticks_msec() - t0])
+	# the east: the ravine's monsters and Constantinople's people exist on the server too
+	var shops2 := server.world.npcs.filter(func(n): return n.has_meta("shop") and n.global_position.x > 1100.0).size()
+	var rav := server.world.monsters.filter(func(m): return m.home.x > 600.0 and m.home.x < 1100.0)
+	check(49, "the server builds Constantinople with its shops and guards", server.world.city2 != null and shops2 >= 5
+		and server.world.city2.npc_spots.filter(func(s): return s[2] == "janissary").size() >= 4, "(%d shops)" % shops2)
+	check(50, "the Nightshade Ravine's monsters live on the server (with the Echo Wyrm)", rav.size() >= 20
+		and rav.any(func(m): return m.key == "echoWyrm"), "(%d)" % rav.size())
+	var tr = server.world.terrain
+	check(51, "the ravine and the city are walkable; past the east wall is not",
+		tr.walkable(800.0, 20.0) and tr.walkable(1300.0, 0.0) and not tr.walkable(1460.0, 0.0)
+		and absf(tr.height_at(1270.0, 0.0) - 10.0) < 0.6)
 
 	# ---------------------------------------------------------------- accounts
 	cl.append(_client(0))

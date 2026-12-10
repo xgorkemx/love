@@ -14,7 +14,7 @@ const TILE := {
 ## painted plaster and its terracotta roofs).
 const ALIAS := {
 	"plaster_ochre": ["plaster", Color(1.0, 0.8, 0.52)], "plaster_rose": ["plaster", Color(1.0, 0.72, 0.68)],
-	"plaster_blue": ["plaster", Color(0.74, 0.86, 1.0)], "roofclay": ["rooftiles", Color(1.55, 0.78, 0.5)],
+	"plaster_blue": ["plaster", Color(0.74, 0.86, 1.0)], "roofclay": ["rooftiles", Color(1.3, 0.8, 0.6)],
 }
 const TINT := {"rammed": Color(1.0, 0.9, 0.78), "lacquer": Color(1.0, 0.55, 0.5), "rooftiles": Color(0.62, 0.72, 0.6), "roofgrey": Color(0.78, 0.78, 0.8)}
 ## Glazed roof colours: the roof-tile texture with a colour (models name these

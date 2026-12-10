@@ -31,7 +31,7 @@ import build_architecture as A
 from build_architecture import B, beam
 
 A.FLAT.update({            # linear colours (glTF base colours are linear)
-    'lead': ((0.2, 0.22, 0.24), 0.42, 0.75),
+    'lead': ((0.075, 0.085, 0.095), 0.5, 0.45),
     'tileblue': ((0.02, 0.12, 0.42), 0.25, 0.0),
     'tileturq': ((0.03, 0.32, 0.34), 0.25, 0.0),
     'cypress': ((0.012, 0.045, 0.02), 0.85, 0.0),
