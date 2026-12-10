@@ -30,6 +30,27 @@ const HUMANOIDS := {
 	"banditArcher": {"archetype": "western", "outfit": 1, "gender": "female", "weapon": "", "offhand": "bow"},
 	"cultist": {"archetype": "eastern", "outfit": 2, "gender": "male", "weapon": "jian", "offhand": "",
 		"equip": {"chest": "shop_garment_chest_3", "head": "shop_protector_head_1"}},
+	# the canyon and the plains before Constantinople: every kind has its own dress and arms
+	"marauder": {"archetype": "western", "outfit": 2, "gender": "male", "weapon": "shop/sword_1", "offhand": "shop/shield_kite_1",
+		"equip": {"head": "shop_protector_head_2", "chest": "shop_protector_chest_2", "hands": "shop_protector_hands_2", "legs": "shop_protector_legs_2", "feet": "shop_protector_feet_2"}},
+	"marauderArcher": {"archetype": "western", "outfit": 0, "gender": "female", "weapon": "", "offhand": "shop/bow_2",
+		"equip": {"chest": "shop_protector_chest_2", "hands": "shop_protector_hands_2", "legs": "shop_protector_legs_2"}},
+	"kasgar": {"archetype": "western", "outfit": 1, "gender": "male", "weapon": "shop/sword_3", "offhand": "shop/shield_kite_2",
+		"equip": {"head": "shop_armor_head_2", "shoulders": "shop_armor_shoulders_2", "chest": "shop_armor_chest_2", "hands": "shop_armor_hands_2", "legs": "shop_armor_legs_2", "feet": "shop_armor_feet_2"}},
+	"mineRaider": {"archetype": "eastern", "outfit": 0, "gender": "male", "weapon": "shop/blade_1", "offhand": "",
+		"equip": {"chest": "shop_protector_chest_1", "hands": "shop_protector_hands_1", "feet": "shop_protector_feet_1"}},
+	"boneSoldier": {"archetype": "eastern", "outfit": 2, "gender": "male", "weapon": "jian", "offhand": "shield_round",
+		"equip": {"head": "shop_armor_head_1", "shoulders": "shop_armor_shoulders_1", "chest": "shop_armor_chest_1", "hands": "shop_armor_hands_1", "legs": "shop_armor_legs_1", "feet": "shop_armor_feet_1"}},
+	"sunGuardian": {"archetype": "eastern", "outfit": 1, "gender": "male", "weapon": "shop/blade_3", "offhand": "shop/shield_round_3",
+		"equip": {"head": "shop_armor_head_3", "shoulders": "shop_armor_shoulders_3", "chest": "shop_armor_chest_3", "hands": "shop_armor_hands_3", "legs": "shop_armor_legs_3", "feet": "shop_armor_feet_3"}},
+	"drowned": {"archetype": "eastern", "outfit": 0, "gender": "female", "weapon": "shop/blade_2", "offhand": "",
+		"equip": {"chest": "shop_garment_chest_1", "legs": "shop_garment_legs_1"}},
+	"corsair": {"archetype": "western", "outfit": 1, "gender": "male", "weapon": "shop/sword_2", "offhand": "",
+		"equip": {"chest": "shop_protector_chest_3", "legs": "shop_protector_legs_3", "feet": "shop_protector_feet_3"}},
+	"corsairGunner": {"archetype": "western", "outfit": 2, "gender": "female", "weapon": "", "offhand": "shop/bow_3",
+		"equip": {"chest": "shop_garment_chest_2", "shoulders": "shop_garment_shoulders_2", "legs": "shop_garment_legs_2"}},
+	"captainVane": {"archetype": "western", "outfit": 0, "gender": "male", "weapon": "shop/sword_3", "offhand": "shop/shield_kite_3",
+		"equip": {"head": "shop_armor_head_3", "shoulders": "shop_armor_shoulders_3", "chest": "shop_armor_chest_3", "hands": "shop_armor_hands_3", "legs": "shop_armor_legs_3", "feet": "shop_armor_feet_3"}},
 }
 
 var avatar: Avatar
