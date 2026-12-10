@@ -51,6 +51,15 @@ namespace Jade
         }
 
         bool turning;
+        float shake, shakeLeft, shakeTime = 1f;
+
+        /// <summary>A short tremble of the view (heavy blows, thunder).</summary>
+        public void Shake(float metres, float seconds)
+        {
+            if (shakeLeft > 0f && shake > metres) return;
+            shake = metres;
+            shakeLeft = shakeTime = Mathf.Max(0.05f, seconds);
+        }
 
         void LateUpdate()
         {
@@ -77,6 +86,11 @@ namespace Jade
             if (pos.y < ground) pos.y = ground;
             cam.transform.position = pos;
             cam.transform.LookAt(focus);
+            if (shakeLeft > 0f)
+            {
+                shakeLeft -= Time.deltaTime;
+                cam.transform.position += Random.insideUnitSphere * shake * Mathf.Clamp01(shakeLeft / shakeTime);
+            }
         }
     }
 }

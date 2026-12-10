@@ -32,7 +32,7 @@ namespace Jade
 
         public static Rect BagRect(float w) => new Rect(w - 458f, 232f, 444f, 446f);
         public static Rect ShopRect() => new Rect(20f, 150f, 520f, 600f);
-        static Rect QuickRect(float w, int i) => new Rect(w * 0.5f - 50f + i * 54f, Hud.RefH - 88f, 46f, 46f);
+        static Rect QuickRect(float w, int i) => new Rect(w * 0.5f - 340f + i * 50f, Hud.RefH - 88f, 46f, 46f);
 
         /// <summary>Whether a point of the canvas is over one of these windows.</summary>
         public static bool Contains(Vector2 m, float w)
@@ -374,11 +374,11 @@ namespace Jade
                     if (n == 0) tint.a = 0.25f;
                     GUI.DrawTexture(new Rect(r.x + 5f, r.y + 5f, r.width - 10f, r.height - 10f), Icons.For(keys[i]), ScaleMode.ScaleToFit, true, 0f, tint, 0f, 0f);
                     if (p.PotionWait > 0f) h.Box(new Rect(r.x, r.y, r.width, r.height * Mathf.Clamp01(p.PotionWait / 1.5f)), new Color(0f, 0f, 0f, 0.6f), 6f);
-                    h.Text(new Rect(r.x + 4f, r.y + 1f, 20f, 18f), (i + 1).ToString(), h.Small2, new Color(1f, 1f, 1f, 0.8f));
+                    h.Text(new Rect(r.x + 4f, r.y + 1f, 20f, 18f), i == 0 ? "Q" : "W", h.Small2, new Color(1f, 1f, 1f, 0.8f));
                     h.Text(new Rect(r.x, r.yMax - 19f, r.width - 4f, 18f), n.ToString(), h.Right, n > 0 ? Color.white : new Color(1f, 0.5f, 0.45f));
                 }
                 if (!r.Contains(e.mousePosition)) continue;
-                Tip(keys[i], n, -1, "Key " + (i + 1) + ": use");
+                Tip(keys[i], n, -1, "Key " + (i == 0 ? "Q" : "W") + ": use");
                 if (e.type == EventType.MouseDown && e.button == 0)
                 {
                     p.UsePotion(keys[i]);
@@ -391,20 +391,7 @@ namespace Jade
         {
             var lines = Items.Tooltip(tipKey, tipN, p.Level, tipPrice);
             if (tipHint != "") lines.Add(new KeyValuePair<string, Color>(tipHint, new Color(0.65f, 0.8f, 1f)));
-            float wide = 150f;
-            foreach (var l in lines) wide = Mathf.Max(wide, h.Small2.CalcSize(new GUIContent(l.Key)).x);
-            wide = Mathf.Min(wide, 380f) + 20f;
-            float tall = lines.Count * 20f + 14f;
-            Vector2 m = Event.current.mousePosition;
-            float x = m.x + 18f, y = m.y + 18f;
-            if (x + wide > h.W - 6f) x = m.x - wide - 10f;
-            if (y + tall > Hud.RefH - 6f) y = Hud.RefH - 6f - tall;
-            var r = new Rect(x, Mathf.Max(6f, y), wide, tall);
-            h.Box(r, new Color(0.03f, 0.035f, 0.05f, 0.97f), 7f);
-            Color rc = Items.RarityColour(tipKey);
-            GUI.DrawTexture(r, h.White, ScaleMode.StretchToFill, true, 0f, new Color(rc.r, rc.g, rc.b, 0.6f), 1.2f, 7f);
-            for (int i = 0; i < lines.Count; i++)
-                h.Text(new Rect(r.x + 10f, r.y + 7f + i * 20f, wide - 20f, 20f), lines[i].Key, h.Small2, lines[i].Value);
+            h.TipBox(lines, Items.RarityColour(tipKey));
         }
     }
 }

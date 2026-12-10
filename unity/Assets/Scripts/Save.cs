@@ -22,7 +22,7 @@ namespace Jade
         public static string ToJson(Player p)
         {
             var sb = new StringBuilder();
-            sb.Append("{\"v\":1,\"level\":").Append(p.Level).Append(",\"exp\":").Append(p.Exp).Append(",\"gold\":").Append(p.Gold);
+            sb.Append("{\"v\":2,\"level\":").Append(p.Level).Append(",\"exp\":").Append(p.Exp).Append(",\"gold\":").Append(p.Gold);
             sb.Append(",\"worn\":{");
             bool first = true;
             foreach (var kv in Items.Worn)
@@ -46,6 +46,18 @@ namespace Jade
                 var e = Economy.Buyback[i];
                 sb.Append(i > 0 ? "," : "").Append("[\"").Append(e.Key).Append("\",").Append(e.N).Append(',').Append(e.Price).Append(']');
             }
+            sb.Append("],\"skills\":{");
+            first = true;
+            foreach (var d in Skills.All)
+            {
+                int r = Skills.RankOf(d.Id);
+                if (r <= 0) continue;
+                sb.Append(first ? "" : ",").Append('"').Append(d.Id).Append("\":").Append(r);
+                first = false;
+            }
+            sb.Append("},\"bar\":[");
+            for (int i = 0; i < Skills.BarSize; i++)
+                sb.Append(i > 0 ? "," : "").Append(Skills.Bar[i] == null ? "null" : "\"" + Skills.Bar[i] + "\"");
             sb.Append("]}");
             return sb.ToString();
         }
@@ -77,6 +89,24 @@ namespace Jade
                 if (e.Count >= 3 && Items.Has(J.S(e[0])) && Economy.Buyback.Count < Economy.BuybackSize)
                     Economy.Buyback.Add(new Economy.Sold { Key = J.S(e[0]), N = Mathf.Max(1, J.I(e[1])), Price = Mathf.Max(0, J.I(e[2])) });
             }
+            // skills (a file from before there were any simply has none: every point is free)
+            Skills.Rank.Clear();
+            for (int i = 0; i < Skills.BarSize; i++) Skills.Bar[i] = null;
+            foreach (var kv in J.D(J.Get(d, "skills")))
+            {
+                var def = Skills.Get(kv.Key);
+                int r = Mathf.Clamp(J.I(kv.Value), 0, Skills.MaxRank);
+                if (def != null && r > 0 && p.Level >= def.Req + r - 1) Skills.Rank[kv.Key] = r;
+            }
+            if (Skills.Spent > Skills.Earned(p.Level)) Skills.Rank.Clear();
+            var bar = J.L(J.Get(d, "bar"));
+            for (int i = 0; i < bar.Count && i < Skills.BarSize; i++)
+            {
+                string id = bar[i] == null ? null : J.S(bar[i]);
+                if (id != null && Skills.RankOf(id) > 0 && System.Array.IndexOf(Skills.Bar, id) < 0) Skills.Bar[i] = id;
+            }
+            p.ClearBuffs();
+            Skills.ClearWaits();
             Items.Version++;
             p.Hp = p.Stat("maxHP");
             p.Mp = p.Stat("maxMP");

@@ -165,6 +165,7 @@ namespace Jade
                     yield return Shot("13_built", 12);
                 }
             }
+            yield return SkillsWalk(p);
             if (Sfx.I != null) Note("sound: " + Sfx.I.Info);
             Note("errors " + errors + "  fps " + (1f / Mathf.Max(Time.smoothDeltaTime, 0.0001f)).ToString("0.0"));
             File.WriteAllLines(Path.Combine(dir, "report.txt"), report.ToArray());
@@ -274,6 +275,198 @@ namespace Jade
             Items.Worn.Clear();
             Save.Apply(p, json);
             Note("save: " + json.Length + " characters, the same after reading back: " + (Save.ToJson(p) == json) + ", gold " + goldNow + " = " + p.Gold);
+        }
+
+        /// <summary>The skills: points, learning, every one of the eighteen cast on living monsters, the window, the file.</summary>
+        IEnumerator SkillsWalk(Player p)
+        {
+            Hud.I.CloseTeleport();
+            BagUi.BagOpen = false;
+            Skills.Rank.Clear();
+            for (int i = 0; i < Skills.BarSize; i++) Skills.Bar[i] = null;
+            p.Level = 1;
+            Note("skills: " + Skills.All.Count + " in " + Skills.Paths.Length + " paths; points at level 1/5/10/18/24: " + Skills.Earned(1) + "/" + Skills.Earned(5) + "/" +
+                 Skills.Earned(10) + "/" + Skills.Earned(18) + "/" + Skills.Earned(24) + " (all ranks would take " + Skills.All.Count * Skills.MaxRank + ")");
+            Note("level 1: lunge -> '" + Skills.CanLearn(Skills.Get("lunge"), 1) + "', twin learned " + Skills.Learn(Skills.Get("twin"), p) + ", bar[0] " + Skills.Bar[0] +
+                 ", then spark -> '" + Skills.CanLearn(Skills.Get("spark"), 1) + "'");
+
+            // mana: what a bar of it buys at different levels
+            foreach (int lv in new[] { 1, 6, 12, 18, 24 })
+            {
+                p.Level = lv;
+                int top = p.Stat("maxMP"), dear = 0, all = 0;
+                string dearest = "";
+                foreach (var d in Skills.All)
+                {
+                    if (d.Req > lv) continue;
+                    int r = Mathf.Clamp(lv - d.Req + 1, 1, Skills.MaxRank), c = Skills.Cost(d, r, lv);
+                    all += c;
+                    if (c > dear) { dear = c; dearest = d.Name + " r" + r; }
+                }
+                var sp = Skills.Get("spark");
+                Note("  mana at level " + lv + ": " + top + ", comes back " + (top * 0.008f * 10f).ToString("0") + " in 10 s; Spark Bolt costs " +
+                     Skills.Cost(sp, Mathf.Clamp(lv, 1, Skills.MaxRank), lv) + "; dearest " + dearest + " " + dear + "; one of everything learnable " + all);
+            }
+
+            // a seasoned character: one rank of everything, the rest into the first skills of each path
+            p.Level = 20;
+            foreach (var d in Skills.All) Skills.Learn(d, p);
+            foreach (string id in new[] { "twin", "spark", "bash", "crescent", "frost", "stance" })
+                while (Skills.Learn(Skills.Get(id), p)) { }
+            p.Hp = p.Stat("maxHP");
+            p.Mp = p.Stat("maxMP");
+            Note("level 20: spent " + Skills.Spent + " of " + Skills.Earned(20) + ", free " + Skills.Free(20) + "; blade/storm/guard points " + Skills.PathPoints("blade") + "/" +
+                 Skills.PathPoints("storm") + "/" + Skills.PathPoints("guard") + "; attack " + p.Stat("atk") + " mana " + p.Stat("maxMP") + " life " + p.Stat("maxHP") +
+                 "; bar " + string.Join(",", Skills.Bar));
+
+            // the busiest spot of monsters near that level
+            // (in the open: trees between the camera and the fight hide what is to be seen)
+            Monster heart = null;
+            int most = -1, best = int.MinValue;
+            var trunks = GameObject.Find("Trunks");
+            foreach (var x in Monster.All)
+            {
+                if (x.Boss || x.Level < 13 || x.Level > 21) continue;
+                int n = 0, trees = 0;
+                foreach (var y in Monster.All)
+                    if (!y.Boss && (y.Home - x.Home).magnitude < 14f) n++;
+                if (trunks != null)
+                    foreach (Transform tr in trunks.transform)
+                        if ((tr.position - x.Home).sqrMagnitude < 18f * 18f) trees++;
+                int score = Mathf.Min(n, 5) * 3 - trees * 4;
+                if (score > best) { best = score; most = n; heart = x; }
+            }
+            p.HoldBlows = true;
+            if (heart == null)
+            {
+                Note("no monsters of level 15-21 to try the skills on");
+                yield break;
+            }
+            Note("skills tried at " + heart.Title + " (level " + heart.Level + "), " + most + " monsters within 14 m");
+
+            var shots = new Dictionary<string, float>
+            {
+                { "crescent", 0.36f }, { "lunge", 0.36f }, { "petals", 0.42f }, { "thousand", 0.55f }, { "frost", 0.38f }, { "chain", 0.3f },
+                { "pillar", 0.7f }, { "thunder", 0.48f }, { "tempest", 1.3f }, { "charge", 0.42f }, { "thorns", 0.5f }, { "cry", 0.5f },
+            };
+            int shotNo = 0;
+            foreach (var d in Skills.All)
+            {
+                // someone to use it on
+                Monster t = null;
+                float wait0 = Time.time;
+                while (t == null && Time.time - wait0 < 12f)
+                {
+                    foreach (var x in Monster.All)
+                    {
+                        if (!x.Alive || x.Boss || (x.Home - heart.Home).magnitude > 16f) continue;
+                        if (t == null || (x.transform.position - heart.Home).sqrMagnitude < (t.transform.position - heart.Home).sqrMagnitude) t = x;
+                    }
+                    if (t == null) yield return null;
+                }
+                if (t == null)
+                {
+                    Note("  " + d.Name + ": nothing alive to use it on");
+                    continue;
+                }
+                float away = d.Range >= 10f ? 9f : (d.NeedsTarget ? 2.2f : 2.6f);
+                Vector3 side = new Vector3(0.6f, 0f, -0.8f) * (away + t.Radius);
+                p.Place(G.OnGround(t.transform.position + side), Quaternion.LookRotation(-side));
+                CameraRig.I.SetView(Quaternion.LookRotation(-side).eulerAngles.y + 55f, 30f, d.Range >= 10f || d.Radius >= 6f ? 15f : 10f);
+                p.Hp = p.Stat("maxHP");
+                p.Mp = p.Stat("maxMP");
+                Skills.ClearWaits();
+                p.Target = t;
+                yield return null;
+                long dealt0 = p.Dealt;
+                int mp0 = p.Mp, hp0 = p.Hp, thp = t.Hp, level0 = p.Level;
+                bool began = p.TryCast(d.Id);
+                float c0 = Time.time;
+                bool shot = !shots.ContainsKey(d.Id);
+                Time.timeScale = 0.3f;
+                string during = "";
+                while (Time.time - c0 < 6f && (p.Busy || Time.time - c0 < 0.2f))
+                {
+                    if (!shot && Time.time - c0 >= shots[d.Id])
+                    {
+                        shot = true;
+                        ScreenCapture.CaptureScreenshot(Path.Combine(dir, "s" + (shotNo++).ToString("00") + "_skill_" + d.Id + ".png"));
+                    }
+                    if (t.StatusText != "") during = t.StatusText;
+                    yield return null;
+                }
+                // what follows the cast: the bolt in flight, the bleeding, the storm
+                float after = d.Id == "tempest" ? 8.5f : (d.Id == "thorns" ? 4f : 1.6f);
+                if (d.Id != "thorns" && d.Id != "tempest") p.Target = null;
+                float a0 = Time.time;
+                while (Time.time - a0 < after)
+                {
+                    if (!shot && Time.time - c0 >= shots[d.Id])
+                    {
+                        shot = true;
+                        ScreenCapture.CaptureScreenshot(Path.Combine(dir, "s" + (shotNo++).ToString("00") + "_skill_" + d.Id + ".png"));
+                    }
+                    if (t.StatusText != "") during = t.StatusText;
+                    if (Time.time - a0 > 0.5f) Time.timeScale = 1f;
+                    yield return null;
+                }
+                Time.timeScale = 1f;
+                var buffs = new List<string>();
+                foreach (var b in p.Buffs) buffs.Add(b.Name + " " + b.Left.ToString("0") + "s" + (b.Absorb > 0 ? " ward " + b.Absorb : ""));
+                Note("  " + d.Name + " r" + Skills.RankOf(d.Id) + ": began " + began + ", mana " + mp0 + " -> " + p.Mp + " (cost " + Skills.Cost(d, Skills.RankOf(d.Id), level0) + "), damage " +
+                     (p.Dealt - dealt0) + ", target " + t.Title + " " + thp + " -> " + (t.Alive ? t.Hp.ToString() : "dead") + (during != "" ? " [" + during + "]" : "") +
+                     ", wait left " + Skills.WaitLeft(d.Id).ToString("0.0") + " s" + (buffs.Count > 0 ? ", on me: " + string.Join("; ", buffs) : "") +
+                     (p.Hp != hp0 ? ", my life " + hp0 + " -> " + p.Hp : ""));
+                p.ClearBuffs();
+                p.Target = null;
+                if (!p.Alive)
+                {
+                    while (!p.Alive) yield return null;
+                    Note("  (fell during the trial and woke again)");
+                }
+            }
+
+            // refusals
+            p.HoldBlows = false;
+            p.Hp = p.Stat("maxHP");
+            p.Mp = 0;
+            Skills.ClearWaits();
+            Note("without mana: frost cast " + p.TryCast("frost") + "; life steady");
+            p.Mp = p.Stat("maxMP");
+            p.Target = null;
+            p.Place(G.OnGround(G.P(0f, 0f, 60f)), Quaternion.identity);
+            yield return null;
+            bool noTarget = p.TryCast("twin");
+            bool self = p.TryCast("stance");
+            float w0 = Time.time;
+            while (p.Busy && Time.time - w0 < 4f) yield return null;
+            Skills.GlobalReady = 0f;
+            bool again = p.TryCast("stance");
+            Note("in town: twin without an enemy " + noTarget + ", stance " + self + ", stance again at once " + again + " (wait " + Skills.WaitLeft("stance").ToString("0") + " s)");
+
+            // the window and the bar
+            CameraRig.I.SetView(20f, 22f, 9f);
+            SkillUi.Open = true;
+            yield return Shot("30_skill_window", 8);
+            SkillUi.Open = false;
+
+            // the file keeps them; unlearning gives every point back for gold
+            string json = Save.ToJson(p);
+            int spent = Skills.Spent, gold = p.Gold;
+            Skills.Rank.Clear();
+            Skills.Bar[0] = null;
+            Save.Apply(p, json);
+            Note("save with skills: " + json.Length + " characters, the same after reading back: " + (Save.ToJson(p) == json) + ", spent " + spent + " = " + Skills.Spent);
+            Save.Apply(p, "{\"v\":1,\"level\":7,\"exp\":10,\"gold\":" + gold + ",\"worn\":{},\"bag\":[]}");
+            Note("an old file without skills: level " + p.Level + ", spent " + Skills.Spent + ", free " + Skills.Free(p.Level));
+            Save.Apply(p, json);
+            p.ClearBuffs();
+            p.Gold = 100;
+            string poor = Skills.Reset(p);
+            p.Gold = gold = 9000;
+            string ok = Skills.Reset(p);
+            Note("unlearn with 100 gold: '" + poor + "'; with " + gold + ": '" + ok + "' -> spent " + Skills.Spent + ", free " + Skills.Free(p.Level) + ", gold " + p.Gold +
+                 " (price " + Skills.ResetPrice(p.Level) + ")");
         }
 
         void Note(string s)

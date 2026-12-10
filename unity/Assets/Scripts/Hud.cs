@@ -117,8 +117,12 @@ namespace Jade
             if (TeleportOpen && Player.Me != null && Player.Me.NearTeleporter() == null) CloseTeleport();
             Rect win = TeleportRect();
             Vector2 m = new Vector2(Input.mousePosition.x / k, (Screen.height - Input.mousePosition.y) / k);
-            MouseOverUi = (TeleportOpen && win.Contains(m)) || MapOpen || MapRect().Contains(m) || BagUi.Contains(m, w);
-            if (Player.Me != null && Loading == "") BagUi.Tick(Player.Me);
+            MouseOverUi = (TeleportOpen && win.Contains(m)) || MapOpen || MapRect().Contains(m) || BagUi.Contains(m, w) || SkillUi.Contains(m, w);
+            if (Player.Me != null && Loading == "")
+            {
+                BagUi.Tick(Player.Me);
+                SkillUi.Tick(Player.Me);
+            }
         }
 
         Rect MapRect() => new Rect(w - 204f, 14f, 190f, 190f);
@@ -200,6 +204,8 @@ namespace Jade
                 Box(new Rect(x, 14f, 340f, 62f), new Color(0.06f, 0.07f, 0.09f, 0.72f), 8f);
                 Text(new Rect(x, 16f, 340f, 24f), t.Title + "   Lv " + t.Level, centre, LevelColour(t.Level - p.Level));
                 Bar(new Rect(x + 12f, 44f, 316f, 22f), t.Hp / (float)t.MaxHp, new Color(0.78f, 0.16f, 0.14f), t.Hp + " / " + t.MaxHp);
+                string ails = t.StatusText;
+                if (ails != "") Text(new Rect(x, 78f, 340f, 20f), ails, small, new Color(1f, 0.8f, 0.5f));
             }
 
             // experience
@@ -246,7 +252,12 @@ namespace Jade
                 Text(new Rect(0f, RefH - 70f, w, 24f), "M or Esc: close", centre, new Color(1f, 1f, 1f, 0.8f));
             }
 
-            if (!MapOpen) BagUi.Draw(this, p);
+            if (!MapOpen)
+            {
+                SkillUi.Draw(this, p);
+                BagUi.Draw(this, p);
+                SkillUi.Last(this, p);
+            }
             if (TeleportOpen) TeleportWindow(p);
 
             if (showDebug)
@@ -255,10 +266,28 @@ namespace Jade
                 Text(new Rect(w - 330f, 232f, 316f, 22f), fps.ToString("0") + " fps   x " + (-at.x).ToString("0") + "  z " + at.z.ToString("0") + "  y " + at.y.ToString("0.0"),
                     label, Color.white);
             }
-            Text(new Rect(w - 480f, RefH - 26f, 470f, 20f), "I: bag    1, 2: potions    M: map    Tab: target    F3: info    F6: sound", right, new Color(1f, 1f, 1f, 0.55f));
+            Text(new Rect(w - 480f, RefH - 26f, 470f, 20f), "K: skills    I: bag    Q, W: potions    M: map    Tab: target    F6: sound", right, new Color(1f, 1f, 1f, 0.55f));
 
             if (Fade > 0f) Box(new Rect(0f, 0f, w, RefH), new Color(0f, 0f, 0f, Mathf.Clamp01(Fade)));
             Errors();
+        }
+
+        /// <summary>A small box of coloured lines beside the pointer (what an item or a skill is).</summary>
+        public void TipBox(List<KeyValuePair<string, Color>> lines, Color border)
+        {
+            float wide = 150f;
+            foreach (var l in lines) wide = Mathf.Max(wide, left.CalcSize(new GUIContent(l.Key)).x);
+            wide = Mathf.Min(wide, 460f) + 20f;
+            float tall = lines.Count * 20f + 14f;
+            Vector2 m = Event.current.mousePosition;
+            float x = m.x + 18f, y = m.y + 18f;
+            if (x + wide > w - 6f) x = m.x - wide - 10f;
+            if (y + tall > RefH - 6f) y = RefH - 6f - tall;
+            var r = new Rect(Mathf.Max(6f, x), Mathf.Max(6f, y), wide, tall);
+            Box(r, new Color(0.03f, 0.035f, 0.05f, 0.97f), 7f);
+            GUI.DrawTexture(r, white, ScaleMode.StretchToFill, true, 0f, new Color(border.r, border.g, border.b, 0.6f), 1.2f, 7f);
+            for (int i = 0; i < lines.Count; i++)
+                Text(new Rect(r.x + 10f, r.y + 7f + i * 20f, wide - 20f, 20f), lines[i].Key, left, lines[i].Value);
         }
 
         static Color LevelColour(int diff)

@@ -72,6 +72,9 @@ namespace Jade
 
         public static Texture2D For(string k) => Shape(ShapeFor(k));
 
+        /// <summary>The picture of a skill (coloured by its path when shown).</summary>
+        public static Texture2D Skill(string id) => Shape("sk_" + id);
+
         public static Texture2D Shape(string shape)
         {
             if (cache.TryGetValue(shape, out var t)) return t;
@@ -181,10 +184,127 @@ namespace Jade
             });
         }
 
+        /// <summary>A broken line through points (x, y, x, y, ...).</summary>
+        static void Zig(float g, float w, params float[] p)
+        {
+            for (int i = 0; i + 3 < p.Length; i += 2) Line(g, p[i], p[i + 1], p[i + 2], p[i + 3], w);
+        }
+
         static void Draw(string shape)
         {
             switch (shape)
             {
+                // ---- skills: the Blade
+                case "sk_twin":
+                    Poly(1f, 0.14f, 0.2f, 0.24f, 0.14f, 0.86f, 0.74f, 0.8f, 0.84f);
+                    Poly(0.78f, 0.86f, 0.2f, 0.76f, 0.14f, 0.14f, 0.74f, 0.2f, 0.84f);
+                    break;
+                case "sk_crescent":
+                    Arc(1f, 0.5f, 0.78f, 0.56f, 0.13f, 205f, 335f);
+                    Arc(0.7f, 0.5f, 0.78f, 0.36f, 0.06f, 215f, 325f);
+                    break;
+                case "sk_lunge":
+                    Poly(1f, 0.92f, 0.5f, 0.56f, 0.36f, 0.56f, 0.64f);
+                    Box(1f, 0.3f, 0.45f, 0.6f, 0.55f);
+                    Line(0.7f, 0.06f, 0.3f, 0.36f, 0.3f, 0.045f);
+                    Line(0.7f, 0.1f, 0.7f, 0.4f, 0.7f, 0.045f);
+                    Line(0.7f, 0.04f, 0.5f, 0.2f, 0.5f, 0.045f);
+                    break;
+                case "sk_petals":
+                    for (int i = 0; i < 5; i++)
+                    {
+                        float a = i * Mathf.PI * 2f / 5f - Mathf.PI * 0.5f;
+                        Disc(i % 2 == 0 ? 1f : 0.82f, 0.5f + Mathf.Cos(a) * 0.26f, 0.5f + Mathf.Sin(a) * 0.26f, 0.17f);
+                    }
+                    Disc(0.55f, 0.5f, 0.5f, 0.1f);
+                    break;
+                case "sk_sunder":
+                    Poly(1f, 0.5f, 0.04f, 0.6f, 0.14f, 0.57f, 0.56f, 0.43f, 0.56f, 0.4f, 0.14f);
+                    Box(0.7f, 0.3f, 0.56f, 0.7f, 0.63f);
+                    Zig(0.85f, 0.05f, 0.5f, 0.66f, 0.42f, 0.76f, 0.54f, 0.84f, 0.46f, 0.96f);
+                    Zig(0.7f, 0.04f, 0.42f, 0.76f, 0.24f, 0.84f);
+                    Zig(0.7f, 0.04f, 0.54f, 0.84f, 0.74f, 0.9f);
+                    break;
+                case "sk_thousand":
+                    for (int i = 0; i < 6; i++)
+                        Line(i % 2 == 0 ? 1f : 0.75f, 0.12f + i * 0.045f, 0.9f - i * 0.1f, 0.62f + i * 0.055f, 0.56f - i * 0.09f, 0.045f);
+                    break;
+                // ---- the Storm
+                case "sk_spark":
+                    Disc(0.75f, 0.3f, 0.7f, 0.17f);
+                    Disc(1f, 0.3f, 0.7f, 0.09f);
+                    Zig(1f, 0.07f, 0.4f, 0.6f, 0.62f, 0.46f, 0.52f, 0.36f, 0.9f, 0.1f);
+                    break;
+                case "sk_frost":
+                    Arc(0.7f, 0.5f, 0.5f, 0.4f, 0.05f);
+                    for (int i = 0; i < 3; i++)
+                    {
+                        float a = i * Mathf.PI / 3f;
+                        Line(1f, 0.5f - Mathf.Cos(a) * 0.32f, 0.5f - Mathf.Sin(a) * 0.32f, 0.5f + Mathf.Cos(a) * 0.32f, 0.5f + Mathf.Sin(a) * 0.32f, 0.06f);
+                    }
+                    Disc(1f, 0.5f, 0.5f, 0.08f);
+                    break;
+                case "sk_chain":
+                    Zig(1f, 0.06f, 0.14f, 0.24f, 0.4f, 0.4f, 0.3f, 0.52f, 0.62f, 0.56f, 0.54f, 0.7f, 0.86f, 0.8f);
+                    Disc(0.8f, 0.14f, 0.24f, 0.1f);
+                    Disc(0.8f, 0.5f, 0.53f, 0.09f);
+                    Disc(0.8f, 0.86f, 0.8f, 0.1f);
+                    break;
+                case "sk_pillar":
+                    Poly(0.8f, 0.5f, 0.06f, 0.66f, 0.34f, 0.76f, 0.3f, 0.78f, 0.62f, 0.66f, 0.84f, 0.34f, 0.84f, 0.22f, 0.62f, 0.3f, 0.4f, 0.4f, 0.46f);
+                    Poly(1f, 0.5f, 0.38f, 0.6f, 0.56f, 0.62f, 0.72f, 0.5f, 0.84f, 0.38f, 0.72f, 0.42f, 0.56f);
+                    Box(0.6f, 0.18f, 0.86f, 0.82f, 0.93f);
+                    break;
+                case "sk_thunder":
+                    Disc(0.75f, 0.34f, 0.26f, 0.17f);
+                    Disc(0.75f, 0.56f, 0.2f, 0.19f);
+                    Disc(0.75f, 0.72f, 0.3f, 0.14f);
+                    Box(0.75f, 0.3f, 0.26f, 0.74f, 0.42f);
+                    Poly(1f, 0.56f, 0.44f, 0.36f, 0.7f, 0.5f, 0.7f, 0.42f, 0.96f, 0.68f, 0.62f, 0.54f, 0.62f, 0.64f, 0.44f);
+                    break;
+                case "sk_tempest":
+                    Arc(1f, 0.5f, 0.5f, 0.38f, 0.07f, 200f, 420f);
+                    Arc(0.85f, 0.5f, 0.5f, 0.24f, 0.07f, 20f, 250f);
+                    Arc(1f, 0.5f, 0.5f, 0.1f, 0.07f, 180f, 400f);
+                    break;
+                // ---- the Guard
+                case "sk_bash":
+                    Poly(0.9f, 0.34f, 0.2f, 0.62f, 0.3f, 0.6f, 0.6f, 0.34f, 0.9f, 0.08f, 0.6f, 0.06f, 0.3f);
+                    Line(1f, 0.7f, 0.2f, 0.92f, 0.08f, 0.05f);
+                    Line(1f, 0.74f, 0.44f, 0.96f, 0.44f, 0.05f);
+                    Line(1f, 0.7f, 0.68f, 0.92f, 0.8f, 0.05f);
+                    break;
+                case "sk_stance":
+                    Poly(0.7f, 0.5f, 0.06f, 0.86f, 0.2f, 0.84f, 0.56f, 0.5f, 0.94f, 0.16f, 0.56f, 0.14f, 0.2f);
+                    Poly(1f, 0.5f, 0.2f, 0.72f, 0.29f, 0.7f, 0.52f, 0.5f, 0.76f, 0.3f, 0.52f, 0.28f, 0.29f);
+                    Box(0.6f, 0.46f, 0.3f, 0.54f, 0.62f);
+                    Box(0.6f, 0.36f, 0.4f, 0.64f, 0.48f);
+                    break;
+                case "sk_breath":
+                    Arc(0.7f, 0.5f, 0.5f, 0.4f, 0.05f);
+                    Box(1f, 0.42f, 0.22f, 0.58f, 0.78f);
+                    Box(1f, 0.22f, 0.42f, 0.78f, 0.58f);
+                    break;
+                case "sk_charge":
+                    Poly(0.9f, 0.66f, 0.16f, 0.92f, 0.28f, 0.9f, 0.58f, 0.66f, 0.86f, 0.42f, 0.58f, 0.4f, 0.28f);
+                    Line(1f, 0.06f, 0.3f, 0.32f, 0.3f, 0.05f);
+                    Line(1f, 0.02f, 0.5f, 0.3f, 0.5f, 0.05f);
+                    Line(1f, 0.08f, 0.7f, 0.34f, 0.7f, 0.05f);
+                    break;
+                case "sk_thorns":
+                    Arc(0.8f, 0.5f, 0.5f, 0.24f, 0.07f);
+                    for (int i = 0; i < 8; i++)
+                    {
+                        float a = i * Mathf.PI / 4f, c = Mathf.Cos(a), n = Mathf.Sin(a);
+                        Poly(1f, 0.5f + c * 0.46f, 0.5f + n * 0.46f, 0.5f + c * 0.27f - n * 0.07f, 0.5f + n * 0.27f + c * 0.07f, 0.5f + c * 0.27f + n * 0.07f, 0.5f + n * 0.27f - c * 0.07f);
+                    }
+                    break;
+                case "sk_cry":
+                    Poly(1f, 0.1f, 0.4f, 0.26f, 0.4f, 0.48f, 0.22f, 0.48f, 0.78f, 0.26f, 0.6f, 0.1f, 0.6f);
+                    Arc(0.85f, 0.46f, 0.5f, 0.2f, 0.05f, -50f, 50f);
+                    Arc(0.85f, 0.46f, 0.5f, 0.33f, 0.05f, -50f, 50f);
+                    Arc(0.85f, 0.46f, 0.5f, 0.46f, 0.05f, -50f, 50f);
+                    break;
                 case "sword":
                     Poly(1f, 0.86f, 0.08f, 0.9f, 0.2f, 0.46f, 0.64f, 0.36f, 0.54f);
                     Line(0.62f, 0.27f, 0.47f, 0.53f, 0.73f, 0.075f);

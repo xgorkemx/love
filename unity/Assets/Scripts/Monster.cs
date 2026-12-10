@@ -54,6 +54,118 @@ namespace Jade
         public bool Boss;
         public Vector3 Home => home;
 
+        // what the player's skills leave on a monster
+        public float StunFor, SlowFor, SlowMul = 1f, DefDownFor, DefDownPct, AtkDownFor, AtkDownPct;
+        class Dot
+        {
+            public string Tag;
+            public int Damage, Ticks;
+            public float Every, Next;
+            public Color Colour;
+        }
+        readonly List<Dot> dots = new List<Dot>();
+        Vector3 pushVel;
+        float pushLeft;
+
+        /// <summary>The share of its defence a monster keeps (Sunder lowers it).</summary>
+        public float DefMul => DefDownFor > 0f ? 1f - DefDownPct : 1f;
+        public float Def => stats.Def * DefMul;
+        public float Parry => stats.Parry;
+
+        public void Stun(float seconds)
+        {
+            if (!Alive) return;
+            if (Boss) seconds *= 0.5f;      // the great beasts shake it off sooner
+            StunFor = Mathf.Max(StunFor, seconds);
+            blowAt = -1f;
+        }
+
+        public void Slow(float mul, float seconds)
+        {
+            SlowMul = Mathf.Min(SlowFor > 0f ? SlowMul : 1f, mul);
+            SlowFor = Mathf.Max(SlowFor, seconds);
+        }
+
+        public void Sunder(float pct, float seconds)
+        {
+            DefDownPct = Mathf.Max(DefDownFor > 0f ? DefDownPct : 0f, pct);
+            DefDownFor = Mathf.Max(DefDownFor, seconds);
+        }
+
+        public void Weaken(float pct, float seconds)
+        {
+            AtkDownPct = Mathf.Max(AtkDownFor > 0f ? AtkDownPct : 0f, pct);
+            AtkDownFor = Mathf.Max(AtkDownFor, seconds);
+        }
+
+        /// <summary>Damage over time; a second one of the same tag replaces the first.</summary>
+        public void Burn(string tag, int damage, int ticks, float every, Color colour)
+        {
+            dots.RemoveAll(d => d.Tag == tag);
+            dots.Add(new Dot { Tag = tag, Damage = Mathf.Max(1, damage), Ticks = ticks, Every = every, Next = every, Colour = colour });
+        }
+
+        public void Push(Vector3 dir, float metres)
+        {
+            if (Boss) return;
+            dir.y = 0f;
+            if (dir.sqrMagnitude < 0.0001f) return;
+            pushLeft = 0.18f;
+            pushVel = dir.normalized * (metres / pushLeft);
+        }
+
+        public bool Has(string tag) => dots.Exists(d => d.Tag == tag);
+
+        /// <summary>What ails the monster, for the target frame.</summary>
+        public string StatusText
+        {
+            get
+            {
+                var o = new List<string>();
+                if (StunFor > 0f) o.Add("Stunned " + StunFor.ToString("0.0"));
+                if (SlowFor > 0f) o.Add("Slowed");
+                if (DefDownFor > 0f) o.Add("Sundered");
+                if (AtkDownFor > 0f) o.Add("Weakened");
+                foreach (var d in dots) o.Add(d.Tag);
+                return string.Join("  ·  ", o.ToArray());
+            }
+        }
+
+        void ClearStatus()
+        {
+            StunFor = SlowFor = DefDownFor = AtkDownFor = pushLeft = 0f;
+            SlowMul = 1f;
+            dots.Clear();
+        }
+
+        /// <summary>Runs the timers of what ails it; false when a burn or a bleed killed it.</summary>
+        bool TickStatus(float dt)
+        {
+            if (SlowFor > 0f && (SlowFor -= dt) <= 0f) SlowMul = 1f;
+            if (DefDownFor > 0f) DefDownFor -= dt;
+            if (AtkDownFor > 0f) AtkDownFor -= dt;
+            for (int i = dots.Count - 1; i >= 0; i--)
+            {
+                var d = dots[i];
+                d.Next -= dt;
+                if (d.Next > 0f) continue;
+                d.Next += d.Every;
+                d.Ticks--;
+                int dmg = d.Damage;
+                Color c = d.Colour;
+                if (d.Ticks <= 0) dots.RemoveAt(i);
+                if (Player.Me != null) Player.Me.Raw(this, dmg, c);
+                if (!Alive) return false;
+            }
+            if (pushLeft > 0f)
+            {
+                pushLeft -= dt;
+                Vector3 next = transform.position + pushVel * dt;
+                if (G.Walkable(next.x, next.z)) transform.position = G.OnGround(next);
+            }
+            return true;
+        }
+
         object def;
         Rules.Stats stats;
         string family = "humanoid";
@@ -229,6 +341,13 @@ namespace Jade
             }
             if (dist > ActiveRange && state == State.Idle) return;
 
+            if (!TickStatus(dt)) return;
+            if (StunFor > 0f)
+            {
+                StunFor -= dt;
+                if (anim != null && (anim.Finished || anim.Current == Clip("Run") || anim.Current == Clip("Walk"))) Play("Idle");
+                return;
+            }
             attackCd -= dt;
             if (blowAt >= 0f)
             {
@@ -261,7 +380,7 @@ namespace Jade
                     float reach = attackRange + Radius * 0.5f;
                     if (dist > reach)
                     {
-                        if (blowAt < 0f) Step(toPlayer / Mathf.Max(dist, 0.01f), speed, dt, "Run");
+                        if (blowAt < 0f) Step(toPlayer / Mathf.Max(dist, 0.01f), speed * SlowMul, dt, "Run");
                     }
                     else
                     {
@@ -295,6 +414,7 @@ namespace Jade
                     if (back.magnitude < 0.6f)
                     {
                         state = State.Idle;
+                        ClearStatus();
                         Hp = MaxHp;
                         notice = 0f;
                         Play("Idle");
@@ -359,7 +479,7 @@ namespace Jade
         void Strike(Player player, float dist)
         {
             if (!player.Alive || player.Travelling || dist > attackRange + Radius + 1.5f) return;
-            var blow = Rules.RollDamage(stats.Atk, stats.Hit, player.Stat("parry"), Level - player.Level);
+            var blow = Rules.RollDamage(stats.Atk * (AtkDownFor > 0f ? 1f - AtkDownPct : 1f), stats.Hit, player.Stat("parry"), Level - player.Level);
             if (!blow.Hit)
             {
                 Hud.Float(player.transform.position + Vector3.up * 2f, "Miss", new Color(0.8f, 0.8f, 0.8f));
@@ -369,13 +489,15 @@ namespace Jade
         }
 
         /// <summary>The player's blow lands. Returns true when it kills.</summary>
-        public bool TakeHit(int damage, bool crit)
+        public bool TakeHit(int damage, bool crit, Color? colour = null)
         {
             if (!Alive) return false;
             Hp = Mathf.Max(0, Hp - damage);
-            Hud.Float(transform.position + Vector3.up * (Height + 0.3f), damage.ToString(), crit ? new Color(1f, 0.75f, 0.2f) : Color.white, crit);
+            Hud.Float(transform.position + Vector3.up * (Height + 0.3f + Random.value * 0.4f) + Random.insideUnitSphere * 0.25f, damage.ToString(),
+                colour ?? (crit ? new Color(1f, 0.75f, 0.2f) : Color.white), crit);
             if (Hp <= 0)
             {
+                ClearStatus();
                 state = State.Dead;
                 timer = CorpseTime + RespawnTime;
                 blowAt = -1f;
@@ -389,13 +511,14 @@ namespace Jade
                 lastPos = transform.position;
                 stuck = 0f;
             }
-            if (blowAt < 0f && attackCd > 0.5f) Play("Hit", false, 1f, true);
+            if (blowAt < 0f && (attackCd > 0.5f || StunFor > 0f)) Play("Hit", false, 1f, true);
             return false;
         }
 
         void Respawn()
         {
             state = State.Idle;
+            ClearStatus();
             Hp = MaxHp;
             notice = 0f;
             hasWander = false;

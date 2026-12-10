@@ -4,11 +4,12 @@ A Unity 6.3 LTS (6000.3) port of the Godot client in `pc/`. The Godot project
 stays the reference; this project reads the same assets and a baked copy of the
 same world.
 
-**State: milestone 3, built and run.** Unity 6000.3.30f1 builds the Windows
+**State: milestone 4, built and run.** Unity 6000.3.30f1 builds the Windows
 and Linux players with no errors. The Linux player was run here (software
 renderer) with the built-in self test: the world loads, people and monsters
 are animated, walking, a fight, loot, the bag, wearing, potions, two
-merchants, the saved file, falling and waking, and the teleport work. The
+merchants, the saved file, falling and waking, the teleport and all
+eighteen skills work. The
 Windows player was built but has not been run on Windows here.
 
 ## What is in it
@@ -37,19 +38,45 @@ Windows player was built but has not been run on Windows here.
   double-click to wear or use, sorting, tooltips that compare with what is
   worn. Twelve equipment slots; what is worn adds to attack, defence, life,
   mana, critical chance and speed, by the game's own sums.
-- Potions on keys 1 and 2, with the game's 1.5 s wait.
+- Potions on keys Q and W, with the game's 1.5 s wait.
 - Merchants: the armorers, weaponsmiths, jewellers and apothecaries of both
   cities, with the Godot catalogues and prices. Buying costs real gold here
   (the Godot development build has purchases free); selling pays the item's
   value; the last five things sold can be bought back.
 - The character is kept between sittings in one file on the computer
   (`character.json` beside `Player.log`): level, experience, gold, bag,
-  equipment. Delete the file to start anew.
+  equipment, skills. Delete the file to start anew.
+
+- Skills, designed anew for this client (they are not the Godot client's
+  skills): see below.
+
+## Skills
+
+Three paths of six skills, five ranks each (`Skills.cs`). A character has one
+point at level 1 and two more for every level after (47 at the level cap of
+24; all ranks of everything would take 90, so a character chooses). Rank
+*r* of a skill asks for level `Req + r − 1`. Every point spent in a path
+also gives +1% attack (Blade), +1.5% mana (Storm) or +1% life (Guard).
+Mana cost grows 12% a rank and 3.5% a level; 0.8% of the mana comes back
+each second. All points can be taken back for 200 gold a level.
+
+| Path | Skills (level of the first rank) |
+| --- | --- |
+| Way of the Blade | Twin Cut (1), Crescent Sweep (3, cone), Piercing Lunge (6, leap and bleed), Whirling Petals (10, around), Sunder (14, breaks defence), Thousand Cuts (18) |
+| Way of the Storm | Spark Bolt (1, thrown), Frost Ring (3, slows), Chain Lightning (6, leaps on), Flame Pillar (10, burns), Thunderclap (14, stuns), Tempest (18, a storm that follows) |
+| Way of the Guard | Shield Bash (1, stuns), Iron Stance (3, defence), Mending Breath (6, heals), Bulwark Charge (10, rush and throw back), Thorn Guard (14, ward and reflect), War Cry (18, attack and critical chance) |
+
+Monsters can be stunned, slowed, weakened, have their defence broken, bleed
+and burn (`Monster.cs`; bosses shake a stun off in half the time and cannot
+be pushed). Effects are made in code (`Fx.cs`: rings, slashes, bursts,
+columns, bolts, missiles, lights, a shake of the camera) with one particle
+shader. The bar holds eight skills on keys 1 to 8; the window is on K
+(`SkillUi.cs`). Skills, ranks and the bar are kept in the saved file.
 
 ## What is not in it yet
 
 Login and server play (this build is single-player, and its saved file is
-local), skills, quests, alchemy (the alchemists' goods are not sold), pets
+local), quests, alchemy (the alchemists' goods are not sold), pets
 and mounts, the look of worn equipment (the character keeps its first
 weapon and clothes to the eye), grass and flowers, the horizon, and walking
 on the footbridges (the player follows the ground under them).
@@ -76,7 +103,7 @@ builds the Windows player with GameCI. It needs three repository secrets
 `JadeCaravan-Unity-Windows` of the run.
 
 **Self test:** start the player with `-jadeshot <folder>`. It walks, fights,
-picks up loot, buys and sells, teleports, saves screenshots and `report.txt`
+picks up loot, buys and sells, teleports, uses every skill, saves screenshots and `report.txt`
 there, and quits (exit code 1 if anything logged an error). A test walk does
 not read or write the saved character.
 

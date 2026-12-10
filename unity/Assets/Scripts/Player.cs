@@ -34,7 +34,7 @@ namespace Jade
         Vector3 goal;
         bool hasGoal;
         Person walkTo;
-        float attackCd, blowAt = -1f, regen, deadFor, lastHit = -99f;
+        float attackCd, blowAt = -1f, regen, deadFor, lastHit = -99f, manaDrip;
         Monster blowOn;
         Vector3 start;
         float startYaw;
@@ -76,12 +76,13 @@ namespace Jade
         {
             if (table == null || table.Count == 0) return 1;
             int v = J.I(table[Mathf.Clamp(Level - 1, 0, table.Count - 1)], name, 1);
+            // equipment adds; the skill paths and what is cast on the character then scale the sum
             switch (name)
             {
-                case "maxHP": return v + Mathf.RoundToInt(Items.Bonus("hp"));
-                case "maxMP": return v + Mathf.RoundToInt(Items.Bonus("mp"));
-                case "atk": return v + Mathf.RoundToInt(Items.Bonus("atk"));
-                case "def": return v + Mathf.RoundToInt(Items.Bonus("def"));
+                case "maxHP": return Mathf.RoundToInt((v + Items.Bonus("hp")) * (1f + 0.01f * Skills.PathPoints("guard")));
+                case "maxMP": return Mathf.RoundToInt((v + Items.Bonus("mp")) * (1f + 0.015f * Skills.PathPoints("storm")));
+                case "atk": return Mathf.RoundToInt((v + Items.Bonus("atk")) * (1f + 0.01f * Skills.PathPoints("blade") + BuffSum(b => b.Atk)));
+                case "def": return Mathf.RoundToInt((v + Items.Bonus("def")) * (1f + BuffSum(b => b.Def)));
             }
             return v;
         }
@@ -89,7 +90,232 @@ namespace Jade
         public float StatF(string name)
         {
             float v = J.F(table[Mathf.Clamp(Level - 1, 0, table.Count - 1)], name);
-            return name == "crit" ? Mathf.Min(0.5f, v + Items.Bonus("crit")) : v;
+            return name == "crit" ? Mathf.Min(0.5f, v + Items.Bonus("crit") + BuffSum(b => b.Crit)) : v;
+        }
+
+        // ---------------------------------------------------------------- skills
+
+        /// <summary>Something cast on the character that lasts a while.</summary>
+        public class Buff
+        {
+            public string Id = "", Name = "";
+            public float Left, Span, Atk, Def, Crit, Reflect, Regen, TickEvery;
+            public int Absorb;
+            public System.Action OnTick;
+            public GameObject Fx;
+            internal float tick, heal;
+        }
+
+        public bool HoldBlows;                      // no plain blows (the test walk measures skills alone)
+        public long Dealt;                          // all the damage done so far (for the test walk)
+        public readonly List<Buff> Buffs = new List<Buff>();
+        public bool Busy { get; private set; }      // in the middle of a skill
+        SkillDef pending;                           // waiting to come into range
+        string lastNote = "";
+        float lastNoteAt = -9f;
+
+        public Vector3 Chest => transform.position + Vector3.up * 1.15f;
+        public Vector3 Hand => transform.position + Vector3.up * 1.3f + transform.forward * 0.7f;
+
+        float BuffSum(System.Func<Buff, float> f)
+        {
+            float n = 0f;
+            for (int i = 0; i < Buffs.Count; i++) n += f(Buffs[i]);
+            return n;
+        }
+
+        public void AddBuff(Buff b)
+        {
+            for (int i = Buffs.Count - 1; i >= 0; i--)
+            {
+                if (Buffs[i].Id != b.Id) continue;
+                if (Buffs[i].Fx != null) Destroy(Buffs[i].Fx);
+                Buffs.RemoveAt(i);
+            }
+            b.Span = b.Left;
+            b.tick = b.TickEvery;
+            Buffs.Add(b);
+        }
+
+        public void ClearBuffs()
+        {
+            foreach (var b in Buffs)
+                if (b.Fx != null) Destroy(b.Fx);
+            Buffs.Clear();
+        }
+
+        void TickBuffs(float dt)
+        {
+            for (int i = Buffs.Count - 1; i >= 0; i--)
+            {
+                var b = Buffs[i];
+                b.Left -= dt;
+                if (b.Regen > 0f)
+                {
+                    b.heal += Stat("maxHP") * b.Regen * dt;
+                    if (b.heal >= 1f)
+                    {
+                        Hp = Mathf.Min(Stat("maxHP"), Hp + (int)b.heal);
+                        b.heal -= (int)b.heal;
+                    }
+                }
+                if (b.OnTick != null && b.TickEvery > 0f && (b.tick -= dt) <= 0f)
+                {
+                    b.tick += b.TickEvery;
+                    b.OnTick();
+                }
+                if (b.Left > 0f) continue;
+                if (b.Fx != null) Destroy(b.Fx);
+                Buffs.Remove(b);
+            }
+        }
+
+        public void Heal(int amount)
+        {
+            if (!Alive || amount <= 0) return;
+            Hp = Mathf.Min(Stat("maxHP"), Hp + amount);
+            Hud.Float(transform.position + Vector3.up * 2.2f, "+" + amount, new Color(0.5f, 1f, 0.55f));
+        }
+
+        void Say(string note)
+        {
+            if (note == lastNote && Time.time - lastNoteAt < 1.5f) return;
+            lastNote = note;
+            lastNoteAt = Time.time;
+            Hud.Log(note);
+        }
+
+        /// <summary>Use a skill (a key of the bar, or a click on it). False when it could not even be started.</summary>
+        public bool TryCast(string id)
+        {
+            var d = Skills.Get(id);
+            int rank = Skills.RankOf(id);
+            if (d == null || rank <= 0 || !Alive || Travelling) return false;
+            if (Busy || Time.time < Skills.GlobalReady) return false;
+            if (Skills.WaitLeft(id) > 0f)
+            {
+                Say(d.Name + " is not ready yet.");
+                return false;
+            }
+            if (Mp < Skills.Cost(d, rank, Level))
+            {
+                Say("Not enough mana.");
+                return false;
+            }
+            if (d.NeedsTarget)
+            {
+                if (Target == null || !Target.Alive) Target = Nearest(d.Range + 10f);
+                if (Target == null)
+                {
+                    Say("No enemy to use " + d.Name + " on.");
+                    return false;
+                }
+                Vector3 to = Target.transform.position - transform.position;
+                to.y = 0f;
+                if (to.magnitude > d.Range + Target.Radius)
+                {
+                    pending = d;        // walk into range first
+                    hasGoal = false;
+                    walkTo = null;
+                    return true;
+                }
+            }
+            StartCoroutine(Cast(d, rank));
+            return true;
+        }
+
+        IEnumerator Cast(SkillDef d, int rank)
+        {
+            Busy = true;
+            pending = null;
+            hasGoal = false;
+            blowAt = -1f;
+            Mp -= Skills.Cost(d, rank, Level);
+            Skills.StartWait(d);
+            Skills.GlobalReady = Time.time + Skills.GlobalWait;
+            lastHit = Time.time;
+            if (d.NeedsTarget && Target != null) FaceTo(Target.transform.position);
+            yield return d.Run(this, Target, rank);
+            Busy = false;
+            attackCd = Mathf.Max(attackCd, 0.35f);
+        }
+
+        /// <summary>Play one of the body's clips once, for a skill.</summary>
+        public void Act(string clip, float speed = 1f)
+        {
+            if (anim == null) return;
+            string c = anim.Pick(clip, "Sword_Attack", "Sword_Regular_A", "Punch_Cross");
+            if (c != "") anim.Play(c, false, 0.08f, speed, true);
+        }
+
+        public void FaceTo(Vector3 point) => Face(point - transform.position, 1f);
+
+        /// <summary>Rush in a straight line to a point (stopped by walls and the edge of the world).</summary>
+        public IEnumerator Dash(Vector3 to, float seconds)
+        {
+            Vector3 from = transform.position;
+            Vector3 flat = to - from;
+            flat.y = 0f;
+            Face(flat, 1f);
+            for (float t = 0f; t < seconds; t += Time.deltaTime)
+            {
+                Vector3 want = from + flat * Mathf.Clamp01((t + Time.deltaTime) / seconds);
+                if (!G.Walkable(want.x, want.z)) break;
+                Vector3 step = want - transform.position;
+                step.y = G.HeightAt(want.x, want.z) - transform.position.y;
+                body.Move(step);
+                yield return null;
+            }
+            Settle();
+        }
+
+        /// <summary>Turn on the spot by an angle over a time (the spin of Whirling Petals).</summary>
+        public IEnumerator Turn(float degrees, float seconds)
+        {
+            for (float t = 0f; t < seconds; t += Time.deltaTime)
+            {
+                transform.Rotate(0f, degrees * Time.deltaTime / seconds, 0f);
+                yield return null;
+            }
+        }
+
+        /// <summary>A blow of `mult` times the attack, rolled by the game's rules. True when it lands.</summary>
+        public bool Blow(Monster m, float mult, bool sureCrit = false)
+        {
+            if (m == null || !m.Alive || !Alive) return false;
+            lastHit = Time.time;
+            int diff = Level - m.Level;
+            var blow = Rules.RollDamage(Stat("atk"), Stat("hit"), m.Parry, diff, mult, sureCrit ? 2f : StatF("crit"));
+            if (!blow.Hit && !sureCrit)
+            {
+                Hud.Float(m.transform.position + Vector3.up * (m.Height + 0.3f), "Miss", new Color(0.8f, 0.8f, 0.8f));
+                return false;
+            }
+            if (!blow.Hit) blow = new Rules.Blow { Hit = true, Crit = true, Raw = Stat("atk") * mult * 1.75f };
+            Sfx.At("hit", m.transform.position + Vector3.up, blow.Crit ? 1f : 0.8f);
+            int dealt = Rules.Mitigate(blow.Raw, m.Def, diff);
+            Dealt += dealt;
+            if (m.TakeHit(dealt, blow.Crit)) Killed(m);
+            return true;
+        }
+
+        /// <summary>Damage that is not rolled: a bleed, a burn, a blow thrown back.</summary>
+        public void Raw(Monster m, int damage, Color colour)
+        {
+            if (m == null || !m.Alive) return;
+            Dealt += damage;
+            if (m.TakeHit(damage, false, colour)) Killed(m);
+        }
+
+        void Killed(Monster m)
+        {
+            int gold = m.RollGold();
+            Gold += gold;
+            if (gold > 0) Sfx.Play("coin", 0.6f);
+            GainExp(Rules.ExpForKill(m.Exp, Level, m.Level));
+            Hud.Log(m.Title + " defeated." + (gold > 0 ? "  +" + gold + " gold" : ""));
+            DropLoot(m);
+            if (Target == m) Target = null;
         }
 
         /// <summary>After a change of equipment: life and mana cannot stay above their new tops.</summary>
@@ -171,8 +397,34 @@ namespace Jade
             attackCd -= dt;
             PotionWait = Mathf.Max(0f, PotionWait - dt);
             Regen(dt);
+            TickBuffs(dt);
             ReadInput();
             if (Target != null && !Target.Alive) Target = null;
+            if (Busy)
+            {
+                Settle();
+                return;
+            }
+            if (pending != null)
+            {
+                // the skill asked for waits until its enemy is near enough
+                if (Target == null || hasGoal) pending = null;
+                else
+                {
+                    Vector3 to = Target.transform.position - transform.position;
+                    to.y = 0f;
+                    if (to.magnitude <= pending.Range + Target.Radius && Time.time >= Skills.GlobalReady)
+                    {
+                        var d = pending;
+                        pending = null;
+                        if (TryCast(d.Id) && Busy)
+                        {
+                            Settle();
+                            return;
+                        }
+                    }
+                }
+            }
             if (blowAt >= 0f)
             {
                 blowAt -= dt;
@@ -205,12 +457,12 @@ namespace Jade
             {
                 Vector3 d = Target.transform.position - pos;
                 d.y = 0f;
-                float reach = AttackRange + Target.Radius;
+                float reach = (pending != null ? pending.Range : AttackRange) + Target.Radius;
                 if (d.magnitude > reach)
                 {
                     if (blowAt < 0f) move = d.normalized;
                 }
-                else
+                else if (pending == null && !HoldBlows)
                 {
                     Face(d, dt * 12f);
                     if (attackCd <= 0f && blowAt < 0f)
@@ -242,12 +494,15 @@ namespace Jade
             {
                 if (Hud.I.MapOpen) Hud.I.MapOpen = false;
                 else if (Hud.I.TeleportOpen) Hud.I.CloseTeleport();
+                else if (SkillUi.Open) SkillUi.Open = false;
                 else if (BagUi.CloseOne()) { }
                 else Target = null;
             }
             if (Input.GetKeyDown(KeyCode.Tab)) Target = Nearest(40f);
-            if (Input.GetKeyDown(KeyCode.Alpha1)) UsePotion("hpPotion");
-            if (Input.GetKeyDown(KeyCode.Alpha2)) UsePotion("mpPotion");
+            if (Input.GetKeyDown(KeyCode.Q)) UsePotion("hpPotion");
+            if (Input.GetKeyDown(KeyCode.W)) UsePotion("mpPotion");
+            for (int i = 0; i < Skills.BarSize; i++)
+                if (Input.GetKeyDown(KeyCode.Alpha1 + i) && Skills.Bar[i] != null) TryCast(Skills.Bar[i]);
             if (Input.GetKeyDown(KeyCode.E))
             {
                 var t = NearTeleporter();
@@ -336,27 +591,7 @@ namespace Jade
         {
             var m = blowOn;
             blowOn = null;
-            if (m == null || !m.Alive) return;
-            lastHit = Time.time;
-            int diff = Level - m.Level;
-            var mon = Rules.MonsterStats(J.Get(G.Monsters, m.Key), m.Level);
-            var blow = Rules.RollDamage(Stat("atk"), Stat("hit"), mon.Parry, diff, 1f, StatF("crit"));
-            if (!blow.Hit)
-            {
-                Hud.Float(m.transform.position + Vector3.up * (m.Height + 0.3f), "Miss", new Color(0.8f, 0.8f, 0.8f));
-                return;
-            }
-            Sfx.At("hit", m.transform.position + Vector3.up, blow.Crit ? 1f : 0.8f);
-            if (m.TakeHit(Rules.Mitigate(blow.Raw, mon.Def, diff), blow.Crit))
-            {
-                int gold = m.RollGold();
-                Gold += gold;
-                if (gold > 0) Sfx.Play("coin", 0.6f);
-                GainExp(Rules.ExpForKill(m.Exp, Level, m.Level));
-                Hud.Log(m.Title + " defeated." + (gold > 0 ? "  +" + gold + " gold" : ""));
-                DropLoot(m);
-                if (Target == m) Target = null;
-            }
+            Blow(m, 1f);
         }
 
         /// <summary>What the monster leaves lies on the ground around where it fell.</summary>
@@ -395,6 +630,20 @@ namespace Jade
             if (!Alive || Travelling) return;
             lastHit = Time.time;
             Sfx.At("hit", transform.position + Vector3.up, 0.7f);
+            for (int i = 0; i < Buffs.Count; i++)
+            {
+                var b = Buffs[i];
+                if (b.Reflect > 0f && from != null) Raw(from, Mathf.Max(1, Mathf.RoundToInt(damage * b.Reflect)), Skills.Thorn);
+                if (b.Absorb <= 0) continue;
+                int taken = Mathf.Min(b.Absorb, damage);
+                b.Absorb -= taken;
+                damage -= taken;
+            }
+            if (damage <= 0)
+            {
+                Hud.Float(transform.position + Vector3.up * 2f, "Warded", Skills.Thorn);
+                return;
+            }
             Hp = Mathf.Max(0, Hp - damage);
             Hud.Float(transform.position + Vector3.up * 2f, "-" + damage, new Color(1f, 0.35f, 0.3f), crit);
             if (Target == null && !hasGoal) Target = from;
@@ -406,6 +655,10 @@ namespace Jade
             blowAt = -1f;
             Hud.I.CloseTeleport();
             BagUi.CloseShop();
+            StopAllCoroutines();
+            Busy = false;
+            pending = null;
+            ClearBuffs();
             if (anim != null) anim.Play(AvatarView.Clip(anim, "Death"), false, 0.1f, 1f, true);
             Hud.Log("You have fallen. You will wake at the gate of Dunhuang.");
         }
@@ -421,6 +674,13 @@ namespace Jade
 
         void Regen(float dt)
         {
+            // mana trickles back even in a fight (0.8% a second), so skills stay in play
+            manaDrip += Stat("maxMP") * 0.008f * dt;
+            if (manaDrip >= 1f)
+            {
+                Mp = Mathf.Min(Stat("maxMP"), Mp + (int)manaDrip);
+                manaDrip -= (int)manaDrip;
+            }
             if (Time.time - lastHit < 6f) return;
             regen += dt;
             if (regen < 1f) return;
@@ -495,6 +755,7 @@ namespace Jade
             hasGoal = false;
             walkTo = null;
             Target = null;
+            pending = null;
             blowAt = -1f;
         }
 
