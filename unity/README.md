@@ -4,16 +4,60 @@ A Unity 6.3 LTS (6000.3) port of the Godot client in `pc/`. The Godot project
 stays the reference; this project reads the same assets and a baked copy of the
 same world.
 
-**State: milestone 7, built and run.** Unity 6000.3.30f1 builds the Windows
+**State: milestone 8, built and run.** Unity 6000.3.30f1 builds the Windows
 and Linux players with no errors. The Linux player was run here (software
 renderer) with the built-in self test: the world loads, people and monsters
 are animated, walking, a fight, loot, the bag, wearing, potions, two
 merchants, the saved file, falling and waking, the teleport, all
 eighteen skills, alchemy, the dressing of the character, the look window,
 every outfit and costume on both bodies, the worn jewellery, the quests, the
-pets and mounts, and play on a real game server (the Godot server of `pc/`,
-started beside the test) work. The Windows player was built but has not
-been run on Windows here.
+pets and mounts, the start screens (connect, character selection, character
+design) and play on a real game server (the Godot server of `pc/`, started
+beside the test) work. The Windows player was built but has not been run on
+Windows here.
+
+## The start screens
+
+The game opens on three screens of its own (`LoginUi.cs`, `Stage.cs`,
+`Deco.cs`, `StoryFilm.cs`), drawn between two dark bands with the game's
+logo and frames (`tools/unity/bake_ui.py` paints them into
+`Assets/StreamingAssets/ui/`):
+
+1. **Connect.** ID, password (masked; never stored, logged or drawn), and
+   the server, with a list of the servers used before. Behind it a film of
+   the game's story plays in a loop: five shots of the game's own world
+   (Dunhuang Gate, its avenue, a caravan leaving by the east gate, the
+   steppe, the walls of Constantinople) with a line of text each. The film
+   is `Assets/StreamingAssets/video/story.webm` (VP8, 1280x544, 40 s, no
+   sound), played by Unity's `VideoPlayer`. If the file is missing or cannot
+   be played the screen shows the living city from a slowly circling camera
+   instead. "New account" adds a repeat field; "Single player" goes straight
+   into the world with the character saved on this PC.
+2. **Character selection**, after the server has accepted the ID and
+   password. Up to six characters of the account stand in a row in the
+   city, dressed and armed as the server has them; a click chooses one (it
+   steps forward), a double click or **Start** enters the world. **Create**
+   opens the design screen, **Delete** asks first, **Exit** goes back to the
+   connect screen.
+3. **Character design.** Name with a **Check** button (the server answers
+   whether the name is free and allowed), gender, class (Blade Warden, Iron
+   Knight or Wind Archer, each holding its starting weapon), hair and its colour,
+   skin, height, weight, clothes. The figure can be turned by dragging and
+   looked at close ("Face") or whole. **Confirm** has the server make the
+   character and returns to the selection screen with the new one chosen;
+   **Cancel** returns without making one.
+
+The server (`pc/scripts/net/`) holds six characters an account
+(`MAX_CHARS`), answers `name_check`, and keeps `height` and `weight` (0-4)
+with each character; both clients scale the body by them
+(`Looks.BodyScale`, `Avatar.body_scale`).
+
+**Shooting the film again** (after the world has changed): build the Linux
+player, run it with `-jadefilm <folder> -screen-width 1280 -screen-height 544`
+(it plays the shots of `Film.cs` at a fixed 24 frames a second and writes
+one JPG a frame; `-jadefilmstills` writes three stills a shot to look at
+first; a `shots.txt` in the folder replaces the built-in shot list), then
+`tools/unity/make_film.sh <folder>` joins the frames with ffmpeg.
 
 ## What is in it
 
@@ -224,14 +268,14 @@ server:
   PC: an account is made with a verifier (SHA-256, 20 000 rounds, salted),
   a login answers the server's nonce with HMAC-SHA-256 of it.
 - `NetClient.cs`, `Online.cs`, `LoginUi.cs`: the messages, the game side and
-  the start window (masked password field; the password is not stored,
+  the start screens (masked password field; the password is not stored,
   logged or drawn).
 
 What works on a server, all of it decided by the server: making an account
-and logging in, the character list, creating and deleting characters,
-entering the world, walking (the server checks the speed), seeing the other
-players (Unity or Godot clients) walk with their names, bodies, clothes and
-armour, chat, the server's monsters (place, facing, health, blows, death),
+and logging in, the character list (six an account), checking a name, creating
+and deleting characters, entering the world, walking (the server checks the
+speed), seeing the other players (Unity or Godot clients) walk with their
+names, bodies, height and weight, clothes, armour and what they hold, chat, the server's monsters (place, facing, health, blows, death),
 attacking a monster (the server strikes and sends the numbers), dying and
 waking in the city, experience, level and gold, and the things monsters drop
 (walking over one makes the server put it in the bag).
@@ -239,8 +283,7 @@ waking in the city, experience, level and gold, and the things monsters drop
 What is **not** connected to the server in this client, and therefore
 switched off while on one (nothing is simulated locally in its place): the
 bag and equipment windows, shops, potions, skills, alchemy, quests, pets and
-mounts, the teleporters, parties and trade. Other players are drawn without
-what they hold. The health bar's maximum is worked out here from the level
+mounts, the teleporters, parties and trade. The health bar's maximum is worked out here from the level
 and the equipment and can be off for a character with spent stat points.
 The single-player character is put away on entering a server's world and is
 back, unchanged, on leaving it. ENet traffic is not encrypted (the Godot
@@ -263,6 +306,7 @@ are stored and shown but have no effect in a fight.
 | Game code | `Assets/Scripts/` (namespace `Jade`; `Boot.cs` builds the scene at start-up) |
 | Shaders | `Assets/Resources/Shaders/` |
 | Game-server client | `Assets/Scripts/Net/`, `Online.cs`, `LoginUi.cs` |
+| Start screens | `LoginUi.cs`, `Stage.cs`, `Deco.cs`, `StoryFilm.cs`; art in `Assets/StreamingAssets/ui/` (`tools/unity/bake_ui.py`), film in `Assets/StreamingAssets/video/` (`Film.cs`, `tools/unity/make_film.sh`) |
 | Build script | `Assets/Editor/JadeBuild.cs` |
 
 Godot and Unity use mirrored coordinates: a Godot point (x, y, z) stands at
@@ -283,8 +327,11 @@ alchemy and the look, saves screenshots and `report.txt` there, and quits
 only through the look: every outfit, costume and jewellery set on both
 bodies; `-jadequest` and `-jadepets` walk only through the quests and the
 companions. With `-jadenet <host>:<port>` it walks only through online play
-on a running game server: it makes an account (a random name and password
-made in the process and never shown) and a character, enters, watches a
+on a running game server: it goes through the connect screen (the film, a
+refused account, a new account with a random name and password made in the
+process and never shown), designs six characters with different classes,
+sizes and looks (name check, refused names, a seventh refused), deletes
+one, enters with another, watches a
 second player walk and chat, walks out to the nearest of the server's
 monsters, lets the server fight it, and leaves again. `-jadeall` together
 with `-jadenet` runs every walk and the online one after them. A test walk

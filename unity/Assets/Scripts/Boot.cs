@@ -54,11 +54,13 @@ namespace Jade
             yield return null;
             hud.Loading = "";
             Hud.Log("Welcome to Dunhuang. Left click to move; click a monster to fight it.");
-            Save.Enabled = !SelfTest.Asked;
-            Try(() => Save.Load(Player.Me));
+            Save.Enabled = !SelfTest.Asked && !Film.Asked;
+            if (!Film.Asked) Try(() => Save.Load(Player.Me));
             gameObject.AddComponent<OnlineDriver>();
-            LoginUi.Open = !SelfTest.Asked;
+            Try(() => Stage.Create(transform));
+            LoginUi.Open = !SelfTest.Asked && !Film.Asked;
             SelfTest.StartIfAsked(gameObject);
+            Film.StartIfAsked(gameObject);
         }
 
         static bool Try(Action step)

@@ -812,60 +812,201 @@ namespace Jade
             string title0 = p.Title, weapon0 = Items.Worn.TryGetValue("weapon", out string w0) ? w0 : "";
             Vector3 home0 = p.transform.position;
             CameraRig.I.SetView(p.transform.eulerAngles.y + 160f, 14f, 7f);
+            // CONNECT: the story film behind the logo and the fields
             LoginUi.Open = true;
-            LoginUi.HostText = host;
-            LoginUi.PortText = port.ToString();
-            yield return Shot("96_net_start", 3);
-            Online.Connect(host, port);
-            yield return WaitFor(() => Online.At == Online.Step.Login || Online.At == Online.Step.Off, 14f);
-            Check(Online.At == Online.Step.Login, "no game server answered at " + where + ": " + Online.Note);
-            if (Online.At != Online.Step.Login)
+            LoginUi.Registering = false;
+            LoginUi.ServerText = host + ":" + port;
+            yield return WaitFor(() => LoginUi.Showing == LoginUi.Page.Connect, 6f);
+            Check(LoginUi.Showing == LoginUi.Page.Connect && Stage.I != null && Stage.I.Showing == Stage.View.City && CameraRig.Free, "the connect screen did not open");
+            yield return WaitFor(() => StoryFilm.Showing || StoryFilm.Failed, 40f);
+            Check(StoryFilm.Showing, "the story film does not play behind the connect screen: " + StoryFilm.Why);
+            if (StoryFilm.Showing)
             {
-                Online.Close();
-                LoginUi.Open = false;
-                yield break;
+                long f0 = StoryFilm.Frames;
+                double at0 = StoryFilm.Time;
+                yield return WaitFor(() => StoryFilm.Frames > f0 + 3, 30f);
+                Note("  the film: " + StoryFilm.Picture.width + " x " + StoryFilm.Picture.height + ", " + StoryFilm.Length.ToString("0.0") + " s long, at " + at0.ToString("0.0") + " -> " + StoryFilm.Time.ToString("0.0")
+                    + " s, " + StoryFilm.Frames + " frames shown, caption '" + StoryFilm.CaptionAt(StoryFilm.Time, out _) + "'");
+                Check(StoryFilm.Frames > f0 + 3 && StoryFilm.Time != at0, "the film stands still");
+                Check(StoryFilm.Length > 20.0, "the film is only " + StoryFilm.Length.ToString("0.0") + " s long");
             }
+            yield return Shot("96_net_connect", 3);
             var rnd = new System.Random();
             string user = "unity_" + rnd.Next(100000, 999999), secret = Guid.NewGuid().ToString("N");
             LoginUi.UserText = user;
             LoginUi.TypePassword(secret);
+            LoginUi.ServerText = host + ":none";
+            LoginUi.PressConnect();
+            Check(LoginUi.LocalNote != "" && Online.At == Online.Step.Off, "a server address with a bad port was taken");
+            LoginUi.ServerText = host + ":" + port;
             yield return Shot("96_net_login", 3);
-            LoginUi.TypePassword("");
             // an account that does not exist is refused, without saying so
-            Online.Login(user, secret, false);
-            yield return WaitFor(() => Online.At == Online.Step.Login && Online.Note != "", 10f);
+            LoginUi.PressConnect();
+            yield return WaitFor(() => (Online.At == Online.Step.Login && Online.Note != "") || Online.At == Online.Step.Off || Online.At == Online.Step.Chars, 30f);
+            Check(Online.At != Online.Step.Off, "no game server answered at " + where + ": " + Online.Note);
+            if (Online.At == Online.Step.Off)
+            {
+                LoginUi.TypePassword("");
+                LoginUi.Open = false;
+                yield break;
+            }
             Check(Online.At == Online.Step.Login && Online.Note != "", "a login to an account that does not exist was not refused");
+            Check(!LoginUi.HoldsPassword, "the password is still held after the login was sent");
             Note("  an unknown account is told: '" + Online.Note + "'");
-            Online.Login(user, secret, true);
-            yield return WaitFor(() => Online.At == Online.Step.Chars, 14f);
+            // a new account: typed twice, the two must agree
+            LoginUi.Registering = true;
+            LoginUi.TypePassword(secret);
+            yield return Shot("96_net_new_account", 3);
+            LoginUi.PressConnect();
+            yield return WaitFor(() => Online.At == Online.Step.Chars, 20f);
             Check(Online.At == Online.Step.Chars && Online.User == user && Online.Roster.Count == 0, "the new account was not made: " + Online.Note);
-            string name = "Uni";
-            for (int i = 0; i < 6; i++) name += (char)('a' + rnd.Next(26));
-            LoginUi.Creating = true;
-            LoginUi.NameText = name;
-            LoginUi.Gender = 1;
-            LoginUi.Hair = 2;
-            LoginUi.HairColour = 5;
-            LoginUi.Skin = 1;
-            LoginUi.Outfit = 1;
-            yield return Shot("97_net_new_character", 3);
-            LoginUi.Creating = false;
-            Online.CreateCharacter("x", "eastern", true, 2, 5, 1, 1);
-            yield return WaitFor(() => Online.At == Online.Step.Chars, 10f);
-            Check(Online.Roster.Count == 0 && Online.Note != "", "a name of one letter was not refused by the server");
-            Note("  a bad name is told: '" + Online.Note + "'");
-            Online.CreateCharacter(name, "eastern", true, 2, 5, 1, 1);
-            yield return WaitFor(() => Online.At == Online.Step.Chars && Online.Roster.Count == 1, 14f);
-            Check(Online.Roster.Count == 1 && J.S(Online.Roster[0], "name") == name, "the character was not made: " + Online.Note);
-            if (Online.Roster.Count != 1)
+            Check(!LoginUi.HoldsPassword, "the password is still held after the account was made");
+            if (Online.At != Online.Step.Chars)
             {
                 Online.Close();
                 LoginUi.Open = false;
                 yield break;
             }
+
+            // CHARACTER SELECT, empty, and CHARACTER CUSTOMIZE
+            yield return WaitFor(() => LoginUi.Showing == LoginUi.Page.Select, 6f);
+            Check(LoginUi.Showing == LoginUi.Page.Select && Stage.I.Showing == Stage.View.Select, "the character screen did not come after the login");
+            yield return Shot("97_net_select_empty", 3);
+            // the six designs of the test: class, woman, hair, hair colour, skin, clothes, height, weight
+            int[][] designs =
+            {
+                new[] { 0, 1, 2, 5, 1, 1, 3, 1 }, new[] { 1, 0, 0, 2, 2, 0, 4, 4 }, new[] { 2, 1, 1, 3, 0, 2, 0, 0 },
+                new[] { 0, 0, 3, 0, 3, 2, 2, 2 }, new[] { 1, 1, 0, 6, 1, 0, 1, 3 }, new[] { 2, 0, 1, 1, 2, 1, 4, 0 },
+            };
+            var names = new List<string>();
+            for (int k = 0; k < designs.Length; k++)
+            {
+                string nm = "Uni";
+                for (int i = 0; i < 6; i++) nm += (char)('a' + rnd.Next(26));
+                names.Add(nm);
+            }
+            string name = names[0];
+            int answers = 0;
+            for (int k = 0; k < designs.Length; k++)
+            {
+                int[] d = designs[k];
+                Check(LoginUi.Showing == LoginUi.Page.Select, "not on the character screen before design " + (k + 1));
+                LoginUi.PressCreate();
+                yield return WaitFor(() => LoginUi.Showing == LoginUi.Page.Design, 6f);
+                Check(LoginUi.Showing == LoginUi.Page.Design && Stage.I.Showing == Stage.View.Design, "Create did not open the design screen");
+                LoginUi.Arch = d[0];
+                LoginUi.Gender = d[1];
+                LoginUi.Hair = d[2];
+                LoginUi.HairColour = d[3];
+                LoginUi.Skin = d[4];
+                LoginUi.Outfit = d[5];
+                LoginUi.Height = d[6];
+                LoginUi.Weight = d[7];
+                if (k == 0)
+                {
+                    // the name is checked by the server before the character is made
+                    LoginUi.NameText = "x";
+                    answers = Online.NameAnswers;
+                    LoginUi.PressCheck();
+                    yield return WaitFor(() => Online.NameAnswers > answers, 10f);
+                    Check(Online.NameChecked == "x" && !Online.NameOk && Online.NameMsg != "", "the server did not refuse a name of one letter at the check");
+                    Note("  a bad name is told at the check: '" + Online.NameMsg + "'");
+                    yield return Shot("97_net_name_refused", 3);
+                    // and again when the character is asked for: the design screen stays, with the server's word
+                    LoginUi.PressConfirm();
+                    yield return WaitFor(() => Online.At == Online.Step.Chars && Online.CreateResult != 0, 10f);
+                    yield return Frames(3);
+                    Check(Online.CreateResult < 0 && Online.Roster.Count == 0 && Online.Note != "" && LoginUi.Showing == LoginUi.Page.Design, "a name of one letter was not refused by the server, or the design screen was left");
+                }
+                if (k == 1)
+                {
+                    LoginUi.NameText = names[0];
+                    answers = Online.NameAnswers;
+                    LoginUi.PressCheck();
+                    yield return WaitFor(() => Online.NameAnswers > answers, 10f);
+                    Check(Online.NameChecked == names[0] && !Online.NameOk, "a name already in use passed the check");
+                    Note("  a name in use is told: '" + Online.NameMsg + "'");
+                }
+                LoginUi.NameText = names[k];
+                answers = Online.NameAnswers;
+                LoginUi.PressCheck();
+                yield return WaitFor(() => Online.NameAnswers > answers, 10f);
+                Check(Online.NameChecked == names[k] && Online.NameOk, "a free name did not pass the check: " + Online.NameMsg);
+                yield return Frames(4);
+                Vector3 size = Stage.I.SizeOf(-1), should = Looks.BodyScale(d[6], d[7]);
+                int holds = Stage.I.HeldBy(-1);
+                Note("  design " + (k + 1) + ": " + LoginUi.ArchNames[d[0]] + ", " + (d[1] == 1 ? "woman" : "man") + ", height " + d[6] + " weight " + d[7] + ": " + Stage.I.Describe(-1));
+                Check((size - should).magnitude < 0.001f, "the designed figure is not of the chosen height and weight: " + size.ToString("0.000") + ", should be " + should.ToString("0.000"));
+                Check(holds == (d[0] == 2 ? 1 : 2), "the designed figure holds " + holds + " pieces (the " + LoginUi.ArchNames[d[0]] + ")");
+                if (k < 3)
+                {
+                    Stage.I.Turn = k == 1 ? -35f : k == 2 ? 30f : 0f;
+                    yield return Shot("97_net_design_" + (k + 1), 4);
+                }
+                if (k == 2)
+                {
+                    Stage.I.Near = true;
+                    yield return Seconds(1.2f);
+                    yield return Shot("97_net_design_face", 3);
+                    Stage.I.Near = false;
+                }
+                LoginUi.PressConfirm();
+                yield return WaitFor(() => Online.At == Online.Step.Chars && Online.CreateResult != 0, 14f);
+                yield return WaitFor(() => LoginUi.Showing == LoginUi.Page.Select, 6f);
+                yield return Frames(4);
+                Check(Online.CreateResult > 0 && Online.Roster.Count == k + 1, "character " + (k + 1) + " was not made: " + Online.Note);
+                Check(LoginUi.Showing == LoginUi.Page.Select && Stage.I.Showing == Stage.View.Select, "after Confirm the character screen did not come back");
+                if (Online.Roster.Count != k + 1) break;
+                object made = Online.Roster[k];
+                Check(J.S(made, "name") == names[k] && J.I(made, "height", -1) == d[6] && J.I(made, "weight", -1) == d[7] && J.S(made, "archetype") == LoginUi.Archetypes[d[0]],
+                    "the server keeps another character than the one designed (height " + J.I(made, "height", -1) + ", weight " + J.I(made, "weight", -1) + ")");
+                Check(Stage.I.Selected == k && Stage.I.Count == k + 1, "the new character is not the chosen one of the row (" + Stage.I.Selected + " of " + Stage.I.Count + ")");
+                if (k == 0) yield return Shot("97_net_select_one", 3);
+            }
+            Check(Online.Roster.Count == 6, "the account does not hold six characters: " + Online.Roster.Count);
+            if (Online.Roster.Count == 0)
+            {
+                Online.Close();
+                LoginUi.Open = false;
+                yield break;
+            }
+            // six in the row: each of its own size, armed, and found under the pointer
+            yield return Seconds(1f);
+            string row = "";
+            for (int i = 0; i < Stage.I.Count; i++)
+            {
+                Rect fr = Stage.I.RectOf(i);
+                int[] d = designs[Mathf.Min(i, designs.Length - 1)];
+                row += (i > 0 ? ", " : "") + Mathf.RoundToInt(fr.center.x) + "/" + Mathf.RoundToInt(fr.height);
+                Check(Stage.I.FigureAt(fr.center) == i, "figure " + (i + 1) + " is not found under the pointer");
+                Check(fr.xMin > 0f && fr.xMax < Hud.I.W && fr.yMin > Deco.BandH && fr.yMax < Hud.RefH - Deco.BandH, "figure " + (i + 1) + " does not stand between the bands: " + fr);
+                Check((Stage.I.SizeOf(i) - Looks.BodyScale(d[6], d[7])).magnitude < 0.001f, "figure " + (i + 1) + " is not of its height and weight");
+                Check(Stage.I.HeldBy(i) == (d[0] == 2 ? 1 : 2), "figure " + (i + 1) + " holds " + Stage.I.HeldBy(i) + " pieces");
+            }
+            Note("  the row of " + Stage.I.Count + " (x / height on the 900 canvas): " + row);
+            yield return Shot("97_net_select_six", 3);
+            // a seventh is refused; Delete asks first, then takes one away
+            Online.CreateCharacter("Seventh", "eastern", false, 0, 0, 0, 0);
+            yield return WaitFor(() => Online.At == Online.Step.Chars && Online.CreateResult != 0, 10f);
+            Check(Online.CreateResult < 0 && Online.Roster.Count == 6, "a seventh character was made");
+            Note("  a seventh character is told: '" + Online.Note + "'");
+            Online.Note = "";
+            Stage.I.Selected = 5;
+            LoginUi.PressDelete(false);
+            yield return Shot("97_net_delete_asked", 3);
+            Check(Online.Roster.Count == 6, "Delete did not ask first");
+            LoginUi.PressDelete(true);
+            yield return WaitFor(() => Online.At == Online.Step.Chars && Online.Roster.Count == 5, 10f);
+            yield return Frames(4);
+            Check(Online.Roster.Count == 5 && Stage.I.Count == 5, "the character was not deleted");
+            Stage.I.Selected = 2;
+            Stage.I.Greet();
+            yield return Seconds(0.6f);
             yield return Shot("97_net_characters", 3);
+            // START: into the world with the first one
+            Stage.I.Selected = 0;
             int serverGold = J.I(Online.Roster[0], "gold");
-            Online.Enter(J.S(Online.Roster[0], "id"));
+            LoginUi.PressStart();
             yield return WaitFor(() => Online.Active, 45f);
             Check(Online.Active, "did not enter the server's world: " + Online.Note);
             if (!Online.Active)
@@ -880,6 +1021,8 @@ namespace Jade
                 + "', at " + p.transform.position.ToString("0.0") + "; own id " + Online.MyId);
             Check(p.Title == name && p.Level == 1 && p.Gold == serverGold, "the character is not the server's");
             Check(Looks.Gender == 1 && Looks.Hair == 2 && Looks.Skin == 1, "the character does not look as it was made");
+            Check(Stage.I.Showing == Stage.View.None && !CameraRig.Free && Camera.main.rect.height > 0.99f, "the start screens still hold the camera in the world");
+            Check(Wardrobe.Me != null && (Wardrobe.Me.transform.localScale - Looks.BodyScale(3, 1)).magnitude < 0.001f, "in the world the body is not of the designed height and weight");
             string serverWeapon = Online.Roster.Count > 0 ? J.S(J.Get(Online.Roster[0], "equip"), "weapon") : "";
             Check(weapon != "" && weapon == serverWeapon, "the server's equipment is not worn ('" + weapon + "', the server says '" + serverWeapon + "')");
             Check(Flat(p.transform.position - new Vector3(0f, 0f, 24f)) < 3f, "not at the server's starting point");
@@ -915,6 +1058,10 @@ namespace Jade
                 Check(moved > 3f, "the other player does not move");
                 Check(n > 0 && facing / n > 0.5f, "the other player does not face the way it walks");
                 Check(other.Surfaces > 0, "the other player has no body");
+                // the test's second client is an Iron Knight of the tallest, heaviest build
+                Note("  it holds " + other.Held + " pieces, body scale " + other.Size.ToString("0.000"));
+                Check(other.Held == 2, "the other player's sword and shield are not in its hands (" + other.Held + ")");
+                Check((other.Size - Looks.BodyScale(4, 4)).magnitude < 0.001f, "the other player is not of its height and weight");
                 p.FaceTo(other.transform.position);
                 CameraRig.I.SetView(p.transform.eulerAngles.y, 16f, 9f);
                 yield return Shot("98_net_other_player", 4);
@@ -989,7 +1136,9 @@ namespace Jade
             yield return WaitFor(() => Online.At == Online.Step.Chars, 12f);
             yield return Frames(6);
             Check(Online.At == Online.Step.Chars && !Online.Active, "did not leave the server's world");
-            Check(Online.Roster.Count == 1 && J.I(Online.Roster[0], "exp") + J.I(Online.Roster[0], "level", 1) * 100000 > exp0 + 100000, "the server did not keep what the character earned");
+            Check(Online.Roster.Count == 5 && J.I(Online.Roster[0], "exp") + J.I(Online.Roster[0], "level", 1) * 100000 > exp0 + 100000, "the server did not keep what the character earned");
+            yield return WaitFor(() => LoginUi.Showing == LoginUi.Page.Select, 6f);
+            Check(LoginUi.Open && LoginUi.Showing == LoginUi.Page.Select, "leaving the world did not bring the character screen back");
             Check(p.Title == title0 && p.Gold == gold0 && p.Level == level0 && Looks.Gender == gender0, "the single-player character did not come back: " + p.Title + " Lv " + p.Level + " gold " + p.Gold);
             Check((Items.Worn.TryGetValue("weapon", out string w2) ? w2 : "") == weapon0, "the single-player equipment did not come back");
             Check(Flat(p.transform.position - home0) < 0.5f, "not back where the single-player character stood");
@@ -997,9 +1146,12 @@ namespace Jade
             Check(prey.Alive && Flat(prey.transform.position - prey.Home) < 1f && !prey.NetSeen, "the monsters are not on their own again");
             Note("  back in single player: " + p.Title + " Lv " + p.Level + ", gold " + p.Gold + "; on the server the character has exp " + J.I(Online.Roster[0], "exp"));
             Online.Close();
+            yield return Frames(3);
+            Check(LoginUi.Showing == LoginUi.Page.Connect, "Exit did not go back to the connect screen");
             LoginUi.Open = false;
             Check(Online.At == Online.Step.Off, "the connection was not closed");
             yield return Frames(3);
+            Check(Stage.I.Showing == Stage.View.None && !CameraRig.Free && Camera.main.rect.height > 0.99f, "the camera did not come back to the player");
         }
 
         void Check(bool ok, string what)

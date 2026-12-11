@@ -43,6 +43,7 @@ namespace Jade
         public static int Version;                          // rises with every change (Wardrobe watches it)
         public static int Gender, Skin, Hair, HairColour, Eyes, Headwear, Outfit0, Dye;
         public static bool Beard, Tattoo;
+        public static int Height = 2, Weight = 2;                   // the build of a server character: five steps each, 2 the middle
         public static string Dress = "", Hat = "", Extra = "";      // the costume pieces worn (theme keys)
         public static string Trying = "";                           // a costume tried on in the look window (all three pieces, not kept)
         public static readonly HashSet<string> Owned = new HashSet<string>();   // "moonshadow/dress", ...
@@ -57,12 +58,21 @@ namespace Jade
             Skin = 1;
             HairColour = 1;
             Beard = Tattoo = false;
+            Height = Weight = 2;
             Dress = Hat = Extra = Trying = "";
             Owned.Clear();
             Version++;
         }
 
         public static void Touch() => Version++;
+
+        /// <summary>The body's scale for a height and a weight of 0-4 (the Godot client's Avatar.body_scale).</summary>
+        public static Vector3 BodyScale(int height, int weight)
+        {
+            float tall = 1f + (Mathf.Clamp(height, 0, 4) - 2) * 0.03f;
+            float wide = tall * (1f + (Mathf.Clamp(weight, 0, 4) - 2) * 0.05f);
+            return new Vector3(wide, tall, wide);
+        }
 
         // ------------------------------------------------------------ body
 

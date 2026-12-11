@@ -191,6 +191,74 @@ namespace Jade
             return new List<object>();
         }
 
+        /// <summary>A player as the server describes one: body, face, clothes, and the armour set of what is worn.</summary>
+        public static Folk FromLook(object look)
+        {
+            var f = new Folk { Role = "player" };
+            f.Gender = J.S(look, "gender") == "female" ? 1 : 0;
+            f.Skin = Mathf.Clamp(J.I(look, "skin"), 0, Looks.Skins.Length - 1);
+            f.Hair = Mathf.Clamp(J.I(look, "hair"), 0, Looks.HairsOf(f.Gender).Length - 1);
+            f.HairColour = Mathf.Clamp(J.I(look, "hairColor"), 0, Looks.HairColours.Length - 1);
+            f.Outfit = Mathf.Clamp(J.I(look, "outfit"), 0, Looks.OutfitsOf(f.Gender).Length - 1);
+            f.Dye = 0;
+            f.Headwear = 0;
+            var slots = new List<string>();
+            foreach (var kv in J.D(J.Get(look, "equip")))
+            {
+                string set = Wardrobe.SetOf(J.S(kv.Value));
+                if (set == "" || !Looks.Armours.ContainsKey(set)) continue;
+                if (kv.Key == "chest" || f.Armour == "") f.Armour = set;
+                slots.Add(kv.Key);
+            }
+            f.Slots = string.Join(",", slots.ToArray());
+            return f;
+        }
+
+        /// <summary>
+        /// The model of a worn weapon or shield: the item's own, or the plain
+        /// one of its class (a jian and a round shield in the east, a longsword
+        /// and a kite shield in the west, a bow for the archers).
+        /// </summary>
+        public static string ArmOf(string itemKey, string arch, bool shield)
+        {
+            object data = Wardrobe.Data;
+            object item = !string.IsNullOrEmpty(itemKey) && Items.Has(itemKey) ? Items.Item(itemKey) : null;
+            string own = J.S(item, "model");
+            if (own != "") return own;
+            object models = J.Get(data, "models");
+            if (shield) return arch == "western" && J.Has(models, "shop/shield_kite_1") ? "shop/shield_kite_1" : J.S(data, "default_shield", "shield_round");
+            var cls = J.L(J.Get(item, "cls"));
+            string c = cls.Count == 1 ? J.S(cls[0]) : arch;
+            if (c == "western" && J.Has(models, "shop/sword_1")) return "shop/sword_1";
+            if (c == "archer" && J.Has(models, "shop/bow_1")) return "shop/bow_1";
+            return J.S(data, "default_weapon", "jian");
+        }
+
+        /// <summary>
+        /// Put the weapon and the shield of a look in the hands of a built body
+        /// (a design not yet made holds the arms its class starts with).
+        /// Returns how many pieces are held.
+        /// </summary>
+        public static int Arm(GameObject body, object look)
+        {
+            object data = Wardrobe.Data;
+            if (body == null || data == null) return 0;
+            string arch = J.S(look, "archetype", "eastern");
+            object equip = J.Get(look, "equip"), plus = J.Get(look, "equip_plus");
+            bool design = equip == null;
+            string wk = J.S(equip, "weapon"), sk = J.S(equip, "shield");
+            string wm = wk != "" || design ? ArmOf(wk, arch, false) : "";
+            string sm = sk != "" || (design && arch != "archer") ? ArmOf(sk, arch, true) : "";
+            bool bow = J.S(J.Get(J.Get(data, "models"), wm), "kind") == "bow";
+            if (bow) sm = "";
+            Transform right = AvatarView.Find(body.transform, "hand_r"), left = AvatarView.Find(body.transform, "hand_l");
+            int held = 0;
+            Transform main = bow ? left : right;
+            if (wm != "" && main != null && Wardrobe.Piece(wm, J.I(plus, "weapon"), main, true) != null) held++;
+            if (sm != "" && left != null && Wardrobe.Piece(sm, J.I(plus, "shield"), left, true) != null) held++;
+            return held;
+        }
+
         public string Describe()
         {
             string wear = Costume != "" ? "costume " + Costume : Looks.OutfitsOf(Gender)[Outfit].Name + (Armour != "" ? " + " + Armour + " (" + Slots + ")" : "");

@@ -31,6 +31,12 @@ namespace Jade
         /// <summary>The longest way the server has pulled the player back, in metres.</summary>
         public static float BiggestFix;
         public static string LastChat = "", LastChatFrom = "";
+        /// <summary>How the last character asked for came out: 1 made, -1 refused, 0 not answered yet.</summary>
+        public static int CreateResult;
+        // the answer to the last name check
+        public static string NameChecked = "", NameMsg = "";
+        public static bool NameOk;
+        public static int NameAnswers;
         public static int RoundTripMs => net != null ? net.RoundTripMs : 0;
 
         static NetClient net;
@@ -83,15 +89,22 @@ namespace Jade
             net.Send("auth_salt", "user", pendingUser, "new", create);
         }
 
-        public static void CreateCharacter(string name, string archetype, bool female, int hair, int hairColour, int skin, int outfit)
+        /// <summary>Ask the server whether a character may be called `name` (answered in NameChecked, NameOk, NameMsg).</summary>
+        public static void CheckName(string name)
+        {
+            if (At == Step.Chars && net != null) net.Send("name_check", "name", name.Trim());
+        }
+
+        public static void CreateCharacter(string name, string archetype, bool female, int hair, int hairColour, int skin, int outfit, int height = 2, int weight = 2)
         {
             if (At != Step.Chars) return;
             Note = "";
+            CreateResult = 0;
             At = Step.Working;
             net.Send("char_create", "name", name.Trim(), "app", new Dictionary<string, object>
             {
                 { "archetype", archetype }, { "gender", female ? "female" : "male" }, { "hair", hair }, { "hairColor", hairColour },
-                { "skin", skin }, { "outfit", outfit }, { "hat", false },
+                { "skin", skin }, { "outfit", outfit }, { "hat", false }, { "height", height }, { "weight", weight },
             });
         }
 
@@ -245,7 +258,14 @@ namespace Jade
                 case "char_created":
                     Roster = J.L(J.Get(m, "list"));
                     Note = J.B(m, "ok") ? "" : J.S(m, "msg");
+                    CreateResult = J.B(m, "ok") ? 1 : -1;
                     At = Step.Chars;
+                    return;
+                case "name_ok":
+                    NameChecked = J.S(m, "name");
+                    NameOk = J.B(m, "ok");
+                    NameMsg = J.S(m, "msg");
+                    NameAnswers++;
                     return;
                 case "enter_fail":
                     Note = J.S(m, "text");
@@ -411,7 +431,8 @@ namespace Jade
             p.Gold = Mathf.Max(0, J.I(c, "gold"));
             object equip = J.Get(c, "equip"), plus = J.Get(c, "equip_plus");
             var sb = new System.Text.StringBuilder();
-            sb.Append(J.S(c, "gender")).Append(J.I(c, "hair")).Append('.').Append(J.I(c, "hairColor")).Append('.').Append(J.I(c, "skin")).Append('.').Append(J.I(c, "outfit"));
+            sb.Append(J.S(c, "gender")).Append(J.I(c, "hair")).Append('.').Append(J.I(c, "hairColor")).Append('.').Append(J.I(c, "skin")).Append('.').Append(J.I(c, "outfit"))
+                .Append('.').Append(J.I(c, "height", 2)).Append('.').Append(J.I(c, "weight", 2));
             foreach (var kv in J.D(equip)) sb.Append('|').Append(kv.Key).Append('=').Append(J.S(kv.Value)).Append('+').Append(J.I(plus, kv.Key));
             if (sb.ToString() == lookSig) return;
             lookSig = sb.ToString();
@@ -422,6 +443,8 @@ namespace Jade
             Looks.HairColour = Mathf.Clamp(J.I(c, "hairColor"), 0, Looks.HairColours.Length - 1);
             Looks.Outfit0 = Mathf.Clamp(J.I(c, "outfit"), 0, Looks.Outfits.Length - 1);
             Looks.Headwear = 0;
+            Looks.Height = J.I(c, "height", 2);
+            Looks.Weight = J.I(c, "weight", 2);
             Looks.Beard = Looks.Tattoo = false;
             Looks.Dress = Looks.Hat = Looks.Extra = Looks.Trying = "";
             Items.Worn.Clear();
@@ -451,6 +474,7 @@ namespace Jade
             p.NetVitals(1, 0, false);
             p.Title = "Wanderer";
             Items.Arch = "eastern";
+            Looks.Height = Looks.Weight = 2;
             if (snapshot != null) Save.Apply(p, snapshot);
             snapshot = null;
             p.Hp = p.Stat("maxHP");
@@ -484,6 +508,8 @@ namespace Jade
         public float Speed;                 // metres a second, as shown
         public int Surfaces;
         public string Wearing = "";
+        public int Held;                    // weapon and shield in the hands
+        public Vector3 Size = Vector3.one;  // the body's scale (height and weight)
         Vector3 to;
         float yaw;
         string said = "Idle";
@@ -529,24 +555,11 @@ namespace Jade
         public void Look(object look, int level)
         {
             Level = level;
-            var f = new Folk { Role = "player" };
-            f.Gender = J.S(look, "gender") == "female" ? 1 : 0;
-            f.Skin = Mathf.Clamp(J.I(look, "skin"), 0, Looks.Skins.Length - 1);
-            f.Hair = Mathf.Clamp(J.I(look, "hair"), 0, Looks.HairsOf(f.Gender).Length - 1);
-            f.HairColour = Mathf.Clamp(J.I(look, "hairColor"), 0, Looks.HairColours.Length - 1);
-            f.Outfit = Mathf.Clamp(J.I(look, "outfit"), 0, Looks.OutfitsOf(f.Gender).Length - 1);
-            f.Dye = 0;
-            f.Headwear = 0;
-            var slots = new List<string>();
-            foreach (var kv in J.D(J.Get(look, "equip")))
-            {
-                string set = Wardrobe.SetOf(J.S(kv.Value));
-                if (set == "" || !Looks.Armours.ContainsKey(set)) continue;
-                if (kv.Key == "chest" || f.Armour == "") f.Armour = set;
-                slots.Add(kv.Key);
-            }
-            f.Slots = string.Join(",", slots.ToArray());
-            string now = f.Gender + "." + f.Skin + "." + f.Hair + "." + f.HairColour + "." + f.Outfit + "." + f.Armour + "." + f.Slots;
+            var f = Folk.FromLook(look);
+            object equip = J.Get(look, "equip");
+            int tall = J.I(look, "height", 2), heavy = J.I(look, "weight", 2);
+            string now = f.Gender + "." + f.Skin + "." + f.Hair + "." + f.HairColour + "." + f.Outfit + "." + f.Armour + "." + f.Slots + "." + tall + "." + heavy
+                + "." + J.S(look, "archetype") + "." + J.S(equip, "weapon") + "+" + J.I(J.Get(look, "equip_plus"), "weapon") + "." + J.S(equip, "shield");
             if (now == sig) return;
             sig = now;
             Wearing = f.Describe();
@@ -554,6 +567,12 @@ namespace Jade
             anim = null;
             if (G.Prefab("characters/body_" + Looks.Genders[f.Gender] + ".gltf") == null || Wardrobe.Data == null) return;
             body = Folk.Build(f, null, transform, out anim, out Surfaces);
+            if (body != null)
+            {
+                body.transform.localScale = Looks.BodyScale(tall, heavy);
+                Size = body.transform.localScale;
+                Held = Folk.Arm(body, look);
+            }
             foreach (var tr in GetComponentsInChildren<Transform>(true)) tr.gameObject.layer = G.ActorLayer;
             if (anim != null) anim.Play(AvatarView.Clip(anim, "Idle"));
         }

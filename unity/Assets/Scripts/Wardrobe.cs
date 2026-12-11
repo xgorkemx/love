@@ -149,6 +149,7 @@ namespace Jade
         {
             version = Items.Version;
             lookVersion = Looks.Version;
+            transform.localScale = Looks.BodyScale(Looks.Height, Looks.Weight);
             object data = Data;
             var worn = new Dictionary<string, string>();        // slot -> "armor/1"
             foreach (var kv in Items.Worn)
@@ -269,8 +270,8 @@ namespace Jade
 
             // the weapon and the shield: the worn item's own model, or the plain one of the class
             string wm = "", sm = "";
-            if (Items.Worn.TryGetValue("weapon", out string wk)) wm = J.S(Items.Item(wk), "model", J.S(data, "default_weapon", "jian"));
-            if (Items.Worn.TryGetValue("shield", out string sk)) sm = J.S(Items.Item(sk), "model", J.S(data, "default_shield", "shield_round"));
+            if (Items.Worn.TryGetValue("weapon", out string wk)) wm = Folk.ArmOf(wk, Items.Arch, false);
+            if (Items.Worn.TryGetValue("shield", out string sk)) sm = Folk.ArmOf(sk, Items.Arch, true);
             bool bow = J.S(J.Get(J.Get(data, "models"), wm), "kind") == "bow";
             if (bow) sm = "";                    // a bow is held in the left hand and needs both
             Hold(ref main, ref mainSig, wm, Items.PlusOf("weapon"), bow ? handL : handR);

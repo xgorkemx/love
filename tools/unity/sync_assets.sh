@@ -35,6 +35,7 @@ if os.path.exists(pets_file):
         wanted.setdefault(folder, set()).add(name)
     for folder, names in wanted.items():
         copy(folder, only=names)
+copy("fonts", only={"Cinzel.ttf", "OFL.txt"})  # the start screens' lettering (SIL Open Font License)
 copy("materials", only={"diff.jpg"})          # texture sets: the colour maps only
 copy("data", base=os.path.join(root, "pc"))   # game data (monsters, items, ...)
 

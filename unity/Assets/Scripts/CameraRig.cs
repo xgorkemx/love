@@ -6,6 +6,8 @@ namespace Jade
     public class CameraRig : MonoBehaviour
     {
         public static CameraRig I;
+        /// <summary>The start screens hold the camera: the rig stands still.</summary>
+        public static bool Free;
         float yaw = 180f, pitch = 32f, dist = 14f, wantDist = 14f;
         Vector3 focus;
         Camera cam;
@@ -63,7 +65,7 @@ namespace Jade
 
         void LateUpdate()
         {
-            if (Player.Me == null) return;
+            if (Player.Me == null || Free) return;
             if (Input.GetMouseButtonDown(1)) turning = !Hud.I.MouseOverUi;     // a right click in a window is not a turn
             if (Input.GetMouseButton(1) && turning)
             {

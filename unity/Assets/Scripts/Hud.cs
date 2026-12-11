@@ -114,6 +114,7 @@ namespace Jade
                 if (floats[i].Age > 1.3f) floats.RemoveAt(i);
             }
             for (int i = 0; i < logAge.Count; i++) logAge[i] += dt;
+            LoginUi.Tick();
             if (Input.GetKeyDown(KeyCode.F3)) showDebug = !showDebug;
             if (Input.GetKeyDown(KeyCode.F4)) errors.Clear();
             if (Input.GetKeyDown(KeyCode.M) && Loading == "" && !Typing && !LoginUi.Open) MapOpen = !MapOpen;
@@ -258,6 +259,14 @@ namespace Jade
                 Errors();
                 return;
             }
+            if (LoginUi.Open)
+            {
+                // the start screens stand alone: nothing of the game's own windows shows under them
+                LoginUi.Draw(this);
+                if (Fade > 0f) Box(new Rect(0f, 0f, w, RefH), new Color(0f, 0f, 0f, Mathf.Clamp01(Fade)));
+                Errors();
+                return;
+            }
 
             if (Event.current.type == EventType.Repaint) Labels(p, cam);
 
@@ -348,8 +357,6 @@ namespace Jade
                 ChatLine();
             }
             else Text(new Rect(w - 830f, RefH - 26f, 820f, 20f), "F10: online    P: pets    L: quests    C: look    K: skills    I: bag    A: alchemy    M: map    Tab: target    F6: sound", right, new Color(1f, 1f, 1f, 0.55f));
-            LoginUi.Draw(this);
-
             if (Fade > 0f) Box(new Rect(0f, 0f, w, RefH), new Color(0f, 0f, 0f, Mathf.Clamp01(Fade)));
             Errors();
         }
