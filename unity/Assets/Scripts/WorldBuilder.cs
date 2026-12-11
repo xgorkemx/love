@@ -21,20 +21,34 @@ namespace Jade
             foreach (object d in J.L(J.Get(G.World, "models")))
             {
                 string path = J.S(d, "m");
+                var at = J.L(J.Get(d, "p"));
+                if (at.Count > 0 && City2.Replaces(path, J.F(at[0]))) continue;      // rebuilt below
                 var prefab = G.Prefab(path);
                 if (prefab == null) continue;
                 var go = Object.Instantiate(prefab, G.P(J.Get(d, "p")), G.Q(J.Get(d, "q")), root);
                 go.transform.localScale = Vector3.Scale(prefab.transform.localScale, G.Scale(J.Get(d, "s")));
                 if (path.StartsWith("architecture/")) Mats.Fix(go, J.S(d, "roof"));
-                Colliders(go.transform, Path.GetFileNameWithoutExtension(path));
+                Colliders(go.transform, J.Get(G.Manifest, Path.GetFileNameWithoutExtension(path)));
                 if (++n % 60 == 0) yield return null;
+            }
+            // Constantinople, rebuilt from the Blender kit (tools/unity/city)
+            foreach (object d in City2.Models)
+            {
+                string path = J.S(d, "m");
+                var prefab = G.Prefab(path);
+                if (prefab == null) continue;
+                string name = Path.GetFileNameWithoutExtension(path);
+                var go = Object.Instantiate(prefab, G.P(J.Get(d, "p")), G.Q(J.Get(d, "q")), root);
+                go.transform.localScale = Vector3.Scale(prefab.transform.localScale, G.Scale(J.Get(d, "s")));
+                City2.Fix(go, name);
+                Colliders(go.transform, City2.Entry(name));
+                if (++n % 30 == 0) yield return null;
             }
         }
 
-        /// <summary>The box colliders the architecture manifest lists for a model.</summary>
-        static void Colliders(Transform model, string name)
+        /// <summary>The box colliders a manifest lists for a model.</summary>
+        static void Colliders(Transform model, object entry)
         {
-            object entry = J.Get(G.Manifest, name);
             if (entry == null) return;
             foreach (object c in J.L(J.Get(entry, "colliders")))
             {

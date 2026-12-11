@@ -53,7 +53,7 @@ namespace Jade
             int netArg = Array.IndexOf(cmd, "-jadenet");
             string netWhere = netArg >= 0 && netArg + 1 < cmd.Length ? cmd[netArg + 1] : "";
             // -jadeall: every walk, and the online one too when a server is named
-            if (Array.IndexOf(cmd, "-jadeall") < 0 && (Array.IndexOf(cmd, "-jadeskills") >= 0 || Array.IndexOf(cmd, "-jadearms") >= 0 || Array.IndexOf(cmd, "-jadelook") >= 0 || Array.IndexOf(cmd, "-jadequest") >= 0 || Array.IndexOf(cmd, "-jadepets") >= 0 || Array.IndexOf(cmd, "-jademall") >= 0 || Array.IndexOf(cmd, "-jadestatus") >= 0 || Array.IndexOf(cmd, "-jadebag") >= 0 || Array.IndexOf(cmd, "-jadeicons") >= 0 || netWhere != ""))
+            if (Array.IndexOf(cmd, "-jadeall") < 0 && (Array.IndexOf(cmd, "-jadeskills") >= 0 || Array.IndexOf(cmd, "-jadearms") >= 0 || Array.IndexOf(cmd, "-jadelook") >= 0 || Array.IndexOf(cmd, "-jadequest") >= 0 || Array.IndexOf(cmd, "-jadepets") >= 0 || Array.IndexOf(cmd, "-jademall") >= 0 || Array.IndexOf(cmd, "-jadestatus") >= 0 || Array.IndexOf(cmd, "-jadebag") >= 0 || Array.IndexOf(cmd, "-jadeicons") >= 0 || Array.IndexOf(cmd, "-jadecity") >= 0 || netWhere != ""))
             {
                 // only some of the walks (a short run, for working on them)
                 if (Array.IndexOf(cmd, "-jadeskills") >= 0)
@@ -69,6 +69,7 @@ namespace Jade
                 if (Array.IndexOf(cmd, "-jadestatus") >= 0) yield return StatusWalk(p);
                 if (Array.IndexOf(cmd, "-jadebag") >= 0) yield return BagWalk(p);
                 if (Array.IndexOf(cmd, "-jadeicons") >= 0) yield return IconsWalk(p);
+                if (Array.IndexOf(cmd, "-jadecity") >= 0) yield return CityWalk(p);
                 if (netWhere != "") yield return NetWalk(p, netWhere);
                 Note("errors " + errors + "  fps " + (1f / Mathf.Max(Time.smoothDeltaTime, 0.0001f)).ToString("0.0"));
                 File.WriteAllLines(Path.Combine(dir, "report.txt"), report.ToArray());
@@ -4311,6 +4312,56 @@ namespace Jade
             LookUi.Close = false;
             LookUi.Open = was;
             yield return null;
+        }
+
+        /// <summary>
+        /// Constantinople as rebuilt from the Blender kit: the gate, the streets,
+        /// the great church, the market, from the ground and from above; and
+        /// Dunhuang once, to see what the camera's finishing passes do there.
+        /// </summary>
+        IEnumerator CityWalk(Player p)
+        {
+            Note("city kit: ready " + City2.Ready + ", models " + City2.Models.Count);
+            Check(City2.Ready && City2.Models.Count > 200, "the rebuilt city is not in this build");
+            Hud.I.Hidden = true;
+            // Godot x, z; the way the camera looks (Unity degrees); pitch; distance
+            var views = new (string, float, float, float, float, float)[]
+            {
+                ("city_01_gate", 1128f, 0f, 270f, 6f, 20f),
+                ("city_02_main_street", 1178f, 0f, 270f, 9f, 9f),
+                ("city_03_square", 1220f, -2f, 270f, 14f, 13f),
+                ("city_04_church", 1280f, 4f, 180f, 5f, 24f),
+                ("city_05_atrium", 1280f, -38f, 180f, 0f, 7f),
+                ("city_06_market", 1292f, 6f, 0f, 9f, 16f),
+                ("city_07_caravanserai", 1322f, -48f, 270f, 8f, 14f),
+                ("city_08_above_west", 1250f, 0f, 250f, 38f, 70f),
+                ("city_09_above_east", 1290f, -10f, 130f, 30f, 95f),
+            };
+            foreach (var v in views)
+            {
+                p.Place(G.OnGround(G.P(v.Item2, 0f, v.Item3)), Quaternion.Euler(0f, v.Item4, 0f));
+                CameraRig.I.SetView(v.Item4, v.Item5, v.Item6);
+                yield return Shot(v.Item1, v.Item1 == "city_01_gate" ? 60 : 14);
+            }
+            // the streets, where the townsfolk stand
+            int seen = 0;
+            foreach (var n in Person.All)
+            {
+                if (n.transform.position.x > -1160f || seen >= 5) continue;
+                if (seen > 0 && Person.All.IndexOf(n) % 6 != 0) continue;
+                p.Place(n.transform.position + n.transform.forward * 4f, Quaternion.LookRotation(-n.transform.forward));
+                CameraRig.I.SetView(n.transform.eulerAngles.y + 180f + 25f, 7f, 8f);
+                yield return Shot("city_1" + seen + "_street", 14);
+                seen++;
+            }
+            Check(p.transform.position.y - G.HeightAt(p.transform.position.x, p.transform.position.z) < 0.6f, "the player is not on the ground in the city");
+            p.Place(G.OnGround(G.P(0f, 0f, 24f)), Quaternion.identity);
+            CameraRig.I.SetView(200f, 22f, 44f);
+            yield return Shot("city_20_dunhuang", 40);
+            CameraRig.I.SetView(200f, 10f, 7f);
+            yield return Shot("city_21_dunhuang_close", 10);
+            Hud.I.Hidden = false;
+            yield return Shot("city_22_dunhuang_hud", 6);
         }
 
         IEnumerator Shot(string shot, int frames)

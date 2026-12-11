@@ -50,6 +50,7 @@ namespace Jade
             if (!Try(() => { Items.Load(); Economy.Load(); Quests.Load(); Pets.Load(); Mall.Load(); })) yield break;
             if (!Try(() => Player.Create(transform))) yield break;
             Try(() => CameraRig.Create().Snap());
+            Try(SkyReflection);
             Try(() => Sfx.Create(transform));
             yield return null;
             hud.Loading = "";
@@ -110,8 +111,12 @@ namespace Jade
             sun.intensity = 1.25f;
             sun.shadows = LightShadows.Soft;
             sun.shadowStrength = 0.75f;
-            QualitySettings.shadowDistance = 110f;
+            sun.shadowBias = 0.03f;
+            sun.shadowNormalBias = 0.25f;
+            QualitySettings.shadowDistance = 150f;
             QualitySettings.shadowCascades = 4;
+            QualitySettings.shadowCascade4Split = new Vector3(0.055f, 0.16f, 0.42f);     // sharp near the player
+            QualitySettings.shadowResolution = ShadowResolution.VeryHigh;
             QualitySettings.shadows = ShadowQuality.All;
             QualitySettings.anisotropicFiltering = AnisotropicFiltering.Enable;
             QualitySettings.lodBias = 2f;
@@ -125,6 +130,34 @@ namespace Jade
             RenderSettings.ambientEquatorColor = new Color(0.50f, 0.50f, 0.48f);
             RenderSettings.ambientGroundColor = new Color(0.30f, 0.27f, 0.23f);
             RenderSettings.sun = sun;
+        }
+
+        /// <summary>
+        /// What glossy surfaces mirror (window glass, lead roofs, gilding, wet
+        /// marble): the sky itself, drawn once into a small cube map.
+        /// </summary>
+        static void SkyReflection()
+        {
+            var go = new GameObject("SkyProbe");
+            var c = go.AddComponent<Camera>();
+            c.enabled = false;
+            c.cullingMask = 0;
+            c.clearFlags = CameraClearFlags.Skybox;
+            c.allowHDR = true;
+            c.nearClipPlane = 0.1f;
+            c.farClipPlane = 10f;
+            var rt = new RenderTexture(128, 128, 16, RenderTextureFormat.ARGBHalf)
+            {
+                name = "SkyReflection", dimension = UnityEngine.Rendering.TextureDimension.Cube,
+                useMipMap = true, autoGenerateMips = true,
+            };
+            if (c.RenderToCubemap(rt))
+            {
+                RenderSettings.defaultReflectionMode = UnityEngine.Rendering.DefaultReflectionMode.Custom;
+                RenderSettings.customReflectionTexture = rt;
+                RenderSettings.reflectionIntensity = 0.85f;
+            }
+            Destroy(go);
         }
     }
 }

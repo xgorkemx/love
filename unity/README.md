@@ -565,6 +565,72 @@ last message. The window fades in and out like the others. Buying, selling
 `-jadeicons` also checks that every part stands inside the frame, that the
 list stops at its end and that the window is gone once shut.
 
+## Constantinople, rebuilt
+
+This client builds Constantinople from its own kit of models
+(`tools/unity/city/`, made in Blender 4.2 from Python): KIT_COUNT models,
+KIT_PLACED placements, KIT_TRIS triangles in the whole city. The design is
+the project's own, drawn from late-antique and Byzantine building: banded
+walls of limestone and brick, lead-covered domes on windowed drums, timber
+upper floors jettied over stone, courtyards, arcades, spolia.
+
+* **Houses: 64, no two alike.** Eight ways of building a house (a banded
+  stone-and-brick house with arcaded windows, a timber house with a jettied
+  upper floor, a shop with living rooms above, a tower house, a courtyard
+  house, a plastered house with a small dome and a roof terrace, a workshop
+  with a hoist and a lean-to, a house built of old marble), each drawn anew
+  from its own seed for its own plot: size, storeys, roof, colours, doors,
+  windows, balconies, chimneys, awnings, and what stands in front of it.
+  Neighbours never share a way of building.
+* **Walls:** four curtain walls, three square and three eight-sided towers,
+  outer walls and towers, a great gate and three different side gates.
+* **Landmarks:** the great domed church with its atrium, fountain and four
+  slender towers, each different; a cross-domed chapel; the vaulted market hall; the
+  caravanserai round its court; the baths; a watch tower; the palace gate; a
+  porphyry column; a fountain house; four arcades of shops, four market
+  stalls, graves, three street lamps, cypresses and pines.
+
+Every model is one watertight mesh (solids joined with Blender's exact
+boolean solver), with texture coordinates in metres, tangents for normal
+maps, and a second set of coordinates carrying ambient occlusion baked in
+Cycles, with the ground under it, so buildings sit on the street and their
+recesses are dark. Each passes the asset check (no open or doubled edges,
+no flipped or coplanar faces, no loose parts) before it is exported; two
+things are accepted knowingly: the first texture set overlaps, because it
+tiles in metres, and flat faces keep more than four corners until export.
+
+`tools/unity/city/layout.py` puts each kit model on the spot of one model of
+the old city (same position, heading and footprint, so streets, townsfolk,
+the teleport gate and the walk limits stay as they were) and writes
+`Assets/StreamingAssets/world/city2.json`. `world.json` still lists the old
+city, which the Godot client builds; `WorldBuilder` leaves those out and
+places the kit (`City2.cs`). Without the kit in the build the old city
+stands as before.
+
+```
+python3 tools/unity/city/layout.py lots          # one plot per house of the old city
+blender -b --factory-startup --python tools/unity/city/kit.py -- --part 0/4    # ... 3/4, side by side
+python3 tools/unity/city/layout.py place         # manifest, placements, blocked-spot check
+tools/unity/sync_assets.sh
+```
+
+## Light, surfaces and the finished picture
+
+* **Surfaces** (`Jade/Building`): albedo, normal and AO/roughness/metal maps
+  of the texture sets, tiled in metres; the baked occlusion; grime where the
+  occlusion is deep; a far larger copy of the texture laid over long walls
+  so the repeat does not show; lit windows and lamps that glow.
+* **Reflections:** glass, lead, gilding and polished marble mirror the sky,
+  drawn once into a cube map at start-up.
+* **Shadows:** four cascades to 150 m at the highest resolution, the first
+  cascades close to the player.
+* **Finishing passes** (`JadePost`, on the main camera, HDR): ambient
+  occlusion from the depth buffer (half size, blurred along depth edges,
+  faded out by 150 m), bloom on what is brighter than white, a tone curve
+  that leaves the picture as it was up to a knee and rolls the highlights
+  off instead of clipping them, a light grade (cool shade, warm light) and a
+  vignette. `-nopost` on the command line switches them off.
+
 ## Online play
 
 `Assets/Scripts/Net/` is a client for the game server of the Godot project
@@ -621,6 +687,7 @@ masteries, skills and stat points are not on the server yet.
 | Models, textures, animations, game data | copied from `pc/` by `tools/unity/sync_assets.sh` into `Assets/Resources/G/` (not in git) |
 | Game code | `Assets/Scripts/` (namespace `Jade`; `Boot.cs` builds the scene at start-up) |
 | Shaders | `Assets/Resources/Shaders/` |
+| Constantinople's kit | `tools/unity/city/` (`citylib.py` solids and booleans, `parts.py`, `houses.py`, `walls.py`, `landmarks.py`, `kit.py`, `layout.py`); the models in `tools/unity/city/out/`, copied to `Assets/Resources/G/city2/` by `sync_assets.sh` |
 | Game-server client | `Assets/Scripts/Net/`, `Online.cs`, `LoginUi.cs` |
 | Start screens | `LoginUi.cs`, `Stage.cs`, `Deco.cs`, `StoryFilm.cs`; art in `Assets/StreamingAssets/ui/` (`tools/unity/bake_ui.py`), film in `Assets/StreamingAssets/video/` (`Film.cs`, `tools/unity/make_film.sh`) |
 | Build script | `Assets/Editor/JadeBuild.cs` |
@@ -642,7 +709,9 @@ alchemy and the look, saves screenshots and `report.txt` there, and quits
 (exit code 1 if anything logged an error). With `-jadelook` as well it walks
 only through the look: every outfit, costume and jewellery set on both
 bodies; `-jadequest` and `-jadepets` walk only through the quests and the
-companions. With `-jadenet <host>:<port>` it walks only through online play
+companions; `-jadecity` walks only through the rebuilt Constantinople (the
+gate, streets, church, market, caravanserai, from the ground and from
+above) and looks once at Dunhuang. With `-jadenet <host>:<port>` it walks only through online play
 on a running game server: it goes through the connect screen (the film, a
 refused account, a new account with a random name and password made in the
 process and never shown), designs six characters with different classes,

@@ -24,5 +24,16 @@ public class JadeTextures : AssetPostprocessor
         t.anisoLevel = assetPath.Contains("/materials/") ? 8 : 2;
         t.alphaSource = TextureImporterAlphaSource.FromInput;
         t.isReadable = false;
+        // data, not colour: the kit's baked occlusion and the texture sets' normal and AO/roughness/metal maps
+        // (the normal maps stay plain RGB; Jade/Building unpacks them itself)
+        string file = System.IO.Path.GetFileName(assetPath);
+        bool data = file.EndsWith("_ao.jpg") || (assetPath.Contains("/materials/") && (file == "nor.jpg" || file == "arm.jpg"));
+        t.sRGBTexture = !data;
+        if (file.EndsWith("_ao.jpg"))
+        {
+            t.wrapMode = TextureWrapMode.Clamp;
+            t.anisoLevel = 4;
+        }
+        if (file == "nor.jpg") t.textureCompression = TextureImporterCompression.CompressedHQ;
     }
 }

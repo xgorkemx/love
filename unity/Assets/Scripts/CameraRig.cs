@@ -31,6 +31,7 @@ namespace Jade
             cam.layerCullSpherical = true;
             I = cam.gameObject.AddComponent<CameraRig>();
             I.cam = cam;
+            JadePost.Attach(cam);
             return I;
         }
 

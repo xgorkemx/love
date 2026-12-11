@@ -38,6 +38,21 @@ if os.path.exists(pets_file):
 copy("fonts", only={"Cinzel.ttf", "OFL.txt"})  # the start screens' lettering (SIL Open Font License)
 copy("materials", only={"diff.jpg"})          # texture sets: the colour maps only
 copy("data", base=os.path.join(root, "pc"))   # game data (monsters, items, ...)
+# Constantinople as this client builds it: the Blender kit (tools/unity/city/out)
+# and, for its surfaces, the texture sets' normal and AO/roughness/metal maps
+kit = os.path.join(root, "tools", "unity", "city", "out")
+if os.path.isdir(kit):
+    for f in sorted(os.listdir(kit)):
+        if f.endswith((".glb", "_ao.jpg")) or f in ("city2.json", "materials.json"):
+            s, t = os.path.join(kit, f), os.path.join(dst, "city2", f)
+            os.makedirs(os.path.dirname(t), exist_ok=True)
+            if not os.path.exists(t) or os.path.getmtime(s) > os.path.getmtime(t) or os.path.getsize(s) != os.path.getsize(t):
+                shutil.copy2(s, t)
+            n += 1
+    sets = {v[0] for v in json.load(open(os.path.join(kit, "materials.json"))).values() if v[0]} \
+        if os.path.exists(os.path.join(kit, "materials.json")) else set()
+    for name in sorted(sets):
+        copy(os.path.join("materials", name), only={"nor.jpg", "arm.jpg"})
 
 # Unity names every asset by the GUID in its .meta file. Writing them here,
 # derived from the path, gives the same GUIDs on every machine and run, so a
