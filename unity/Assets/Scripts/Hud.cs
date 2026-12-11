@@ -116,18 +116,84 @@ namespace Jade
             for (int i = 0; i < logAge.Count; i++) logAge[i] += dt;
             if (Input.GetKeyDown(KeyCode.F3)) showDebug = !showDebug;
             if (Input.GetKeyDown(KeyCode.F4)) errors.Clear();
-            if (Input.GetKeyDown(KeyCode.M) && Loading == "") MapOpen = !MapOpen;
+            if (Input.GetKeyDown(KeyCode.M) && Loading == "" && !Typing && !LoginUi.Open) MapOpen = !MapOpen;
+            if (Input.GetKeyDown(KeyCode.F10) && Loading == "" && !SelfTest.Asked)
+            {
+                // the way in and out of a game server
+                if (Online.Active) Online.LeaveWorld();
+                else LoginUi.Open = !LoginUi.Open;
+            }
             // close the window when the player walks away from the teleporter
             if (TeleportOpen && Player.Me != null && Player.Me.NearTeleporter() == null) CloseTeleport();
             Rect win = TeleportRect();
             Vector2 m = new Vector2(Input.mousePosition.x / k, (Screen.height - Input.mousePosition.y) / k);
-            MouseOverUi = (TeleportOpen && win.Contains(m)) || MapOpen || MapRect().Contains(m) || BagUi.Contains(m, w) || SkillUi.Contains(m, w) || LookUi.Contains(m, w);
-            if (Player.Me != null && Loading == "")
+            MouseOverUi = (TeleportOpen && win.Contains(m)) || MapOpen || MapRect().Contains(m) || BagUi.Contains(m, w) || SkillUi.Contains(m, w) || LookUi.Contains(m, w) || QuestUi.Contains(m, w) || PetUi.Contains(m, w) || LoginUi.Open || Typing;
+            if (Player.Me != null && Loading == "" && !Online.Active && !LoginUi.Open)
             {
                 BagUi.Tick(Player.Me);
                 SkillUi.Tick(Player.Me);
                 AlchemyUi.Tick(Player.Me);
                 LookUi.Tick(Player.Me);
+                QuestUi.Tick(Player.Me);
+                PetUi.Tick(Player.Me);
+            }
+        }
+
+        /// <summary>True while a chat line is being typed (keys then belong to it).</summary>
+        public bool Typing { get; private set; }
+        string chatText = "";
+        bool chatFocus;
+        GUIStyle field;
+
+        /// <summary>Every window shut (on the way into a server's world).</summary>
+        public void CloseWindows()
+        {
+            MapOpen = false;
+            CloseTeleport();
+            SkillUi.Open = false;
+            if (AlchemyUi.Open) AlchemyUi.Show(false);
+            if (LookUi.Open) LookUi.Show(false);
+            PetUi.Open = false;
+            for (int i = 0; i < 6 && QuestUi.CloseOne(); i++) { }
+            for (int i = 0; i < 6 && BagUi.CloseOne(); i++) { }
+        }
+
+        /// <summary>The chat line of a server's world: Enter opens it, Enter sends it.</summary>
+        void ChatLine()
+        {
+            var e = Event.current;
+            if (e.type == EventType.KeyDown && (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter))
+            {
+                if (Typing)
+                {
+                    Online.Chat(chatText);
+                    chatText = "";
+                    Typing = false;
+                    GUI.FocusControl(null);
+                }
+                else
+                {
+                    Typing = true;
+                    chatFocus = true;
+                }
+                e.Use();
+            }
+            else if (Typing && e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape)
+            {
+                Typing = false;
+                chatText = "";
+                GUI.FocusControl(null);
+                e.Use();
+            }
+            if (!Typing) return;
+            if (field == null) field = new GUIStyle(GUI.skin.textField) { fontSize = 15, alignment = TextAnchor.MiddleLeft };
+            Box(new Rect(14f, RefH - 62f, 520f, 30f), new Color(0.05f, 0.06f, 0.08f, 0.85f), 5f);
+            GUI.SetNextControlName("chat");
+            chatText = GUI.TextField(new Rect(18f, RefH - 60f, 512f, 26f), chatText, 200, field);
+            if (chatFocus)
+            {
+                GUI.FocusControl("chat");
+                chatFocus = false;
             }
         }
 
@@ -262,6 +328,8 @@ namespace Jade
             {
                 SkillUi.Draw(this, p);
                 LookUi.Draw(this, p);
+                QuestUi.Draw(this, p);
+                PetUi.Draw(this, p);
                 BagUi.Draw(this, p);
                 SkillUi.Last(this, p);
             }
@@ -273,7 +341,14 @@ namespace Jade
                 Text(new Rect(w - 330f, 232f, 316f, 22f), fps.ToString("0") + " fps   x " + (-at.x).ToString("0") + "  z " + at.z.ToString("0") + "  y " + at.y.ToString("0.0"),
                     label, Color.white);
             }
-            Text(new Rect(w - 650f, RefH - 26f, 640f, 20f), "C: look    K: skills    I: bag    A: alchemy    M: map    Tab: target    F6: sound", right, new Color(1f, 1f, 1f, 0.55f));
+            if (Online.Active)
+            {
+                Text(new Rect(w - 730f, RefH - 26f, 720f, 20f), "Enter: chat    M: map    Tab: target    F10: leave the server    F6: sound", right, new Color(1f, 1f, 1f, 0.55f));
+                Text(new Rect(14f, 132f, 420f, 20f), "  Online: " + Online.Host + "   players near: " + RemotePlayer.All.Count + "   " + Online.RoundTripMs + " ms", left, new Color(0.6f, 0.85f, 1f));
+                ChatLine();
+            }
+            else Text(new Rect(w - 830f, RefH - 26f, 820f, 20f), "F10: online    P: pets    L: quests    C: look    K: skills    I: bag    A: alchemy    M: map    Tab: target    F6: sound", right, new Color(1f, 1f, 1f, 0.55f));
+            LoginUi.Draw(this);
 
             if (Fade > 0f) Box(new Rect(0f, 0f, w, RefH), new Color(0f, 0f, 0f, Mathf.Clamp01(Fade)));
             Errors();
@@ -313,6 +388,15 @@ namespace Jade
                 float d = (n.transform.position - eye).magnitude;
                 if (d > 45f) continue;
                 Over(cam, n.transform.position + Vector3.up * (n.Height + 0.25f), n.Title, n.Interactive ? new Color(1f, 0.86f, 0.45f) : new Color(0.85f, 0.95f, 0.85f), d, 45f);
+                // someone with a quest to give (!) or to take back (?)
+                string mark = d < 70f && !Online.Active ? Quests.Marker(n.NpcId, p.Level) : "";
+                if (mark != "")
+                {
+                    Vector3 s = cam.WorldToScreenPoint(n.transform.position + Vector3.up * (n.Height + 0.25f));
+                    int rows = 1;
+                    foreach (char ch in n.Title) if (ch == '\n') rows++;
+                    if (s.z > 0f) Text(new Rect(s.x / k - 30f, (Screen.height - s.y) / k - 18f * rows - 34f, 60f, 34f), mark, title, mark == "?" ? new Color(0.55f, 1f, 0.5f) : new Color(1f, 0.82f, 0.2f));
+                }
             }
             foreach (var m in Monster.All)
             {
@@ -321,6 +405,16 @@ namespace Jade
                 if (d > 40f && m != p.Target) continue;
                 Over(cam, m.transform.position + Vector3.up * (m.Height + 0.35f), m.Title + "  Lv " + m.Level,
                     m == p.Target ? new Color(1f, 0.55f, 0.45f) : LevelColour(m.Level - p.Level), d, 40f);
+            }
+            foreach (var r in RemotePlayer.All.Values)
+            {
+                float d = (r.transform.position - eye).magnitude;
+                if (d < 70f) Over(cam, r.transform.position + Vector3.up * 2.05f, r.Title + "  Lv " + r.Level, new Color(0.6f, 0.85f, 1f), d, 70f);
+            }
+            foreach (var a in PetActor.All)
+            {
+                float d = (a.transform.position - eye).magnitude;
+                if (d < 30f) Over(cam, a.transform.position + Vector3.up * (a.Height + 0.25f), a.Title, Pets.Green, d, 30f);
             }
             foreach (var d in Drop.All)
             {

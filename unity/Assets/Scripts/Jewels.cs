@@ -11,6 +11,8 @@ namespace Jade
     /// metal and stone of its set, and the necklace is laid over whatever is
     /// worn on the chest (the bodies' shapes are baked by
     /// tools/unity/bake_body.py, since a build cannot read the models).
+    /// The necklace is skinned: every point of it moves with the skin under
+    /// it, so it stays on the chest when the body bends or turns.
     /// </summary>
     public class Jewels
     {
@@ -60,6 +62,7 @@ namespace Jade
         public string Info { get; private set; } = "none";
         public float NecklaceGap { get; private set; }       // how far the chain stands off the chest at its closest (m); under 0 it would cut in
         public Vector3 PendantAt { get; private set; }
+        public float RingRadius { get; private set; }
 
         /// <summary>The design of a piece of jewellery: its set's for the jeweller's and found pieces, a seal's for the plain rings.</summary>
         public static Design Of(string key)
@@ -214,7 +217,7 @@ namespace Jade
             {
                 var top = Top(Looks.GenderName, shown, out float cell);
                 var front = Front(Looks.GenderName, shown, out float frontCell);
-                Add(w, "spine_03", "Necklace", fit.Neck, d, Items.PlusOf("necklace"), (metal, stone) => Necklace(metal, stone, d.Form, fit, top, cell, front, frontCell));
+                AddNecklace(w, fit.Neck, d, Items.PlusOf("necklace"), (metal, stone) => Necklace(metal, stone, d.Form, fit, top, cell, front, frontCell));
                 info.Add("necklace " + d.Name);
             }
             int rings = 0;
@@ -255,6 +258,178 @@ namespace Jade
             Part(go, "Metal", metal, CharMat.Make(d.Form == "cord" ? "cord" : "jewel", d.MetalColour));
             if (d.Stone != "") Part(go, "Stone", stone, CharMat.Make("stone", d.StoneColour));
             Finish(go, plus);
+        }
+
+        // ------------------------------------------------------------ the skin under the necklace
+
+        class Skin
+        {
+            public string[] Bones;
+            public Vector3[] At;             // the body's own space
+            public int[] Bone;               // four per point
+            public float[] Weight;
+        }
+        static readonly Skin[] skins = new Skin[2];
+
+        static Skin SkinOf(int gender)
+        {
+            gender = Mathf.Clamp(gender, 0, 1);
+            if (skins[gender] != null) return skins[gender];
+            object g = J.Get(Body, Looks.Genders[gender]);
+            var s = new Skin();
+            var names = J.L(J.Get(g, "bones"));
+            s.Bones = new string[names.Count];
+            for (int i = 0; i < names.Count; i++) s.Bones[i] = J.S(names[i]);
+            var flat = J.L(J.Get(g, "skin"));
+            int n = flat.Count / 11;
+            s.At = new Vector3[n];
+            s.Bone = new int[n * 4];
+            s.Weight = new float[n * 4];
+            for (int i = 0; i < n; i++)
+            {
+                int o = i * 11;
+                s.At[i] = new Vector3(J.F(flat[o]), J.F(flat[o + 1]), J.F(flat[o + 2])) * 0.001f;
+                for (int k = 0; k < 4; k++)
+                {
+                    s.Bone[i * 4 + k] = J.I(flat[o + 3 + k * 2]);
+                    s.Weight[i * 4 + k] = J.F(flat[o + 4 + k * 2]) / 255f;
+                }
+            }
+            return skins[gender] = s;
+        }
+
+        /// <summary>The bones that move the skin nearest to `at` (the body's own space): the three nearest points of the skin, the nearer the heavier.</summary>
+        static BoneWeight WeightAt(Skin s, Vector3 at, int fallback)
+        {
+            int a = -1, b = -1, c = -1;
+            float da = float.MaxValue, db = float.MaxValue, dc = float.MaxValue;
+            for (int i = 0; i < s.At.Length; i++)
+            {
+                float d = (s.At[i] - at).sqrMagnitude;
+                if (d < da) { c = b; dc = db; b = a; db = da; a = i; da = d; }
+                else if (d < db) { c = b; dc = db; b = i; db = d; }
+                else if (d < dc) { c = i; dc = d; }
+            }
+            var sum = new Dictionary<int, float>();
+            foreach (var near in new[] { new KeyValuePair<int, float>(a, da), new KeyValuePair<int, float>(b, db), new KeyValuePair<int, float>(c, dc) })
+            {
+                if (near.Key < 0) continue;
+                float share = 1f / (near.Value + 0.00002f);
+                for (int k = 0; k < 4; k++)
+                {
+                    float wgt = s.Weight[near.Key * 4 + k];
+                    if (wgt <= 0f) continue;
+                    int bone = s.Bone[near.Key * 4 + k];
+                    sum[bone] = (sum.TryGetValue(bone, out float old) ? old : 0f) + wgt * share;
+                }
+            }
+            var list = new List<KeyValuePair<int, float>>(sum);
+            list.Sort((x, y) => y.Value.CompareTo(x.Value));
+            var bw = new BoneWeight { boneIndex0 = fallback, weight0 = 1f };
+            if (list.Count == 0) return bw;
+            float total = 0f;
+            for (int i = 0; i < list.Count && i < 4; i++) total += list[i].Value;
+            bw.boneIndex0 = list[0].Key;
+            bw.weight0 = list[0].Value / total;
+            if (list.Count > 1) { bw.boneIndex1 = list[1].Key; bw.weight1 = list[1].Value / total; }
+            if (list.Count > 2) { bw.boneIndex2 = list[2].Key; bw.weight2 = list[2].Value / total; }
+            if (list.Count > 3) { bw.boneIndex3 = list[3].Key; bw.weight3 = list[3].Value / total; }
+            return bw;
+        }
+
+        int rigidFrom;                       // the chain's vertices come before this one, the pendant's after
+        public int NecklaceBones { get; private set; }
+
+        /// <summary>
+        /// The necklace, made round `anchor` and bound to the skin under it: each
+        /// point of the chain to the skin nearest to it, the pendant as one piece
+        /// to the skin behind it.
+        /// </summary>
+        void AddNecklace(Wardrobe w, Vector3 anchor, Design d, int plus, Maker make)
+        {
+            Skin skin = SkinOf(Looks.Gender);
+            if (skin.At.Length == 0 || w.Bone("spine_03") == null)
+            {
+                Add(w, "spine_03", "Necklace", anchor, d, plus, make);
+                return;
+            }
+            var metal = new MeshKit();
+            var stone = new MeshKit();
+            rigidFrom = 0;
+            make(metal, stone);
+            var bones = new Transform[skin.Bones.Length];
+            var bind = new Matrix4x4[skin.Bones.Length];
+            int chest = System.Array.IndexOf(skin.Bones, "spine_03");
+            for (int i = 0; i < bones.Length; i++)
+            {
+                bones[i] = w.Bone(skin.Bones[i]) ?? w.Bone("spine_03");
+                bind[i] = w.Bone(skin.Bones[i]) != null ? w.Rest(skin.Bones[i]) : w.Rest("spine_03");
+            }
+            var go = new GameObject("Necklace");
+            go.transform.SetParent(w.transform, false);
+            Vector3 centre = new Vector3(-anchor.x, anchor.y, anchor.z);       // Unity mirrors x
+            BoneWeight pendant = WeightAt(skin, PendantAt, chest);
+            var cache = new Dictionary<long, BoneWeight>();
+            var used = new HashSet<int>();
+            Material glow = plus > 0 ? Wardrobe.GlowMaterialOf(plus) : null;
+            foreach (var part in new[] { new KeyValuePair<MeshKit, Material>(metal, CharMat.Make(d.Form == "cord" ? "cord" : "jewel", d.MetalColour)),
+                                         new KeyValuePair<MeshKit, Material>(stone, d.Stone != "" ? CharMat.Make("stone", d.StoneColour) : null) })
+            {
+                if (part.Key.Empty || part.Value == null) continue;
+                bool isMetal = part.Key == metal;
+                Mesh mesh = part.Key.Build("Necklace " + (isMetal ? "Metal" : "Stone"));
+                var v = mesh.vertices;
+                var bw = new BoneWeight[v.Length];
+                for (int i = 0; i < v.Length; i++)
+                {
+                    v[i] += centre;
+                    if (!isMetal || i >= rigidFrom) bw[i] = pendant;
+                    else
+                    {
+                        var own = new Vector3(-v[i].x, v[i].y, v[i].z);
+                        long cell = ((long)(Mathf.RoundToInt(own.x * 250f) + 512) << 40) | ((long)(Mathf.RoundToInt(own.y * 250f) + 512) << 20) | (uint)(Mathf.RoundToInt(own.z * 250f) + 512);
+                        if (!cache.TryGetValue(cell, out bw[i])) cache[cell] = bw[i] = WeightAt(skin, own, chest);
+                    }
+                    used.Add(bw[i].boneIndex0);
+                    if (bw[i].weight1 > 0f) used.Add(bw[i].boneIndex1);
+                    if (bw[i].weight2 > 0f) used.Add(bw[i].boneIndex2);
+                    if (bw[i].weight3 > 0f) used.Add(bw[i].boneIndex3);
+                }
+                mesh.vertices = v;
+                mesh.boneWeights = bw;
+                mesh.bindposes = bind;
+                mesh.RecalculateBounds();
+                Skinned(go, isMetal ? "Metal" : "Stone", mesh, bones, part.Value);
+                if (glow != null) Skinned(go, "Glow", mesh, bones, glow);
+            }
+            NecklaceBones = used.Count;
+            foreach (var t in go.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = Wardrobe.Layer;
+            if (plus >= 9)
+            {
+                // the light and the sparks of a high enhancement ride on the chest
+                var holder = new GameObject("NecklaceLight");
+                holder.transform.SetParent(w.Bone("spine_03"), false);
+                Matrix4x4 rest = w.Rest("spine_03");
+                holder.transform.localPosition = rest.MultiplyPoint3x4(new Vector3(-PendantAt.x, PendantAt.y, PendantAt.z));
+                holder.transform.localRotation = rest.rotation;
+                holder.layer = Wardrobe.Layer;
+                Wardrobe.GlowExtras(holder, plus, new Bounds(Vector3.zero, new Vector3(0.05f, 0.05f, 0.02f)));
+                made.Add(holder);
+            }
+            made.Add(go);
+        }
+
+        static void Skinned(GameObject parent, string name, Mesh mesh, Transform[] bones, Material mat)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent.transform, false);
+            var r = go.AddComponent<SkinnedMeshRenderer>();
+            r.sharedMesh = mesh;
+            r.bones = bones;
+            r.sharedMaterial = mat;
+            r.updateWhenOffscreen = true;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            if (name == "Glow") r.receiveShadows = false;
         }
 
         void Finish(GameObject go, int plus)
@@ -389,6 +564,7 @@ namespace Jade
             }
 
             // the pendant, below the chain's lowest point, flat on the chest
+            rigidFrom = metal.Vertices;
             int f0 = N / 2;
             Vector3 hang = p[f0];
             float drop = form == "hoop" ? 0.02f : form == "lotus" ? 0.022f : 0.026f;
@@ -464,8 +640,18 @@ namespace Jade
             up = (up - along * Vector3.Dot(up, along)).normalized;
             var metal = new MeshKit();
             var stone = new MeshKit();
-            const float R = 0.0112f;
+            // the finger's own middle and thickness where the ring sits (baked from the model)
+            object finger = J.Get(J.Get(J.Get(Body, Looks.GenderName), "fingers"), bone);
             float wire = d.Form == "band" ? 0.0026f : 0.0021f;
+            float R = finger != null ? J.F(finger, "r", 0.0112f) + wire * 0.35f : 0.0112f;
+            Vector3 middle = Vector3.zero;
+            if (finger != null)
+            {
+                var c = J.L(J.Get(finger, "c"));
+                if (c.Count == 3) middle = w.Rest(bone).MultiplyVector(new Vector3(-J.F(c[0]), J.F(c[1]), J.F(c[2])));
+                middle -= along * Vector3.Dot(middle, along);
+            }
+            RingRadius = R;
             metal.Torus(Vector3.zero, along, R, wire, 20, 7);
             Vector3 seat = up * (R + wire * 0.6f);
             if (d.Form == "hoop") stone.Ellipsoid(seat, up, 0.0036f, 0.0026f);
@@ -493,7 +679,7 @@ namespace Jade
             }
             var go = new GameObject("Ring " + (bone.EndsWith("_l") ? "L" : "R"));
             go.transform.SetParent(b, false);
-            go.transform.localPosition = along * (len * 0.42f);
+            go.transform.localPosition = along * (len * 0.42f) + middle;
             go.transform.localScale = w.Rest(bone).lossyScale;                 // the skeleton is not in metres
             Part(go, "Metal", metal, CharMat.Make("jewel", d.MetalColour));
             if (d.Stone != "") Part(go, "Stone", stone, CharMat.Make("stone", d.StoneColour));

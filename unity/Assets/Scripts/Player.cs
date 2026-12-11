@@ -60,6 +60,8 @@ namespace Jade
             p.body.stepOffset = 0.4f;
             p.body.slopeLimit = 80f;
             Looks.Reset();
+            Quests.Reset();
+            Pets.Reset();
             // dressed in what is worn; the baked look only where the world file has no wardrobe
             if (Wardrobe.Build(go.transform, out p.anim) == null) AvatarView.Build(J.I(d, "look", 0), go.transform, out p.anim);
             p.Hp = p.Stat("maxHP");
@@ -81,8 +83,8 @@ namespace Jade
             // equipment adds; the skill paths and what is cast on the character then scale the sum
             switch (name)
             {
-                case "maxHP": return Mathf.RoundToInt((v + Items.Bonus("hp")) * (1f + 0.01f * Skills.PathPoints("guard")));
-                case "maxMP": return Mathf.RoundToInt((v + Items.Bonus("mp")) * (1f + 0.015f * Skills.PathPoints("storm")));
+                case "maxHP": return Mathf.Max(Online.Active ? Online.MaxHp : 0, Mathf.RoundToInt((v + Items.Bonus("hp")) * (1f + 0.01f * Skills.PathPoints("guard"))));
+                case "maxMP": return Mathf.Max(Online.Active ? Online.MaxMp : 0, Mathf.RoundToInt((v + Items.Bonus("mp")) * (1f + 0.015f * Skills.PathPoints("storm"))));
                 case "atk": return Mathf.RoundToInt((v + Items.Bonus("atk")) * (1f + 0.01f * Skills.PathPoints("blade") + BuffSum(b => b.Atk)));
                 case "def": return Mathf.RoundToInt((v + Items.Bonus("def")) * (1f + BuffSum(b => b.Def)));
             }
@@ -193,7 +195,7 @@ namespace Jade
         {
             var d = Skills.Get(id);
             int rank = Skills.RankOf(id);
-            if (d == null || rank <= 0 || !Alive || Travelling) return false;
+            if (d == null || rank <= 0 || !Alive || Travelling || Online.Active) return false;
             if (Busy || Time.time < Skills.GlobalReady) return false;
             if (Skills.WaitLeft(id) > 0f)
             {
@@ -223,6 +225,7 @@ namespace Jade
                     return true;
                 }
             }
+            DismountToFight();
             StartCoroutine(Cast(d, rank));
             return true;
         }
@@ -322,13 +325,38 @@ namespace Jade
             if (m.TakeHit(damage, false, colour)) Killed(m);
         }
 
+        /// <summary>The bite of the character's pet: its damage is the character's, and so is the kill.</summary>
+        public void PetHit(Monster m, int damage, bool crit)
+        {
+            if (m == null || !m.Alive) return;
+            Dealt += damage;
+            if (m.TakeHit(damage, crit, Pets.Green)) Killed(m);
+        }
+
+        /// <summary>In a fight with this monster: it is the target, and blows were traded a moment ago.</summary>
+        public bool Fighting(Monster m) => m != null && m == Target && m.Alive && Alive && Time.time - lastHit < 8f;
+
+        public bool Mounted => Pets.OutOf("mount") != "";
+
+        /// <summary>Attacking or casting takes the character off its mount.</summary>
+        void DismountToFight()
+        {
+            if (!Pets.Dismount()) return;
+            Pets.Tick(this);
+            Hud.Log("You dismount to fight.");
+        }
+
         void Killed(Monster m)
         {
             int gold = m.RollGold();
             Gold += gold;
             if (gold > 0) Sfx.Play("coin", 0.6f);
-            GainExp(Rules.ExpForKill(m.Exp, Level, m.Level));
+            int exp = Rules.ExpForKill(m.Exp, Level, m.Level);
+            GainExp(exp);
+            Pets.OnOwnerExp(this, exp);
             Hud.Log(m.Title + " defeated." + (gold > 0 ? "  +" + gold + " gold" : ""));
+            foreach (var q in Quests.OnKill(m.Key))
+                Hud.Log("Quest updated: " + q.Title + (Quests.IsComplete(q) ? "  (return to " + Quests.NpcName(q.TurnIn) + ")" : ""));
             DropLoot(m);
             if (Target == m) Target = null;
         }
@@ -381,16 +409,75 @@ namespace Jade
         }
         public int MaxLevel => table.Count;
 
-        void OnApplicationQuit() => Save.Write(this, true);
+        // ---------------------------------------------------------------- on a game server
+
+        /// <summary>What the others are told this character is doing.</summary>
+        public string NetAnim => !Alive ? "Death01" : blowAt >= 0f ? "Sword_Attack" : lastPlayed == "Run" ? "Jog_Fwd" : "Idle";
+
+        /// <summary>Health, mana and death as the server has them.</summary>
+        public void NetVitals(int hp, int mp, bool dead)
+        {
+            Hp = Mathf.Max(0, hp);
+            Mp = Mathf.Max(0, mp);
+            if (dead && Alive)
+            {
+                Alive = false;
+                deadFor = 0f;
+                Target = null;
+                hasGoal = false;
+                blowAt = -1f;
+                Play("Death", false, true);
+                Hud.Log("You have fallen. The server will return you to the city.");
+            }
+            else if (!dead && !Alive)
+            {
+                Alive = true;
+                Play("Idle", true, true);
+            }
+        }
+
+        static float onlineNoteAt = -9f;
+
+        /// <summary>True (with a line in the log) when a single-player thing is asked for on a server.</summary>
+        public static bool OnlineOnly(string what)
+        {
+            if (!Online.Active) return false;
+            if (Time.unscaledTime - onlineNoteAt > 2.5f)
+            {
+                onlineNoteAt = Time.unscaledTime;
+                Hud.Log(what + " not connected to the server in this build; leave the server (F10) to use them.");
+            }
+            return true;
+        }
+
+        void OnApplicationQuit()
+        {
+            if (!Online.Active) Save.Write(this, true);
+        }
 
         string lastPlayed = "Idle";
         bool lastLoop = true;
+
+        string posed = "";
+
+        /// <summary>Hold a clip by its own name ("Crouch_Idle_Loop") whatever the player does; "" lets go. For the test walk's pictures.</summary>
+        public void Pose(string clip)
+        {
+            posed = clip;
+            if (anim == null) return;
+            if (clip != "" && anim.Has(clip)) anim.Play(clip, true, 0.1f, 1f, true);
+            else
+            {
+                posed = "";
+                Play(lastLoop ? lastPlayed : "Idle", true, true);
+            }
+        }
 
         void Play(string n, bool loop = true, bool restart = false)
         {
             lastPlayed = n;
             lastLoop = loop;
-            if (anim == null) return;
+            if (anim == null || posed != "") return;
             string c = n == "Idle" && Target != null && Target.Alive ? anim.Pick("Sword_Idle", "Idle_Loop") : AvatarView.Clip(anim, n);
             if (c != "") anim.Play(c, loop, 0.15f, 1f, restart);
         }
@@ -415,15 +502,16 @@ namespace Jade
             if (!Alive)
             {
                 deadFor += dt;
-                if (deadFor > 4f) Revive();
+                if (deadFor > 4f && !Online.Active) Revive();
                 return;
             }
+            Pets.Tick(this);
             if (Travelling) return;
             Save.Write(this);
 
             attackCd -= dt;
             PotionWait = Mathf.Max(0f, PotionWait - dt);
-            Regen(dt);
+            if (!Online.Active) Regen(dt);
             TickBuffs(dt);
             ReadInput();
             if (Target != null && !Target.Alive) Target = null;
@@ -494,6 +582,7 @@ namespace Jade
                     Face(d, dt * 12f);
                     if (attackCd <= 0f && blowAt < 0f)
                     {
+                        DismountToFight();
                         attackCd = AttackEvery;
                         blowAt = HitTime;
                         blowOn = Target;
@@ -517,6 +606,7 @@ namespace Jade
 
         void ReadInput()
         {
+            if (LoginUi.Open || Hud.I.Typing) return;
             if (Input.GetKeyDown(KeyCode.Escape))
             {
                 if (Hud.I.MapOpen) Hud.I.MapOpen = false;
@@ -524,17 +614,26 @@ namespace Jade
                 else if (SkillUi.Open) SkillUi.Open = false;
                 else if (AlchemyUi.Open && !AlchemyUi.Busy) AlchemyUi.Show(false);
                 else if (LookUi.Open) LookUi.Show(false);
+                else if (PetUi.Open) PetUi.Open = false;
+                else if (QuestUi.CloseOne()) { }
                 else if (BagUi.CloseOne()) { }
                 else Target = null;
             }
             if (Input.GetKeyDown(KeyCode.Tab)) Target = Nearest(40f);
-            if (Input.GetKeyDown(KeyCode.Q)) UsePotion("hpPotion");
-            if (Input.GetKeyDown(KeyCode.W)) UsePotion("mpPotion");
-            for (int i = 0; i < Skills.BarSize; i++)
-                if (Input.GetKeyDown(KeyCode.Alpha1 + i) && Skills.Bar[i] != null) TryCast(Skills.Bar[i]);
-            if (Input.GetKeyDown(KeyCode.E))
+            if (Online.Active)
             {
-                var t = NearTeleporter();
+                if (Input.GetKeyDown(KeyCode.Q) || Input.GetKeyDown(KeyCode.W)) OnlineOnly("Potions are");
+            }
+            else
+            {
+                if (Input.GetKeyDown(KeyCode.Q)) UsePotion("hpPotion");
+                if (Input.GetKeyDown(KeyCode.W)) UsePotion("mpPotion");
+                for (int i = 0; i < Skills.BarSize; i++)
+                    if (Input.GetKeyDown(KeyCode.Alpha1 + i) && Skills.Bar[i] != null) TryCast(Skills.Bar[i]);
+            }
+            if (Input.GetKeyDown(KeyCode.E) && !Online.Active)
+            {
+                var t = NearTeleporter() ?? NearPerson(4.5f);
                 if (t != null) Talk(t);
             }
             if (Hud.I.MouseOverUi) return;
@@ -586,10 +685,13 @@ namespace Jade
             }
         }
 
+        /// <summary>Metres a second: the run, what is worn, and the mount ridden.</summary>
+        public float MoveSpeed => WalkSpeed * (1f + Items.Bonus("speed") + Pets.MountSpeed);
+
         void Walk(Vector3 dir, float dt)
         {
             Vector3 pos = transform.position;
-            Vector3 step = dir * WalkSpeed * (1f + Items.Bonus("speed")) * dt;
+            Vector3 step = dir * MoveSpeed * dt;
             Vector3 next = pos + step;
             if (!G.Walkable(next.x, next.z))
             {
@@ -620,6 +722,7 @@ namespace Jade
         {
             var m = blowOn;
             blowOn = null;
+            if (Online.Active) return;          // the server strikes; its numbers come back
             Blow(m, 1f);
         }
 
@@ -678,6 +781,7 @@ namespace Jade
             if (Target == null && !hasGoal) Target = from;
             if (Hp > 0) return;
             Alive = false;
+            if (Pets.Dismount()) Pets.Tick(this);
             deadFor = 0f;
             hasGoal = false;
             Target = null;
@@ -747,27 +851,62 @@ namespace Jade
             return null;
         }
 
-        void Talk(Person p)
+        public void Talk(Person p)
         {
+            if (OnlineOnly("Shops, quests and the teleporters are")) return;
             Talking = p;
+            foreach (var q in Quests.OnTalk(p.NpcId)) Hud.Log("Quest updated: " + q.Title);
             if (p.TeleportCity != "")
             {
                 hasGoal = false;
                 Hud.I.OpenTeleport(p.TeleportCity);
             }
-            else if (p.Shop != "")
+            else if (Quests.Marker(p.NpcId, Level) != "" || (p.Shop == "" && Quests.HasBusiness(p.NpcId, Level)))
             {
+                // someone with a quest speaks first; their stall is a button away
                 hasGoal = false;
-                if (Economy.Open(p.Shop)) BagUi.OpenShop(p);
-                else Hud.Log(p.name + " has nothing to sell.");
-                // the alchemist's bench: the window opens beside the stall
-                if (Economy.IsAlchemist(p.Shop)) AlchemyUi.Show(true);
+                BagUi.CloseShop();
+                AlchemyUi.Show(false);
+                QuestUi.OpenNpc(p, this);
             }
+            else if (p.Shop != "") OpenShop(p);
             else
             {
                 Hud.Log(p.name + " nods at you.");
             }
         }
+
+        /// <summary>Open a shopkeeper's stall.</summary>
+        public void OpenShop(Person p)
+        {
+            Talking = p;
+            hasGoal = false;
+            if (Economy.Open(p.Shop)) BagUi.OpenShop(p);
+            else Hud.Log(p.name + " has nothing to sell.");
+            // the alchemist's bench: the window opens beside the stall
+            if (Economy.IsAlchemist(p.Shop)) AlchemyUi.Show(true);
+        }
+
+        /// <summary>The nearest person within `range` who has a stall or a quest.</summary>
+        public Person NearPerson(float range)
+        {
+            Person best = null;
+            float bestD = range * range;
+            foreach (var n in Person.All)
+            {
+                if (n.TeleportCity != "" || (n.Shop == "" && !Quests.HasBusiness(n.NpcId, Level))) continue;
+                float d = (n.transform.position - transform.position).sqrMagnitude;
+                if (d < bestD)
+                {
+                    bestD = d;
+                    best = n;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>Experience from something other than a kill (a quest's reward).</summary>
+        public void GrantExp(int amount) => GainExp(amount);
 
         /// <summary>Walk to a point, as a click on the ground does.</summary>
         public void WalkTo(Vector3 point)
@@ -776,6 +915,14 @@ namespace Jade
             hasGoal = true;
             walkTo = null;
             Target = null;
+        }
+
+        /// <summary>The server's word on where the player stands: only the place changes, what the player was doing goes on.</summary>
+        public void PullBack(Vector3 pos)
+        {
+            body.enabled = false;
+            transform.position = pos;
+            body.enabled = true;
         }
 
         public void Place(Vector3 pos, Quaternion rot)

@@ -1,0 +1,595 @@
+using System.Collections.Generic;
+using Jade.Net;
+using UnityEngine;
+
+namespace Jade
+{
+    /// <summary>
+    /// Playing on a Jade Caravan game server (the Godot server of pc/, the
+    /// same one the Godot client uses): account, characters, and the shared
+    /// world. Online, the server owns the character and the monsters: this
+    /// client sends where it walks and what it attacks, and shows what the
+    /// server answers. Nothing of the single-player rules runs meanwhile; the
+    /// single-player character is put away on entering and comes back on
+    /// leaving.
+    /// </summary>
+    public static class Online
+    {
+        public enum Step { Off, Connecting, Hello, Login, Working, Chars, Entering, World }
+
+        public static Step At = Step.Off;
+        public static bool Active => At == Step.World;
+        public static bool Busy => At == Step.Connecting || At == Step.Hello || At == Step.Working || At == Step.Entering;
+        public static string Host = "127.0.0.1";
+        public static int Port = NetClient.DefaultPort;
+        public static string User = "", Note = "";
+        public static List<object> Roster = new List<object>();
+        public static long MyId;
+        public static int MaxHp, MaxMp;
+        // what has come so far (shown with F3, and read by the test walk)
+        public static int MonsPackets, PosPackets, Floats, Chats, Syncs, Fixes;
+        /// <summary>The longest way the server has pulled the player back, in metres.</summary>
+        public static float BiggestFix;
+        public static string LastChat = "", LastChatFrom = "";
+        public static int RoundTripMs => net != null ? net.RoundTripMs : 0;
+
+        static NetClient net;
+        static string secret, pendingUser;
+        static string snapshot, lookSig = "";
+        static Vector3 homePos;
+        static Quaternion homeRot;
+        static bool saveWas;
+        static int combat = -1;
+        static float posAt;
+        static Vector3 sentAt;
+        static readonly List<Dictionary<string, object>> inbox = new List<Dictionary<string, object>>();
+        static readonly Dictionary<long, Drop> drops = new Dictionary<long, Drop>();
+
+        // ------------------------------------------------------------ what the player asks for
+
+        public static void Connect(string host, int port)
+        {
+            Close();
+            Host = host.Trim();
+            Port = port;
+            Note = "";
+            net = new NetClient();
+            try
+            {
+                net.Connect(Host, Port);
+                At = Step.Connecting;
+            }
+            catch (System.Exception e)
+            {
+                Note = "Cannot reach " + Host + ": " + e.Message;
+                net = null;
+                At = Step.Off;
+            }
+        }
+
+        /// <summary>Log in, or make the account. The password stays here: the server is sent a proof made from it.</summary>
+        public static void Login(string user, string password, bool create)
+        {
+            if (At != Step.Login || net == null) return;
+            pendingUser = user.Trim().ToLowerInvariant();
+            if (pendingUser.Length < 3 || password.Length < 4)
+            {
+                Note = pendingUser.Length < 3 ? "Account IDs are 3–16 characters long." : "The password is too short.";
+                return;
+            }
+            secret = password;
+            Note = "";
+            At = Step.Working;
+            net.Send("auth_salt", "user", pendingUser, "new", create);
+        }
+
+        public static void CreateCharacter(string name, string archetype, bool female, int hair, int hairColour, int skin, int outfit)
+        {
+            if (At != Step.Chars) return;
+            Note = "";
+            At = Step.Working;
+            net.Send("char_create", "name", name.Trim(), "app", new Dictionary<string, object>
+            {
+                { "archetype", archetype }, { "gender", female ? "female" : "male" }, { "hair", hair }, { "hairColor", hairColour },
+                { "skin", skin }, { "outfit", outfit }, { "hat", false },
+            });
+        }
+
+        public static void DeleteCharacter(string id)
+        {
+            if (At != Step.Chars) return;
+            At = Step.Working;
+            net.Send("char_delete", "id", id);
+        }
+
+        public static void Enter(string id)
+        {
+            if (At != Step.Chars) return;
+            Note = "";
+            At = Step.Entering;
+            net.Send("enter", "id", id);
+        }
+
+        /// <summary>Back to the character list; the single-player character returns.</summary>
+        public static void LeaveWorld()
+        {
+            if (Active) net.Send("leave_world");
+        }
+
+        public static void Chat(string text)
+        {
+            text = text.Trim();
+            if (Active && text != "") net.Send("chat", "text", text.Length > 200 ? text.Substring(0, 200) : text);
+        }
+
+        /// <summary>Log out and close the connection.</summary>
+        public static void Close()
+        {
+            if (net != null)
+            {
+                net.Disconnect();
+                net = null;
+            }
+            if (Active) Restore();
+            secret = null;
+            At = Step.Off;
+            User = "";
+            Roster = new List<object>();
+        }
+
+        // ------------------------------------------------------------ every frame
+
+        public static void Poll()
+        {
+            if (net == null) return;
+            inbox.Clear();
+            net.Poll(inbox);
+            if (At == Step.Connecting && net.Connected)
+            {
+                At = Step.Hello;
+                net.Send("hello", "v", NetClient.Version);
+            }
+            foreach (var m in inbox)
+            {
+                try
+                {
+                    Handle(m);
+                }
+                catch (System.Exception e)
+                {
+                    Debug.LogException(e);
+                }
+                if (net == null) return;
+            }
+            if (net.State == EnetClient.Status.Closed)
+            {
+                string why = net.Why != "" ? net.Why : "The connection to the server was closed.";
+                if (At == Step.Connecting) why = "No game server answered at " + Host + ":" + Port + ".";
+                string keep = Note;
+                Close();
+                Note = keep != "" ? keep : why;
+                LoginUi.Open = true;
+                return;
+            }
+            if (Active) Tick();
+        }
+
+        static void Tick()
+        {
+            var p = Player.Me;
+            if (p == null) return;
+            if (Time.unscaledTime - posAt >= 0.08f)
+            {
+                posAt = Time.unscaledTime;
+                Vector3 u = p.transform.position, step = u - sentAt;
+                step.y = 0f;
+                double yaw = -p.transform.eulerAngles.y * Mathf.Deg2Rad;
+                // The server allows a step by the time it measured since the packet before, and never less than
+                // 1.5 m. At a few frames a second one frame's walk is longer than that, so the way walked is
+                // reported in pieces the server takes whenever they arrive.
+                int pieces = step.magnitude < 12f ? Mathf.CeilToInt(step.magnitude / 1.2f) : 1;
+                for (int i = 1; i <= Mathf.Max(1, pieces); i++)
+                {
+                    Vector3 at = pieces > 1 ? Vector3.Lerp(sentAt, u, i / (float)pieces) : u;
+                    net.Send(new Dictionary<string, object>
+                    {
+                        { "t", "pos" }, { "p", new V3(-at.x, at.y, at.z) }, { "r", yaw }, { "a", p.NetAnim },
+                    }, false);
+                }
+                sentAt = u;
+            }
+            int want = p.Alive && p.Target != null && p.Target.Alive ? p.Target.NetId : -1;
+            if (want != combat)
+            {
+                combat = want;
+                if (want >= 0) net.Send("attack", "m", want);
+                else net.Send("stop");
+            }
+        }
+
+        // ------------------------------------------------------------ what the server says
+
+        static void Handle(Dictionary<string, object> m)
+        {
+            string t = J.S(m, "t");
+            switch (t)
+            {
+                case "hello_ok":
+                    At = Step.Login;
+                    return;
+                case "error":
+                    Note = J.S(m, "text");
+                    return;
+                case "salt":
+                    if (secret == null) return;
+                    string v = NetAuth.Verifier(pendingUser, secret, J.S(m, "salt"));
+                    secret = null;
+                    if (J.B(m, "new")) net.Send("auth_register", "user", pendingUser, "verifier", v);
+                    else net.Send("auth_login", "proof", NetAuth.Proof(v, J.S(m, "nonce")));
+                    return;
+                case "auth_ok":
+                    User = J.S(m, "user");
+                    Roster = J.L(J.Get(m, "list"));
+                    At = Step.Chars;
+                    Note = "";
+                    return;
+                case "auth_fail":
+                    Note = J.S(m, "text");
+                    At = Step.Login;
+                    return;
+                case "chars":
+                    Roster = J.L(J.Get(m, "list"));
+                    if (Active) Restore();
+                    At = Step.Chars;
+                    return;
+                case "char_created":
+                    Roster = J.L(J.Get(m, "list"));
+                    Note = J.B(m, "ok") ? "" : J.S(m, "msg");
+                    At = Step.Chars;
+                    return;
+                case "enter_fail":
+                    Note = J.S(m, "text");
+                    At = Step.Chars;
+                    return;
+                case "enter_ok":
+                    EnterWorld(m);
+                    return;
+            }
+            if (!Active) return;
+            var p = Player.Me;
+            switch (t)
+            {
+                case "pos":
+                    PosPackets++;
+                    foreach (object row in J.L(J.Get(m, "list")))
+                    {
+                        var r = J.L(row);
+                        if (r.Count < 4 || !(r[1] is V3 at)) continue;
+                        long id = Id(r[0]);
+                        if (id != MyId && RemotePlayer.All.TryGetValue(id, out var rp)) rp.Moved(U(at), -(float)J.F(r[2]) * Mathf.Rad2Deg, J.S(r[3]));
+                    }
+                    break;
+                case "mons":
+                    MonsPackets++;
+                    foreach (object row in J.L(J.Get(m, "list")))
+                    {
+                        var r = J.L(row);
+                        if (r.Count < 6 || !(r[1] is V3 at)) continue;
+                        if (Monster.ByNet.TryGetValue(J.I(r[0]), out var mon)) mon.NetState(U(at), -(float)J.F(r[2]) * Mathf.Rad2Deg, J.I(r[3]), J.I(r[4]), J.I(r[5]));
+                    }
+                    break;
+                case "me":
+                    p.NetVitals(J.I(m, "hp"), J.I(m, "mp"), J.B(m, "d"));
+                    MaxHp = Mathf.Max(MaxHp, p.Hp);
+                    MaxMp = Mathf.Max(MaxMp, p.Mp);
+                    break;
+                case "pos_fix":
+                    Fixes++;
+                    if (J.Get(m, "p") is V3 fix)
+                    {
+                        Vector3 back = G.OnGroundMin(U(fix)), off = back - p.transform.position;
+                        off.y = 0f;
+                        BiggestFix = Mathf.Max(BiggestFix, off.magnitude);
+                        sentAt = back;
+                        // a small pull back leaves the walk and the fight as they were; a far one (waking in the city) ends them
+                        if (off.magnitude < 8f) p.PullBack(back);
+                        else { p.Place(back, p.transform.rotation); combat = -1; }
+                    }
+                    break;
+                case "csync":
+                    Syncs++;
+                    ApplyChar(J.Get(m, "c"), false);
+                    break;
+                case "join":
+                    RemotePlayer.Add(J.Get(m, "player"));
+                    Hud.Log(J.S(J.Get(m, "player"), "name") + " entered the world.");
+                    break;
+                case "leave":
+                    RemotePlayer.Remove(Id(J.Get(m, "id")));
+                    break;
+                case "look":
+                    if (RemotePlayer.All.TryGetValue(Id(J.Get(m, "id")), out var who)) who.Look(J.Get(m, "look"), J.I(m, "level", who.Level));
+                    break;
+                case "msg":
+                case "info":
+                    Hud.Log(J.S(m, "text"));
+                    break;
+                case "float":
+                    Floats++;
+                    if (J.Get(m, "p") is V3 fp) Hud.Float(U(fp), J.S(m, "text"), Colour(J.S(m, "col")));
+                    break;
+                case "chat":
+                    Chats++;
+                    LastChat = J.S(m, "text");
+                    LastChatFrom = J.S(m, "from");
+                    Hud.Log("[" + LastChatFrom + "] " + LastChat);
+                    break;
+                case "drop_add":
+                    if (J.Get(m, "p") is V3 dp) AddDrop(Id(J.Get(m, "id")), J.S(m, "k"), J.I(m, "n", 1), dp);
+                    break;
+                case "drop_del":
+                case "drop_take":
+                    RemoveDrop(Id(J.Get(m, "id")));
+                    break;
+            }
+        }
+
+        /// <summary>A peer id as the server writes it (too long for a float).</summary>
+        public static long Id(object o) => o is double d ? (long)d : 0;
+
+        static Vector3 U(V3 godot) => new Vector3(-godot.X, godot.Y, godot.Z);
+
+        static Color Colour(string html) => ColorUtility.TryParseHtmlString("#" + html, out Color c) ? c : Color.white;
+
+        static void AddDrop(long id, string key, int n, V3 at)
+        {
+            if (drops.ContainsKey(id) || !Items.Has(key)) return;
+            drops[id] = Drop.Spawn(key, n, G.OnGround(U(at)));
+        }
+
+        static void RemoveDrop(long id)
+        {
+            if (!drops.TryGetValue(id, out var d)) return;
+            drops.Remove(id);
+            if (d != null) Object.Destroy(d.gameObject);
+        }
+
+        // ------------------------------------------------------------ in and out of the server's world
+
+        static void EnterWorld(Dictionary<string, object> m)
+        {
+            var p = Player.Me;
+            if (p == null) return;
+            // the single-player character is put away, as it is now
+            Save.Write(p, true);
+            snapshot = Save.ToJson(p);
+            homePos = p.transform.position;
+            homeRot = p.transform.rotation;
+            saveWas = Save.Enabled;
+            Save.Enabled = false;
+            Hud.I.CloseWindows();
+            foreach (var old in Drop.All.ToArray()) if (old != null) Object.Destroy(old.gameObject);
+            System.Array.Clear(Items.Bag, 0, Items.Bag.Length);
+            Quests.Reset();
+            Pets.Reset();
+            Pets.Tick(p);
+            Skills.Rank.Clear();
+            for (int i = 0; i < Skills.Bar.Length; i++) Skills.Bar[i] = null;
+            p.ClearBuffs();
+
+            At = Step.World;
+            MyId = Id(J.Get(m, "id"));
+            combat = -1;
+            lookSig = "";
+            MonsPackets = PosPackets = Floats = Chats = Syncs = Fixes = 0;
+            object c = J.Get(m, "char");
+            ApplyChar(c, true);
+            MaxHp = p.Stat("maxHP");
+            MaxMp = p.Stat("maxMP");
+            p.NetVitals(J.I(c, "hp", -1) > 0 ? J.I(c, "hp") : MaxHp, J.I(c, "mp", -1) > 0 ? J.I(c, "mp") : MaxMp, false);
+            if (J.Get(m, "pos") is V3 at) p.Place(G.OnGroundMin(U(at)), G.Yaw(J.F(m, "yaw")));
+            if (CameraRig.I != null) CameraRig.I.Snap();
+            foreach (var mon in Monster.All) mon.NetBegin();
+            foreach (object other in J.L(J.Get(m, "players"))) RemotePlayer.Add(other);
+            foreach (object row in J.L(J.Get(m, "drops")))
+            {
+                var r = J.L(row);
+                if (r.Count >= 4 && r[3] is V3 dp) AddDrop(Id(r[0]), J.S(r[1]), J.I(r[2]), dp);
+            }
+            LoginUi.Open = false;
+            Hud.Log("You are in the server's world as " + p.Title + ". Enter: chat. F10: leave.");
+        }
+
+        /// <summary>The character as the server has it: name, level, gold, face and what is worn.</summary>
+        static void ApplyChar(object c, bool first)
+        {
+            var p = Player.Me;
+            if (p == null || c == null) return;
+            p.Title = J.S(c, "name", p.Title);
+            p.Level = Mathf.Clamp(J.I(c, "level", 1), 1, p.MaxLevel);
+            p.Exp = Mathf.Max(0, J.I(c, "exp"));
+            p.Gold = Mathf.Max(0, J.I(c, "gold"));
+            object equip = J.Get(c, "equip"), plus = J.Get(c, "equip_plus");
+            var sb = new System.Text.StringBuilder();
+            sb.Append(J.S(c, "gender")).Append(J.I(c, "hair")).Append('.').Append(J.I(c, "hairColor")).Append('.').Append(J.I(c, "skin")).Append('.').Append(J.I(c, "outfit"));
+            foreach (var kv in J.D(equip)) sb.Append('|').Append(kv.Key).Append('=').Append(J.S(kv.Value)).Append('+').Append(J.I(plus, kv.Key));
+            if (sb.ToString() == lookSig) return;
+            lookSig = sb.ToString();
+            Items.Arch = J.S(c, "archetype", "eastern");
+            Looks.Gender = J.S(c, "gender") == "female" ? 1 : 0;
+            Looks.Skin = Mathf.Clamp(J.I(c, "skin"), 0, Looks.Skins.Length - 1);
+            Looks.Hair = Mathf.Clamp(J.I(c, "hair"), 0, Looks.Hairs.Length - 1);
+            Looks.HairColour = Mathf.Clamp(J.I(c, "hairColor"), 0, Looks.HairColours.Length - 1);
+            Looks.Outfit0 = Mathf.Clamp(J.I(c, "outfit"), 0, Looks.Outfits.Length - 1);
+            Looks.Headwear = 0;
+            Looks.Beard = Looks.Tattoo = false;
+            Looks.Dress = Looks.Hat = Looks.Extra = Looks.Trying = "";
+            Items.Worn.Clear();
+            Items.WornPlus.Clear();
+            Items.WornOpts.Clear();
+            foreach (var kv in J.D(equip))
+            {
+                string key = J.S(kv.Value);
+                if (!Items.Has(key) || !Items.Slots.Contains(kv.Key)) continue;
+                Items.SetWorn(kv.Key, new Stack(key, 1, J.I(plus, kv.Key)));
+            }
+            Items.Version++;
+            Looks.Touch();
+            p.EquipmentChanged();
+        }
+
+        /// <summary>Out of the server's world: its players, monsters and drops go, the single-player character and world return.</summary>
+        static void Restore()
+        {
+            At = Step.Chars;
+            RemotePlayer.Clear();
+            foreach (var d in drops.Values) if (d != null) Object.Destroy(d.gameObject);
+            drops.Clear();
+            foreach (var mon in Monster.All) mon.NetEnd();
+            var p = Player.Me;
+            if (p == null) return;
+            p.NetVitals(1, 0, false);
+            p.Title = "Wanderer";
+            Items.Arch = "eastern";
+            if (snapshot != null) Save.Apply(p, snapshot);
+            snapshot = null;
+            p.Hp = p.Stat("maxHP");
+            p.Mp = p.Stat("maxMP");
+            p.Place(homePos, homeRot);
+            if (CameraRig.I != null) CameraRig.I.Snap();
+            Items.Version++;
+            Looks.Touch();
+            p.EquipmentChanged();
+            Save.Enabled = saveWas;
+            LoginUi.Open = true;
+        }
+    }
+
+    /// <summary>Keeps the connection going whatever else the game does.</summary>
+    public class OnlineDriver : MonoBehaviour
+    {
+        void Update() => Online.Poll();
+
+        void OnApplicationQuit() => Online.Close();
+    }
+
+    /// <summary>Another player of the server's world, shown where the server says they are.</summary>
+    public class RemotePlayer : MonoBehaviour
+    {
+        public static readonly Dictionary<long, RemotePlayer> All = new Dictionary<long, RemotePlayer>();
+
+        public long Id;
+        public string Title = "";
+        public int Level = 1;
+        public float Speed;                 // metres a second, as shown
+        public int Surfaces;
+        public string Wearing = "";
+        Vector3 to;
+        float yaw;
+        string said = "Idle";
+        AnimPlayer anim;
+        GameObject body;
+        string sig = "";
+        float swing;
+
+        public static RemotePlayer Add(object pub)
+        {
+            long id = Online.Id(J.Get(pub, "id"));
+            if (id == Online.MyId || id == 0) return null;
+            Remove(id);
+            var go = new GameObject("Player " + J.S(pub, "name"));
+            go.layer = G.ActorLayer;
+            var r = go.AddComponent<RemotePlayer>();
+            r.Id = id;
+            r.Title = J.S(pub, "name");
+            r.Level = J.I(pub, "level", 1);
+            Vector3 at = J.Get(pub, "pos") is V3 v ? new Vector3(-v.X, v.Y, v.Z) : Vector3.zero;
+            r.to = G.OnGroundMin(at);
+            r.yaw = -J.F(pub, "yaw") * Mathf.Rad2Deg;
+            go.transform.SetPositionAndRotation(r.to, Quaternion.Euler(0f, r.yaw, 0f));
+            All[id] = r;
+            r.Look(J.Get(pub, "look"), r.Level);
+            return r;
+        }
+
+        public static void Remove(long id)
+        {
+            if (!All.TryGetValue(id, out var r)) return;
+            All.Remove(id);
+            if (r != null) Destroy(r.gameObject);
+        }
+
+        public static void Clear()
+        {
+            foreach (var r in All.Values) if (r != null) Destroy(r.gameObject);
+            All.Clear();
+        }
+
+        /// <summary>Dressed as the server describes them: body, face, clothes, and the armour set of what they wear.</summary>
+        public void Look(object look, int level)
+        {
+            Level = level;
+            var f = new Folk { Role = "player" };
+            f.Gender = J.S(look, "gender") == "female" ? 1 : 0;
+            f.Skin = Mathf.Clamp(J.I(look, "skin"), 0, Looks.Skins.Length - 1);
+            f.Hair = Mathf.Clamp(J.I(look, "hair"), 0, Looks.HairsOf(f.Gender).Length - 1);
+            f.HairColour = Mathf.Clamp(J.I(look, "hairColor"), 0, Looks.HairColours.Length - 1);
+            f.Outfit = Mathf.Clamp(J.I(look, "outfit"), 0, Looks.OutfitsOf(f.Gender).Length - 1);
+            f.Dye = 0;
+            f.Headwear = 0;
+            var slots = new List<string>();
+            foreach (var kv in J.D(J.Get(look, "equip")))
+            {
+                string set = Wardrobe.SetOf(J.S(kv.Value));
+                if (set == "" || !Looks.Armours.ContainsKey(set)) continue;
+                if (kv.Key == "chest" || f.Armour == "") f.Armour = set;
+                slots.Add(kv.Key);
+            }
+            f.Slots = string.Join(",", slots.ToArray());
+            string now = f.Gender + "." + f.Skin + "." + f.Hair + "." + f.HairColour + "." + f.Outfit + "." + f.Armour + "." + f.Slots;
+            if (now == sig) return;
+            sig = now;
+            Wearing = f.Describe();
+            if (body != null) Destroy(body);
+            anim = null;
+            if (G.Prefab("characters/body_" + Looks.Genders[f.Gender] + ".gltf") == null || Wardrobe.Data == null) return;
+            body = Folk.Build(f, null, transform, out anim, out Surfaces);
+            foreach (var tr in GetComponentsInChildren<Transform>(true)) tr.gameObject.layer = G.ActorLayer;
+            if (anim != null) anim.Play(AvatarView.Clip(anim, "Idle"));
+        }
+
+        public void Moved(Vector3 at, float yawDegrees, string animName)
+        {
+            to = G.OnGroundMin(at);
+            yaw = yawDegrees;
+            if (animName != said)
+            {
+                said = animName;
+                if (anim != null && (animName.Contains("Attack") || animName.StartsWith("Sword")))
+                {
+                    anim.Play(AvatarView.Clip(anim, "Attack"), false, 0.1f, 1f, true);
+                    swing = 0.7f;
+                }
+            }
+        }
+
+        void Update()
+        {
+            float dt = Time.deltaTime;
+            Vector3 before = transform.position;
+            if ((to - before).sqrMagnitude > 900f) transform.position = to;
+            else transform.position = Vector3.Lerp(before, to, Mathf.Clamp01(dt * 8f));
+            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(0f, yaw, 0f), Mathf.Clamp01(dt * 10f));
+            Vector3 d = transform.position - before;
+            d.y = 0f;
+            Speed = Mathf.Lerp(Speed, d.magnitude / Mathf.Max(dt, 0.001f), Mathf.Clamp01(dt * 6f));
+            swing -= dt;
+            if (anim != null && swing <= 0f) anim.Play(AvatarView.Clip(anim, Speed > 0.6f ? "Run" : "Idle"));
+        }
+
+        void OnDestroy()
+        {
+            if (All.TryGetValue(Id, out var r) && r == this) All.Remove(Id);
+        }
+    }
+}

@@ -109,7 +109,7 @@ namespace Jade
             sb.Append("},\"bar\":[");
             for (int i = 0; i < Skills.BarSize; i++)
                 sb.Append(i > 0 ? "," : "").Append(Skills.Bar[i] == null ? "null" : "\"" + Skills.Bar[i] + "\"");
-            sb.Append("],\"look\":").Append(Looks.ToJson()).Append('}');
+            sb.Append("],\"look\":").Append(Looks.ToJson()).Append(",\"quests\":").Append(Quests.ToJson()).Append(",\"pets\":").Append(Pets.ToJson()).Append('}');
             return sb.ToString();
         }
 
@@ -166,6 +166,9 @@ namespace Jade
             }
             // the look (a file from before there was a choice keeps the first one)
             Looks.FromSave(J.Get(d, "look"));
+            Quests.FromSave(J.Get(d, "quests"));
+            Pets.FromSave(J.Get(d, "pets"), p.Level, p.MaxLevel);
+            Pets.Tick(p);
             p.ClearBuffs();
             Skills.ClearWaits();
             Items.Version++;

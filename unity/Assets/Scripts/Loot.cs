@@ -64,6 +64,7 @@ namespace Jade
         public int N = 1;
         public string Title = "";
         public Color Colour = Color.white;
+        public bool Claimed;                // a pet is on its way to it
         float age, fullNoteAt = -99f;
         Transform sack;
         Material glow;
@@ -110,7 +111,7 @@ namespace Jade
         void Update()
         {
             age += Time.deltaTime;
-            if (age > Life)
+            if (age > Life && !Online.Active)
             {
                 Destroy(gameObject);
                 return;
@@ -120,7 +121,7 @@ namespace Jade
             float pop = Mathf.Clamp01(age * 4f);
             sack.localScale = Vector3.one * (0.4f + 0.6f * pop);
             var p = Player.Me;
-            if (p == null || !p.Alive || p.Travelling) return;
+            if (p == null || !p.Alive || p.Travelling || Online.Active) return;      // online, the server hands it over
             Vector3 d = p.transform.position - transform.position;
             d.y = 0f;
             if (d.magnitude <= Reach) Take(p);
@@ -143,6 +144,23 @@ namespace Jade
             N = left;
             if (N <= 0) Destroy(gameObject);
             else Title = Items.Name(Key) + (N > 1 ? " ×" + N : "");
+        }
+
+        /// <summary>A pet brings it to its owner's bag. True when something was taken.</summary>
+        public bool Collect(string by)
+        {
+            int left = Items.Add(Key, N);
+            if (left >= N) return false;
+            Hud.Log(by + " picked up " + Items.Name(Key) + (N - left > 1 ? " ×" + (N - left) : "") + ".");
+            Sfx.Play("coin", 0.35f);
+            N = left;
+            if (N <= 0)
+            {
+                All.Remove(this);
+                Destroy(gameObject);
+            }
+            else Title = Items.Name(Key) + (N > 1 ? " ×" + N : "");
+            return true;
         }
 
         void OnDestroy()

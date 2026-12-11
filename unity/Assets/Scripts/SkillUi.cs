@@ -112,7 +112,7 @@ namespace Jade
             bool paint = e.type == EventType.Repaint;
             if (paint) h.Box(new Rect(h.W * 0.5f - 222f, Hud.RefH - 98f, Step * Skills.BarSize + 6f, Slot + 12f), new Color(0.05f, 0.06f, 0.08f, 0.6f), 8f);
             int free = Skills.Free(p.Level);
-            if (paint && free > 0 && !Open)
+            if (paint && free > 0 && !Open && !Online.Active)
             {
                 // points wait to be spent: say so above the bar
                 float glow = 0.75f + 0.25f * Mathf.Sin(Time.unscaledTime * 4f);

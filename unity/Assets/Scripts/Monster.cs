@@ -289,6 +289,129 @@ namespace Jade
             return anim.Pick(n, "Idle");
         }
 
+        // ---------------------------------------------------------------- online: shown, not simulated
+
+        /// <summary>The place in the world file's list: the server names its monsters by it.</summary>
+        public int NetId = -1;
+        public static readonly Dictionary<int, Monster> ByNet = new Dictionary<int, Monster>();
+        public bool NetSeen { get; private set; }
+        public int NetAttacks { get; private set; }
+        Vector3 netPos;
+        float netYaw, netSwing;
+
+        /// <summary>Entering a server's world: every monster waits for the server's word.</summary>
+        public void NetBegin()
+        {
+            NetSeen = false;
+            ClearStatus();
+            blowAt = -1f;
+            if (state == State.Dead) Respawn();
+            state = State.Idle;
+            Hp = MaxHp;
+            transform.position = home;
+        }
+
+        /// <summary>Leaving it: back home, alive, on its own again.</summary>
+        public void NetEnd()
+        {
+            NetSeen = false;
+            MaxHp = stats.MaxHp;
+            Respawn();
+        }
+
+        /// <summary>Where the server has it, how it stands, its health, and how many blows it has struck.</summary>
+        public void NetState(Vector3 pos, float yawDegrees, int st, int hp, int attacks)
+        {
+            netPos = G.OnGround(pos);
+            netYaw = yawDegrees;
+            bool dead = st == 5;
+            if (!NetSeen)
+            {
+                NetSeen = true;
+                transform.position = netPos;
+                NetAttacks = attacks;
+            }
+            if (hp > MaxHp) MaxHp = hp;
+            Hp = dead ? 0 : Mathf.Max(1, hp);
+            bool shown = model != null && model.activeSelf;
+            if (dead && state != State.Dead)
+            {
+                state = State.Dead;
+                timer = CorpseTime;
+                col.enabled = false;
+                if (shown) Play("Death", false, 1f, true);
+            }
+            else if (!dead && state == State.Dead)
+            {
+                state = State.Idle;
+                col.enabled = true;
+                transform.position = netPos;
+                NetAttacks = attacks;
+                if (model != null)
+                {
+                    model.SetActive(true);
+                    Play("Idle", true, 1f, true);
+                }
+            }
+            else if ((transform.position - netPos).sqrMagnitude > 400f) transform.position = netPos;
+            if (attacks != NetAttacks)
+            {
+                NetAttacks = attacks;
+                if (!dead && shown)
+                {
+                    Play("Attack", false, 1f, true);
+                    netSwing = 0.7f;
+                }
+            }
+        }
+
+        void Puppet(Player player, float dt)
+        {
+            if (state == State.Dead)
+            {
+                timer -= dt;
+                if (model != null && model.activeSelf && timer <= 0f) model.SetActive(false);
+                return;
+            }
+            Vector3 away = player.transform.position - transform.position;
+            away.y = 0f;
+            if (away.magnitude > DrawRange)
+            {
+                if (model != null && model.activeSelf) model.SetActive(false);
+                return;
+            }
+            if (model == null)
+            {
+                try
+                {
+                    BuildModel();
+                }
+                catch (System.Exception e)
+                {
+                    Debug.LogException(e);
+                }
+                if (model == null)
+                {
+                    model = new GameObject("Missing");
+                    model.transform.SetParent(transform, false);
+                }
+            }
+            if (!model.activeSelf)
+            {
+                model.SetActive(true);
+                Play("Idle", true, 1f, true);
+            }
+            if (!NetSeen) return;
+            Vector3 before = transform.position;
+            transform.position = Vector3.Lerp(before, netPos, Mathf.Clamp01(dt * 8f));
+            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(0f, netYaw, 0f), Mathf.Clamp01(dt * 10f));
+            Vector3 d = transform.position - before;
+            d.y = 0f;
+            float v = d.magnitude / Mathf.Max(dt, 0.001f);
+            netSwing -= dt;
+            if (netSwing <= 0f) Play(v > 3f ? "Run" : v > 0.4f ? "Walk" : "Idle");
+        }
+
         void Play(string n, bool loop = true, float speedScale = 1f, bool restart = false)
         {
             string c = Clip(n);
@@ -300,6 +423,11 @@ namespace Jade
             var player = Player.Me;
             if (player == null) return;
             float dt = Time.deltaTime;
+            if (Online.Active)
+            {
+                Puppet(player, dt);
+                return;
+            }
             Vector3 pos = transform.position;
             Vector3 toPlayer = player.transform.position - pos;
             toPlayer.y = 0f;
@@ -540,6 +668,10 @@ namespace Jade
             return g.Count >= 2 ? Random.Range(J.I(g[0]), J.I(g[1]) + 1) : 0;
         }
 
-        void OnDestroy() => All.Remove(this);
+        void OnDestroy()
+        {
+            All.Remove(this);
+            if (NetId >= 0 && ByNet.TryGetValue(NetId, out var m) && m == this) ByNet.Remove(NetId);
+        }
     }
 }

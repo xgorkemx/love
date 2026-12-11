@@ -1,0 +1,364 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Jade
+{
+    /// <summary>
+    /// How one of the townspeople looks, in the Unity client's own designs
+    /// (Looks): a body, a skin, hair and eyes of their own, one of the outfits
+    /// in a dye, pieces of an armour set over it for those whose trade asks
+    /// for it, or a costume. Guards, shopkeepers and the people of the two
+    /// cities are designed by what they do; the crowd is drawn by lot, the
+    /// same lot every time.
+    /// </summary>
+    public class Folk
+    {
+        public int Gender, Skin = 1, Hair, HairColour = 1, Eyes, Headwear, Outfit, Dye;
+        public bool Beard;
+        public string Armour = "";       // "armor/1": pieces of this set over the outfit
+        public string Slots = "";        // the slots it is worn in: "head,chest,shoulders,hands,legs,feet"
+        public string Costume = "";      // a costume theme, outfit and headpiece
+        public string Role = "crowd";
+
+        const string All = "head,chest,shoulders,hands,legs,feet";
+
+        /// <summary>The design of person `index` of the world file.</summary>
+        public static Folk For(object person, int index)
+        {
+            var rng = new System.Random(index * 7919 + 13);
+            object look = LookOf(person);
+            string name = J.S(person, "name"), shop = J.S(person, "shop"), id = J.S(person, "npc_id");
+            var at = J.L(J.Get(person, "p"));
+            bool second = at.Count > 0 && J.F(at[0]) > 600f;         // the western city
+            var f = new Folk();
+            f.Gender = look != null ? (J.S(look, "gender", "male") == "female" ? 1 : 0) : (name.Contains("Lan Yue") || name.Contains("Leyla") ? 1 : 0);
+            // a face of their own
+            int[] skins = { 0, 1, 1, 1, 2, 2, 2, 3, 3, 4, 5 };
+            f.Skin = skins[rng.Next(skins.Length)];
+            if (second && rng.Next(3) == 0) f.Skin = Mathf.Min(f.Skin + 1, 5);
+            f.Hair = rng.Next(Looks.HairsOf(f.Gender).Length);
+            int[] hairs = { 0, 0, 0, 1, 1, 1, 2, 2, 3, 4, 5 };
+            f.HairColour = hairs[rng.Next(hairs.Length)];
+            f.Eyes = rng.Next(4);
+            f.Beard = f.Gender == 0 && rng.Next(3) == 0;
+            f.Outfit = rng.Next(Looks.OutfitsOf(f.Gender).Length);
+            f.Dye = rng.Next(4) == 0 ? 0 : 1 + rng.Next(Looks.Dyes.Length - 1);
+            f.Headwear = rng.Next(4) == 0 ? 1 + rng.Next(Looks.HeadwearsOf(f.Gender).Length - 1) : 0;
+
+            if (id == "guard")
+            {
+                f.Role = "guard";
+                f.Gender = 0;
+                f.Armour = "armor/1";
+                f.Slots = All;
+                f.Outfit = 0;
+                f.Dye = 2;
+            }
+            else if (name == "Janissary")
+            {
+                f.Role = "guard";
+                f.Gender = 0;
+                f.Armour = "armor/2";
+                f.Slots = All;
+                f.Outfit = 3;
+                f.Dye = 2;
+                f.Beard = rng.Next(2) == 0;
+            }
+            else if (id == "governor")
+            {
+                f.Role = "governor";
+                f.Armour = "garment/2";
+                f.Slots = "chest,legs,feet";
+                f.Headwear = 2;
+                f.Hair = 1;
+                f.HairColour = 5;
+                f.Beard = true;
+                f.Skin = 2;
+            }
+            else if (J.S(person, "teleport") != "")
+            {
+                f.Role = "teleporter";
+                f.Costume = "wizard";
+                f.HairColour = f.Gender == 0 ? 5 : 0;
+            }
+            else if (shop == "armorer")
+            {
+                f.Role = "armorer";
+                f.Gender = 0;
+                f.Outfit = second ? 3 : 0;
+                f.Dye = second ? 6 : 1;
+                f.Armour = second ? "armor/0" : "protector/1";
+                f.Slots = second ? "chest,shoulders,hands" : "chest,hands";
+                f.Headwear = 1;
+                f.Hair = 2;
+                f.Beard = second;
+            }
+            else if (shop == "weaponsmith")
+            {
+                f.Role = "weaponsmith";
+                f.Gender = 0;
+                f.Outfit = 2;                    // bare-chested at the forge
+                f.Dye = second ? 6 : 0;
+                f.Armour = second ? "armor/0" : "protector/0";
+                f.Slots = "hands,feet";
+                f.Headwear = 0;
+                f.Hair = second ? 2 : 3;
+                f.Beard = true;
+                f.Skin = second ? 3 : 2;
+            }
+            else if (shop == "jeweller")
+            {
+                f.Role = "jeweller";
+                f.Gender = 1;
+                f.Outfit = second ? 1 : 2;
+                f.Dye = second ? 5 : 0;
+                f.Headwear = 1;                  // the hair ornament
+                f.Hair = second ? 1 : 0;
+                f.HairColour = 0;
+                f.Skin = second ? 2 : 0;
+            }
+            else if (shop == "apothecary")
+            {
+                f.Role = "apothecary";
+                f.Outfit = f.Gender == 1 ? (second ? 4 : 3) : 1;
+                f.Dye = 4;
+                f.Headwear = 0;
+            }
+            else if (shop == "alchemist")
+            {
+                f.Role = "alchemist";
+                f.Outfit = second ? 0 : 2;
+                f.Dye = second ? 6 : 2;
+                f.Armour = second ? "protector/1" : "protector/0";
+                f.Slots = "hands,feet";
+                f.Beard = true;
+                f.Headwear = second ? 1 : 0;
+            }
+            else if (id == "merchant")
+            {
+                f.Role = "merchant";
+                f.Outfit = f.Gender == 1 ? 3 : 4;
+                f.Dye = 3;
+                f.Headwear = f.Gender == 1 ? 1 : 0;
+            }
+            else if (name == "Scribe") { f.Outfit = f.Gender == 0 ? 1 : 2; f.Dye = 6; f.Headwear = 0; }
+            else if (name == "Pilgrim") { f.Outfit = f.Gender == 0 ? 4 : 2; f.Dye = 7; f.Headwear = Looks.HeadwearsOf(f.Gender).Length - 1; }
+            else if (name.Contains("Porter") || name.Contains("Carrier")) { f.Outfit = f.Gender == 0 ? 2 : 0; f.Headwear = f.Gender == 0 ? 1 : 0; }
+            else if (name != "") f.Role = "trader";
+            else if (look != null && HasPart(look, "A_"))
+            {
+                f.Role = "guard";
+                f.Armour = "armor/0";
+                f.Slots = All;
+            }
+            else if (look != null && HasPart(look, "X_"))
+            {
+                // the ones in their feast-day best
+                f.Role = "reveller";
+                f.Costume = Looks.Themes[rng.Next(Looks.Themes.Length)].Key;
+            }
+            if (f.Gender == 1) f.Beard = false;
+            f.Hair = Mathf.Min(f.Hair, Looks.HairsOf(f.Gender).Length - 1);
+            f.Outfit = Mathf.Min(f.Outfit, Looks.OutfitsOf(f.Gender).Length - 1);
+            f.Headwear = Mathf.Min(f.Headwear, Looks.HeadwearsOf(f.Gender).Length - 1);
+            return f;
+        }
+
+        static object LookOf(object person)
+        {
+            var looks = J.L(J.Get(G.World, "looks"));
+            int id = J.I(person, "look", -1);
+            return id >= 0 && id < looks.Count ? looks[id] : null;
+        }
+
+        static bool HasPart(object look, string prefix)
+        {
+            foreach (var kv in J.D(J.Get(look, "parts"))) if (kv.Key.StartsWith(prefix)) return true;
+            return false;
+        }
+
+        /// <summary>What the person holds: what they hold in the world file, and a smith's own blade for the weaponsmiths.</summary>
+        static List<object> HeldOf(object person)
+        {
+            object look = LookOf(person);
+            if (look != null) return J.L(J.Get(look, "held"));
+            if (J.S(person, "shop") != "weaponsmith") return new List<object>();
+            foreach (object l in J.L(J.Get(G.World, "looks")))
+            {
+                var held = J.L(J.Get(l, "held"));
+                if (held.Count == 1 && J.S(held[0], "m").Contains("longsword")) return held;
+            }
+            return new List<object>();
+        }
+
+        public string Describe()
+        {
+            string wear = Costume != "" ? "costume " + Costume : Looks.OutfitsOf(Gender)[Outfit].Name + (Armour != "" ? " + " + Armour + " (" + Slots + ")" : "");
+            return Role + ", " + Looks.Genders[Gender] + ", " + Looks.Skins[Skin].Name + ", " + wear;
+        }
+
+        /// <summary>The person's body under `parent`, dressed, with what they hold and an animation player.</summary>
+        public static GameObject Build(Folk f, object person, Transform parent, out AnimPlayer anim, out int surfaces)
+        {
+            anim = null;
+            surfaces = 0;
+            var prefab = G.Prefab("characters/body_" + Looks.Genders[f.Gender] + ".gltf");
+            if (prefab == null) return null;
+            var body = new GameObject("Body");
+            body.transform.SetParent(parent, false);
+            var armature = Object.Instantiate(prefab, body.transform, false);
+            armature.name = "Armature";              // the clips address bones as "Armature/root/..."
+            armature.transform.localPosition = Vector3.zero;
+            armature.transform.localRotation = Quaternion.identity;
+
+            object data = Wardrobe.Data;
+            bool male = f.Gender == 0;
+            var worn = new Dictionary<string, string>();            // slot -> set
+            if (f.Armour != "" && Looks.Armours.ContainsKey(f.Armour))
+                foreach (string slot in f.Slots.Split(',')) if (slot != "") worn[slot] = f.Armour;
+            string dress = f.Costume != "" ? "X_" + (male ? "m" : "f") + "_dress_" + f.Costume : "";
+            string hat = f.Costume != "" ? "X_" + (male ? "m" : "f") + "_hat_" + f.Costume : "";
+            if (dress != "" && !Looks.CostumeExists(dress)) dress = "";
+            if (hat != "" && !Looks.CostumeExists(hat)) hat = "";
+            if (dress != "") worn.Clear();
+            bool helmet = worn.ContainsKey("head") || hat != "";
+            bool hideHair = worn.ContainsKey("head") || (hat != "" && !Looks.CostumeFlag(hat, 'h'));
+            bool hideBeard = hat != "" && Looks.CostumeFlag(hat, 'f');
+
+            var covered = new HashSet<string>();
+            var cloth = new Dictionary<string, string[]>();
+            if (dress == "")
+                foreach (var kv in Looks.OutfitsOf(f.Gender)[f.Outfit].Parts)
+                {
+                    if (Looks.Zone.TryGetValue(kv.Key, out string zone) && worn.ContainsKey(zone)) continue;
+                    cloth[kv.Key] = kv.Value;
+                    if (Looks.Covers.TryGetValue(kv.Key, out string cv)) foreach (string r in cv.Split(',')) covered.Add(r);
+                }
+            bool strawHat = false;
+            var head = Looks.HeadwearsOf(f.Gender)[f.Headwear];
+            if (!helmet && head[1] != "")
+                foreach (string p in head[1].Split('|'))
+                {
+                    cloth[p] = head[2].Split(',');
+                    strawHat |= p == "East_StrawHat";
+                }
+            foreach (string r in Looks.CostumeCovers(dress)) covered.Add(r);
+            foreach (var kv in worn)
+                foreach (object r in J.L(J.Get(J.Get(J.Get(data, "covers"), kv.Key), kv.Value.Split('/')[0])))
+                    covered.Add(J.S(r));
+            string hair = Looks.HairsOf(f.Gender)[f.Hair].Hex;
+            Color skin = Looks.SkinTintOf(f.Skin), hairCol = Looks.HairTintOf(f.HairColour);
+            skin.a = hairCol.a = 1f;
+            var eye = Looks.EyeColours[Mathf.Clamp(f.Eyes, 0, Looks.EyeColours.Length - 1)];
+
+            var count = new Dictionary<string, int>();              // part -> surfaces seen so far
+            foreach (var r in body.GetComponentsInChildren<Renderer>(true))
+            {
+                Transform t = r.transform;
+                string n = t.parent != null && t.parent.GetComponent<Renderer>() != null ? t.parent.name : t.name;
+                bool show;
+                string[] specs = null;
+                Looks.Armour armour = null;
+                Dictionary<string, Color> costume = null;
+                if (n == "Eyes" || n == "Brows") show = true;
+                else if (n.StartsWith("Body_")) show = !covered.Contains(n.Substring(5));
+                else if (n == "Hair_Beard") show = f.Beard && male && !hideBeard;
+                else if (n.StartsWith("Hair_")) show = n == hair && !hideHair && !(strawHat && n == "Hair_Long");
+                else if (n.StartsWith("L_") || n == "East_StrawHat") show = cloth.TryGetValue(n, out specs);
+                else if (n.StartsWith("A_"))
+                {
+                    foreach (var s in worn)
+                        if (n.StartsWith("A_" + s.Value.Split('/')[0] + "_" + s.Key)) armour = Looks.Armours[s.Value];
+                    show = armour != null;
+                }
+                else if (n.StartsWith("X_"))
+                {
+                    show = n == dress || n == hat;
+                    if (show) costume = Looks.CostumeColours(n);
+                }
+                else show = false;
+                r.enabled = show;
+                if (!show) continue;
+                if (r is SkinnedMeshRenderer smr) smr.updateWhenOffscreen = false;
+                var mats = r.sharedMaterials;
+                count.TryGetValue(n, out int at);
+                for (int slot = 0; slot < mats.Length; slot++, at++)
+                {
+                    Material src = mats[slot];
+                    if (src == null) continue;
+                    string name = CharMat.Clean(src.name), kind = CharMat.KindOf(name), over;
+                    Texture tex = CharMat.SourceTexture(src);
+                    Material made;
+                    if (n == "Eyes") made = CharMat.Make("eyes", Color.white, tex, f.Eyes > 0, eye.Colour);
+                    else if (n.StartsWith("Body_")) made = CharMat.Make("skin", skin, tex);
+                    else if (n == "Brows" || n.StartsWith("Hair_")) made = CharMat.Make("hair", hairCol, tex);
+                    else if (specs != null)
+                    {
+                        Color c = Looks.Design(specs[Mathf.Min(at, specs.Length - 1)], out over, f.Dye, hairCol);
+                        if (over != "") { kind = over; tex = null; }
+                        made = CharMat.Make(kind, c, tex);
+                    }
+                    else if (armour != null)
+                    {
+                        Color c = Looks.Design(name == "AM_trim" ? armour.Trim : name == "AM_accent" ? armour.Accent : armour.Main, out over, f.Dye, hairCol);
+                        made = CharMat.Make(over != "" ? over : kind, c);
+                    }
+                    else made = CharMat.Make(kind, costume != null && costume.TryGetValue(name, out Color cc) ? cc : Color.white, tex);
+                    if (made != null)
+                    {
+                        mats[slot] = made;
+                        surfaces++;
+                    }
+                }
+                count[n] = at;
+                r.sharedMaterials = mats;
+            }
+            // the long hair is one mesh for both bodies, made for the woman's head: the man's skull stands higher
+            if (male && hair == "Hair_Long" && !hideHair && !strawHat) Lift(body.transform, "Hair_Long", new Vector3(0f, 0.043f, 0.004f));
+
+            foreach (object h in HeldOf(person))
+            {
+                Transform bone = AvatarView.Find(body.transform, J.S(h, "bone"));
+                var item = G.Prefab(J.S(h, "m"));
+                if (bone == null || item == null) continue;
+                var go = Object.Instantiate(item, bone, false);
+                go.transform.localPosition = G.P(J.Get(h, "p"));
+                go.transform.localRotation = G.Q(J.Get(h, "q"));
+                go.transform.localScale = G.Scale(J.Get(h, "s"));
+            }
+            anim = body.AddComponent<AnimPlayer>();
+            anim.Setup(AvatarView.HumanClips());
+            return body;
+        }
+
+        /// <summary>Move a part that hangs on the head by `by` (body space, at rest): its head bone is replaced by a shifted stand-in.</summary>
+        static void Lift(Transform body, string part, Vector3 by)
+        {
+            Transform head = AvatarView.Find(body, "Head");
+            if (head == null) return;
+            Transform stand = null;
+            foreach (var r in body.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                Transform t = r.transform;
+                string n = t.parent != null && t.parent.GetComponent<Renderer>() != null ? t.parent.name : t.name;
+                if (n != part) continue;
+                var bs = r.bones;
+                bool changed = false;
+                for (int i = 0; i < bs.Length; i++)
+                {
+                    if (bs[i] != head) continue;
+                    if (stand == null)
+                    {
+                        stand = new GameObject("Head " + part).transform;
+                        stand.SetParent(head, false);
+                        stand.localPosition = (head.worldToLocalMatrix * body.localToWorldMatrix).MultiplyVector(by);
+                    }
+                    bs[i] = stand;
+                    changed = true;
+                }
+                if (changed) r.bones = bs;
+                if (r.rootBone == head && stand != null) r.rootBone = stand;
+            }
+        }
+    }
+}

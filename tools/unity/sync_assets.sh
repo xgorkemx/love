@@ -24,6 +24,17 @@ def copy(folder, only=None, base=src):
             n += 1
 for folder in ["architecture", "nature", "creatures", "characters", "animations", "npcs", "weapons", "audio", os.path.join("ui", "teleport")]:
     copy(folder)
+# pets and mounts: the models named in the baked pets.json alone (their
+# textures are inside the .glb; the loose .jpg files are Godot's copies)
+import json
+pets_file = os.path.join(root, "unity", "Assets", "StreamingAssets", "world", "pets.json")
+if os.path.exists(pets_file):
+    wanted = {}
+    for e in json.load(open(pets_file))["pets"]:
+        folder, name = e["model"].split("/")
+        wanted.setdefault(folder, set()).add(name)
+    for folder, names in wanted.items():
+        copy(folder, only=names)
 copy("materials", only={"diff.jpg"})          # texture sets: the colour maps only
 copy("data", base=os.path.join(root, "pc"))   # game data (monsters, items, ...)
 

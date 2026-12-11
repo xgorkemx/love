@@ -13,6 +13,15 @@ body's own space (x to its left, y up, z to its front; metres):
 Both are sampled over the triangles, not only at the vertices, so a large
 flat panel has no holes.
 
+A necklace also has to move with the body, so the skin's bone weights round
+the neck and over the chest are written too, and the ring fingers' size, so
+a ring lies on the finger and not inside it:
+
+  bones    the names of the bones the weights refer to
+  skin     [x mm, y mm, z mm, bone, weight (0-255), bone, weight, bone, weight, bone, weight, ...]
+  fingers  per ring finger bone: the finger's middle beside the bone ("c",
+           metres, body space) and its radius ("r") where a ring sits
+
     python3 tools/unity/bake_body.py
 
 Output: unity/Assets/StreamingAssets/world/body.json
@@ -30,6 +39,10 @@ FRONT_CELL = 0.01
 FRONT_HALF_WIDTH = 0.2
 STEP = 0.004
 SHOULDER = {"male": 1.555, "female": 1.495}
+SKIN_PARTS = ("Body_Torso", "Body_Head", "Body_UpperArms")
+SKIN_Y = (1.12, 1.7)
+SKIN_HALF_WIDTH = 0.27
+SKIN_CELL = 0.008
 
 
 def positions(doc, blob, accessor):
@@ -49,6 +62,34 @@ def indices(doc, blob, accessor):
     start = view.get("byteOffset", 0) + acc.get("byteOffset", 0)
     fmt, size = {5121: ("B", 1), 5123: ("H", 2), 5125: ("I", 4)}[acc["componentType"]]
     return [struct.unpack_from("<" + fmt, blob, start + i * size)[0] for i in range(acc["count"])]
+
+
+def rows(doc, blob, accessor):
+    """The rows of an accessor of bytes, shorts or floats, as tuples."""
+    acc = doc["accessors"][accessor]
+    view = doc["bufferViews"][acc["bufferView"]]
+    start = view.get("byteOffset", 0) + acc.get("byteOffset", 0)
+    n = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}[acc["type"]]
+    fmt, size = {5121: ("B", 1), 5123: ("H", 2), 5125: ("I", 4), 5126: ("f", 4)}[acc["componentType"]]
+    stride = view.get("byteStride", n * size)
+    scale = 1.0
+    if acc.get("normalized"):
+        scale = 1.0 / (255.0 if size == 1 else 65535.0)
+    out = []
+    for i in range(acc["count"]):
+        row = struct.unpack_from("<%d%s" % (n, fmt), blob, start + i * stride)
+        out.append(tuple(x * scale for x in row) if scale != 1.0 else row)
+    return out
+
+
+def joint_positions(doc, blob, skin):
+    """Where each joint of a skin stands at rest (its inverse bind matrix, turned back)."""
+    out = {}
+    mats = rows(doc, blob, skin["inverseBindMatrices"])
+    for j, m in zip(skin["joints"], mats):
+        t = m[12:15]
+        out[doc["nodes"][j].get("name", "")] = tuple(-sum(m[i * 4 + r] * t[r] for r in range(3)) for i in range(3))
+    return out
 
 
 def samples(a, b, c):
@@ -80,6 +121,15 @@ def bake(gender):
     parts = {}
     fronts = {}
     box = {}
+    skin = doc["skins"][0]
+    bones = [doc["nodes"][j].get("name", "") for j in skin["joints"]]
+    at = joint_positions(doc, blob, skin)
+    skin_cells = {}
+    ring = {}
+    for side in ("l", "r"):
+        a, b = at["ring_01_" + side], at["ring_02_" + side]
+        length = sum((b[i] - a[i]) ** 2 for i in range(3)) ** 0.5
+        ring[side] = {"a": a, "axis": tuple((b[i] - a[i]) / length for i in range(3)), "len": length, "bone": bones.index("ring_01_" + side), "off": []}
     for node in doc["nodes"]:
         name = node.get("name", "")
         if "mesh" not in node:
@@ -89,6 +139,29 @@ def bake(gender):
         for prim in doc["meshes"][node["mesh"]]["primitives"]:
             base = len(pts)
             got = positions(doc, blob, prim["attributes"]["POSITION"])
+            if name.startswith("Body_") and "JOINTS_0" in prim["attributes"]:
+                joints = rows(doc, blob, prim["attributes"]["JOINTS_0"])
+                weights = rows(doc, blob, prim["attributes"]["WEIGHTS_0"])
+                for p, js, ws in zip(got, joints, weights):
+                    # the skin a necklace lies on
+                    if name in SKIN_PARTS and SKIN_Y[0] < p[1] < SKIN_Y[1] and abs(p[0]) < SKIN_HALF_WIDTH:
+                        key = tuple(int(p[i] // SKIN_CELL) for i in range(3))
+                        if key not in skin_cells:
+                            total = sum(ws) or 1.0
+                            bw = sorted(((w / total, int(j)) for j, w in zip(js, ws) if w > 0), reverse=True)[:4]
+                            flat = [int(round(p[i] * 1000)) for i in range(3)]
+                            for k in range(4):
+                                flat += [bw[k][1], int(round(bw[k][0] * 255))] if k < len(bw) else [0, 0]
+                            skin_cells[key] = flat
+                    # the finger a ring goes round
+                    for side, f in ring.items():
+                        w = sum(wt for j, wt in zip(js, ws) if int(j) == f["bone"])
+                        if w < 0.5:
+                            continue
+                        d = tuple(p[i] - f["a"][i] for i in range(3))
+                        t = sum(d[i] * f["axis"][i] for i in range(3)) / f["len"]
+                        if 0.25 <= t <= 0.6:
+                            f["off"].append(tuple(d[i] - f["axis"][i] * t * f["len"] for i in range(3)))
             pts += got
             idx = indices(doc, blob, prim["indices"]) if "indices" in prim else list(range(len(got)))
             for i in range(0, len(idx) - 2, 3):
@@ -122,7 +195,19 @@ def bake(gender):
             for (cx, cy), z in sorted(front.items()):
                 flat += [cx, cy, int(round(z * 1000))]
             fronts[name] = flat
-    return {"cell": CELL, "front_cell": FRONT_CELL, "shoulder": shoulder, "parts": parts, "fronts": fronts}, box
+    skin_flat = []
+    for key in sorted(skin_cells):
+        skin_flat += skin_cells[key]
+    fingers = {}
+    for side, f in ring.items():
+        if not f["off"]:
+            continue
+        n = len(f["off"])
+        c = tuple(sum(o[i] for o in f["off"]) / n for i in range(3))
+        radii = sorted(sum((o[i] - c[i]) ** 2 for i in range(3)) ** 0.5 for o in f["off"])
+        fingers["ring_01_" + side] = {"c": [round(x, 4) for x in c], "r": round(radii[int(n * 0.8)], 4), "n": n}
+    return {"cell": CELL, "front_cell": FRONT_CELL, "shoulder": shoulder, "parts": parts, "fronts": fronts,
+            "bones": bones, "skin": skin_flat, "fingers": fingers}, box
 
 
 def main():
@@ -131,7 +216,8 @@ def main():
         out[gender], box = bake(gender)
         n = sum(len(v) // 3 for v in out[gender]["parts"].values())
         m = sum(len(v) // 3 for v in out[gender]["fronts"].values())
-        print("%s: %d parts, %d top cells, %d front cells" % (gender, len(out[gender]["parts"]), n, m))
+        print("%s: %d parts, %d top cells, %d front cells, %d skin points, fingers %s" % (
+            gender, len(out[gender]["parts"]), n, m, len(out[gender]["skin"]) // 11, json.dumps(out[gender]["fingers"])))
         if "-v" in sys.argv:
             for k in sorted(box):
                 print("  ", k, box[k])

@@ -15,6 +15,7 @@ namespace Jade
         public static float Turn = 200f;          // the picture's camera, degrees round the character
         public static bool Close;                 // the picture shows the head and shoulders
         public static string Note = "";
+        public static float FocusDist = 0.42f;   // how far from it
         public static Transform Focus;            // the picture looks at this from close by (for the test's pictures of a hand)
 
         static readonly string[] tabs = { "Body", "Outfit", "Costumes" };
@@ -95,8 +96,8 @@ namespace Jade
             if (Focus != null)
             {
                 at = Focus.position;
-                dist = 0.42f;
-                cam.fieldOfView = 22f;
+                dist = FocusDist;
+                cam.fieldOfView = FocusDist > 0.6f ? 28f : 22f;
             }
             Vector3 dir = Quaternion.Euler(0f, p.transform.eulerAngles.y + Turn, 0f) * Vector3.forward;
             cam.transform.position = at - dir * dist + Vector3.up * (Close ? 0.04f : 0.12f);

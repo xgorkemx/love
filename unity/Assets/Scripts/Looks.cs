@@ -180,6 +180,11 @@ namespace Jade
             },
         };
         public static Outfit[] Outfits => outfits[Mathf.Clamp(Gender, 0, 1)];
+        public static Outfit[] OutfitsOf(int gender) => outfits[Mathf.Clamp(gender, 0, 1)];
+        public static Named[] HairsOf(int gender) => hairs[Mathf.Clamp(gender, 0, 1)];
+        public static string[][] HeadwearsOf(int gender) => headwear[Mathf.Clamp(gender, 0, 1)];
+        public static Color SkinTintOf(int skin) => Over(Skins[Mathf.Clamp(skin, 0, Skins.Length - 1)].Colour, skinOwn);
+        public static Color HairTintOf(int colour) => Over(HairColours[Mathf.Clamp(colour, 0, HairColours.Length - 1)].Colour, hairOwn);
         public static Outfit Worn => Outfits[Mathf.Clamp(Outfit0, 0, Outfits.Length - 1)];
 
         // What a garment hides of the skin under it, and the armour slot that replaces it.
@@ -343,7 +348,10 @@ namespace Jade
         }
 
         /// <summary>A colour of a design: "hex", "hex@kind", "*hex" (dyed), "+hex" (dyed, darker), "#hair".</summary>
-        public static Color Design(string spec, out string kind)
+        public static Color Design(string spec, out string kind) => Design(spec, out kind, Dye, HairTint);
+
+        /// <summary>The same for someone else: their dye and their hair.</summary>
+        public static Color Design(string spec, out string kind, int dyeOf, Color hairOf)
         {
             kind = "";
             int at = spec.IndexOf('@');
@@ -354,13 +362,13 @@ namespace Jade
             }
             if (spec == "#hair")
             {
-                Color h = HairTint;
+                Color h = hairOf;
                 h.a = 1f;
                 return h;
             }
             bool dyed = spec.StartsWith("*"), shade = spec.StartsWith("+");
             if (dyed || shade) spec = spec.Substring(1);
-            int dye = Mathf.Clamp(Dye, 0, Dyes.Length - 1);
+            int dye = Mathf.Clamp(dyeOf, 0, Dyes.Length - 1);
             if ((dyed || shade) && dye > 0)
             {
                 Color d = Dyes[dye].Colour;

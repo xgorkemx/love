@@ -11,12 +11,16 @@ namespace Jade
         public string Shop = "";
         public string TeleportCity = "";
         public float Height = 1.9f;
+        public int Index;
+        public Folk Design;
+        public int Surfaces;
+        public string NpcId = "";
         AnimPlayer anim;
         string idle = "";
         bool built;
         object data;
 
-        public bool Interactive => Shop != "" || TeleportCity != "";
+        public bool Interactive => Shop != "" || TeleportCity != "" || (NpcId != "" && Quests.NpcNames.ContainsKey(NpcId));
 
         public static Person Create(object d, Transform parent)
         {
@@ -30,6 +34,8 @@ namespace Jade
             p.Title = J.S(d, "label", go.name);
             p.Shop = J.S(d, "shop");
             p.TeleportCity = J.S(d, "teleport");
+            p.NpcId = J.S(d, "npc_id");
+            p.Index = All.Count;
             var col = go.AddComponent<CapsuleCollider>();
             col.center = new Vector3(0f, 0.95f, 0f);
             col.height = 1.9f;
@@ -42,7 +48,15 @@ namespace Jade
         void Build()
         {
             built = true;
-            if (J.Has(data, "m"))
+            // everyone on the body model is dressed in the Unity client's own designs
+            Design = Folk.For(data, Index);
+            if (G.Prefab("characters/body_" + Looks.Genders[Design.Gender] + ".gltf") != null && Wardrobe.Data != null)
+            {
+                Folk.Build(Design, data, transform, out anim, out int surfaces);
+                Surfaces = surfaces;
+                if (anim != null) idle = AvatarView.Clip(anim, J.S(data, "anim", "Idle") != "" ? J.S(data, "anim", "Idle") : "Idle");
+            }
+            else if (J.Has(data, "m"))
             {
                 var prefab = G.Prefab(J.S(data, "m"));
                 if (prefab == null) return;

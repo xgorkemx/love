@@ -47,7 +47,7 @@ namespace Jade
             Try(() => WorldBuilder.Gates(transform));
             Try(() => WorldBuilder.People(transform));
             Try(() => WorldBuilder.Monsters(transform));
-            if (!Try(() => { Items.Load(); Economy.Load(); })) yield break;
+            if (!Try(() => { Items.Load(); Economy.Load(); Quests.Load(); Pets.Load(); })) yield break;
             if (!Try(() => Player.Create(transform))) yield break;
             Try(() => CameraRig.Create().Snap());
             Try(() => Sfx.Create(transform));
@@ -56,6 +56,8 @@ namespace Jade
             Hud.Log("Welcome to Dunhuang. Left click to move; click a monster to fight it.");
             Save.Enabled = !SelfTest.Asked;
             Try(() => Save.Load(Player.Me));
+            gameObject.AddComponent<OnlineDriver>();
+            LoginUi.Open = !SelfTest.Asked;
             SelfTest.StartIfAsked(gameObject);
         }
 

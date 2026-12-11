@@ -4,14 +4,16 @@ A Unity 6.3 LTS (6000.3) port of the Godot client in `pc/`. The Godot project
 stays the reference; this project reads the same assets and a baked copy of the
 same world.
 
-**State: milestone 6, built and run.** Unity 6000.3.30f1 builds the Windows
+**State: milestone 7, built and run.** Unity 6000.3.30f1 builds the Windows
 and Linux players with no errors. The Linux player was run here (software
 renderer) with the built-in self test: the world loads, people and monsters
 are animated, walking, a fight, loot, the bag, wearing, potions, two
 merchants, the saved file, falling and waking, the teleport, all
 eighteen skills, alchemy, the dressing of the character, the look window,
-every outfit and costume on both bodies and the worn jewellery work. The
-Windows player was built but has not been run on Windows here.
+every outfit and costume on both bodies, the worn jewellery, the quests, the
+pets and mounts, and play on a real game server (the Godot server of `pc/`,
+started beside the test) work. The Windows player was built but has not
+been run on Windows here.
 
 ## What is in it
 
@@ -171,15 +173,86 @@ to "Radiant" at +10, with a light from +9 and rising sparks at +10. There is
 no bloom in this build, so the shader closes on its colour instead of
 clipping to white.
 
+## Quests
+
+The twelve quests of the Godot client (`tools/unity/bake_quests.py` bakes
+them into `StreamingAssets/world/quests.json`), with its rules in
+`Quests.cs`: kill, collect and talk objectives, level and chain requirements,
+rewards of experience, gold and items (refused while the bag has no room),
+abandoning, and the saved state. People with a quest to give show "!", those
+to return to show "?". Clicking a person (or E beside them) opens the quest
+window (`QuestUi.cs`); the tracker stands under the map and L opens the log.
+One objective of the Godot data (the bandit archer) is left out: that monster
+is not in the Unity world.
+
+## Pets and mounts
+
+`tools/unity/bake_pets.py` bakes the Godot client's animals (item mall, pet
+models, growth rules, mount seats) into `pets.json`: five collectors, five
+fighters and ten mounts. They are bought with gold in the Companions window
+(P) and kept as a set; one of each kind is out at a time.
+
+- Collectors fetch what lies within their range into the bag (the kitten
+  goes for equipment first, the piglet for the most valuable thing).
+- Fighters bite the monster being fought. They earn a share of the owner's
+  experience, never pass the owner's level, grow in size, bite harder and
+  faster with level, and each has its own gift (bleed, slow, stun, critical
+  bites, harder bites on weak prey).
+- Mounts add 50–75 % to the speed. The rider sits on a seat point carried by
+  the mount's spine bone, in the riding pose, with legs spread to the
+  mount's girth; attacking, casting or falling dismounts.
+
+Not ported: the pet storage window of the Godot client (collectors bring
+things straight to the bag), and four older pets without a walking rig.
+
+## Online play
+
+`Assets/Scripts/Net/` is a client for the game server of the Godot project
+(`pc/scripts/net/game_server.gd`, started with `Launcher.exe --headless
+--server`), written against its wire format and tested against the real
+server:
+
+- `Enet.cs`: the ENet 1.3 protocol over UDP in managed code (connect and
+  verify, acknowledgements and resends, reliable ordered packets with
+  fragments, unreliable sequenced packets and fragments, pings, time-outs).
+  Godot's `ENetMultiplayerPeer` is what the server listens with; a peer names
+  itself with the connect data, reliable packets go on ENet channel 0 and
+  unreliable ones on channel 2.
+- `GodotVariant.cs`: Godot's binary values (`var_to_bytes`), which the
+  packets are.
+- `NetAuth.cs`: the server's challenge login. The password never leaves the
+  PC: an account is made with a verifier (SHA-256, 20 000 rounds, salted),
+  a login answers the server's nonce with HMAC-SHA-256 of it.
+- `NetClient.cs`, `Online.cs`, `LoginUi.cs`: the messages, the game side and
+  the start window (masked password field; the password is not stored,
+  logged or drawn).
+
+What works on a server, all of it decided by the server: making an account
+and logging in, the character list, creating and deleting characters,
+entering the world, walking (the server checks the speed), seeing the other
+players (Unity or Godot clients) walk with their names, bodies, clothes and
+armour, chat, the server's monsters (place, facing, health, blows, death),
+attacking a monster (the server strikes and sends the numbers), dying and
+waking in the city, experience, level and gold, and the things monsters drop
+(walking over one makes the server put it in the bag).
+
+What is **not** connected to the server in this client, and therefore
+switched off while on one (nothing is simulated locally in its place): the
+bag and equipment windows, shops, potions, skills, alchemy, quests, pets and
+mounts, the teleporters, parties and trade. Other players are drawn without
+what they hold. The health bar's maximum is worked out here from the level
+and the equipment and can be off for a character with spent stat points.
+The single-player character is put away on entering a server's world and is
+back, unchanged, on leaving it. ENet traffic is not encrypted (the Godot
+server's own limit).
+
 ## What is not in it yet
 
-Login and server play (this build is single-player, and its saved file is
-local), quests, pets and mounts, bows in use (the player is the eastern
-swordsman), grass and flowers, the horizon, and walking on the footbridges
-(the player follows the ground under them). The townspeople keep the
-clothes the Godot client gave them (in the new materials); only the player
-chooses a look. The necklace hangs from the chest bone, so in a deep bend
-it can stand a little off the cloth.
+The server-side systems listed above for online play, bows in use (the
+single-player character is the eastern swordsman), grass and flowers, the
+horizon, and walking on the footbridges (the player follows the ground
+under them). Elemental resistance and the magical attack and defence stones
+are stored and shown but have no effect in a fight.
 
 ## How it is put together
 
@@ -189,6 +262,7 @@ it can stand a little off the cloth.
 | Models, textures, animations, game data | copied from `pc/` by `tools/unity/sync_assets.sh` into `Assets/Resources/G/` (not in git) |
 | Game code | `Assets/Scripts/` (namespace `Jade`; `Boot.cs` builds the scene at start-up) |
 | Shaders | `Assets/Resources/Shaders/` |
+| Game-server client | `Assets/Scripts/Net/`, `Online.cs`, `LoginUi.cs` |
 | Build script | `Assets/Editor/JadeBuild.cs` |
 
 Godot and Unity use mirrored coordinates: a Godot point (x, y, z) stands at
@@ -207,7 +281,14 @@ picks up loot, buys and sells, teleports, uses every skill, walks through
 alchemy and the look, saves screenshots and `report.txt` there, and quits
 (exit code 1 if anything logged an error). With `-jadelook` as well it walks
 only through the look: every outfit, costume and jewellery set on both
-bodies. A test walk does not read or write the saved character.
+bodies; `-jadequest` and `-jadepets` walk only through the quests and the
+companions. With `-jadenet <host>:<port>` it walks only through online play
+on a running game server: it makes an account (a random name and password
+made in the process and never shown) and a character, enters, watches a
+second player walk and chat, walks out to the nearest of the server's
+monsters, lets the server fight it, and leaves again. `-jadeall` together
+with `-jadenet` runs every walk and the online one after them. A test walk
+does not read or write the saved character.
 
 **From a terminal with the Unity CLI:** `tools/unity/sync_assets.sh`, then
 `unity build unity --target StandaloneWindows64 --execute-method JadeBuild.Windows --output <folder>/JadeCaravan.exe`

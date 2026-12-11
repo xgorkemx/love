@@ -160,7 +160,18 @@ namespace Jade
         {
             var root = new GameObject("Monsters").transform;
             root.SetParent(parent, false);
-            foreach (object d in J.L(J.Get(G.World, "monsters"))) Monster.Create(d, root);
+            int i = 0;
+            foreach (object d in J.L(J.Get(G.World, "monsters")))
+            {
+                // the place in this list is the monster's name on a game server
+                var m = Monster.Create(d, root);
+                if (m != null)
+                {
+                    m.NetId = i;
+                    Monster.ByNet[i] = m;
+                }
+                i++;
+            }
         }
 
         /// <summary>A stone platform with a turning circle of light at each city's gate point.</summary>

@@ -69,6 +69,18 @@ namespace Jade
 
         public float Length(string n) => clips.TryGetValue(n, out var c) ? c.length : 0f;
 
+        /// <summary>The tempo of the clip that is playing (a gait follows the ground speed).</summary>
+        public void Speed(float speed)
+        {
+            if (Current == "") return;
+            if (legacy != null)
+            {
+                if (legacy[Current] != null) legacy[Current].speed = speed;
+                return;
+            }
+            if (cur >= 0 && graph.IsValid()) slot[cur].SetSpeed(speed);
+        }
+
         public void Play(string n, bool looping = true, float blend = 0.2f, float speed = 1f, bool restart = false)
         {
             if (!clips.TryGetValue(n, out var clip)) return;

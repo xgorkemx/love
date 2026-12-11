@@ -49,10 +49,17 @@ namespace Jade
             Note("player animation: " + p.AnimInfo);
             Note("start " + p.transform.position + " ground " + G.HeightAt(p.transform.position.x, p.transform.position.z));
             yield return Shot("01_start", 40);
-            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-jadelook") >= 0)
+            string[] cmd = Environment.GetCommandLineArgs();
+            int netArg = Array.IndexOf(cmd, "-jadenet");
+            string netWhere = netArg >= 0 && netArg + 1 < cmd.Length ? cmd[netArg + 1] : "";
+            // -jadeall: every walk, and the online one too when a server is named
+            if (Array.IndexOf(cmd, "-jadeall") < 0 && (Array.IndexOf(cmd, "-jadelook") >= 0 || Array.IndexOf(cmd, "-jadequest") >= 0 || Array.IndexOf(cmd, "-jadepets") >= 0 || netWhere != ""))
             {
-                // only the look (a short run, for working on it)
-                yield return LookWalk(p);
+                // only some of the walks (a short run, for working on them)
+                if (Array.IndexOf(cmd, "-jadequest") >= 0) yield return QuestWalk(p);
+                if (Array.IndexOf(cmd, "-jadelook") >= 0) yield return LookWalk(p);
+                if (Array.IndexOf(cmd, "-jadepets") >= 0) yield return PetsWalk(p);
+                if (netWhere != "") yield return NetWalk(p, netWhere);
                 Note("errors " + errors + "  fps " + (1f / Mathf.Max(Time.smoothDeltaTime, 0.0001f)).ToString("0.0"));
                 File.WriteAllLines(Path.Combine(dir, "report.txt"), report.ToArray());
                 Application.Quit(errors > 0 ? 1 : 0);
@@ -177,6 +184,9 @@ namespace Jade
             yield return SkillsWalk(p);
             yield return AlchemyWalk(p);
             yield return LookWalk(p);
+            yield return QuestWalk(p);
+            yield return PetsWalk(p);
+            if (netWhere != "") yield return NetWalk(p, netWhere);
             if (Sfx.I != null) Note("sound: " + Sfx.I.Info);
             Note("errors " + errors + "  fps " + (1f / Mathf.Max(Time.smoothDeltaTime, 0.0001f)).ToString("0.0"));
             File.WriteAllLines(Path.Combine(dir, "report.txt"), report.ToArray());
@@ -769,6 +779,229 @@ namespace Jade
             BagUi.BagOpen = false;
         }
 
+        IEnumerator WaitFor(System.Func<bool> done, float seconds)
+        {
+            float t0 = Time.unscaledTime;
+            while (!done() && Time.unscaledTime - t0 < seconds) yield return null;
+        }
+
+        static float Flat(Vector3 d)
+        {
+            d.y = 0f;
+            return d.magnitude;
+        }
+
+        /// <summary>
+        /// On a real game server (the Godot server of pc/, started beside this
+        /// test with its own data folder; `where` is host:port): a new account,
+        /// a character, the shared world with a second client in it, the
+        /// server's monsters and a fight the server decides, and back out.
+        /// </summary>
+        IEnumerator NetWalk(Player p, string where)
+        {
+            Note("ONLINE (" + where + ")");
+            string host = where;
+            int port = 24600;
+            int colon = where.LastIndexOf(':');
+            if (colon > 0)
+            {
+                host = where.Substring(0, colon);
+                int.TryParse(where.Substring(colon + 1), out port);
+            }
+            int gold0 = p.Gold, level0 = p.Level, gender0 = Looks.Gender;
+            string title0 = p.Title, weapon0 = Items.Worn.TryGetValue("weapon", out string w0) ? w0 : "";
+            Vector3 home0 = p.transform.position;
+            CameraRig.I.SetView(p.transform.eulerAngles.y + 160f, 14f, 7f);
+            LoginUi.Open = true;
+            LoginUi.HostText = host;
+            LoginUi.PortText = port.ToString();
+            yield return Shot("96_net_start", 3);
+            Online.Connect(host, port);
+            yield return WaitFor(() => Online.At == Online.Step.Login || Online.At == Online.Step.Off, 14f);
+            Check(Online.At == Online.Step.Login, "no game server answered at " + where + ": " + Online.Note);
+            if (Online.At != Online.Step.Login)
+            {
+                Online.Close();
+                LoginUi.Open = false;
+                yield break;
+            }
+            var rnd = new System.Random();
+            string user = "unity_" + rnd.Next(100000, 999999), secret = Guid.NewGuid().ToString("N");
+            LoginUi.UserText = user;
+            LoginUi.TypePassword(secret);
+            yield return Shot("96_net_login", 3);
+            LoginUi.TypePassword("");
+            // an account that does not exist is refused, without saying so
+            Online.Login(user, secret, false);
+            yield return WaitFor(() => Online.At == Online.Step.Login && Online.Note != "", 10f);
+            Check(Online.At == Online.Step.Login && Online.Note != "", "a login to an account that does not exist was not refused");
+            Note("  an unknown account is told: '" + Online.Note + "'");
+            Online.Login(user, secret, true);
+            yield return WaitFor(() => Online.At == Online.Step.Chars, 14f);
+            Check(Online.At == Online.Step.Chars && Online.User == user && Online.Roster.Count == 0, "the new account was not made: " + Online.Note);
+            string name = "Uni";
+            for (int i = 0; i < 6; i++) name += (char)('a' + rnd.Next(26));
+            LoginUi.Creating = true;
+            LoginUi.NameText = name;
+            LoginUi.Gender = 1;
+            LoginUi.Hair = 2;
+            LoginUi.HairColour = 5;
+            LoginUi.Skin = 1;
+            LoginUi.Outfit = 1;
+            yield return Shot("97_net_new_character", 3);
+            LoginUi.Creating = false;
+            Online.CreateCharacter("x", "eastern", true, 2, 5, 1, 1);
+            yield return WaitFor(() => Online.At == Online.Step.Chars, 10f);
+            Check(Online.Roster.Count == 0 && Online.Note != "", "a name of one letter was not refused by the server");
+            Note("  a bad name is told: '" + Online.Note + "'");
+            Online.CreateCharacter(name, "eastern", true, 2, 5, 1, 1);
+            yield return WaitFor(() => Online.At == Online.Step.Chars && Online.Roster.Count == 1, 14f);
+            Check(Online.Roster.Count == 1 && J.S(Online.Roster[0], "name") == name, "the character was not made: " + Online.Note);
+            if (Online.Roster.Count != 1)
+            {
+                Online.Close();
+                LoginUi.Open = false;
+                yield break;
+            }
+            yield return Shot("97_net_characters", 3);
+            int serverGold = J.I(Online.Roster[0], "gold");
+            Online.Enter(J.S(Online.Roster[0], "id"));
+            yield return WaitFor(() => Online.Active, 45f);
+            Check(Online.Active, "did not enter the server's world: " + Online.Note);
+            if (!Online.Active)
+            {
+                Online.Close();
+                LoginUi.Open = false;
+                yield break;
+            }
+            yield return Frames(8);
+            string weapon = Items.Worn.TryGetValue("weapon", out string w1) ? w1 : "";
+            Note("  in the world as " + p.Title + " Lv " + p.Level + ", gold " + p.Gold + ", health " + p.Hp + "/" + p.Stat("maxHP") + ", " + Looks.GenderName + ", weapon '" + weapon
+                + "', at " + p.transform.position.ToString("0.0") + "; own id " + Online.MyId);
+            Check(p.Title == name && p.Level == 1 && p.Gold == serverGold, "the character is not the server's");
+            Check(Looks.Gender == 1 && Looks.Hair == 2 && Looks.Skin == 1, "the character does not look as it was made");
+            string serverWeapon = Online.Roster.Count > 0 ? J.S(J.Get(Online.Roster[0], "equip"), "weapon") : "";
+            Check(weapon != "" && weapon == serverWeapon, "the server's equipment is not worn ('" + weapon + "', the server says '" + serverWeapon + "')");
+            Check(Flat(p.transform.position - new Vector3(0f, 0f, 24f)) < 3f, "not at the server's starting point");
+            Check(!LoginUi.Open && !Save.Enabled, "the start window is still open, or the single-player file is still written");
+            Check(!p.TryCast(Skills.All[0].Id), "a single-player skill can be cast on the server");
+
+            // the second client of this test: seen, walking, facing its way, talking
+            yield return WaitFor(() => RemotePlayer.All.Count > 0, 120f);
+            Check(RemotePlayer.All.Count > 0, "no other player was seen (the second client of the test)");
+            RemotePlayer other = null;
+            foreach (var r in RemotePlayer.All.Values) other = r;
+            if (other != null)
+            {
+                yield return Seconds(1.5f);
+                float t0 = Time.time, moved = 0f, facing = 0f;
+                int n = 0;
+                Vector3 last = other.transform.position;
+                while (Time.time - t0 < 5f)
+                {
+                    yield return null;
+                    Vector3 d = other.transform.position - last;
+                    d.y = 0f;
+                    if (d.magnitude > 0.05f)
+                    {
+                        moved += d.magnitude;
+                        facing += Vector3.Dot(other.transform.forward, d.normalized);
+                        n++;
+                    }
+                    last = other.transform.position;
+                }
+                Note("  " + other.Title + " Lv " + other.Level + " (" + other.Wearing + ", " + other.Surfaces + " surfaces): walked " + moved.ToString("0.0") + " m in 5 s, facing its way "
+                    + (n > 0 ? facing / n : 0f).ToString("0.00") + ", " + Online.PosPackets + " position packets");
+                Check(moved > 3f, "the other player does not move");
+                Check(n > 0 && facing / n > 0.5f, "the other player does not face the way it walks");
+                Check(other.Surfaces > 0, "the other player has no body");
+                p.FaceTo(other.transform.position);
+                CameraRig.I.SetView(p.transform.eulerAngles.y, 16f, 9f);
+                yield return Shot("98_net_other_player", 4);
+                int chats = Online.Chats;
+                yield return WaitFor(() => Online.Chats > chats && Online.LastChatFrom == other.Title, 20f);
+                Check(Online.LastChatFrom == other.Title, "no chat line from the other player");
+                Note("  chat heard: [" + Online.LastChatFrom + "] " + Online.LastChat);
+                Online.Chat("hello from the Unity client");
+                yield return WaitFor(() => Online.LastChat == "hello from the Unity client", 10f);
+                Check(Online.LastChat == "hello from the Unity client" && Online.LastChatFrom == name, "the own chat line did not come back from the server");
+            }
+
+            // out to the nearest of the server's monsters, on foot
+            Monster prey = null;
+            foreach (var m in Monster.All)
+                if (m.NetId >= 0 && (prey == null || Flat(m.Home - p.transform.position) < Flat(prey.Home - p.transform.position))) prey = m;
+            float far = Flat(prey.Home - p.transform.position), tw = Time.unscaledTime, asked = -9f;
+            int fixes0 = Online.Fixes;
+            Online.BiggestFix = 0f;
+            // the way out of the city: along the east avenue and through the east gate (the canal and the walls stand in a straight line's way)
+            var way = new List<Vector3> { G.P(10f, 0f, 2f), G.P(150f, 0f, 0f), G.P(168f, 0f, 60f) };
+            float walked = 0f;
+            Vector3 was = p.transform.position;
+            while (Time.unscaledTime - tw < 200f && !(way.Count == 0 && prey.NetSeen && Flat(prey.transform.position - p.transform.position) < 12f))
+            {
+                if (way.Count > 0 && Flat(way[0] - p.transform.position) < 3f) { way.RemoveAt(0); asked = -9f; }
+                if (Time.unscaledTime - asked > 1f)
+                {
+                    asked = Time.unscaledTime;
+                    p.WalkTo(way.Count > 0 ? G.OnGround(way[0]) : prey.NetSeen ? prey.transform.position : prey.Home);
+                }
+                walked += Flat(p.transform.position - was);
+                was = p.transform.position;
+                yield return null;
+            }
+            Check(way.Count == 0, "stopped " + (way.Count > 0 ? Flat(way[0] - p.transform.position).ToString("0") : "0") + " m short of a turn of the way, at " + p.transform.position.ToString("0.0"));
+            int seen = 0;
+            foreach (var m in Monster.All) if (m.NetSeen) seen++;
+            Note("  walked " + walked.ToString("0") + " m (" + far.ToString("0") + " m as the crow flies) to " + prey.Title + " (server monster " + prey.NetId + ") in " + (Time.unscaledTime - tw).ToString("0.0") + " s; corrections from the server "
+                + (Online.Fixes - fixes0) + " (the biggest " + Online.BiggestFix.ToString("0.0") + " m); " + Online.MonsPackets + " monster packets, " + seen + " monsters placed by the server");
+            Check(prey.NetSeen, "the server sent nothing of monster " + prey.NetId);
+            Check(Online.Fixes == fixes0, "the server refused part of the walk");
+            Check(seen >= 1 && seen < Monster.All.Count, "the server's monsters are not the near ones only");
+
+            // the fight: this client asks, the server strikes, its numbers come back
+            int hp0 = prey.Hp, floats0 = Online.Floats, exp0 = p.Exp, dealt0 = (int)p.Dealt;
+            float tf = Time.unscaledTime;
+            bool shot = false;
+            p.Target = prey;
+            while (Time.unscaledTime - tf < 60f && prey.Alive)
+            {
+                if (!shot && prey.Hp < hp0)
+                {
+                    shot = true;
+                    CameraRig.I.SetView(p.transform.eulerAngles.y + 150f, 18f, 8f);
+                    yield return Shot("99_net_fight", 1);
+                }
+                yield return null;
+            }
+            float took = Time.unscaledTime - tf;
+            yield return WaitFor(() => p.Exp > exp0 || p.Level > 1, 8f);
+            Note("  fought it: health " + hp0 + " -> " + prey.Hp + " in " + took.ToString("0.0") + " s, " + (Online.Floats - floats0) + " numbers from the server, exp " + exp0 + " -> " + p.Exp
+                + " (level " + p.Level + "), own health " + p.Hp + "/" + p.Stat("maxHP") + ", damage worked out here " + ((int)p.Dealt - dealt0));
+            Check(!prey.Alive, "the monster did not die on the server");
+            Check(Online.Floats > floats0, "no damage numbers came from the server");
+            Check(p.Exp > exp0 || p.Level > 1, "the kill's experience did not arrive from the server");
+            Check((int)p.Dealt == dealt0, "this client struck on its own while on a server");
+            yield return Shot("99_net_after_fight", 2);
+
+            // out again: the single-player character and its world are as they were
+            Online.LeaveWorld();
+            yield return WaitFor(() => Online.At == Online.Step.Chars, 12f);
+            yield return Frames(6);
+            Check(Online.At == Online.Step.Chars && !Online.Active, "did not leave the server's world");
+            Check(Online.Roster.Count == 1 && J.I(Online.Roster[0], "exp") + J.I(Online.Roster[0], "level", 1) * 100000 > exp0 + 100000, "the server did not keep what the character earned");
+            Check(p.Title == title0 && p.Gold == gold0 && p.Level == level0 && Looks.Gender == gender0, "the single-player character did not come back: " + p.Title + " Lv " + p.Level + " gold " + p.Gold);
+            Check((Items.Worn.TryGetValue("weapon", out string w2) ? w2 : "") == weapon0, "the single-player equipment did not come back");
+            Check(Flat(p.transform.position - home0) < 0.5f, "not back where the single-player character stood");
+            Check(RemotePlayer.All.Count == 0, "other players are still shown");
+            Check(prey.Alive && Flat(prey.transform.position - prey.Home) < 1f && !prey.NetSeen, "the monsters are not on their own again");
+            Note("  back in single player: " + p.Title + " Lv " + p.Level + ", gold " + p.Gold + "; on the server the character has exp " + J.I(Online.Roster[0], "exp"));
+            Online.Close();
+            LoginUi.Open = false;
+            Check(Online.At == Online.Step.Off, "the connection was not closed");
+            yield return Frames(3);
+        }
+
         void Check(bool ok, string what)
         {
             if (ok) return;
@@ -780,6 +1013,492 @@ namespace Jade
         {
             Items.SetWorn(slot, key == "" ? null : new Stack(key, 1, plus));
             Items.Version++;
+        }
+
+        Person Who(string npc)
+        {
+            foreach (var n in Person.All) if (n.NpcId == npc) return n;
+            return null;
+        }
+
+        IEnumerator Meet(Player p, Person n)
+        {
+            p.Place(G.OnGround(n.transform.position + n.transform.forward * 2.4f), Quaternion.LookRotation(-n.transform.forward));
+            CameraRig.I.SetView(n.transform.eulerAngles.y + 160f, 14f, 6.5f);
+            yield return Frames(6);
+        }
+
+        /// <summary>
+        /// The quests: every one can be given and taken back by someone standing
+        /// in the city; one of each kind is played through (speak, defeat,
+        /// collect) with its marks, tracker, reward and the saved file.
+        /// </summary>
+        IEnumerator QuestWalk(Player p)
+        {
+            Note("QUESTS");
+            Quests.Reset();
+            int level0 = p.Level, exp0 = p.Exp, gold0 = p.Gold;
+            var bag0 = (Stack[])Items.Bag.Clone();
+            for (int i = 0; i < Items.Bag.Length; i++) Items.Bag[i] = null;
+            Items.Version++;
+
+            // every quest has its people, its monsters and its rewards in this world
+            var standing = new HashSet<string>();
+            foreach (var m in Monster.All) standing.Add(m.Key);
+            int kills = 0, collects = 0, talks = 0;
+            foreach (var q in Quests.All)
+            {
+                Check(Who(q.Giver) != null, q.Id + ": nobody is the " + q.Giver);
+                Check(Who(q.TurnIn) != null, q.Id + ": nobody is the " + q.TurnIn);
+                foreach (string r in q.Requires) Check(Quests.Get(r) != null, q.Id + " requires an unknown quest " + r);
+                foreach (var o in q.Objectives)
+                {
+                    if (o.Type == "kill") { kills++; Check(standing.Contains(o.Target), q.Id + ": no " + o.Target + " stands in the world"); }
+                    else if (o.Type == "collect") { collects++; Check(Items.Has(o.Target), q.Id + ": no item " + o.Target); }
+                    else { talks++; Check(Who(o.Target) != null, q.Id + ": nobody is the " + o.Target); }
+                }
+                Check(q.ClassItem == "" || Items.Has(Items.Arch + "_" + q.ClassItem), q.Id + ": no class item " + q.ClassItem);
+                foreach (var e in q.Items) Check(Items.Has(e.Key), q.Id + ": no reward item " + e.Key);
+            }
+            Note("  " + Quests.All.Count + " quests: " + kills + " to defeat, " + collects + " to collect, " + talks + " to speak with; people named " + Quests.NpcNames.Count);
+            Check(Quests.All.Count >= 10, "only " + Quests.All.Count + " quests were read");
+
+            // 1. a word at the gate: taken from the guard, given back to the governor
+            p.Level = 1;
+            p.Exp = 0;
+            Person guard = Who("guard"), governor = Who("governor"), merchant = Who("merchant");
+            if (guard == null || governor == null || merchant == null) yield break;
+            yield return Meet(p, guard);
+            Check(Quests.Marker("guard", p.Level) == "!", "the guard shows '" + Quests.Marker("guard", p.Level) + "', not !");
+            Check(Quests.Marker("governor", p.Level) == "", "the governor shows a mark before anything is taken");
+            p.Talk(guard);
+            Check(QuestUi.DialogOpen && QuestUi.Selected == "q_welcome", "speaking with the guard did not open his quest");
+            yield return Shot("80_quest_offer", 8);
+            var welcome = Quests.Get("q_welcome");
+            Check(QuestUi.Take(welcome, p) == "" && Quests.StateOf("q_welcome") == "active", "the first quest could not be taken");
+            Check(QuestUi.Take(welcome, p) != "", "a quest could be taken twice");
+            Check(!Quests.IsComplete(welcome), "the quest is finished before the governor is spoken with");
+            QuestUi.Close();
+            yield return Meet(p, governor);
+            int potions = Items.Count("hpPotion"), g1 = p.Gold;
+            p.Talk(governor);
+            Check(Quests.IsComplete(welcome), "speaking with the governor did not meet the objective");
+            Check(QuestUi.DialogOpen && Quests.Marker("governor", p.Level) == "?", "the governor does not show ? for the finished quest");
+            yield return Shot("81_quest_hand_in", 8);
+            int lv = p.Level, xp = p.Exp;
+            Check(QuestUi.Complete(welcome, p) == "" && Quests.StateOf("q_welcome") == "done", "the first quest could not be given back");
+            Note("  A Word at the Gate: gold " + g1 + " -> " + p.Gold + ", draughts " + potions + " -> " + Items.Count("hpPotion") + ", level " + lv + " exp " + xp + " -> level " + p.Level + " exp " + p.Exp);
+            Check(p.Gold == g1 + welcome.Gold && Items.Count("hpPotion") == potions + 3 && (p.Level > lv || p.Exp == xp + welcome.Exp), "the first quest's reward is wrong");
+            Check(QuestUi.Complete(welcome, p) != "", "a quest could be given back twice");
+
+            // 2. boars on the road: it opens only now, and counts what falls
+            var meadow = Quests.Get("q_meadow");
+            Check(Quests.Marker("governor", p.Level) == "!", "the governor does not offer the next quest");
+            Check(QuestUi.Take(meadow, p) == "", "the boar quest could not be taken");
+            QuestUi.Close();
+            int need = meadow.Objectives[0].Count, fell = 0;
+            p.Level = 30;                     // strong enough to end each boar with one blow
+            foreach (var m in new List<Monster>(Monster.All))
+            {
+                if (m.Key != meadow.Objectives[0].Target || !m.Alive || fell >= need - 1) continue;
+                p.Raw(m, m.Hp + 10, Color.white);
+                fell++;
+            }
+            yield return Frames(4);
+            Check(Quests.ProgressOf(meadow, 0) == fell && !Quests.IsComplete(meadow), "the boars counted " + Quests.ProgressOf(meadow, 0) + " of " + fell + " fallen");
+            var lines = QuestUi.TrackerLines();
+            Note("  tracker: " + lines.Count + " lines, e.g. '" + (lines.Count > 2 ? lines[2].Key : "") + "'");
+            Check(lines.Count == 3 && lines[2].Key.EndsWith(fell + "/" + need), "the tracker does not show the count");
+            yield return Shot("82_quest_tracker", 8);
+            foreach (var m in new List<Monster>(Monster.All))
+            {
+                if (m.Key != meadow.Objectives[0].Target || !m.Alive || fell >= need + 2) continue;
+                p.Raw(m, m.Hp + 10, Color.white);
+                fell++;
+            }
+            Check(Quests.ProgressOf(meadow, 0) == need && Quests.IsComplete(meadow), "the boar quest is not finished after " + fell + " boars");
+            Check(Quests.Marker("governor", p.Level) == "?", "the governor does not show ? for the boars");
+            // the bag full: the reward cannot be taken, and nothing changes
+            for (int i = 0; i < Items.Bag.Length; i++) if (Items.Bag[i] == null) Items.Bag[i] = new Stack("jackalPelt", Items.MaxStack("jackalPelt"));
+            for (int i = 0; i < Items.Bag.Length; i++) if (Items.Bag[i] != null && Items.Bag[i].Key == "hpPotion") Items.Bag[i].N = Items.MaxStack("hpPotion");
+            Items.Version++;
+            int goldFull = p.Gold;
+            string full = Quests.TurnIn(meadow, p, out _);
+            Check(full != "" && Quests.StateOf("q_meadow") == "active" && p.Gold == goldFull, "a quest was given back into a full bag");
+            Note("  with a full bag: " + full);
+            for (int i = 0; i < Items.Bag.Length; i++) if (Items.Bag[i] != null && Items.Bag[i].Key == "jackalPelt") Items.Bag[i] = null;
+            Items.Version++;
+            Check(Quests.TurnIn(meadow, p, out _) == "" && Items.Count("ring_1") == 1, "the boar quest did not give its ring");
+
+            // 3. tails for the market: collected things are counted in the bag and taken
+            var tails = Quests.Get("q_foxtails");
+            yield return Meet(p, merchant);
+            p.Talk(merchant);
+            Check(QuestUi.DialogOpen, "the merchant has nothing to say");
+            Check(QuestUi.Take(tails, p) == "", "the fox tail quest could not be taken");
+            Items.Add("foxTail", 3);
+            Check(Quests.ProgressOf(tails, 0) == 3 && !Quests.IsComplete(tails), "three tails are not counted");
+            Items.Add("foxTail", 4);
+            Check(Quests.IsComplete(tails) && Quests.Marker("merchant", p.Level) == "?", "seven tails do not finish the quest");
+            yield return Shot("83_quest_collect", 8);
+            Check(QuestUi.Complete(tails, p) == "" && Items.Count("foxTail") == 2, "the tails were not taken: " + Items.Count("foxTail") + " left");
+            QuestUi.Close();
+
+            // the saved file keeps what is done and how far the rest is
+            var crawl = Quests.Get("q_crawlers");
+            Check(Quests.Accept(crawl, p.Level) == "", "the crawler quest could not be taken");
+            foreach (var m in new List<Monster>(Monster.All))
+                if (m.Key == "crawler" && m.Alive && Quests.ProgressOf(crawl, 0) < 2) p.Raw(m, m.Hp + 10, Color.white);
+            string json = Save.ToJson(p), was = Quests.ToJson();
+            Quests.Reset();
+            Save.Apply(p, json);
+            Note("  saved: " + was);
+            Check(Quests.ToJson() == was && Quests.StateOf("q_welcome") == "done" && Quests.ProgressOf(crawl, 0) == 2, "the quests are not the same after the file is read back");
+            Save.Apply(p, "{\"v\":4,\"level\":30,\"exp\":0,\"gold\":" + p.Gold + ",\"worn\":{},\"bag\":[]}");
+            Check(Quests.State.Count == 0, "a file from before the quests leaves quests behind");
+            Save.Apply(p, json);
+
+            // the log, and letting a quest go
+            QuestUi.LogOpen = true;
+            yield return Shot("84_quest_log", 8);
+            Quests.Abandon(crawl);
+            Check(Quests.StateOf("q_crawlers") == "" && Quests.Marker("guard", p.Level) == "!", "an abandoned quest cannot be taken again");
+            QuestUi.LogOpen = false;
+            // a chain: the gang opens after the boars, the matriarch only after the wood
+            Check(Quests.CanAccept(Quests.Get("q_bandits"), 30) == "" && Quests.CanAccept(Quests.Get("q_matriarch"), 30) != "", "the chains of quests are not kept");
+            Check(Quests.CanAccept(Quests.Get("q_wolves"), 5) != "", "a level 10 quest is given at level 5");
+            Note("  done " + Quests.DoneCount() + " of " + Quests.All.Count + "; at level 30 the governor shows '" + Quests.Marker("governor", 30) + "', the armorer '" + Quests.Marker("armorer", 30) + "'");
+
+            // leave things as they were
+            Quests.Reset();
+            p.Level = level0;
+            p.Exp = exp0;
+            p.Gold = gold0;
+            for (int i = 0; i < Items.Bag.Length; i++) Items.Bag[i] = bag0[i];
+            Items.Version++;
+            p.EquipmentChanged();
+            p.Place(G.OnGroundMin(G.P(J.Get(J.Get(G.World, "player"), "start"))), Quaternion.identity);
+            yield return Frames(6);
+        }
+
+        IEnumerator Seconds(float t)
+        {
+            float t0 = Time.time;
+            while (Time.time - t0 < t) yield return null;
+        }
+
+        /// <summary>How far the character gets in `seconds` towards `to` (after a moment to get going).</summary>
+        IEnumerator Ride(Player p, Vector3 to, float seconds, System.Action<float> done)
+        {
+            p.WalkTo(to);
+            yield return Seconds(0.4f);
+            Vector3 a = p.transform.position;
+            float t0 = Time.time;
+            yield return Seconds(seconds);
+            Vector3 d = p.transform.position - a;
+            d.y = 0f;
+            done(d.magnitude / Mathf.Max(0.01f, Time.time - t0));
+        }
+
+        /// <summary>
+        /// The pets and mounts: every animal's model and clips, buying, one
+        /// that collects bringing a drop to the bag, one that fights biting the
+        /// monster fought and growing with its owner, every mount ridden (the
+        /// seat, the gait, the speed), what takes the rider off, the window
+        /// and the saved file.
+        /// </summary>
+        IEnumerator PetsWalk(Player p)
+        {
+            Note("PETS AND MOUNTS");
+            Pets.Reset();
+            Pets.Tick(p);
+            int level0 = p.Level, exp0 = p.Exp, gold0 = p.Gold;
+            var bag0 = (Stack[])Items.Bag.Clone();
+            for (int i = 0; i < Items.Bag.Length; i++) Items.Bag[i] = null;
+            Items.Version++;
+            bool save0 = Save.Enabled;
+            Save.Enabled = false;
+
+            // every animal: its model, the clips its kind needs, sensible numbers
+            int clipsMissing = 0;
+            foreach (var d in Pets.All)
+            {
+                var prefab = G.Prefab(d.Model);
+                Check(prefab != null, d.Name + ": no model " + d.Model);
+                var names = new HashSet<string>();
+                foreach (var c in G.Clips(d.Model)) names.Add(c.name);
+                foreach (string need in d.Kind == "attack" ? new[] { "Idle", "Walk", "Run", "Attack" } : new[] { "Idle", "Walk", "Run" })
+                    if (!names.Contains(need)) { clipsMissing++; Note("  " + d.Name + " has no clip " + need); }
+                Check(d.Price > 0 && d.Scale > 0f, d.Name + ": price or size missing");
+                if (d.Kind == "mount") Check(d.MountSpeed >= 0.3f && d.Seat.y > 0.5f, d.Name + ": speed " + d.MountSpeed + " seat " + d.Seat);
+            }
+            Note("  " + Pets.All.Count + " animals: " + Pets.Of("pickup").Count + " collect, " + Pets.Of("attack").Count + " fight, " + Pets.Of("mount").Count + " mounts; clips missing " + clipsMissing);
+            Check(Pets.Of("pickup").Count == 5 && Pets.Of("attack").Count == 5 && Pets.Of("mount").Count == 10 && clipsMissing == 0, "the animals are not all there");
+
+            // buying
+            p.Gold = 100;
+            var corgi = Pets.Get("pet_corgi");
+            Check(PetUi.Press(corgi, p) != "" && !Pets.Owned.Contains("pet_corgi") && p.Gold == 100, "an animal was bought without the gold");
+            p.Gold = 50000;
+            Check(PetUi.Press(corgi, p) == "" && Pets.Owned.Contains("pet_corgi") && p.Gold == 50000 - corgi.Price, "the corgi could not be bought");
+            Check(Pets.Buy(p, "pet_corgi") != "" && p.Gold == 50000 - corgi.Price, "an animal was bought twice");
+            Check(Pets.Toggle(p, "pet_tiger") != "", "an animal that is not owned came out");
+
+            // somewhere in the open, near a monster that can stand a few bites
+            Monster prey = null;
+            foreach (var m in Monster.All)
+                if (m.Alive && !m.Boss && m.Level >= 3 && (prey == null || m.Level < prey.Level)) prey = m;
+            if (prey == null) { Note("no monster to try the pets on"); yield break; }
+            Vector3 start = G.P(J.Get(J.Get(G.World, "player"), "start"));
+            Vector3 away = start - prey.Home;
+            away.y = 0f;
+            away = away.normalized;
+            Vector3 spot = G.OnGround(prey.Home + away * 16f);
+            p.Level = prey.Level;
+            p.Hp = p.Stat("maxHP");
+            p.HoldBlows = true;
+            p.Target = null;
+            p.Place(spot, Quaternion.LookRotation(away));
+            CameraRig.I.SetView(p.transform.eulerAngles.y + 150f, 16f, 8f);
+            yield return Frames(10);
+
+            // one that collects: out, and it brings a drop lying eight metres off
+            Check(PetUi.Press(corgi, p) == "" && Pets.IsOut("pet_corgi"), "the corgi did not come out");
+            yield return Frames(3);
+            var dog = PetActor.All.Find(a => a.Def == corgi);
+            Check(dog != null, "no corgi in the world");
+            if (dog != null)
+            {
+                Check(dog.Anim != null && dog.Anim.Has("Run"), "the corgi has no animation");
+                foreach (var old in Drop.All.ToArray()) if (old != null) Destroy(old.gameObject);      // what earlier fights left lying about
+                yield return Frames(2);
+                int tails = Items.Count("foxTail"), had = dog.Collected;
+                var dr = Drop.Spawn("foxTail", 3, p.transform.position + p.transform.right * 6f + p.transform.forward * 5f);
+                float t0 = Time.time;
+                bool shot = false;
+                while (dr != null && Time.time - t0 < 8f)
+                {
+                    if (!shot && Time.time - t0 > 0.45f)
+                    {
+                        shot = true;
+                        Note("  the corgi on its way: " + dog.AnimInfo() + ", carrying " + (dog.Carrying != null));
+                        yield return Shot("90_pet_collect", 0);
+                    }
+                    yield return null;
+                }
+                Note("  a drop 8 m off was in the bag after " + (Time.time - t0).ToString("0.0") + " s; fox tails " + tails + " -> " + Items.Count("foxTail"));
+                Check(dr == null && Items.Count("foxTail") == tails + 3 && dog.Collected == had + 1, "the corgi did not bring the drop (it collected " + (dog.Collected - had) + ")");
+                // out of its range it stays where it is; a full bag is left alone
+                var far = Drop.Spawn("foxTail", 1, p.transform.position + p.transform.forward * (corgi.Range + 6f));
+                yield return Seconds(0.6f);
+                Check(far != null && !far.Claimed, "a drop out of range was gone for");
+                if (far != null) Destroy(far.gameObject);
+                for (int i = 0; i < Items.Bag.Length; i++) if (Items.Bag[i] == null) Items.Bag[i] = new Stack("jackalPelt", Items.MaxStack("jackalPelt"));
+                Items.Version++;
+                var full = Drop.Spawn("boarTusk", 1, p.transform.position + p.transform.right * 4f);
+                yield return Seconds(0.6f);
+                Check(full != null && !full.Claimed, "a drop was gone for with a full bag");
+                if (full != null) Destroy(full.gameObject);
+                for (int i = 0; i < Items.Bag.Length; i++) if (Items.Bag[i] != null && Items.Bag[i].Key == "jackalPelt") Items.Bag[i] = null;
+                Items.Version++;
+                yield return Seconds(1.2f);
+                Vector3 beside = dog.transform.position - p.transform.position;
+                beside.y = 0f;
+                Note("  back at its owner's side: " + beside.magnitude.ToString("0.0") + " m away");
+                Check(beside.magnitude < 2.5f, "the corgi did not come back");
+            }
+            // what each one goes for first
+            var kitten = Pets.Get("pet_kitten");
+            var piglet = Pets.Get("pet_piglet");
+            string gear = "";
+            foreach (var kv in J.D(J.Get(Items.Data, "items"))) { if (Alchemy.Category(kv.Key) != "") { gear = kv.Key; break; } }
+            Check(Pets.PickScore(kitten, 12f, gear, 1) < Pets.PickScore(kitten, 2f, "foxTail", 1), "the kitten does not go for gear first (" + gear + ")");
+            Check(Pets.PickScore(piglet, 12f, gear, 1) < Pets.PickScore(piglet, 2f, "foxTail", 1) == (Economy.SellPrice(gear) > Economy.SellPrice("foxTail")), "the piglet does not go for the most valuable first");
+            Check(float.IsInfinity(Pets.PickScore(kitten, kitten.Range + 1f, gear, 1)), "a drop out of range has a score");
+
+            // one that fights: it bites the monster its owner fights, and only that
+            var tiger = Pets.Get("pet_tiger");
+            Check(PetUi.Press(tiger, p) == "" && PetUi.Press(tiger, p) == "" && Pets.IsOut("pet_tiger") && Pets.IsOut("pet_corgi"), "the tiger did not come out beside the corgi");
+            yield return Frames(3);
+            var cat = PetActor.All.Find(a => a.Def == tiger);
+            Check(cat != null && cat.Level == 1, "no tiger in the world");
+            if (cat != null)
+            {
+                float small = cat.Height;
+                p.Place(G.OnGround(prey.transform.position + away * 5f), Quaternion.LookRotation(-away));
+                CameraRig.I.SetView(p.transform.eulerAngles.y + 120f, 18f, 9f);
+                p.Target = prey;
+                yield return Seconds(1.0f);
+                Check(cat.Bites == 0, "the tiger bit a monster its owner is not fighting");
+                int hp0 = prey.Hp;
+                long dealt0 = p.Dealt;
+                p.Blow(prey, 0.02f, true);              // the fight is on
+                long mine = p.Dealt - dealt0;
+                float t0 = Time.time;
+                bool shot = false;
+                while (prey.Alive && cat.Bites < 3 && Time.time - t0 < 14f)
+                {
+                    if (p.Target != prey) p.Target = prey;
+                    if (!p.Fighting(prey)) p.Blow(prey, 0.02f, true);
+                    if (!shot && cat.Bites >= 1)
+                    {
+                        shot = true;
+                        yield return Shot("91_pet_fight", 6);
+                    }
+                    yield return null;
+                }
+                float every = cat.Bites > 1 ? (Time.time - t0) / cat.Bites : 0f;
+                Note("  the tiger: " + cat.Bites + " bites in " + (Time.time - t0).ToString("0.0") + " s (one every " + Pets.Cooldown(tiger.Cd, 1, p.MaxLevel).ToString("0.00") + " s at level 1), "
+                    + prey.Title + " " + hp0 + " -> " + prey.Hp + " of " + prey.MaxHp + ", " + cat.AnimInfo() + (prey.StatusText != "" ? ", " + prey.StatusText : ""));
+                Check(cat.Bites >= 3 || !prey.Alive, "the tiger did not bite");
+                Check(p.Dealt - dealt0 > mine + 2, "the tiger's bites did no damage");
+                // growing: the owner's kills feed it, it is never above its owner, and it gets larger
+                int xp0 = Pets.ExpOf("pet_tiger"), lv0 = Pets.Level("pet_tiger");
+                if (prey.Alive) p.Raw(prey, prey.Hp + 10, Color.white);
+                yield return Frames(3);
+                Note("  after the kill: tiger level " + lv0 + " exp " + xp0 + " -> level " + Pets.Level("pet_tiger") + " exp " + Pets.ExpOf("pet_tiger") + " (next at " + Pets.ExpToNext(Pets.Level("pet_tiger")) + ")");
+                Check(Pets.Level("pet_tiger") > lv0 || Pets.ExpOf("pet_tiger") > xp0, "the kill gave the tiger nothing");
+                Check(Pets.ExpOf("pet_corgi") == 0 && Pets.Level("pet_corgi") == 1, "a pet that collects grew");
+                int limit = Pets.MaxLevel(p.Level, p.MaxLevel);
+                Pets.Grant("pet_tiger", 100000000, limit);
+                Check(Pets.Level("pet_tiger") == limit && Pets.ExpOf("pet_tiger") == Pets.ExpToNext(limit) - 1, "the tiger is not held at its owner's level: " + Pets.Level("pet_tiger") + " of " + limit);
+                cat.Grew();
+                yield return Seconds(0.8f);
+                Note("  at level " + cat.Level + " it stands " + cat.Height.ToString("0.00") + " m (" + small.ToString("0.00") + " m at level 1); a bite is "
+                    + (Pets.BiteMult(tiger, 1, 60, 1f) * 100f).ToString("0") + " % of the attack at level 1, " + (Pets.BiteMult(tiger, 60, 60, 1f) * 100f).ToString("0") + " % at 60, "
+                    + (Pets.BiteMult(Pets.Get("pet_wild_dog"), 60, 60, 0.4f) / Pets.BiteMult(Pets.Get("pet_wild_dog"), 60, 60, 0.6f)).ToString("0.00") + " x for the wild dog on weak prey");
+                Check(limit <= 1 || cat.Height > small, "the tiger did not grow larger");
+                Check(Mathf.Abs(Pets.BiteMult(tiger, 60, 60, 1f) - 0.975f) < 0.001f && Mathf.Abs(Pets.BiteMult(tiger, 1, 60, 1f) - 0.4125f) < 0.001f, "the bite numbers are not the game's");
+                Check(Pets.ExpToNext(1) == 100 && Pets.ExpToNext(10) == Mathf.RoundToInt(100f * Mathf.Pow(10f, 1.85f)), "the pets' experience table is wrong");
+            }
+            p.Target = null;
+
+            // riding: every mount, the seat, the gait, the speed
+            p.Place(spot, Quaternion.LookRotation(away));
+            yield return Frames(5);
+            float onFoot = 0f;
+            yield return Ride(p, spot + away * 60f, 1.2f, v => onFoot = v);
+            p.Place(spot, Quaternion.LookRotation(away));
+            p.WalkTo(spot);
+            yield return Frames(5);
+            Note("  on foot " + onFoot.ToString("0.00") + " m/s");
+            int mountNo = 0;
+            foreach (var d in Pets.Of("mount"))
+            {
+                Check(Pets.Buy(p, d.Id) == "", d.Name + " could not be bought");
+                Check(PetUi.Press(d, p) == "" && p.Mounted && MountActor.Me != null && MountActor.Me.Def == d, d.Name + " could not be ridden");
+                if (MountActor.Me == null) continue;
+                yield return Seconds(0.5f);
+                var w = Wardrobe.Me;
+                float hip = w.Bone("pelvis").position.y - p.transform.position.y;
+                float feet = (w.Bone("foot_l").position - w.Bone("foot_r").position).magnitude;
+                float gapStill = MountActor.Me.SeatGap();
+                string gait0 = MountActor.Me.Gait;
+                CameraRig.I.SetView(p.transform.eulerAngles.y + 125f, 10f, 7.5f);
+                yield return Shot("94_mount_" + mountNo.ToString("00") + "_" + d.Id.Substring(6), 4);
+                float riding = 0f;
+                string gait = "";
+                float gap = 0f;
+                yield return Ride(p, spot + away * 70f, 1.2f, v => { riding = v; gait = MountActor.Me != null ? MountActor.Me.Gait : "?"; gap = MountActor.Me != null ? MountActor.Me.SeatGap() : 9f; });
+                if (mountNo == 1) yield return Shot("92_mount_gallop", 0);
+                Note("  " + d.Name + ": hip " + hip.ToString("0.00") + " m up, feet " + feet.ToString("0.00") + " m apart, standing '" + gait0 + "', riding '" + gait + "' at " + riding.ToString("0.00") + " m/s ("
+                    + (riding / Mathf.Max(0.01f, onFoot)).ToString("0.00") + " x, should be " + (1f + d.MountSpeed).ToString("0.00") + "), hip off the saddle " + (gapStill * 1000f).ToString("0") + " / " + (gap * 1000f).ToString("0") + " mm");
+                Check(hip > 0.7f && hip < 2.6f, d.Name + ": the rider's hip is " + hip.ToString("0.00") + " m up");
+                Check(gapStill < 0.02f && gap < 0.02f, d.Name + ": the rider is off the saddle");
+                Check(gait0 == "Idle" && gait == "Run", d.Name + ": gaits '" + gait0 + "' / '" + gait + "'");
+                Check(Mathf.Abs(riding / Mathf.Max(0.01f, onFoot) - (1f + d.MountSpeed)) < 0.09f, d.Name + ": riding is " + (riding / Mathf.Max(0.01f, onFoot)).ToString("0.00") + " x walking");
+                Check(feet > 0.35f, d.Name + ": the rider's legs are not astride");
+                p.Place(spot, Quaternion.LookRotation(away));
+                p.WalkTo(spot);
+                mountNo++;
+                yield return Frames(2);
+            }
+            // one mount at a time; off it, the rider stands on the ground as before
+            Check(MountActor.Me != null && p.GetComponentsInChildren<MountActor>().Length == 1, "more than one mount under the rider");
+            Check(PetUi.Press(Pets.Mount, p) == "" && !p.Mounted, "the rider could not dismount");
+            yield return Frames(3);
+            Check(MountActor.Me == null && Wardrobe.Me.transform.localPosition.magnitude < 0.001f, "off the mount the body is not back on the ground");
+            float after = 0f;
+            yield return Ride(p, spot + away * 60f, 0.8f, v => after = v);
+            Check(Mathf.Abs(after - onFoot) < 0.5f, "off the mount the character still moves at " + after.ToString("0.0") + " m/s");
+            // attacking takes the rider off; so does a skill; so does falling
+            var horse = Pets.Get("mount_black_stallion");
+            p.HoldBlows = false;
+            Monster near = null;
+            foreach (var m in Monster.All)
+                if (m.Alive && !m.Boss && (near == null || (m.transform.position - p.transform.position).sqrMagnitude < (near.transform.position - p.transform.position).sqrMagnitude)) near = m;
+            if (near != null)
+            {
+                p.Place(G.OnGround(near.transform.position + away * 2f), Quaternion.LookRotation(-away));
+                PetUi.Press(horse, p);
+                yield return Frames(3);
+                Check(p.Mounted, "not riding before the fight");
+                p.Target = near;
+                float t0 = Time.time;
+                while (p.Mounted && Time.time - t0 < 3f) yield return null;
+                Check(!p.Mounted && MountActor.Me == null, "attacking did not take the rider off the mount");
+                p.HoldBlows = true;
+                p.Target = null;
+            }
+            p.HoldBlows = true;
+            PetUi.Press(horse, p);
+            yield return Frames(3);
+            int hp = p.Hp;
+            p.TakeHit(p.Hp + 50, false, null);
+            Check(!p.Alive && !p.Mounted, "falling did not take the rider off the mount");
+            float fell = Time.time;
+            while (!p.Alive && Time.time - fell < 8f) yield return null;
+            Check(p.Alive, "the character did not get up again");
+            p.Target = null;
+
+            // the saved file
+            PetUi.Press(horse, p);
+            string was = Pets.ToJson(), json = Save.ToJson(p);
+            Pets.Reset();
+            Pets.Tick(p);
+            yield return Frames(2);
+            Check(PetActor.All.Count == 0 && MountActor.Me == null && !p.Mounted, "sent away, the animals are still there");
+            Save.Apply(p, json);
+            yield return Frames(3);
+            Note("  saved: " + was);
+            Check(Pets.ToJson() == was && PetActor.All.Count == 2 && MountActor.Me != null && Pets.Level("pet_tiger") == Pets.MaxLevel(p.Level, p.MaxLevel), "the animals are not the same after the file is read back");
+            int lvSaved = p.Level;
+            Save.Apply(p, json.Replace("\"level\":" + lvSaved, "\"level\":1"));
+            Check(Pets.Level("pet_tiger") == 1, "a pet read from a file is above its owner: " + Pets.Level("pet_tiger"));
+            Save.Apply(p, "{\"v\":4,\"level\":" + lvSaved + ",\"exp\":0,\"gold\":" + p.Gold + ",\"worn\":{},\"bag\":[]}");
+            Check(Pets.Owned.Count == 0 && !p.Mounted, "a file from before the pets leaves animals behind");
+            Save.Apply(p, json);
+            yield return Frames(3);
+
+            // the window: three pages, every animal's picture
+            p.Place(G.OnGroundMin(start), Quaternion.identity);
+            CameraRig.I.SetView(p.transform.eulerAngles.y + 150f, 14f, 8f);
+            yield return Frames(4);
+            PetUi.Show(true);
+            for (int tab = 0; tab < 3; tab++)
+            {
+                PetUi.Tab = tab;
+                yield return Frames(14);
+                yield return Shot("95_pets_" + new[] { "collectors", "fighters", "mounts" }[tab], 4);
+            }
+            Note("  window: " + PetUi.IconCount + " pictures of animals");
+            Check(PetUi.IconCount == Pets.All.Count, "not every animal has its picture");
+            PetUi.Show(false);
+
+            // leave things as they were
+            Pets.Reset();
+            Pets.Tick(p);
+            p.HoldBlows = false;
+            p.Level = level0;
+            p.Exp = exp0;
+            p.Gold = gold0;
+            for (int i = 0; i < Items.Bag.Length; i++) Items.Bag[i] = bag0[i];
+            Items.Version++;
+            p.EquipmentChanged();
+            p.Hp = p.Stat("maxHP");
+            Save.Enabled = save0;
+            p.Place(G.OnGroundMin(start), Quaternion.identity);
+            yield return Frames(6);
         }
 
         IEnumerator Frames(int n)
@@ -1085,6 +1804,38 @@ namespace Jade
                 }
                 Looks.Wear(0, "");
                 Note("  " + Looks.GenderName + " necklace, mm off the chest: " + gaps);
+                // the necklace is bound to the skin: bent low, it stays with the chest
+                {
+                    p.Pose("Crouch_Idle_Loop");
+                    yield return Frames(20);
+                    SkinnedMeshRenderer chain = null;
+                    foreach (var r in wd.GetComponentsInChildren<SkinnedMeshRenderer>())
+                        if (r.name == "Stone" && r.transform.parent != null && r.transform.parent.name == "Necklace") chain = r;
+                    float moved = -1f;
+                    if (chain != null)
+                    {
+                        var baked = new Mesh();
+                        chain.BakeMesh(baked);
+                        Vector3 now = Vector3.zero, was = Vector3.zero;
+                        var bv = baked.vertices;
+                        var rv = chain.sharedMesh.vertices;
+                        foreach (var v in bv) now += v;
+                        foreach (var v in rv) was += v;
+                        now = chain.transform.TransformPoint(now / Mathf.Max(1, bv.Length));
+                        // where a pendant fixed to the chest bone alone would be
+                        Vector3 rigid = wd.Bone("spine_03").TransformPoint(wd.Rest("spine_03").MultiplyPoint3x4(was / Mathf.Max(1, rv.Length)));
+                        moved = (now - rigid).magnitude;
+                        Destroy(baked);
+                    }
+                    Note("  " + Looks.GenderName + " necklace bound to " + wd.Jewels.NecklaceBones + " bones; crouched, its pendant is " + (moved * 1000f).ToString("0.0") + " mm from where the chest bone alone would carry it; ring radius " + (wd.Jewels.RingRadius * 1000f).ToString("0.0") + " mm");
+                    Check(chain != null && wd.Jewels.NecklaceBones >= 3 && moved >= 0f && moved < 0.08f, "the necklace is not bound to the skin (" + wd.Jewels.NecklaceBones + " bones)");
+                    LookUi.FocusDist = 1.1f;
+                    yield return Portrait("57_necklace_crouch_" + (g == 0 ? "m" : "f"), true, 200f, wd.Bone("spine_03"));
+                    yield return Portrait("57_necklace_crouch_side_" + (g == 0 ? "m" : "f"), true, 110f, wd.Bone("spine_03"));
+                    LookUi.FocusDist = 0.42f;
+                    p.Pose("");
+                    yield return Frames(4);
+                }
                 // gloves hide the rings, a helmet the earrings; an enhanced piece glows
                 Wear("hands", Gear("hands", "armor", 1));
                 Wear("head", Gear("head", "armor", 1));
@@ -1097,7 +1848,7 @@ namespace Jade
                 yield return null;
                 yield return null;
                 int glowing = 0;
-                foreach (var tr in wd.Bone("spine_03").GetComponentsInChildren<Transform>()) if (tr.name == "Glow") glowing++;
+                foreach (var tr in wd.GetComponentsInChildren<Transform>()) if (tr.name == "Glow" && tr.parent != null && tr.parent.name == "Necklace") glowing++;
                 Note("  " + Looks.GenderName + ": with gloves and a helmet " + covered + " piece shows; a +7 necklace has " + glowing + " glowing shells");
                 Check(covered == 1 && glowing >= 2, "gloves, helmet or the glow of jewellery went wrong (" + covered + " pieces, " + glowing + " shells)");
                 Wear("necklace", "jewel_necklace_3");
@@ -1170,39 +1921,64 @@ namespace Jade
             yield return Shot("61_jewel_icons", 6);
             BagUi.BagOpen = false;
 
-            // the people of the city wear the same materials
-            // (a few merchants are other models with their own textures; they keep their own shader)
-            int people = 0, surfaces = 0, mixed = 0, own = 0;
-            foreach (var n in Person.All)
+            // the people of both cities: everyone on the body model, in the Unity designs, by what they do
+            Hud.I.Hidden = true;
+            for (int city = 0; city < 2; city++)
             {
-                int jade = 0, other = 0;
-                foreach (var r in n.GetComponentsInChildren<SkinnedMeshRenderer>())
+                if (city == 1)
                 {
-                    if (!r.enabled) continue;
-                    foreach (var m in r.sharedMaterials)
-                    {
-                        if (m == null) continue;
-                        surfaces++;
-                        if (m.shader.name.StartsWith("Jade/Character")) jade++; else other++;
-                    }
+                    Person far = null;
+                    foreach (var n in Person.All) if (n.Shop == "jeweller" && n.Title.Contains("Leyla")) far = n;
+                    if (far == null) break;
+                    p.Place(far.transform.position + far.transform.forward * 3f, Quaternion.LookRotation(-far.transform.forward));
+                    yield return Frames(30);
                 }
-                if (jade > 0) people++;
-                if (jade > 0 && other > 0) mixed++;
-                if (jade == 0 && other > 0) own++;
+                int people = 0, surfaces = 0, mixed = 0, own = 0;
+                var roles = new SortedDictionary<string, int>(System.StringComparer.Ordinal);
+                var looks = new HashSet<string>();
+                foreach (var n in Person.All)
+                {
+                    if (n.Design == null) continue;
+                    if ((n.transform.position - p.transform.position).sqrMagnitude > 400f * 400f) continue;
+                    int jade = 0, other = 0;
+                    foreach (var r in n.GetComponentsInChildren<SkinnedMeshRenderer>())
+                    {
+                        if (!r.enabled) continue;
+                        foreach (var m in r.sharedMaterials)
+                        {
+                            if (m == null) continue;
+                            surfaces++;
+                            if (m.shader.name.StartsWith("Jade/Character")) jade++; else other++;
+                        }
+                    }
+                    if (jade > 0) people++;
+                    if (jade > 0 && other > 0) mixed++;
+                    if (jade == 0) own++;
+                    roles[n.Design.Role] = (roles.TryGetValue(n.Design.Role, out int c) ? c : 0) + 1;
+                    looks.Add(n.Design.Describe() + n.Design.Hair + "/" + n.Design.HairColour + "/" + n.Design.Dye + "/" + n.Design.Headwear);
+                    Check(n.Surfaces >= 4, "a " + n.Design.Role + " has only " + n.Surfaces + " dressed surfaces");
+                }
+                var rl = new List<string>();
+                foreach (var kv in roles) rl.Add(kv.Key + " " + kv.Value);
+                Note("  city " + (city + 1) + ": people in the character shader " + people + ", not on the body model " + own + ", with a surface left in another shader " + mixed
+                    + ", surfaces " + surfaces + ", different looks " + looks.Count + "; " + string.Join(", ", rl.ToArray()) + "; materials made " + CharMat.Count);
+                Check(people >= 20 && mixed == 0 && own == 0, "the people of city " + (city + 1) + " are not all in the new designs");
+                Check(looks.Count >= people * 2 / 3, "the people of city " + (city + 1) + " look too much alike: " + looks.Count + " looks for " + people);
+                var shot = new HashSet<string>();
+                foreach (var n in Person.All)
+                {
+                    if (n.Design == null || (n.transform.position - p.transform.position).sqrMagnitude > 400f * 400f) continue;
+                    if (n.Design.Role == "crowd" ? shot.Count > 40 : !shot.Add(n.Design.Role)) continue;
+                    if (n.Design.Role == "crowd" && !shot.Add("crowd" + (n.Index % 3))) continue;
+                    Note("    " + (n.Title == "" ? "someone" : n.Title.Split('\n')[0]) + ": " + n.Design.Describe());
+                    p.Place(n.transform.position + n.transform.forward * 2.2f + n.transform.right * 0.9f, Quaternion.LookRotation(-n.transform.forward));
+                    CameraRig.I.SetView(n.transform.eulerAngles.y + 165f, 6f, 3.4f);
+                    yield return Shot("62_folk_" + (city + 1) + "_" + n.Design.Role + (n.Design.Role == "crowd" ? "_" + n.Index : ""), 10);
+                }
             }
-            Note("  people in the character shader: " + people + " of " + Person.All.Count + " (" + own + " are models of their own), surfaces " + surfaces + ", people with a surface left in another shader " + mixed + "; materials made " + CharMat.Count);
-            Check(people > 0 && mixed == 0, "people are not wholly in the character shader");
-            Person someone = null;
-            foreach (var n in Person.All)
-                if (someone == null || (n.transform.position - p.transform.position).sqrMagnitude < (someone.transform.position - p.transform.position).sqrMagnitude) someone = n;
-            if (someone != null)
-            {
-                Hud.I.Hidden = true;
-                p.Place(someone.transform.position + someone.transform.forward * 2.2f + someone.transform.right * 0.9f, Quaternion.LookRotation(-someone.transform.forward));
-                CameraRig.I.SetView(someone.transform.eulerAngles.y + 165f, 6f, 3.4f);
-                yield return Shot("62_person_and_player", 12);
-                Hud.I.Hidden = false;
-            }
+            Hud.I.Hidden = false;
+            p.Place(G.OnGroundMin(G.P(J.Get(J.Get(G.World, "player"), "start"))), Quaternion.identity);
+            yield return Frames(10);
 
             // leave things as a new character has them
             foreach (string slot in new List<string>(Items.Worn.Keys)) Items.SetWorn(slot, null);

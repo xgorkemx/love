@@ -76,6 +76,13 @@ namespace Jade
                 w.bones[name] = b;
                 w.rest[name] = b.worldToLocalMatrix * body.transform.localToWorldMatrix;
             }
+            // every bone, for what is skinned to the body after it is made (the necklace)
+            foreach (var t in armature.GetComponentsInChildren<Transform>(true))
+            {
+                if (w.bones.ContainsKey(t.name) || t.GetComponent<Renderer>() != null) continue;
+                w.bones[t.name] = t;
+                w.rest[t.name] = t.worldToLocalMatrix * body.transform.localToWorldMatrix;
+            }
             if (Looks.Male) w.Fit("Hair_Long", new Vector3(0f, 0.043f, 0.004f));
             w.bones.TryGetValue("hand_r", out w.handR);
             w.bones.TryGetValue("hand_l", out w.handL);
@@ -340,6 +347,25 @@ namespace Jade
         public static object Level(int plus) => J.Get(J.Get(Data, "glow"), Mathf.Clamp(plus, 1, 10).ToString());
         public static string GlowName(int plus) => plus > 0 ? J.S(Level(plus), "name") : "";
 
+        public static Material GlowMaterialOf(int plus) => Level(plus) != null ? GlowMaterial(plus) : null;
+
+        /// <summary>The light (+9 and up) and the rising sparks (+10) of a glowing piece, about `box` in `holder`'s space.</summary>
+        public static void GlowExtras(GameObject holder, int plus, Bounds box)
+        {
+            if (plus < 9 || Level(plus) == null) return;
+            Color col = G.Col(J.Get(Level(plus), "c"));
+            var lightGo = new GameObject("GlowLight");
+            lightGo.transform.SetParent(holder.transform, false);
+            lightGo.transform.localPosition = box.center;
+            var light = lightGo.AddComponent<Light>();
+            light.type = LightType.Point;
+            light.color = col;
+            light.intensity = plus == 9 ? 0.8f : 1.2f;
+            light.range = 1.4f;
+            light.shadows = LightShadows.None;
+            if (plus >= 10) Fx.Sparkles(holder.transform, box.center, box.size, new Color(col.r, col.g, col.b, 0.9f));
+        }
+
         static Material GlowMaterial(int plus)
         {
             plus = Mathf.Clamp(plus, 1, 10);
@@ -395,18 +421,7 @@ namespace Jade
                     any = true;
                 }
             }
-            if (n == 0 || plus < 9) return n;
-            Color col = G.Col(J.Get(Level(plus), "c"));
-            var lightGo = new GameObject("GlowLight");
-            lightGo.transform.SetParent(piece.transform, false);
-            lightGo.transform.localPosition = box.center;
-            var light = lightGo.AddComponent<Light>();
-            light.type = LightType.Point;
-            light.color = col;
-            light.intensity = plus == 9 ? 0.8f : 1.2f;
-            light.range = 1.4f;
-            light.shadows = LightShadows.None;
-            if (plus >= 10) Fx.Sparkles(piece.transform, box.center, box.size, new Color(col.r, col.g, col.b, 0.9f));
+            if (n > 0) GlowExtras(piece, plus, box);
             return n;
         }
 
