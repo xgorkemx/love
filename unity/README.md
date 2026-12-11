@@ -84,6 +84,9 @@ first; a `shots.txt` in the folder replaces the built-in shot list), then
   gear the Godot client makes at start-up), baked into `items.json`.
 - Loot: a kill leaves what `Rules.roll_loot` and `DropGear.roll` give, lying
   on the ground for a minute; walk over it or click it.
+- Every item has a picture of its own: weapons, shields and armour are
+  photographed from their models, the rest is drawn (see "Every item its own
+  picture" below).
 - The inventory (I or B): three pages of 32 beside the character's own
   figure and what it wears (see "The inventory window" below), drag to move,
   right-click or double-click to wear or use, sorting, tooltips that compare
@@ -509,6 +512,42 @@ merchant alone at the left edge, with the whole inventory open.
 from the bag, taking off into a named slot, the pages, sorting, the Avatar
 slots and their wardrobe, folding and unfolding, alchemy and a merchant
 beside it) and takes ten pictures.
+
+## Every item its own picture
+
+The pictogram of a kind (one helmet for every helmet) is only what stands in
+for a frame or two. Each item now has a picture of its own (`ItemPics.cs`),
+shown wherever an item is: the bag, the slots of what is worn, a merchant's
+rows and buy-back, alchemy, the quick slots and under the mouse while
+dragging (`Icons.For` gives it, `Icons.TintFor` leaves it in its own colours).
+
+- **Weapons, shields and armour are photographed.** The model the character
+  would hold or wear stands in a small studio far under the world, on a layer
+  of its own with its own three lamps (the sun does not reach it, so a picture
+  is the same at any hour), and a camera with no perspective takes it twice,
+  on black and on white: what differs is background, so the picture has none.
+  A piece of armour is the part of the body mesh it is, alone, in the set's
+  materials (one glove, the left pauldron); a blade lies across the picture
+  and is drawn broader than it is, a spear shows its head, a shield its face.
+- **What shares a model is told apart by its make.** The class weapons
+  (jian, longsword and bow, six of each), the recruits' dao and spear and the
+  six plain shields have one model per kind in the hand; in the picture each
+  is in the steel, wood, silk and stone its name promises (`metals`, and for
+  the shields' painted face a turn of colour, `grades`). The class armour and
+  the plain boots, which have no model at all, are shown as the cut of a set
+  in colours of their own (`pieces`).
+- **What has no model is drawn** (`ItemArt.cs`, in code, 64 x 64, lit from
+  the upper left): the fifteen pieces of jewellery, thirty materials, the
+  nine magic stones (the cut tells the family, the mark what it adds), the
+  five attribute stones, the helper stones, three elixirs, two potions and
+  the two trophies: 73 drawings, each its own.
+- **A found piece** ("Honed ...", "Exalted ...") shows the picture of the
+  piece it is made as; the rim of its slot tells its quality, as before.
+- Pictures are made when first asked for, two a frame, and kept.
+
+`-jadeicons` makes them all (none may be empty, no two pieces of one slot
+may look the same), writes two sheets of them and takes pictures of the bag
+and of two merchants.
 
 ## Online play
 

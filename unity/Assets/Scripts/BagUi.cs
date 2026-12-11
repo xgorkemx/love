@@ -238,6 +238,7 @@ namespace Jade
             {
                 Color rc = Items.RarityColour(key);
                 GUI.DrawTexture(r, h.White, ScaleMode.StretchToFill, true, 0f, new Color(rc.r, rc.g, rc.b, 0.7f), 1.5f, 5f);
+                h.Box(new Rect(r.x + 2f, r.y + 2f, r.width - 4f, r.height - 4f), new Color(1f, 1f, 1f, 0.055f), 4f);      // dark iron is not lost on the dark
                 GUI.DrawTexture(new Rect(r.x + 4f, r.y + 4f, r.width - 8f, r.height - 8f), Icons.For(key), ScaleMode.ScaleToFit, true, 0f, Icons.TintFor(key), 0f, 0f);
                 if (n > 1) h.Text(new Rect(r.x, r.yMax - 19f, r.width - 4f, 18f), n.ToString(), h.Right, Color.white);
                 if (plus > 0) h.Text(new Rect(r.x + 4f, r.y + 1f, r.width, 18f), "+" + plus, h.Small2, PlusColour(plus));
@@ -307,6 +308,7 @@ namespace Jade
                 Color rc = Items.RarityColour(st.Key);
                 UiKit.Box(new Rect(r.x + 2f, r.y + r.height * 0.5f, r.width - 4f, r.height * 0.5f - 2f), new Color(rc.r, rc.g, rc.b, 0.07f + 0.06f * hov), 5f);
                 UiKit.Frame(r, new Color(rc.r, rc.g, rc.b, 0.62f + 0.38f * hov), 1.5f, 6f);
+                UiKit.Box(new Rect(r.x + 2f, r.y + 2f, r.width - 4f, r.height - 4f), new Color(1f, 1f, 1f, 0.04f), 5f);
                 UiKit.Pic(new Rect(r.x + 4f, r.y + 4f, r.width - 8f, r.height - 8f), Icons.For(st.Key), Icons.TintFor(st.Key));
                 if (st.N > 1) UiKit.Text(new Rect(r.x, r.yMax - 19f, r.width - 4f, 18f), st.N.ToString(), UiKit.RightSmall, Color.white);
                 if (st.Plus > 0) UiKit.Text(new Rect(r.x + 4f, r.y + 1f, r.width, 18f), "+" + st.Plus, UiKit.Small, PlusColour(st.Plus));

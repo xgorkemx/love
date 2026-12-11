@@ -48,6 +48,7 @@ namespace Jade
 
         public static Color TintFor(string k)
         {
+            if (ItemPics.Of(k) != null) return Color.white;      // its own picture is in its own colours
             object it = Items.Item(k);
             if (J.Has(it, "look") && Items.Has(J.S(it, "look")) && J.S(it, "look") != k) return TintFor(J.S(it, "look"));
             string tint = J.S(it, "tint");
@@ -72,7 +73,15 @@ namespace Jade
             return new Color(0.72f, 0.58f, 0.42f);
         }
 
-        public static Texture2D For(string k) => Shape(ShapeFor(k));
+        /// <summary>
+        /// The picture of an item: its own (ItemPics: a photograph of its model,
+        /// or its drawing), and until that is made the pictogram of its kind.
+        /// </summary>
+        public static Texture2D For(string k)
+        {
+            var own = ItemPics.Of(k);
+            return own != null ? own : Shape(ShapeFor(k));
+        }
 
         static readonly HashSet<string> OwnPictures = new HashSet<string>
         {

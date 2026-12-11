@@ -53,7 +53,7 @@ namespace Jade
             int netArg = Array.IndexOf(cmd, "-jadenet");
             string netWhere = netArg >= 0 && netArg + 1 < cmd.Length ? cmd[netArg + 1] : "";
             // -jadeall: every walk, and the online one too when a server is named
-            if (Array.IndexOf(cmd, "-jadeall") < 0 && (Array.IndexOf(cmd, "-jadeskills") >= 0 || Array.IndexOf(cmd, "-jadearms") >= 0 || Array.IndexOf(cmd, "-jadelook") >= 0 || Array.IndexOf(cmd, "-jadequest") >= 0 || Array.IndexOf(cmd, "-jadepets") >= 0 || Array.IndexOf(cmd, "-jademall") >= 0 || Array.IndexOf(cmd, "-jadestatus") >= 0 || Array.IndexOf(cmd, "-jadebag") >= 0 || netWhere != ""))
+            if (Array.IndexOf(cmd, "-jadeall") < 0 && (Array.IndexOf(cmd, "-jadeskills") >= 0 || Array.IndexOf(cmd, "-jadearms") >= 0 || Array.IndexOf(cmd, "-jadelook") >= 0 || Array.IndexOf(cmd, "-jadequest") >= 0 || Array.IndexOf(cmd, "-jadepets") >= 0 || Array.IndexOf(cmd, "-jademall") >= 0 || Array.IndexOf(cmd, "-jadestatus") >= 0 || Array.IndexOf(cmd, "-jadebag") >= 0 || Array.IndexOf(cmd, "-jadeicons") >= 0 || netWhere != ""))
             {
                 // only some of the walks (a short run, for working on them)
                 if (Array.IndexOf(cmd, "-jadeskills") >= 0)
@@ -68,6 +68,7 @@ namespace Jade
                 if (Array.IndexOf(cmd, "-jademall") >= 0) yield return MallWalk(p);
                 if (Array.IndexOf(cmd, "-jadestatus") >= 0) yield return StatusWalk(p);
                 if (Array.IndexOf(cmd, "-jadebag") >= 0) yield return BagWalk(p);
+                if (Array.IndexOf(cmd, "-jadeicons") >= 0) yield return IconsWalk(p);
                 if (netWhere != "") yield return NetWalk(p, netWhere);
                 Note("errors " + errors + "  fps " + (1f / Mathf.Max(Time.smoothDeltaTime, 0.0001f)).ToString("0.0"));
                 File.WriteAllLines(Path.Combine(dir, "report.txt"), report.ToArray());
@@ -3575,6 +3576,181 @@ namespace Jade
             p.Mp = p.Stat("maxMP");
             Save.Enabled = save0;
             yield return Frames(3);
+        }
+
+        /// <summary>
+        /// Every item's own picture: all of them are made, none is empty, no two
+        /// pieces of one slot share a picture, a found piece shows its base
+        /// piece's, and the bag, the equipment and a shop show them.
+        /// </summary>
+        IEnumerator IconsWalk(Player p)
+        {
+            Note("ITEM PICTURES");
+            Hud.I.CloseWindows();
+            bool save0 = Save.Enabled;
+            Save.Enabled = false;
+            int level0 = p.Level, gold0 = p.Gold;
+            var bag0 = (Stack[])Items.Bag.Clone();
+            p.Level = 60;
+            p.Gold = 500000;
+            var all = J.D(J.Get(Items.Data, "items"));
+
+            // ---- asked for in passing, a picture comes in the next frames (the pictogram stands in until then)
+            string first = "shop_armor_head_1";
+            Texture2D before = Icons.For(first);
+            bool stoodIn = before != null && ItemPics.Of(first) == null && ItemPics.Waiting > 0;
+            yield return Frames(4);
+            Texture2D after = Icons.For(first);
+            Note("  " + first + ": a pictogram first " + stoodIn + ", then its own picture " + (after != null && after != before) + " (" + ItemPics.LastInfo + "), tint " + Icons.TintFor(first));
+            Check(stoodIn && after != null && after != before && Icons.TintFor(first) == Color.white, "a picture asked for in passing is not made in the next frames");
+
+            // ---- every item has a picture of its own kind
+            int art = 0, model = 0, none = 0, found = 0;
+            string without = "";
+            var bases = new List<string>();
+            foreach (var kv in all)
+            {
+                string kind = ItemPics.KindOf(kv.Key);
+                if (kind == "art") art++; else if (kind == "model") model++; else { none++; if (without.Length < 200) without += " " + kv.Key; }
+                if (ItemPics.BaseOf(kv.Key) == kv.Key) bases.Add(kv.Key); else found++;
+            }
+            bases.Sort(System.StringComparer.Ordinal);
+            Note("  " + all.Count + " items: " + model + " photographed from their models, " + art + " drawn, " + none + " without a picture" + without + "; " + bases.Count + " pictures for them, " + found + " found pieces share their base piece's");
+            Check(none == 0, "an item has no picture of its own");
+
+            // ---- make them all
+            var made = new Dictionary<string, Texture2D>();
+            string empty = "";
+            int n = 0;
+            foreach (string k in bases)
+            {
+                var t = ItemPics.Now(k);
+                made[k] = t;
+                float cover = ItemPics.Cover(t, out Color mean);
+                if (t == null || cover < 0.04f || cover > 0.97f) empty += " " + k + "(" + cover.ToString("0.00") + ")";
+                if (++n % 8 == 0) yield return null;
+            }
+            Note("  made: " + ItemPics.Photographed + " photographs, " + ItemPics.Painted + " drawings" + (empty != "" ? "; EMPTY OR FULL:" + empty : ", none empty"));
+            Check(empty == "", "a picture is empty");
+
+            // ---- no two pieces of one slot (and no two of the other things) look the same
+            var groups = new Dictionary<string, List<string>>();
+            foreach (string k in bases)
+            {
+                object it = Items.Item(k);
+                string g = J.S(it, "kind") == "equip" ? J.S(it, "slot") : "things";
+                if (!groups.TryGetValue(g, out var list)) groups[g] = list = new List<string>();
+                list.Add(k);
+            }
+            float closest = 1f;
+            string pair = "", same = "";
+            foreach (var g in groups)
+                for (int i = 0; i < g.Value.Count; i++)
+                    for (int j = i + 1; j < g.Value.Count; j++)
+                    {
+                        float d = ItemPics.Apart(made[g.Value[i]], made[g.Value[j]]);
+                        if (d < closest) { closest = d; pair = g.Value[i] + " / " + g.Value[j]; }
+                        if (d < 0.02f && same.Length < 400) same += " " + g.Value[i] + "=" + g.Value[j] + "(" + d.ToString("0.000") + ")";
+                    }
+            Note("  closest two of one slot: " + pair + " (" + closest.ToString("0.0000") + " apart)" + (same != "" ? "; THE SAME:" + same : ""));
+            Check(same == "", "two items of one slot share a picture");
+            yield return null;
+
+            // ---- a found piece shows the picture of the piece it is made as; its frame tells its quality
+            string drop = "", dropBase = "";
+            foreach (var kv in all)
+                if (ItemPics.BaseOf(kv.Key) != kv.Key) { drop = kv.Key; dropBase = ItemPics.BaseOf(kv.Key); break; }
+            bool shares = drop != "" && Icons.For(drop) == made[dropBase] && Icons.TintFor(drop) == Color.white;
+            Note("  " + drop + " (" + J.S(Items.Item(drop), "name") + ") shows the picture of " + dropBase + ": " + shares);
+            Check(shares, "a found piece does not show its base piece's picture");
+
+            // ---- the sheets of them all, for the eye
+            var equip = new List<string>();
+            var things = new List<string>();
+            foreach (string k in bases) (J.S(Items.Item(k), "kind") == "equip" ? equip : things).Add(k);
+            SaveSheet("icons_sheet_equipment", equip, made, 12);
+            SaveSheet("icons_sheet_things", things, made, 12);
+
+            // ---- in the bag, on the character and at a merchant's
+            for (int i = 0; i < Items.Bag.Length; i++) Items.Bag[i] = null;
+            int slot = 0;
+            string[] show =
+            {
+                "shop_armor_head_3", "shop_armor_chest_3", "shop_armor_shoulders_3", "shop_armor_hands_3", "shop_protector_head_2", "shop_protector_chest_2", "shop_protector_legs_2", "shop_protector_feet_2",
+                "shop_garment_head_1", "shop_garment_chest_2", "shop_garment_hands_3", "shop_garment_feet_3", "eastern_weapon_3", "western_weapon_5", "archer_weapon_4", "smith_blade_3",
+                "smith_sword_2", "smith_bow_3", "smith_round_2", "smith_kite_3", "shield_4", "eastern_chest_6", "boots_5", "jewel_necklace_3",
+                "jewel_earring_2", "ring_6", "hpPotion", "mpPotion", "weapon_elixir", "stone_patk", "attr_fire", "wolfPelt",
+            };
+            foreach (string k in show)
+            {
+                if (!Items.Has(k) || slot >= Items.Bag.Length) continue;
+                bool stacks = J.S(Items.Item(k), "kind") != "equip";
+                Items.Bag[slot++] = new Stack(k, stacks ? 7 : 1);
+            }
+            Items.Version++;
+            p.Place(G.OnGround(G.P(0f, 0f, 60f)), Quaternion.identity);
+            BagUi.BagOpen = true;
+            yield return Frames(8);
+            yield return Shot("icons_01_bag", 4);
+            BagUi.Page = 1;
+            for (int i = 0; i < 32 && i < things.Count && Items.Cols * Items.Rows + i < Items.Bag.Length; i++) Items.Bag[Items.Cols * Items.Rows + i] = new Stack(things[i], 3);
+            Items.Version++;
+            yield return Shot("icons_02_bag_things", 6);
+            BagUi.Page = 0;
+            foreach (string shopName in new[] { "weaponsmith", "armorer" })
+            {
+                Person keeper = null;
+                foreach (var who in Person.All) if (who.Shop == shopName && keeper == null) keeper = who;
+                if (keeper == null) { Note("  no " + shopName + " for the picture"); continue; }
+                p.Place(G.OnGround(keeper.transform.position + keeper.transform.forward * 2.6f), Quaternion.LookRotation(-keeper.transform.forward));
+                CameraRig.I.SetView(keeper.transform.eulerAngles.y + 180f, 16f, 7f);
+                BagUi.OpenShop(keeper);
+                yield return Frames(10);
+                yield return Shot("icons_03_shop_" + shopName, 6);
+                BagUi.CloseShop();
+            }
+            Hud.I.CloseWindows();
+            yield return Frames(4);
+            Check(ItemPics.Waiting == 0, "pictures are still waiting to be made");
+
+            // as it was
+            for (int i = 0; i < Items.Bag.Length; i++) Items.Bag[i] = bag0[i];
+            Items.Version++;
+            p.Level = level0;
+            p.Gold = gold0;
+            Save.Enabled = save0;
+            yield return Frames(3);
+        }
+
+        /// <summary>A sheet of pictures on the dark of a bag cell, with nothing else: for looking at them all at once.</summary>
+        void SaveSheet(string name, List<string> keys, Dictionary<string, Texture2D> made, int cols)
+        {
+            if (dir == "" || keys.Count == 0) return;
+            const int cell = 104, pic = 96;
+            int rows = (keys.Count + cols - 1) / cols, w = cols * cell, h = rows * cell;
+            var px = new Color32[w * h];
+            var back = new Color32(30, 33, 40, 255);
+            for (int i = 0; i < px.Length; i++) px[i] = back;
+            for (int k = 0; k < keys.Count; k++)
+            {
+                if (!made.TryGetValue(keys[k], out var t) || t == null || !t.isReadable) continue;
+                var src = t.GetPixels32();
+                int ox = (k % cols) * cell + 4, oy = h - (k / cols + 1) * cell + 4;
+                for (int y = 0; y < pic; y++)
+                    for (int x = 0; x < pic; x++)
+                    {
+                        Color32 c = src[(y * t.height / pic) * t.width + x * t.width / pic];
+                        int i = (oy + y) * w + ox + x;
+                        float a = c.a / 255f;
+                        px[i] = new Color32((byte)(c.r * a + px[i].r * (1f - a)), (byte)(c.g * a + px[i].g * (1f - a)), (byte)(c.b * a + px[i].b * (1f - a)), 255);
+                    }
+            }
+            var sheet = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            sheet.SetPixels32(px);
+            sheet.Apply();
+            File.WriteAllBytes(Path.Combine(dir, name + ".png"), sheet.EncodeToPNG());
+            File.WriteAllText(Path.Combine(dir, name + ".txt"), string.Join("\n", keys.ToArray()));
+            Destroy(sheet);
         }
 
         static bool Contained(Rect outer, Rect inner) => inner.x >= outer.x - 0.01f && inner.y >= outer.y - 0.01f && inner.xMax <= outer.xMax + 0.01f && inner.yMax <= outer.yMax + 0.01f;

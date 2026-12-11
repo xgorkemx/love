@@ -137,6 +137,7 @@ namespace Jade
             // close the window when the player walks away from the teleporter
             if (TeleportOpen && Player.Me != null && Player.Me.NearTeleporter() == null) CloseTeleport();
             if (Player.Me != null && Loading == "" && !LoginUi.Open) StatusUi.Tick(Player.Me);
+            if (Loading == "") ItemPics.Tick();
             Rect win = TeleportRect();
             Vector2 m = new Vector2(Input.mousePosition.x / k, (Screen.height - Input.mousePosition.y) / k);
             MouseOverUi = (TeleportOpen && win.Contains(m)) || MapOpen || MapRect().Contains(m) || BagUi.Contains(m, w) || SkillUi.Contains(m, w) || CharacterWindowController.Contains(m, w) || MMORPGWindowManager.MenuOpen || LookUi.Contains(m, w) || QuestUi.Contains(m, w) || PetUi.Contains(m, w) || MallUi.Contains(m, w) || LoginUi.Open || Typing;
