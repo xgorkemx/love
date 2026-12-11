@@ -70,8 +70,8 @@ namespace Jade
         // material's colour is the tone over the texture's colour (in linear light).
         public static readonly Named[] Skins =
         {
-            new Named("Porcelain", "f2dccd"), new Named("Fair", "e6c2a6"), new Named("Wheat", "d6a67c"),
-            new Named("Bronze", "b68256"), new Named("Umber", "8a5a3a"), new Named("Ebony", "5a3826"),
+            new Named("Porcelain", "e8c6b2"), new Named("Fair", "dcb094"), new Named("Wheat", "c99a72"),
+            new Named("Bronze", "ad7a50"), new Named("Umber", "85573a"), new Named("Ebony", "573726"),
         };
         static readonly Vector3 skinOwn = new Vector3(0.4f, 0.2f, 0.092f), hairOwn = new Vector3(0.31f, 0.31f, 0.3f);
 

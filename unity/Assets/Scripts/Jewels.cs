@@ -31,8 +31,8 @@ namespace Jade
         // the bodies' own measures (their space: x to the left, y up, z to the front)
         static readonly Fit[] fits =
         {
-            new Fit { Ear = new Vector3(0.086f, 1.656f, -0.016f), Neck = new Vector3(0f, 1.565f, -0.04f), Loop = new Vector2(0.108f, 0.08f), Drop = 0.19f },
-            new Fit { Ear = new Vector3(0.081f, 1.624f, -0.03f), Neck = new Vector3(0f, 1.508f, -0.042f), Loop = new Vector2(0.082f, 0.066f), Drop = 0.16f },
+            new Fit { Ear = new Vector3(0.086f, 1.656f, -0.016f), Neck = new Vector3(0f, 1.55f, -0.04f), Loop = new Vector2(0.096f, 0.08f), Drop = 0.18f },
+            new Fit { Ear = new Vector3(0.081f, 1.624f, -0.03f), Neck = new Vector3(0f, 1.494f, -0.042f), Loop = new Vector2(0.08f, 0.066f), Drop = 0.15f },
         };
         static readonly Design[] sets =
         {
@@ -207,7 +207,7 @@ namespace Jade
                     var anchor = new Vector3(fit.Ear.x * side, fit.Ear.y, fit.Ear.z);
                     Add(w, "Head", "Earring " + (side < 0 ? "R" : "L"), anchor, d, Items.PlusOf("earring"), (metal, stone) => Earring(metal, stone, d.Form, side));
                 }
-                info.Add("earrings " + d.Name + " (" + d.Form + ")");
+                info.Add("earrings " + d.Name);
             }
             d = Of(neck);
             if (d != null)
@@ -215,7 +215,7 @@ namespace Jade
                 var top = Top(Looks.GenderName, shown, out float cell);
                 var front = Front(Looks.GenderName, shown, out float frontCell);
                 Add(w, "spine_03", "Necklace", fit.Neck, d, Items.PlusOf("necklace"), (metal, stone) => Necklace(metal, stone, d.Form, fit, top, cell, front, frontCell));
-                info.Add("necklace " + d.Name + " (" + d.Form + ")");
+                info.Add("necklace " + d.Name);
             }
             int rings = 0;
             if (!gloved)
@@ -342,7 +342,9 @@ namespace Jade
                 if (frontness[i] < 1f && top.Count > 0)
                 {
                     float t = TopAt(top, cell, p[i].x, p[i].z);
-                    if (!float.IsNegativeInfinity(t)) lift[i] = Mathf.Max(0f, t + off - p[i].y) * (1f - frontness[i]);
+                    // the maps are of the arms held out; with the arms down the shoulders stand a little lower
+                    float sink = 0.014f * Mathf.InverseLerp(0.04f, 0.09f, Mathf.Abs(p[i].x));
+                    if (!float.IsNegativeInfinity(t)) lift[i] = Mathf.Max(0f, t + off - sink - p[i].y) * (1f - frontness[i]);
                 }
             }
             Smooth(lift, 3, true);

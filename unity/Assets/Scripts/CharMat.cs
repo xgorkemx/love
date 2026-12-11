@@ -114,7 +114,9 @@ namespace Jade
         {
             if (!kinds.TryGetValue(kind, out var k)) k = kinds[kind = "cloth"];
             if (tex == null && k.Texture != "") tex = G.Tex(k.Texture);
-            string key = kind + "|" + ColorUtility.ToHtmlStringRGBA(c) + "|" + (tex != null ? tex.GetInstanceID() : 0) + (iris ? "|" + ColorUtility.ToHtmlStringRGB(irisColour) : "");
+            // a colour may be over 1 (a tone over a dark texture), so the key keeps its numbers
+            string key = kind + "|" + c.r.ToString("0.###") + "," + c.g.ToString("0.###") + "," + c.b.ToString("0.###") + "," + c.a.ToString("0.##") + "|" + (tex != null ? tex.GetInstanceID() : 0) +
+                (iris ? "|" + ColorUtility.ToHtmlStringRGB(irisColour) : "");
             if (cache.TryGetValue(key, out var m) && m != null) return m;
             var shader = G.Shader(k.Fade ? "JadeCharacterFade" : "JadeCharacter");
             if (shader == null) return null;

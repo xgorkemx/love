@@ -60,7 +60,9 @@ namespace Jade
                 // a mesh with several surfaces may be split over the part's object and children of it
                 Transform t = r.transform;
                 string part = t.parent != null && t.parent.GetComponent<Renderer>() != null ? t.parent.name : t.name;
-                if (r is SkinnedMeshRenderer smr) smr.updateWhenOffscreen = false;
+                // one body: its bounds follow the pose, so a close camera does not lose the hands
+                // (the bounds at rest are those of the arms held out)
+                if (r is SkinnedMeshRenderer smr) smr.updateWhenOffscreen = true;
                 r.gameObject.layer = Layer;
                 if (!w.parts.TryGetValue(part, out var list)) w.parts[part] = list = new List<KeyValuePair<Renderer, int>>();
                 w.plain[r] = r.sharedMaterials;

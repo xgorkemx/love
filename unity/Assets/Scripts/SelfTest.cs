@@ -1146,7 +1146,11 @@ namespace Jade
                  "; a file wearing what it does not own: " + cheat);
             Check(same && back && old == "male Indigo Caravaner, costume '', owned 0" && cheat == "costume '' hat ''", "the look does not survive the file");
 
-            // the window's three pages
+            // the window's three pages (one costume owned, the others for sale)
+            var keep = new List<string>();
+            foreach (string k in Looks.Owned) if (k.StartsWith("royal/")) keep.Add(k);
+            Looks.Owned.Clear();
+            foreach (string k in keep) Looks.Owned.Add(k);
             Hud.I.Hidden = false;
             p.Gold = 4321;
             LookUi.Open = false;
@@ -1167,11 +1171,11 @@ namespace Jade
             BagUi.BagOpen = false;
 
             // the people of the city wear the same materials
-            int people = 0, surfaces = 0, other = 0;
-            string others = "";
+            // (a few merchants are other models with their own textures; they keep their own shader)
+            int people = 0, surfaces = 0, mixed = 0, own = 0;
             foreach (var n in Person.All)
             {
-                bool any = false;
+                int jade = 0, other = 0;
                 foreach (var r in n.GetComponentsInChildren<SkinnedMeshRenderer>())
                 {
                     if (!r.enabled) continue;
@@ -1179,18 +1183,15 @@ namespace Jade
                     {
                         if (m == null) continue;
                         surfaces++;
-                        if (m.shader.name.StartsWith("Jade/Character")) any = true;
-                        else
-                        {
-                            other++;
-                            if (others.Length < 300) others += " " + n.name + "/" + r.name + ":" + m.name + "(" + m.shader.name + ")";
-                        }
+                        if (m.shader.name.StartsWith("Jade/Character")) jade++; else other++;
                     }
                 }
-                if (any) people++;
+                if (jade > 0) people++;
+                if (jade > 0 && other > 0) mixed++;
+                if (jade == 0 && other > 0) own++;
             }
-            Note("  people in the character shader: " + people + " of " + Person.All.Count + ", surfaces " + surfaces + ", in another shader " + other + others + "; materials made " + CharMat.Count);
-            Check(people > 0 && other == 0, "people are not in the character shader");
+            Note("  people in the character shader: " + people + " of " + Person.All.Count + " (" + own + " are models of their own), surfaces " + surfaces + ", people with a surface left in another shader " + mixed + "; materials made " + CharMat.Count);
+            Check(people > 0 && mixed == 0, "people are not wholly in the character shader");
             Person someone = null;
             foreach (var n in Person.All)
                 if (someone == null || (n.transform.position - p.transform.position).sqrMagnitude < (someone.transform.position - p.transform.position).sqrMagnitude) someone = n;
