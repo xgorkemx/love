@@ -40,7 +40,7 @@ Shader "Hidden/Jade/Post"
 
     float EyeDepth (float2 uv)
     {
-        return LinearEyeDepth(SAMPLE_DEPTH_TEXTURE(_CameraDepthTexture, uv));
+        return LinearEyeDepth(SAMPLE_DEPTH_TEXTURE_LOD(_CameraDepthTexture, float4(uv, 0, 0)));
     }
 
     float3 ViewPos (float2 uv, float z)
