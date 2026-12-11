@@ -53,7 +53,7 @@ namespace Jade
             int netArg = Array.IndexOf(cmd, "-jadenet");
             string netWhere = netArg >= 0 && netArg + 1 < cmd.Length ? cmd[netArg + 1] : "";
             // -jadeall: every walk, and the online one too when a server is named
-            if (Array.IndexOf(cmd, "-jadeall") < 0 && (Array.IndexOf(cmd, "-jadeskills") >= 0 || Array.IndexOf(cmd, "-jadelook") >= 0 || Array.IndexOf(cmd, "-jadequest") >= 0 || Array.IndexOf(cmd, "-jadepets") >= 0 || netWhere != ""))
+            if (Array.IndexOf(cmd, "-jadeall") < 0 && (Array.IndexOf(cmd, "-jadeskills") >= 0 || Array.IndexOf(cmd, "-jadearms") >= 0 || Array.IndexOf(cmd, "-jadelook") >= 0 || Array.IndexOf(cmd, "-jadequest") >= 0 || Array.IndexOf(cmd, "-jadepets") >= 0 || netWhere != ""))
             {
                 // only some of the walks (a short run, for working on them)
                 if (Array.IndexOf(cmd, "-jadeskills") >= 0)
@@ -61,6 +61,7 @@ namespace Jade
                     yield return SkillsWalk(p);
                     yield return Part17Walk(p);
                 }
+                if (Array.IndexOf(cmd, "-jadeskills") >= 0 || Array.IndexOf(cmd, "-jadearms") >= 0) yield return ArmsWalk(p);
                 if (Array.IndexOf(cmd, "-jadequest") >= 0) yield return QuestWalk(p);
                 if (Array.IndexOf(cmd, "-jadelook") >= 0) yield return LookWalk(p);
                 if (Array.IndexOf(cmd, "-jadepets") >= 0) yield return PetsWalk(p);
@@ -192,6 +193,7 @@ namespace Jade
             yield return LookWalk(p);
             yield return QuestWalk(p);
             yield return PetsWalk(p);
+            yield return ArmsWalk(p);
             if (netWhere != "") yield return NetWalk(p, netWhere);
             if (Sfx.I != null) Note("sound: " + Sfx.I.Info);
             Note("errors " + errors + "  fps " + (1f / Mathf.Max(Time.smoothDeltaTime, 0.0001f)).ToString("0.0"));
@@ -375,7 +377,7 @@ namespace Jade
             }
             Note("book: " + Skills.All.Count + " skills (" + act + " active, " + buff + " strengthenings, " + pass + " passive) in " + Skills.Masteries.Count + " masteries: " +
                  string.Join(", ", per.ToArray()) + "; " + Skills.Builds.Count + " builds");
-            Check(Skills.Masteries.Count == 11 && Skills.Builds.Count == 18 && Skills.All.Count >= 100, "the book is short: " + Skills.Masteries.Count + " masteries, " + Skills.Builds.Count + " builds, " + Skills.All.Count + " skills");
+            Check(Skills.Masteries.Count == 14 && Skills.Builds.Count == 5 && Skills.All.Count >= 140, "the book is short: " + Skills.Masteries.Count + " masteries, " + Skills.Builds.Count + " builds, " + Skills.All.Count + " skills");
             Check(broken == "", "trees:" + broken);
             int allM = 0, allS = 0;
             for (int i = 0; i < Skills.MasteryCap; i++) allM += Skills.MasteryCost(i);
@@ -475,6 +477,7 @@ namespace Jade
             p.HoldBlows = true;
             Rules.Steady = true;        // no misses and no luck: a skill that does nothing is a fault, not a bad roll
 
+            Hold(p, "jian");
             var shots = new Dictionary<string, float>
             {
                 { "crescent", 0.36f }, { "lunge", 0.36f }, { "petals", 0.42f }, { "thousand", 0.55f }, { "frost", 0.38f }, { "chain", 0.3f },
@@ -484,6 +487,10 @@ namespace Jade
             foreach (var d in Skills.All)
                 if (d.Element != "" && !shots.ContainsKey(d.Id) && (d.Act == "nova" || d.Act == "rain" || (d.Act == "blast" && d.Row >= 4)))
                     shots[d.Id] = d.Cast + (d.Act == "rain" ? 0.9f : 0.42f);
+            // of each weapon: every move of its own
+            foreach (var d in Skills.All)
+                if (d.Arm != "" && d.Kind == "active" && !shots.ContainsKey(d.Id) && d.Act.Length > 1 && (d.Act[0] == 'w' || d.Arm == "bow" || d.Arm == "spear" || d.Arm == "long"))
+                    shots[d.Id] = d.Act == "arain" ? 1.1f : d.Arm == "long" ? 0.5f : d.Arm == "bow" ? 0.4f : d.Arm == "spear" ? 0.38f : 0.32f;
             int shotNo = 0, tried = 0, failed = 0;
             foreach (var d in Skills.All)
             {
@@ -496,6 +503,12 @@ namespace Jade
                 {
                     Check(false, d.Name + ": nothing alive to use it on");
                     continue;
+                }
+                // the weapon the skill is made for (an element's skill is tried with whatever is in the hand)
+                if (d.Arm != "" && Arms.HeldId != d.Arm)
+                {
+                    Hold(p, d.Arm);
+                    yield return Frames(20);
                 }
                 float away = d.Range >= 10f ? 9f : (d.NeedsTarget ? 2.2f : 2.6f);
                 Vector3 side = new Vector3(0.6f, 0f, -0.8f) * (away + t.Radius);
@@ -584,6 +597,7 @@ namespace Jade
             {
                 var t = Foe();
                 var edge = Skills.Get("fire_edge");
+                Hold(p, "sword");
                 if (t != null && edge != null)
                 {
                     Vector3 side = new Vector3(0.6f, 0f, -0.8f) * (2.2f + t.Radius);
@@ -619,15 +633,18 @@ namespace Jade
             p.Target = null;
             p.Place(G.OnGround(G.P(0f, 0f, 60f)), Quaternion.identity);
             yield return null;
+            Hold(p, "jian");
             bool noTarget = p.TryCast("twin");
+            Hold(p, "sword");
+            bool otherWeapon = p.TryCast("twin");
             bool self = p.TryCast("stance");
             float w0 = Time.time;
             while (p.Busy && Time.time - w0 < 4f) yield return null;
             Skills.GlobalReady = 0f;
             bool again = p.TryCast("stance");
-            Note("without mana: frost cast " + dry + "; in town: twin without an enemy " + noTarget + ", stance " + self + ", stance again at once " + again +
+            Note("without mana: frost cast " + dry + "; in town: twin without an enemy " + noTarget + ", twin with a dao in the hand " + otherWeapon + " ('" + Arms.Needs(Skills.Get("twin")) + "'), stance " + self + ", stance again at once " + again +
                  " (wait " + Skills.WaitLeft("stance").ToString("0") + " s)");
-            Check(!dry && !noTarget && self && !again, "a skill was cast that should have been refused (or the other way round)");
+            Check(!dry && !noTarget && !otherWeapon && self && !again, "a skill was cast that should have been refused (or the other way round)");
             p.ClearBuffs();
 
             // ---- the file: a character made by the rules
@@ -635,9 +652,8 @@ namespace Jade
             CharStats.Str = CharStats.Int = 0;
             foreach (var kv in new Dictionary<string, int> { { "weapon", 10 }, { "fire", 8 }, { "special", 6 } })
                 for (int i = 0; i < kv.Value; i++) Skills.Raise(Skills.MasteryOf(kv.Key), p);
-            foreach (string id in new[] { "twin", "twin", "twin", "crescent", "lunge", "petals", "fire_edge", "fire_bolt", "fire_bolt", "fire_pass", "fire_body", "fire_wave", "bash", "stance", "breath" })
+            foreach (string id in new[] { "twin", "twin", "twin", "crescent", "lunge", "petals", "fire_edge", "fire_bolt", "fire_bolt", "fire_pass", "fire_body", "fire_wave", "bash", "ss_cut", "stance", "breath" })
                 Skills.Learn(Skills.Get(id), p);
-            Skills.SetBuild(p, "fire_blade");
             SkillBarController.Put(9, "breath");
             CharStats.Allocate(p, 20, 10);
             string state = SkillState();
@@ -647,9 +663,9 @@ namespace Jade
             CharStats.Str = CharStats.Int = 0;
             Save.Apply(p, json);
             Note("character by the rules: " + state);
-            Note("save: " + json.Length + " characters, version 5: " + json.Contains("\"v\":5") + ", the same after reading back: " + (Save.ToJson(p) == json) + ", state the same: " + (SkillState() == state) +
+            Note("save: " + json.Length + " characters, version 6: " + json.Contains("\"v\":6") + ", the same after reading back: " + (Save.ToJson(p) == json) + ", state the same: " + (SkillState() == state) +
                  ", spent " + spent + " + free " + sp + " = " + (spent + sp) + " (the level's " + Skills.SpFromLevels(20) + ")");
-            Check(Save.ToJson(p) == json && SkillState() == state && json.Contains("\"v\":5") && spent + sp == Skills.SpFromLevels(20), "the saved file does not bring the skills back as they were");
+            Check(Save.ToJson(p) == json && SkillState() == state && json.Contains("\"v\":6") && spent + sp == Skills.SpFromLevels(20), "the saved file does not bring the skills back as they were");
 
             // a file from before the masteries: what was learned is kept, the rest is free
             Save.Apply(p, "{\"v\":4,\"level\":12,\"exp\":10,\"gold\":" + gold + ",\"worn\":{},\"bag\":[],\"skills\":{\"twin\":5,\"spark\":3,\"frost\":2,\"stance\":1},\"bar\":[\"twin\",\"spark\",null,\"stance\"]}");
@@ -672,6 +688,411 @@ namespace Jade
                  "); stat points back '" + statsBack + "' (price " + CharStats.ResetPrice(p.Level) + "): free " + CharStats.Free(p.Level) + ", gold " + p.Gold);
             Check(noGold != "" && ok == "" && statsBack == "" && Skills.Spent == 0 && Skills.Sp == spent + sp && CharStats.Free(20) == 57 && p.Gold == 9000 - Skills.ResetPrice(20) - CharStats.ResetPrice(20),
                   "unlearning did not give everything back");
+        }
+
+        /// <summary>The weaponsmith's piece of a kind of weapon: tier 0, 1, 2 (levels 1, 8, 20).</summary>
+        static string Smith(string type, int tier)
+        {
+            var tabs = Economy.Tabs("weaponsmith");
+            int i = Arms.Types.FindIndex(t => t.Id == type);
+            return i >= 0 && i < tabs.Count && tier < tabs[i].Items.Count ? tabs[i].Items[tier].Key : "";
+        }
+
+        /// <summary>Put a kind of weapon into the hand (beyond the rules of the bag: for the trials), a shield beside a dao only.</summary>
+        static void Hold(Player p, string type, int tier = 2, int plus = 0)
+        {
+            Wear("weapon", Smith(type, tier), plus);
+            var tabs = Economy.Tabs("weaponsmith");
+            Wear("shield", type == "sword" && tabs.Count > 5 ? tabs[5].Items[Mathf.Min(tier, tabs[5].Items.Count - 1)].Key : "", plus);
+            CharStats.Version++;
+            p.EquipmentChanged();
+        }
+
+        Monster Heart(int low, int high, float widest = 99f)
+        {
+            Monster heart = null;
+            int best = int.MinValue;
+            var trunks = GameObject.Find("Trunks");
+            foreach (var x in Monster.All)
+            {
+                if (x.Boss || x.Level < low || x.Level > high || x.Radius > widest) continue;
+                int n = 0, trees = 0;
+                foreach (var y in Monster.All)
+                    if (!y.Boss && (y.Home - x.Home).magnitude < 14f) n++;
+                if (trunks != null)
+                    foreach (Transform tr in trunks.transform)
+                        if ((tr.position - x.Home).sqrMagnitude < 18f * 18f) trees++;
+                int score = Mathf.Min(n, 5) * 3 - trees * 4;
+                if (score > best) { best = score; heart = x; }
+            }
+            return heart;
+        }
+
+        /// <summary>
+        /// The five builds: the weaponsmith's fifteen weapons (three of each
+        /// kind, at levels 1, 8 and 20, every model its own), the rules (a
+        /// shield with a dao only, a weapon's skills with that weapon only),
+        /// which of STR and INT makes each build stronger (measured in blows
+        /// on a living monster), how each weapon is held and swung (pictures,
+        /// and how far the hands are from where they should be), the glow of
+        /// "+" on the new models, and a file from before the builds.
+        /// </summary>
+        IEnumerator ArmsWalk(Player p)
+        {
+            Note("ARMS");
+            Hud.I.CloseTeleport();
+            MMORPGWindowManager.CloseAll();
+            string keep = Save.ToJson(p);
+            p.ClearBuffs();
+            p.Level = 20;
+            Skills.Fresh(20);
+            CharStats.Str = CharStats.Int = 0;
+            StatAllocationController.Clear();
+
+            // ---- 1: the weaponsmith's lines
+            var tabs = Economy.Tabs("weaponsmith");
+            var models = new HashSet<string>();
+            string lines = "", wrong = "";
+            for (int i = 0; i < Arms.Types.Count && i < tabs.Count; i++)
+            {
+                var t = Arms.Types[i];
+                string levels = "", names = "";
+                foreach (var e in tabs[i].Items)
+                {
+                    object item = Items.Item(e.Key);
+                    string model = J.S(item, "model");
+                    levels += J.I(item, "level", 1) + " ";
+                    names += J.S(item, "name") + " (attack " + J.I(J.Get(item, "stats"), "atk") + ", " + e.Value + " gold), ";
+                    if (Arms.TypeId(e.Key) != t.Id) wrong += " " + e.Key + " is not a " + t.Weapon + ";";
+                    if (!models.Add(model)) wrong += " " + model + " is used twice;";
+                    var piece = Wardrobe.Piece(model, 0, null, false);
+                    if (piece == null || piece.GetComponentsInChildren<MeshFilter>().Length == 0) wrong += " " + model + " has no model;";
+                    if (piece != null) Destroy(piece);
+                    if (Icons.For(e.Key) == null) wrong += " " + e.Key + " has no icon;";
+                }
+                if (levels.Trim() != "1 8 20") wrong += " " + tabs[i].Label + " is not at levels 1, 8, 20 (" + levels.Trim() + ");";
+                lines += tabs[i].Label + ": " + names.TrimEnd(',', ' ') + ".  ";
+            }
+            Note("1  weaponsmith, " + tabs.Count + " tabs, " + models.Count + " different weapon models. " + lines);
+            Check(tabs.Count == 6 && models.Count == 15 && wrong == "", "1: the weaponsmith's lines:" + wrong + " (" + tabs.Count + " tabs, " + models.Count + " models)");
+            int drops = 0;
+            foreach (var kv in J.D(J.Get(Items.Data, "items")))
+                if (kv.Key.StartsWith("drop_saber_") || kv.Key.StartsWith("drop_spear_")) drops++;
+            Note("   field drops of dao and spear: " + drops + "; a new character wears " + J.S(J.Get(Items.Data, "default_equip"), "weapon") + " and " + J.S(J.Get(Items.Data, "default_equip"), "shield"));
+            Check(drops >= 20, "the monsters leave no dao or spear");
+
+            // ---- 2: the rules
+            foreach (var m in Skills.Masteries) Skills.Mastery[m.Id] = 20;
+            foreach (var d in Skills.All) Skills.Rank[d.Id] = 1;
+            CharStats.Version++;
+            for (int i = 0; i < Items.Bag.Length; i++) Items.Bag[i] = null;
+            Hold(p, "jian");
+            int sh = Put(tabs[5].Items[0].Key);
+            string shieldWithJian = Items.EquipFrom(sh, p.Level);
+            Hold(p, "sword");
+            bool shieldOn = Items.Worn.ContainsKey("shield");
+            float block = CharStats.Of(p).Block;
+            int sp = Put(Smith("spear", 2));
+            string spearUp = Items.EquipFrom(sp, p.Level);
+            p.EquipmentChanged();
+            bool shieldOff = !Items.Worn.ContainsKey("shield"), inBag = Array.Exists(Items.Bag, b => b != null && J.S(Items.Item(b.Key), "slot") == "shield");
+            float blockSpear = CharStats.Of(p).Block;
+            string twinNeeds = Arms.Needs(Skills.Get("twin")), thrustNeeds = Arms.Needs(Skills.Get("sp_thrust")), boltNeeds = Arms.Needs(Skills.Get("fire_bolt"));
+            Note("2  a shield beside a jian: '" + shieldWithJian + "'; beside a dao: worn " + shieldOn + ", block " + block.ToString("0.#") + "%; taking up a spear '" + spearUp + "': shield off " + shieldOff +
+                 ", in the bag " + inBag + ", block " + blockSpear.ToString("0.#") + "%. With the spear: Twin Cut '" + twinNeeds + "', Spear thrust '" + thrustNeeds + "', Fire bolt '" + boltNeeds + "'");
+            Check(shieldWithJian != "" && shieldOn && block > 0f && spearUp == "" && shieldOff && inBag && blockSpear <= 0f && twinNeeds != "" && thrustNeeds == "" && boltNeeds == "",
+                  "2: the rules of shield and weapon");
+            // a weapon's passives are at work only while it is in the hand
+            string passives = "";
+            bool passOk = true;
+            foreach (var t in Arms.Types)
+            {
+                foreach (var d in Skills.Of(t.Mastery))
+                {
+                    if (d.Kind != "passive" || d.Mods.Count == 0) continue;
+                    foreach (var d2 in Skills.All) Skills.Rank[d2.Id] = 0;
+                    Skills.Rank[d.Id] = 3;
+                    string other = t.Id == "long" ? "bow" : "long", stat = d.Mods[0].Stat;
+                    Hold(p, other);
+                    var a = new Dictionary<string, float>();
+                    Skills.PassiveMods(a);
+                    Hold(p, t.Id);
+                    var b = new Dictionary<string, float>();
+                    Skills.PassiveMods(b);
+                    bool ok = !a.ContainsKey(stat) && b.TryGetValue(stat, out float v) && v != 0f;
+                    passOk &= ok;
+                    passives += d.Name + " (" + stat + " " + (b.TryGetValue(stat, out float v2) ? v2.ToString("+0.#;-0.#") : "none") + " with a " + t.Weapon + ", " + (a.ContainsKey(stat) ? "still there" : "nothing") + " with a " + Arms.Get(other).Weapon + ")  ";
+                    break;
+                }
+            }
+            Note("   passives: " + passives);
+            Check(passOk, "2: a weapon's passive works without its weapon (or not with it)");
+            foreach (var d in Skills.All) Skills.Rank[d.Id] = 0;
+            foreach (var m in Skills.Masteries) Skills.Mastery[m.Id] = 0;
+            CharStats.Version++;
+
+            // ---- 3: STR or INT? Blows on a living monster, level 20, the level-20 weapon, all 57 points one way or the other
+            // (among enemies no bigger than a man: the pictures are of the character)
+            var heart = Heart(8, 21, 0.75f) ?? Heart(4, 24, 1.1f) ?? Heart(1, 30);
+            var heartWas = skillHeart;
+            skillHeart = heart;
+            if (heart == null)
+            {
+                Check(false, "no monsters of level 13-21 to try the weapons on");
+                yield break;
+            }
+            Monster foe = null;
+            float w0 = Time.time;
+            while ((foe = Foe()) == null && Time.time - w0 < 14f) yield return null;
+            Vector3 side0 = new Vector3(0.6f, 0f, -0.8f) * (2.2f + foe.Radius);
+            p.Place(G.OnGround(foe.transform.position + side0), Quaternion.LookRotation(-side0));
+            p.HoldBlows = true;
+            Rules.Steady = true;
+            int points = CharStats.Free(20) + CharStats.Spent;
+            Note("3  STR or INT (level 20, " + points + " points, weapon of level 20, on " + foe.Title + " level " + foe.Level + "; a blow, the seconds between blows, damage a second)");
+            float low = float.MaxValue, high = 0f;
+            string balance = "";
+            foreach (var t in Arms.Types)
+            {
+                Hold(p, t.Id);
+                var row = new float[3];
+                string cells = "";
+                for (int way = 0; way < 3; way++)
+                {
+                    CharStats.Str = way == 1 ? points : 0;
+                    CharStats.Int = way == 2 ? points : 0;
+                    CharStats.Version++;
+                    var s = CharStats.Of(p);
+                    // (life enough for any blow: what is measured is the blow, not the kill)
+                    int life = foe.MaxHp;
+                    foe.MaxHp = foe.Hp = 1000000;
+                    long d0 = p.Dealt;
+                    p.Blow(foe, s.BlowMult);
+                    long blow = p.Dealt - d0;
+                    foe.MaxHp = foe.Hp = life;
+                    p.Hp = p.Stat("maxHP");
+                    row[way] = blow / s.Every;
+                    cells += (way == 0 ? "no points " : way == 1 ? "all STR " : "all INT ") + blow + " / " + s.Every.ToString("0.00") + " s = " + row[way].ToString("0") + (way < 2 ? ";  " : "");
+                }
+                float main = t.Magic ? row[2] : row[1], off = t.Magic ? row[1] : row[2];
+                low = Mathf.Min(low, main);
+                high = Mathf.Max(high, main);
+                Note("   " + t.Name.PadRight(17) + t.Stat + "  " + cells + "   -> " + t.Stat + " gives " + (main / Mathf.Max(1f, off)).ToString("0.00") + "x the other, reach " + t.Range.ToString("0.#") + " m" + (t.Shield ? ", blocks" : ""));
+                if (main < off * 1.2f) balance += " " + t.Name + " is not stronger with " + t.Stat + ";";
+                foe.Hp = foe.MaxHp;
+            }
+            Note("   with their own stat the five builds do " + low.ToString("0") + " to " + high.ToString("0") + " damage a second (" + (high / Mathf.Max(1f, low)).ToString("0.00") + "x between the least and the most)");
+            Check(balance == "" && high / Mathf.Max(1f, low) <= 1.6f, "3: the builds are out of balance:" + balance + " spread " + (high / Mathf.Max(1f, low)).ToString("0.00"));
+            CharStats.Str = CharStats.Int = 0;
+            CharStats.Version++;
+            Rules.Steady = false;
+
+            // ---- 4: how each is held and swung
+            var pose = Wardrobe.Me != null ? Wardrobe.Me.Pose : null;
+            Check(pose != null, "4: the arms have no layer of their own");
+            int nth = 0;
+            foreach (var t in Arms.Types)
+            {
+                Hold(p, t.Id);
+                w0 = Time.time;
+                while ((foe = Foe()) == null && Time.time - w0 < 14f) yield return null;
+                if (foe == null) break;
+                float away = t.Id == "bow" ? 9f : CharStats.Of(p).Range * 0.8f;
+                Vector3 side = new Vector3(0.6f, 0f, -0.8f) * (away + foe.Radius);
+                p.Place(G.OnGround(foe.transform.position + side), Quaternion.LookRotation(-side));
+                p.Target = null;
+                p.Deathless = true;
+                p.Hp = p.Stat("maxHP");
+                float face = Quaternion.LookRotation(-side).eulerAngles.y;
+                yield return Seconds(0.7f);
+                pose?.ResetWorst();
+                // standing: from the front and from the side
+                CameraRig.I.SetView(face + 180f - 28f, 8f, 4.2f);
+                yield return Shot("arm_" + nth + "_" + t.Id + "_a_stand", 6);
+                yield return Portrait("arm_" + nth + "_" + t.Id + "_b_front", false, 200f);
+                yield return Portrait("arm_" + nth + "_" + t.Id + "_c_side", false, 110f);
+                float standR = pose != null ? pose.WorstR : 0f, standL = pose != null ? pose.WorstL : 0f, weight = pose != null ? pose.Weight : 0f;
+                // a plain blow, caught as it lands
+                CameraRig.I.SetView(face + 68f, 10f, t.Id == "bow" ? 5.5f : 4.2f);
+                p.HoldBlows = false;
+                foe.Hp = foe.MaxHp;
+                long d0 = p.Dealt;
+                p.Target = foe;
+                float b0 = Time.time, every = CharStats.Of(p).Every;
+                float hitAt = 0.42f * Mathf.Clamp(every / CharStats.BaseAttackEvery, 0.85f, 1.3f);
+                yield return Seconds(hitAt * 0.45f);
+                Time.timeScale = 0.25f;
+                yield return Shot("arm_" + nth + "_" + t.Id + "_d_windup", 2);
+                while (Time.time - b0 < hitAt * 0.92f) yield return null;
+                yield return Shot("arm_" + nth + "_" + t.Id + "_e_blow", 1);
+                Time.timeScale = 1f;
+                yield return WaitFor(() => p.Dealt > d0, 3f);
+                float took = Time.time - b0;
+                yield return Seconds(every * 2.2f);
+                long two = p.Dealt - d0;
+                bool drawn = pose != null && pose.PeakDrawn > 0.6f, arrow = pose != null && pose.ArrowSeen;
+                p.Target = null;
+                p.HoldBlows = true;
+                // running with it
+                Vector3 from = p.transform.position;
+                p.WalkTo(from + Quaternion.Euler(0f, face + 90f, 0f) * Vector3.forward * 7f);
+                yield return Seconds(0.55f);
+                CameraRig.I.SetView(face + 180f, 10f, 5f);
+                yield return Shot("arm_" + nth + "_" + t.Id + "_f_run", 2);
+                p.WalkTo(p.transform.position);
+                yield return Seconds(0.3f);
+                p.Deathless = false;
+                Note("4  " + t.Name + " (" + t.Hands + "): arm " + ((pose != null ? pose.ArmLength : 0f) * 100f).ToString("0") + " cm, arms' own layer " + weight.ToString("0.00") + ", hands off their place standing " + (standR * 100f).ToString("0.0") + " / " + (standL * 100f).ToString("0.0") +
+                     " cm (right / left), at the worst in the blow " + ((pose != null ? pose.WorstR : 0f) * 100f).ToString("0.0") + " / " + ((pose != null ? pose.WorstL : 0f) * 100f).ToString("0.0") +
+                     " cm; first blow landed after " + took.ToString("0.00") + " s, " + two + " damage in about three blows" + (t.Id == "bow" ? "; string drawn " + drawn + ", arrow on it " + arrow : "") +
+                     "; worn " + Items.Name(Items.Worn["weapon"]) + (Items.Worn.ContainsKey("shield") ? " + " + Items.Name(Items.Worn["shield"]) : ""));
+                Check(two > 0, "4: the " + t.Weapon + " lands no blow");
+                if (t.TwoHanded && t.Id != "bow") Check(weight > 0.9f && standR < 0.06f && standL < 0.06f, "4: the " + t.Weapon + " is not held in both hands (" + (standR * 100f).ToString("0.0") + " / " + (standL * 100f).ToString("0.0") + " cm)");
+                if (t.Id == "bow") Check(drawn && arrow, "4: the bow is not drawn, or has no arrow on the string");
+                if (!t.TwoHanded) Check(weight < 0.05f, "4: a one-handed weapon is moved by the two-handed layer");
+                nth++;
+            }
+
+            // every move of the two-handed weapons, held still and looked at alone (in town, where nothing bites)
+            p.Target = null;
+            p.Place(G.OnGround(G.P(0f, 0f, 60f)), Quaternion.identity);
+            yield return Seconds(0.5f);
+            if (pose != null)
+            {
+                string moves = "";
+                float worst = 0f;
+                foreach (string id in new[] { "spear", "long" })
+                {
+                    Hold(p, id);
+                    yield return Seconds(0.5f);
+                    foreach (string style in new[] { "thrust", "alt", "cut", "sweep", "over", "spin", "guard" })
+                    {
+                        float e = 0f;
+                        foreach (float at in new[] { 0.3f, 0.53f })
+                        {
+                            pose.Freeze(id + "_" + style, at);
+                            pose.ResetWorst();
+                            yield return Portrait("move_" + id + "_" + style + (at < 0.4f ? "_1" : "_2"), false, 155f);
+                            e = Mathf.Max(e, Mathf.Max(pose.WorstR, pose.WorstL));
+                        }
+                        worst = Mathf.Max(worst, e);
+                        moves += id + " " + style + " " + (e * 100f).ToString("0.0") + "  ";
+                    }
+                    pose.Stop();
+                }
+                Hold(p, "bow");
+                yield return Seconds(0.3f);
+                float bowWorst = 0f;
+                foreach (string shot in new[] { "draw:0.3", "draw:0.52", "draw_high:0.52" })
+                {
+                    string[] part = shot.Split(':');
+                    pose.Freeze(part[0], float.Parse(part[1], System.Globalization.CultureInfo.InvariantCulture));
+                    pose.ResetWorst();
+                    yield return Seconds(0.4f);
+                    yield return Portrait("move_bow_" + part[0] + "_" + part[1].Replace(".", ""), false, 155f);
+                    yield return Portrait("move_bow_" + part[0] + "_" + part[1].Replace(".", "") + "_side", false, 110f);
+                    bowWorst = Mathf.Max(bowWorst, Mathf.Max(pose.WorstR, pose.WorstL));
+                }
+                pose.Stop();
+                Note("   every move held still, the hands' worst distance from the weapon in cm: " + moves + " bow drawn " + (bowWorst * 100f).ToString("0.0"));
+                Check(worst < 0.03f && bowWorst < 0.05f, "4: in a move a hand leaves the weapon (" + (worst * 100f).ToString("0.0") + " cm, bow " + (bowWorst * 100f).ToString("0.0") + " cm)");
+            }
+            skillHeart = heart;
+            p.Place(G.OnGround(heart.Home + new Vector3(3f, 0f, -4f)), Quaternion.identity);
+            p.Deathless = true;
+
+            // ---- 5: the glow of "+" on every kind (and on the new models most of all)
+            w0 = Time.time;
+            while ((foe = Foe()) == null && Time.time - w0 < 14f) yield return null;
+            string glows = "";
+            bool glowOk = true;
+            foreach (var t in Arms.Types)
+            {
+                for (int tier = 0; tier < 3; tier++)
+                {
+                    string model = J.S(Items.Item(Smith(t.Id, tier)), "model");
+                    var plain = Wardrobe.Piece(model, 0, null, false);
+                    var lit = Wardrobe.Piece(model, 10, null, false);
+                    int shells = 0, meshes = plain != null ? plain.GetComponentsInChildren<MeshFilter>().Length : 0;
+                    if (lit != null)
+                        foreach (var tr in lit.GetComponentsInChildren<Transform>())
+                            if (tr.name == "Glow") shells++;
+                    glowOk &= meshes > 0 && shells == meshes;
+                    if (tier == 2) glows += t.Weapon + " " + shells + "/" + meshes + "  ";
+                    if (plain != null) Destroy(plain);
+                    if (lit != null) Destroy(lit);
+                }
+            }
+            Note("5  glow shells on the level-20 models at +10 (shells / meshes): " + glows + "; +3 " + Wardrobe.GlowName(3) + ", +6 " + Wardrobe.GlowName(6) + ", +10 " + Wardrobe.GlowName(10));
+            Check(glowOk, "5: a weapon model does not take the glow");
+            foreach (string id in new[] { "sword", "spear", "jian", "bow", "long" })
+            {
+                foreach (int plus in new[] { 3, 6, 10 })
+                {
+                    Hold(p, id, 2, plus);
+                    CameraRig.I.SetView(p.transform.eulerAngles.y + 180f - 30f, 6f, 3.6f);
+                    yield return Seconds(0.5f);
+                    yield return Shot("glow_" + id + "_" + plus.ToString("00"), 4);
+                }
+            }
+            Hold(p, "sword");
+            p.Deathless = false;
+            skillHeart = heartWas;
+
+            // ---- 6: the windows
+            yield return Key(KeyCode.S);
+            yield return WaitFor(() => UIAnimationController.Shown("skills") > 0.99f, 4f);
+            SkillWindowController.SelectTab(0);
+            MasteryWindowController.BuildSel = "spear";
+            yield return Shot("p17_arms_1_builds", 4);
+            foreach (string id in new[] { "special", "spear", "bow", "long" })
+            {
+                SkillWindowController.SelectTab(Skills.Masteries.FindIndex(m => m.Id == id) + 1);
+                yield return Shot("p17_arms_2_tree_" + id, 4);
+            }
+            yield return Key(KeyCode.S);
+            yield return Key(KeyCode.C);
+            yield return WaitFor(() => UIAnimationController.Shown("character") > 0.99f, 4f);
+            yield return Shot("p17_arms_3_character", 4);
+            yield return Key(KeyCode.C);
+            Person smith = null;
+            foreach (var n in Person.All)
+                if (n.Shop == "weaponsmith" && smith == null) smith = n;
+            if (smith != null)
+            {
+                p.Place(G.OnGround(smith.transform.position + smith.transform.forward * 2.6f), Quaternion.LookRotation(-smith.transform.forward));
+                CameraRig.I.SetView(smith.transform.eulerAngles.y + 180f, 16f, 7f);
+                BagUi.OpenShop(smith);
+                yield return Shot("p17_arms_4_shop", 6);
+                int gold = p.Gold;
+                p.Gold = 5000;
+                string spearKey = Smith("spear", 0);
+                int had = Items.Count(spearKey);
+                bool bought = Economy.Buy(p, "weaponsmith", spearKey, 1, out string msg);
+                Note("6  bought at the weaponsmith: " + Items.Name(spearKey) + " '" + msg + "' " + bought + ", in the bag " + had + " -> " + Items.Count(spearKey));
+                Check(bought && Items.Count(spearKey) == had + 1, "6: a spear cannot be bought");
+                p.Gold = gold;
+                BagUi.CloseShop();
+            }
+            else Check(false, "6: no weaponsmith");
+
+            // ---- 7: a file from before the builds: a jian and a shield worn
+            string jian = Smith("jian", 0), shield = tabs[5].Items[0].Key;
+            Save.Apply(p, "{\"v\":5,\"level\":12,\"exp\":0,\"gold\":100,\"worn\":{\"weapon\":\"" + jian + "\",\"shield\":\"" + shield + "\"},\"bag\":[],\"skills\":{\"twin\":2},\"mastery\":{\"weapon\":4},\"sp\":10,\"build\":\"fire_blade\",\"str\":3,\"int\":4,\"bar\":[\"twin\"]}");
+            var kinds = new List<string>();
+            foreach (var b in Items.Bag)
+                if (b != null && Arms.TypeId(b.Key) != "") kinds.Add(Arms.Of(b.Key).Weapon);
+            bool shieldInBag = Items.Count(shield) == 1 && !Items.Worn.ContainsKey("shield");
+            Note("7  a file of version 5 (jian + shield, build 'fire_blade'): build now " + (Skills.BuildOf(Skills.Build)?.Name ?? "none") + ", shield in the bag " + shieldInBag + ", weapons given to try: " + string.Join(", ", kinds.ToArray()) +
+                 "; twin " + Skills.RankOf("twin") + ", Jian Arts " + Skills.MasteryLevel("weapon") + ", STR " + CharStats.Str + " INT " + CharStats.Int);
+            Check(Skills.Build == "jian" && shieldInBag && kinds.Count == 4 && Skills.RankOf("twin") == 2 && Skills.MasteryLevel("weapon") == 4 && CharStats.Str == 3 && CharStats.Int == 4, "7: an older file is not carried into the builds");
+            string v6 = Save.ToJson(p);
+            Save.Apply(p, v6);
+            Check(Save.ToJson(p) == v6, "7: reading the new file twice gives the weapons twice");
+
+            Save.Apply(p, keep);
+            p.HoldBlows = false;
+            p.ClearBuffs();
         }
 
         static bool Has(List<CharacterStatUI.Row> rows, params string[] labels)
@@ -758,7 +1179,7 @@ namespace Jade
             float shown = UIAnimationController.Shown("skills");
             Note("1  S opens the Skill window: open " + opened + ", drawn " + shown.ToString("0.00") + ", masteries listed " + MasteryWindowController.LastRows + ", builds listed " + MasteryWindowController.LastBuilds);
             Check(opened && shown > 0.99f, "1: S did not open the Skill window");
-            Check(MasteryWindowController.LastRows == 11 && MasteryWindowController.LastBuilds == 18, "the Mastery tab does not list 11 masteries and 18 builds");
+            Check(MasteryWindowController.LastRows == 14 && MasteryWindowController.LastBuilds == 5, "the Mastery tab does not list 14 masteries and 5 builds");
             yield return Shot("p17_01_s_mastery_new", 3);
             yield return Key(KeyCode.S);
             bool closed = !SkillWindowController.Open;
@@ -769,7 +1190,7 @@ namespace Jade
             // ---- 3: the tabs
             yield return Key(KeyCode.S);
             string tabs = "";
-            bool tabsOk = SkillWindowController.TabCount == 12;
+            bool tabsOk = SkillWindowController.TabCount == 15;
             for (int i = 0; i < SkillWindowController.TabCount; i++)
             {
                 SkillTreeController.LastDrawn = "";
@@ -789,19 +1210,26 @@ namespace Jade
             Note("3  tabs: " + tabs);
             Check(tabsOk, "3: a tab did not show its own tree");
 
-            // the build: chosen in the Mastery tab, and at work in the numbers
+            // the build: the weapon taken up from the Mastery tab, and at work in the numbers
             SkillWindowController.SelectTab(0);
-            float f0 = CharStats.Of(p).Elem("fire"), ph0 = CharStats.Of(p).PhysDmg;
-            int goldB = p.Gold;
-            string took = MasteryWindowController.PressBuild(p, "fire_blade");
-            float f1 = CharStats.Of(p).Elem("fire"), ph1 = CharStats.Of(p).PhysDmg;
-            string same = MasteryWindowController.PressBuild(p, "fire_blade");
-            string changed = MasteryWindowController.PressBuild(p, "cold_sage");
-            int paid = goldB - p.Gold;
-            MasteryWindowController.PressBuild(p, "fire_blade");
-            Note("   build " + Skills.BuildOf("fire_blade").Name + ": '" + took + "' free, fire +" + f0.ToString("0.#") + "% -> +" + f1.ToString("0.#") + "%, physical +" + ph0.ToString("0.#") + "% -> +" + ph1.ToString("0.#") +
-                 "%; the same again '" + same + "'; changing costs " + paid + " gold ('" + changed + "'); " + Skills.BuildGift(Skills.BuildOf("cold_sage")));
-            Check(took == "" && f1 > f0 && ph1 > ph0 && same != "" && changed == "" && paid == 100 * 20 && Skills.Build == "fire_blade", "the build is not chosen, or changes nothing");
+            Hold(p, "sword");
+            for (int i = 0; i < Items.Bag.Length; i++)
+                if (Items.Bag[i] != null && Arms.TypeId(Items.Bag[i].Key) != "") Items.Bag[i] = null;
+            Items.Version++;
+            string none = MasteryWindowController.PressBuild(p, "spear");
+            int spearAt = Put(Smith("spear", 0));
+            var sheet0 = CharStats.Of(p);
+            float every0 = sheet0.Every, range0 = sheet0.Range;
+            bool magic0 = sheet0.Magical, shield0 = Items.Worn.ContainsKey("shield");
+            string took = MasteryWindowController.PressBuild(p, "spear");
+            var sheet1 = CharStats.Of(p);
+            string same = MasteryWindowController.PressBuild(p, "spear");
+            string toDao = MasteryWindowController.PressBuild(p, "sword");
+            Note("   build by the weapon: no spear in the bag '" + none + "'; with one '" + took + "': a blow every " + every0.ToString("0.##") + " -> " + sheet1.Every.ToString("0.##") + " s, reach " + range0.ToString("0.#") + " -> " +
+                 sheet1.Range.ToString("0.#") + " m, magical " + magic0 + " -> " + sheet1.Magical + ", shield worn " + shield0 + " -> after the spear it went to the bag; the same again '" + same +
+                 "'; back to the dao '" + toDao + "', shield on the arm " + Items.Worn.ContainsKey("shield") + "; " + Skills.BuildGift(Skills.BuildOf("spear")) + " " + Skills.BuildAdvice(Skills.BuildOf("spear")));
+            Check(none != "" && took == "" && same != "" && toDao == "" && !magic0 && sheet1.Magical && sheet1.Range > range0 && shield0 && Items.Worn.ContainsKey("shield") && Skills.Build == "sword",
+                  "the build is not taken up with its weapon, or changes nothing");
 
             // ---- 4: the tree: dark where locked, marked where it can be learned
             SkillWindowController.SelectTab(Skills.Masteries.FindIndex(m => m.Id == "fire") + 1);
@@ -888,7 +1316,8 @@ namespace Jade
                     got[round] = p.Rolled - d0;
                     Note("6  " + bolt.Name + " level " + lv + " from key " + (Array.IndexOf(Skills.Bar, "fire_bolt") + 1) + " (began " + cast + ") on " + foe.Title + ": " + got[round] + " (by the sheet " + want[round] + ")");
                     yield return WaitFor(() => !p.Busy, 4f);
-                    // two cuts of the sword
+                    // two cuts of the sword: Twin Cut is the jian's own skill
+                    Hold(p, "jian");
                     foe = Foe() ?? foe;
                     side = new Vector3(0.6f, 0f, -0.8f) * (2.2f + foe.Radius);
                     p.Place(G.OnGround(foe.transform.position + side), Quaternion.LookRotation(-side));
@@ -899,12 +1328,13 @@ namespace Jade
                     s = CharStats.Of(p);
                     int tl = Skills.RankOf("twin");
                     float def = foe.Def;
-                    twinWant[round] = 2 * Rules.Mitigate(s.Atk * (1f + s.PhysDmg / 100f) * Skills.Get("twin").PowerAt(tl), def * (1f - s.PhysPen / 100f), p.Level - foe.Level);
+                    twinWant[round] = 2 * Rules.Mitigate(Arms.BlowAttack(s) * Skills.Get("twin").PowerAt(tl), s.Magical ? foe.MDef * (1f - s.MagPen / 100f) : def * (1f - s.PhysPen / 100f), p.Level - foe.Level);
                     d0 = p.Rolled;
                     bool cut = p.TryCast("twin");
                     yield return WaitFor(() => !p.Busy && p.Rolled != d0, 5f);
                     twinGot[round] = p.Rolled - d0;
-                    Note("   Twin Cut level " + tl + " (began " + cut + "): " + twinGot[round] + " (by the sheet " + twinWant[round] + ")");
+                    Note("   Twin Cut level " + tl + " with a jian (began " + cut + "): " + twinGot[round] + " (by the sheet " + twinWant[round] + ")");
+                    Hold(p, "sword");
                     p.Target = null;
                     if (round == 0)
                     {
@@ -932,6 +1362,7 @@ namespace Jade
                 bool put = SkillBarController.Put(4, "twin");
                 bool swapped = SkillBarController.Put(tw < 0 ? 0 : tw, "fire_bolt");
                 bool passiveOnBar = SkillBarController.Put(6, "fire_pass");
+                Hold(p, "jian");
                 Skills.ClearWaits();
                 Skills.GlobalReady = 0f;
                 p.Target = foe;
@@ -952,6 +1383,7 @@ namespace Jade
                      "; key 5 casts Twin Cut " + key5 + " (" + used.ToString("0.00") + " s ago), an empty key " + empty + ", while it waits " + waits + ", without mana " + dry + "; bar " + string.Join(",", Skills.Bar));
                 Check(put && swapped && !passiveOnBar && key5 && used < 0.5f && !empty && !waits && !dry && Skills.Bar[4] == "twin", "the skill bar does not do what lies on it");
                 p.Target = null;
+                Hold(p, "sword");
             }
             Rules.Steady = false;
             p.Place(town, Quaternion.identity);
@@ -1060,7 +1492,9 @@ namespace Jade
             p.Hp = p.Stat("maxHP");
             p.Mp = p.Stat("maxMP");
 
-            // ---- 10: what is worn shows on the figure
+            // ---- 10: what is worn shows on the figure (it starts with empty hands)
+            Hold(p, "");
+            int bagBare = Items.Bag.Length - Items.FreeSlots();
             Time.timeScale = 0f;        // the figure holds still: only what is worn changes the picture
             yield return Frames(3);
             var pic0 = CharacterModelPreview.Pixels();
@@ -1105,7 +1539,7 @@ namespace Jade
             Note("   taken off ('" + t1 + "' '" + t2 + "'): the figure differs from the first by " + back + " pixels; attack " + CharStats.Of(p).Atk + ", defence " + CharStats.Of(p).Def + "; the bag holds " +
                  (Items.Bag.Length - Items.FreeSlots()) + " pieces");
             string body3 = Wardrobe.Me != null ? Wardrobe.Me.Describe() : "";
-            Check(t1 == "" && t2 == "" && body3 == body0 && back < dChest / 4 && CharStats.Of(p).Atk == atkBare && CharStats.Of(p).Def == defBare && Items.Bag.Length - Items.FreeSlots() == 4,
+            Check(t1 == "" && t2 == "" && body3 == body0 && back < dChest / 4 && CharStats.Of(p).Atk == atkBare && CharStats.Of(p).Def == defBare && Items.Bag.Length - Items.FreeSlots() == bagBare + 4,
                   "taking the pieces off did not bring the figure and the numbers back");
             // the figure turns
             CharacterModelPreview.Rotate(90f);

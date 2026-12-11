@@ -54,7 +54,7 @@ namespace Jade
         public static string ToJson(Player p)
         {
             var sb = new StringBuilder();
-            sb.Append("{\"v\":5,\"level\":").Append(p.Level).Append(",\"exp\":").Append(p.Exp).Append(",\"gold\":").Append(p.Gold);
+            sb.Append("{\"v\":6,\"level\":").Append(p.Level).Append(",\"exp\":").Append(p.Exp).Append(",\"gold\":").Append(p.Gold);
             sb.Append(",\"worn\":{");
             bool first = true;
             foreach (var kv in Items.Worn)
@@ -177,12 +177,15 @@ namespace Jade
                     if (Skills.MasteryOf(kv.Key) != null && J.I(kv.Value) > 0) Skills.Mastery[kv.Key] = J.I(kv.Value);
                 foreach (var kv in ranks) Skills.Rank[kv.Key] = kv.Value;
                 Skills.Sp = Mathf.Max(0, J.I(d, "sp"));
-                Skills.Build = J.S(d, "build");
                 CharStats.Str = J.I(d, "str");
                 CharStats.Int = J.I(d, "int");
                 Skills.Clamp(p.Level);
             }
             CharStats.Clamp(p.Level);
+            // v6: the weapon in the hand is the build. A file from before gets one weapon of each kind to try them,
+            // and a shield worn with anything but a dao goes into the bag.
+            if (J.I(d, "v", 1) < 6) Arms.StarterKit();
+            if (Arms.Free) Arms.Enforce();
             var bar = J.L(J.Get(d, "bar"));
             for (int i = 0; i < bar.Count && i < Skills.BarSize; i++)
             {
@@ -206,7 +209,11 @@ namespace Jade
             if (!Enabled) return;
             try
             {
-                if (!File.Exists(FilePath)) return;
+                if (!File.Exists(FilePath))
+                {
+                    Arms.StarterKit();      // a new character starts with one weapon of each kind
+                    return;
+                }
                 string json = File.ReadAllText(FilePath);
                 Apply(p, json);
                 last = ToJson(p);

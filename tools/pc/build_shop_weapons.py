@@ -1347,12 +1347,319 @@ def sword_dawn():
     export('sword_3', parts)
 
 
+# ================================================================== SHIELD GUARD: DAO (single-edged sabres, carried with a shield)
+def wedge(w, th, cx=0.0, back=0.5):
+    """A single-edged section: the sharp edge at +X, a thick flat spine at -X."""
+    return [(cx + w / 2, 0), (cx + w * 0.05, th / 2), (cx - w / 2, th * back), (cx - w / 2, -th * back), (cx + w * 0.05, -th / 2)]
+
+
+def dao_cx(curve, t):
+    return -curve * t * t
+
+
+def dao_blade(name, length, width_fn, th, m, curve=0.06, steps=30, clip=0.2, back=0.5, grow=0.0, thin=1.0):
+    """A sabre blade bending back toward its spine: width_fn(t) along it, the
+    last `clip` of it cut from the spine down to the point. `grow` widens it
+    on the edge side alone (a bright edge behind a darker blade)."""
+    secs = []
+    for i in range(steps + 1):
+        t = i / steps
+        w = width_fn(t)
+        s = max(0.0, (t - (1 - clip)) / clip)
+        k = 1 - s ** 1.6 * 0.985
+        secs.append((t * length, wedge((w + grow) * k, th * thin * (1 - 0.6 * s), dao_cx(curve, t) + w * (1 - k) / 2 + grow / 2, back)))
+    return loft(name, secs, m)
+
+
+def dao_inlay(name, zb, length, curve, t0, t1, w_fn, off_fn, m, th, steps=14):
+    """A strip on both flats of a dao, following its curve; off_fn(t): how far from the blade's middle toward the spine."""
+    return inlay(name, zb + t0 * length, zb + t1 * length, lambda u: w_fn(t0 + (t1 - t0) * u), m, th,
+                 lambda u: dao_cx(curve, t0 + (t1 - t0) * u) - off_fn(t0 + (t1 - t0) * u), steps)
+
+
+def ring_at(name, c, r, rad, m, tilt=0.0, n=18, sides=6):
+    """A loose ring in the blade's plane about `c`, leaning by `tilt`."""
+    pts = []
+    for k in range(n + 1):
+        a = k / n * TAU
+        x, z = math.cos(a) * r, math.sin(a) * r
+        pts.append((c[0] + x, c[1] + z * math.sin(tilt), c[2] + z * math.cos(tilt)))
+    return tube(name, pts, rad, m, sides, cap=False)
+
+
+def cloth_strip(name, top, length, m, sway=0.03, w=0.02):
+    x, y, z = top
+    pts = [(x + sway * math.sin(k / 6 * 2.2), y + 0.01 * math.sin(k / 6 * 4.0), z - length * k / 6) for k in range(7)]
+    return tube(name, pts, [w, w, w * 0.95, w * 0.9, w * 0.85, w * 0.7, w * 0.3], m, 6, True, 0.12)
+
+
+def dao_guard():
+    """Lv 1: a soldier's willow-leaf sabre: a plain bright blade with one
+    groove, an iron disc guard, a cord-bound wooden grip and a ring pommel
+    with a strip of red cloth."""
+    reset()
+    steel = mat('Steel', (0.72, 0.74, 0.77), 0.3, 1.0)
+    iron = mat('DarkIron', (0.26, 0.26, 0.28), 0.5, 1.0)
+    wood = mat('GripWood', (0.3, 0.17, 0.08), 0.65)
+    cord = mat('HempCord', (0.62, 0.52, 0.34), 0.8)
+    cloth = mat('RedCloth', (0.62, 0.07, 0.05), 0.75)
+    L, C = 0.7, 0.05
+    w = lambda t: 0.05 * (0.8 + 0.3 * t)
+    parts = [place(dao_blade('b', L, w, 0.008, steel, C), (0, 0, 0.075))]
+    parts += dao_inlay('groove', 0.075, L, C, 0.08, 0.7, lambda t: 0.004, lambda t: w(t) * 0.24, iron, 0.008)
+    parts.append(loft('guard', [(0.058, circle(0.05, 16, 1.0, 0.62)), (0.066, circle(0.056, 16, 1.0, 0.66)), (0.075, circle(0.05, 16, 1.0, 0.62))], iron, True))
+    parts.append(loft('collar', [(0.075, circle(0.024, 10, 1.0, 0.35)), (0.1, circle(0.026, 10, 1.0, 0.3))], iron, True))
+    parts += wrapped_grip('grip', -0.13, 0.058, 0.017, wood, cord, 6, 10, 1.12)
+    parts.append(loft('cap', [(-0.14, circle(0.019, 10)), (-0.13, circle(0.02, 10))], iron, True))
+    parts.append(ring_at('ring', (0, 0, -0.165), 0.026, 0.006, iron))
+    parts.append(cloth_strip('cloth', (0, 0, -0.19), 0.2, cloth))
+    export('saber_1', parts)
+
+
+def dao_tiger():
+    """Lv 8: an oxtail sabre that widens to a heavy clipped point: dark
+    patterned steel with a bright edge and two bronze grooves, a bronze guard
+    with four fangs, a tiger-striped grip and an amber pommel."""
+    reset()
+    dark = mat('PatternSteel', (0.2, 0.22, 0.26), 0.25, 1.0)
+    edge = mat('EdgeSteel', (0.85, 0.87, 0.9), 0.15, 1.0)
+    bronze = mat('Bronze', (0.72, 0.47, 0.2), 0.3, 1.0)
+    orange = mat('TigerOrange', (0.85, 0.42, 0.08), 0.6)
+    black = mat('TigerBlack', (0.06, 0.05, 0.05), 0.6)
+    amber = mat('Amber', (0.9, 0.5, 0.08), 0.12, 0.0, None, (0.9, 0.42, 0.05), 1.0)
+    L, C = 0.76, 0.085
+    w = lambda t: 0.05 * (0.82 + 0.85 * t ** 1.5)
+    parts = [place(dao_blade('b', L, w, 0.0095, dark, C, 34, 0.24), (0, 0, 0.085))]
+    parts.append(place(dao_blade('e', L + 0.003, w, 0.0095, edge, C, 34, 0.24, 0.5, 0.006, 0.42), (0, 0, 0.084)))
+    for k, off in enumerate((0.3, 0.16)):
+        parts += dao_inlay('groove%d' % k, 0.085, L, C, 0.1, 0.72 - k * 0.08, lambda t: 0.0035, lambda t, off=off: w(t) * off, bronze, 0.0095)
+    # the sleeve that grips the blade's root, with a tongue along the spine
+    parts.append(loft('sleeve', [(0.085, circle(0.027, 10, 1.0, 0.34)), (0.13, circle(0.026, 10, 1.0, 0.3))], bronze, True))
+    parts.append(place(plate('tongue', [(-0.026, 0.0), (-0.01, 0.0), (-0.024, 0.085), (-0.03, 0.08)], 0.012, bronze), (0, 0, 0.125)))
+    # guard: a thick oval with a fang at each quarter
+    parts.append(loft('guard', [(0.062, circle(0.05, 16, 1.0, 0.7)), (0.074, circle(0.06, 16, 1.0, 0.74)), (0.086, circle(0.048, 16, 1.0, 0.7))], bronze, True))
+    for sx, sy in ((1, 0), (-1, 0)):
+        parts.append(place(cyl('fang', 0.0, 0.035, 0.011, 0.001, bronze, 8), (sx * 0.05, 0, 0.078), (0, sx * 0.5, 0)))
+    for sy in (-1, 1):
+        parts.append(sphere('boss', 0.012, amber, (0, sy * 0.036, 0.074), 8, 0.6))
+    # tiger-striped grip
+    parts.append(cyl('grip', -0.15, 0.062, 0.018, 0.017, orange, 12, 1.12))
+    for k in range(7):
+        z = -0.135 + k * 0.028
+        parts.append(place(cyl('stripe%d' % k, -0.004, 0.004, 0.0195, 0.0195, black, 12, 1.12), (0, 0, z), (0.5 if k % 2 else -0.5, 0, 0)))
+    parts.append(loft('pommel', [(-0.2, circle(0.006, 12)), (-0.19, circle(0.024, 12)), (-0.168, circle(0.03, 12)), (-0.15, circle(0.02, 12))], bronze, True))
+    for sy in (-1, 1):
+        parts.append(sphere('eye', 0.013, amber, (0, sy * 0.024, -0.17), 8))
+    parts += tassel('t', (0, 0, -0.2), 0.13, orange, bronze)
+    export('saber_2', parts)
+
+
+def dao_nine_rings():
+    """Lv 20: the nine-ring broadsword: a huge gilt-backed blade with nine
+    loose gold rings along its spine, a thunder-cloud inlay, a jade guard,
+    a red lacquer grip bound in gold and a lightning-gem pommel."""
+    reset()
+    steel = mat('MirrorSteel', (0.86, 0.88, 0.92), 0.1, 1.0)
+    gold = mat('Gold', (1.0, 0.76, 0.32), 0.2, 1.0)
+    lac = mat('RedLacquer', (0.5, 0.04, 0.03), 0.25)
+    jade = mat('Jade', (0.2, 0.6, 0.42), 0.18, 0.0, None, (0.05, 0.22, 0.12), 0.7)
+    gem = mat('StormGem', (0.45, 0.7, 1.0), 0.08, 0.0, None, (0.3, 0.6, 1.0), 2.0)
+    silk = mat('GoldSilk', (0.95, 0.7, 0.15), 0.5, 0.0, None, (0.6, 0.4, 0.05), 0.5)
+    L, C = 0.84, 0.07
+    w = lambda t: 0.075 * (0.9 + 0.55 * t ** 1.3)
+    parts = [place(dao_blade('b', L, w, 0.011, steel, C, 36, 0.22), (0, 0, 0.1))]
+    # a gold back along the spine and a cloud line down the flat
+    parts += dao_inlay('back', 0.1, L, C, 0.0, 0.76, lambda t: 0.012, lambda t: w(t) * 0.42, gold, 0.011, 20)
+    parts += dao_inlay('cloud', 0.1, L, C, 0.12, 0.66, lambda t: 0.004, lambda t: w(t) * (0.05 + 0.12 * math.sin(t * TAU * 4.0)), gold, 0.011, 40)
+    # nine rings through the spine
+    for k in range(9):
+        t = 0.08 + k * 0.078
+        c = (dao_cx(C, t) - w(t) / 2 - 0.006, 0, 0.1 + t * L)
+        parts.append(ring_at('ring%d' % k, c, 0.02, 0.0035, gold, (0.35 if k % 2 else -0.35) + 0.1 * math.sin(k * 1.7), 14, 5))
+    # jade guard: a cloud-shaped block with gold rims, and a gilt sleeve on the blade's root
+    parts.append(loft('guard', [(0.07, circle(0.055, 18, 1.0, 0.7)), (0.086, circle(0.07, 18, 1.0, 0.74)), (0.1, circle(0.05, 18, 1.0, 0.68))], jade, True))
+    parts.append(loft('rim', [(0.083, circle(0.072, 18, 1.0, 0.75)), (0.089, circle(0.072, 18, 1.0, 0.75))], gold, True))
+    for s in (-1, 1):
+        parts.append(tube('curl%d' % s, [(s * 0.06, 0, 0.086), (s * 0.085, 0, 0.1), (s * 0.09, 0, 0.122), (s * 0.076, 0, 0.13), (s * 0.068, 0, 0.118)], [0.01, 0.009, 0.008, 0.006, 0.003], gold, 6))
+    parts.append(loft('sleeve', [(0.1, circle(0.04, 12, 1.0, 0.24)), (0.17, circle(0.036, 12, 1.0, 0.2))], gold, True))
+    parts.append(sphere('gem', 0.014, gem, (0, -0.012, 0.135), 8, 0.9))
+    parts.append(sphere('gem2', 0.014, gem, (0, 0.012, 0.135), 8, 0.9))
+    parts += wrapped_grip('grip', -0.2, 0.07, 0.019, lac, gold, 10, 12, 1.15)
+    parts.append(loft('pommel', [(-0.262, circle(0.005, 14)), (-0.25, circle(0.026, 14)), (-0.225, circle(0.034, 14)), (-0.2, circle(0.021, 14))], gold, True))
+    for sy in (-1, 1):
+        parts.append(sphere('pgem', 0.016, gem, (0, sy * 0.027, -0.227), 10))
+    parts += tassel('t', (0, 0, -0.264), 0.16, silk, gold)
+    export('saber_3', parts)
+
+
+# ================================================================== SPEARS (held in both hands; the rear hand's grip at the origin)
+def leaf(W, t, swell=0.32):
+    """The width of a leaf-shaped spearhead along it."""
+    if t < swell:
+        return W * (0.42 + 0.58 * math.sin(t / swell * math.pi / 2))
+    return W * (1 - 0.86 * ((t - swell) / (1 - swell)) ** 1.25)
+
+
+def shaft(name, z0, z1, r, m, n=10, taper=0.9):
+    return cyl(name, z0, z1, r, r * taper, m, n)
+
+
+def band(name, z, r, m, h=0.012, n=10):
+    return place(cyl(name, -h / 2, h / 2, r, r, m, n), (0, 0, z))
+
+
+def horsehair(name, z, r, length, m, n=14, cord=None, spread=1.0):
+    """A collar of hair hanging round the shaft below the head."""
+    parts = [band(name + 'c', z, r * 1.5, cord or m, 0.02)]
+    for k in range(n):
+        a = k / n * TAU + 0.2 * math.sin(k * 3.1)
+        ca, sa = math.cos(a), math.sin(a)
+        l = length * (0.8 + 0.25 * math.sin(k * 2.3))
+        out = (0.03 + 0.012 * math.sin(k * 1.9)) * spread
+        parts.append(tube(name + str(k), [(ca * r * 1.3, sa * r * 1.3, z), (ca * (r + out), sa * (r + out), z - l * 0.45),
+                                          (ca * (r + out * 0.8), sa * (r + out * 0.8), z - l)], [0.008, 0.007, 0.002], m, 5))
+    return parts
+
+
+def spear_ash():
+    """Lv 1: a soldier's spear: an ash shaft, a leaf-shaped iron head on a
+    socket bound with rawhide, a red horsehair collar and an iron shoe."""
+    reset()
+    ash = mat('AshWood', (0.6, 0.47, 0.28), 0.6)
+    iron = mat('DarkIron', (0.3, 0.3, 0.32), 0.45, 1.0)
+    steel = mat('Steel', (0.72, 0.74, 0.77), 0.3, 1.0)
+    hide = mat('Rawhide', (0.72, 0.62, 0.42), 0.8)
+    hair = mat('RedHair', (0.66, 0.07, 0.05), 0.8)
+    top = 1.02
+    parts = [shaft('shaft', -0.8, top, 0.0155, ash, 10, 0.86)]
+    for k in range(4):
+        parts.append(band('hide%d' % k, top - 0.02 - k * 0.016, 0.0155, hide, 0.012))
+    parts.append(cyl('socket', top, top + 0.1, 0.017, 0.011, iron, 10))
+    parts.append(place(blade('head', 0.26, lambda t: leaf(0.062, t), 0.011, steel, 22, None, 0.03), (0, 0, top + 0.09)))
+    parts += inlay('rib', top + 0.1, top + 0.3, lambda t: 0.006 * (1 - 0.7 * t), iron, 0.011)
+    parts += horsehair('hair', top - 0.085, 0.0155, 0.15, hair, 14, iron)
+    parts.append(cyl('shoe', -0.86, -0.8, 0.008, 0.017, iron, 10))
+    parts.append(band('grip1', -0.02, 0.0165, hide, 0.16))
+    export('spear_1', parts)
+
+
+def spear_serpent():
+    """Lv 8: the serpent spear: a long blued blade that winds like a snake
+    and forks at the tip, a brass serpent coiled round the socket, a black
+    lacquer shaft with brass bands, a blue collar and a brass spike."""
+    reset()
+    blue = mat('BluedSteel', (0.16, 0.3, 0.62), 0.18, 1.0)
+    edge = mat('EdgeSteel', (0.85, 0.87, 0.9), 0.15, 1.0)
+    brass = mat('Brass', (0.85, 0.65, 0.25), 0.28, 1.0)
+    lac = mat('BlackLacquer', (0.05, 0.05, 0.06), 0.22)
+    hair = mat('BlueHair', (0.1, 0.3, 0.75), 0.7)
+    eye = mat('SnakeEye', (0.3, 0.9, 0.4), 0.1, 0.0, None, (0.2, 0.9, 0.3), 1.6)
+    top = 1.05
+    parts = [shaft('shaft', -0.82, top, 0.016, lac, 12, 0.9)]
+    for z in (-0.5, -0.2, 0.2, 0.6, 0.95):
+        parts.append(band('band', z, 0.0168, brass, 0.014, 12))
+    parts.append(cyl('socket', top, top + 0.12, 0.018, 0.012, brass, 12))
+    # the winding blade, a bright edge behind it
+    Lh = 0.42
+    wind = lambda t: 0.017 * math.sin(t * TAU * 2.25) * (1 - 0.35 * t)
+    wd = lambda t: 0.046 * (1 - 0.45 * t)
+    parts.append(place(blade('head', Lh, wd, 0.011, blue, 44, wind, 0.02), (0, 0, top + 0.11)))
+    parts.append(place(blade('edge', Lh + 0.004, lambda t: wd(t) + 0.006, 0.0045, edge, 44, wind, 0.02), (0, 0, top + 0.109)))
+    # the forked tongue at the tip
+    zt = top + 0.11 + Lh
+    for s in (-1, 1):
+        parts.append(tube('fork%d' % s, [(wind(1.0) * 0.3, 0, zt - 0.03), (s * 0.012, 0, zt + 0.01), (s * 0.022, 0, zt + 0.045)], [0.006, 0.005, 0.001], edge, 6, True, 0.45))
+    # a serpent coiled on the socket, its head lying on the blade's root
+    coil = []
+    for k in range(40):
+        u = k / 39
+        a = u * TAU * 2.6
+        r = 0.022 - 0.004 * u
+        coil.append((math.cos(a) * r, math.sin(a) * r, top - 0.01 + u * 0.14))
+    parts.append(tube('snake', coil, [0.004 + 0.004 * math.sin(min(1, u * 1.2) * math.pi) + 0.002 for u in (k / 39 for k in range(40))], brass, 6))
+    hx, hy, hz = coil[-1]
+    parts.append(sphere('snakehead', 0.011, brass, (hx, hy, hz + 0.008), 8, 1.5))
+    parts.append(sphere('eye1', 0.004, eye, (hx + 0.007, hy + 0.004, hz + 0.012), 6))
+    parts.append(sphere('eye2', 0.004, eye, (hx - 0.007, hy + 0.004, hz + 0.012), 6))
+    parts += horsehair('hair', top - 0.07, 0.016, 0.17, hair, 16, brass)
+    parts.append(cyl('spike', -0.98, -0.82, 0.002, 0.018, brass, 10))
+    parts.append(band('spikeband', -0.82, 0.019, brass, 0.02, 12))
+    export('spear_2', parts)
+
+
+def spear_dragon():
+    """Lv 20: the dragon spear: a gold dragon's head holds a long white blade
+    in its jaws; a crescent blade stands off one side on two bars; the red
+    lacquer shaft is wound with a gold band, a sky gem burns in the dragon's
+    brow and the butt ends in a lotus finial."""
+    reset()
+    white = mat('WhiteSteel', (0.9, 0.9, 0.93), 0.1, 1.0)
+    gold = mat('Gold', (1.0, 0.76, 0.32), 0.2, 1.0)
+    lac = mat('RedLacquer', (0.5, 0.04, 0.03), 0.25)
+    gem = mat('SkyGem', (0.4, 0.8, 1.0), 0.08, 0.0, None, (0.25, 0.7, 1.0), 2.2)
+    mane = mat('GoldMane', (1.0, 0.62, 0.1), 0.5, 0.0, None, (0.7, 0.35, 0.03), 0.6)
+    top = 1.06
+    parts = [shaft('shaft', -0.84, top, 0.017, lac, 12, 0.92)]
+    # a gold band wound up the shaft
+    helix = []
+    for k in range(120):
+        u = k / 119
+        a = u * TAU * 9
+        r = 0.0175 * (1 - 0.08 * u) + 0.0012
+        helix.append((math.cos(a) * r, math.sin(a) * r, -0.78 + u * (top - 0.08 + 0.78)))
+    parts.append(tube('wind', helix, 0.0032, gold, 5))
+    # the dragon's head: skull, snout, two jaws, horns, brow gem
+    z0 = top
+    parts.append(loft('neck', [(z0 - 0.03, circle(0.019, 12)), (z0 + 0.02, circle(0.03, 12)), (z0 + 0.06, circle(0.036, 12, 1.0, 0.9)),
+                               (z0 + 0.1, circle(0.03, 12, 1.0, 0.85)), (z0 + 0.13, circle(0.022, 12, 1.0, 0.8))], gold, True))
+    for s in (-1, 1):
+        parts.append(loft('jaw%d' % s, [(z0 + 0.12, [(x, s * 0.012 + y * 0.35) for x, y in circle(0.022, 8)]),
+                                        (z0 + 0.17, [(x, s * 0.02 + y * 0.3) for x, y in circle(0.016, 8)]),
+                                        (z0 + 0.2, [(x, s * 0.024 + y * 0.2) for x, y in circle(0.006, 8)])], gold, True))
+        parts.append(tube('horn%d' % s, [(s * 0.02, 0.0, z0 + 0.06), (s * 0.045, 0.0, z0 + 0.03), (s * 0.07, 0.0, z0 - 0.02), (s * 0.08, 0.0, z0 - 0.07)],
+                          [0.009, 0.008, 0.005, 0.001], gold, 6))
+        parts.append(tube('whisker%d' % s, [(s * 0.018, 0.0, z0 + 0.13), (s * 0.05, 0.0, z0 + 0.16), (s * 0.06, 0.0, z0 + 0.22), (s * 0.045, 0.0, z0 + 0.27)],
+                          [0.004, 0.0035, 0.0025, 0.0008], gold, 5))
+        parts.append(sphere('eye%d' % s, 0.007, gem, (s * 0.026, -0.016, z0 + 0.085), 6))
+        parts.append(sphere('eyeb%d' % s, 0.007, gem, (s * 0.026, 0.016, z0 + 0.085), 6))
+    for sy in (-1, 1):
+        parts.append(sphere('brow', 0.012, gem, (0, sy * 0.03, z0 + 0.06), 8, 0.8))
+    # the blade out of the jaws, with a gold spine
+    Lh = 0.46
+    wd = lambda t: 0.06 * (1 - 0.3 * t) * (1.1 if t < 0.07 else 1.0)
+    parts.append(place(blade('head', Lh, wd, 0.012, white, 30, None, 0.09), (0, 0, z0 + 0.16)))
+    parts += inlay('spine', z0 + 0.19, z0 + 0.16 + Lh * 0.85, lambda t: 0.007 * (1 - 0.7 * t), gold, 0.012)
+    # the crescent on one side, on two bars
+    cz = z0 + 0.3
+    outer, inner = [], []
+    for k in range(13):
+        a = -1.15 + k / 12 * 2.3
+        outer.append((0.075 + math.cos(a) * 0.075, cz + math.sin(a) * 0.15))
+    for k in range(13):
+        a = 1.15 - k / 12 * 2.3
+        inner.append((0.105 + math.cos(a) * 0.05, cz + math.sin(a) * 0.118))
+    parts.append(plate('crescent', outer + inner, 0.008, white))
+    for dz in (-0.07, 0.07):
+        parts.append(place(cyl('bar', 0.0, 0.1, 0.006, 0.006, gold, 6), (0.02, 0, cz + dz), (0, math.pi / 2, 0)))
+    # a mane of gold hair under the head and the lotus at the butt
+    parts += horsehair('mane', top - 0.06, 0.017, 0.2, mane, 18, gold, 1.25)
+    parts.append(loft('lotus', [(-0.96, circle(0.003, 10)), (-0.93, circle(0.022, 10)), (-0.9, circle(0.03, 10)), (-0.87, circle(0.02, 10)), (-0.84, circle(0.019, 10))], gold, True))
+    for k in range(6):
+        a = k / 6 * TAU
+        parts.append(tube('petal%d' % k, [(math.cos(a) * 0.018, math.sin(a) * 0.018, -0.86), (math.cos(a) * 0.036, math.sin(a) * 0.036, -0.885),
+                                          (math.cos(a) * 0.03, math.sin(a) * 0.03, -0.925)], [0.008, 0.009, 0.002], gold, 5, True, 0.5))
+    parts.append(sphere('buttgem', 0.012, gem, (0, 0, -0.9), 8))
+    export('spear_3', parts)
+
+
 BUILD = {
     'blade_1': jian_bamboo, 'blade_2': jian_azure, 'blade_3': jian_phoenix,
     'shield_round_1': shield_rattan, 'shield_round_2': shield_qilin, 'shield_round_3': shield_vermilion_sun,
     'sword_1': sword_militia, 'sword_2': sword_captain, 'sword_3': sword_dawn,
     'shield_kite_1': shield_oak, 'shield_kite_2': shield_lion, 'shield_kite_3': shield_aegis,
     'bow_1': bow_hunter, 'bow_2': bow_crimson, 'bow_3': bow_dragon,
+    'saber_1': dao_guard, 'saber_2': dao_tiger, 'saber_3': dao_nine_rings,
+    'spear_1': spear_ash, 'spear_2': spear_serpent, 'spear_3': spear_dragon,
 }
 
 

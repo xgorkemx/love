@@ -9,8 +9,11 @@ namespace Jade
     /// one of the ways here: a bolt, a strike, a nova, a blast, a rain, a
     /// chain, an edge on the weapon, a ward, a strengthening of the body, a
     /// healing, a curse, a step. The element decides the colours and what the
-    /// skill leaves on its target. The eighteen skills of the first three
-    /// paths keep their own hand-made moves at the end of the file.
+    /// skill leaves on its target. The weapons' skills have ways of their
+    /// own (a strike, a line run through, a sweep, a spin, a leap, a slam,
+    /// arrows shot, fanned, rained and sent through a line), swung the way
+    /// the weapon in the hand is swung. The first eighteen skills keep their
+    /// hand-made moves at the end of the file.
     /// </summary>
     public static class SkillActs
     {
@@ -35,6 +38,16 @@ namespace Jade
                 case "heal": return HealAct(d, p, t, lv);
                 case "curse": return Curse(d, p, t, lv);
                 case "step": return Step(d, p, t, lv);
+                case "wstrike": return WStrike(d, p, t, lv);
+                case "wline": return WLine(d, p, t, lv);
+                case "wcone": return WCone(d, p, t, lv);
+                case "wspin": return WSpin(d, p, t, lv);
+                case "wleap": return WLeap(d, p, t, lv);
+                case "wslam": return WSlam(d, p, t, lv);
+                case "shot": return Shot(d, p, t, lv);
+                case "volley": return Volley(d, p, t, lv);
+                case "arain": return ArrowRain(d, p, t, lv);
+                case "bline": return ArrowLine(d, p, t, lv);
             }
             return Nothing();
         }
@@ -51,7 +64,8 @@ namespace Jade
         {
             if (m == null || !m.Alive) return false;
             long before = p.Dealt;
-            bool ok = d.Magic ? p.Spell(m, d.PowerAt(lv) * scale, d.Element, sure) : p.Blow(m, d.PowerAt(lv) * scale, sure, d.Element != "" ? (Color?)C(d) : null);
+            // a weapon's own skill is a blow of that weapon (the weapon decides what it is counted from); an element's spell is a spell
+            bool ok = d.Arm == "" && d.Magic ? p.Spell(m, d.PowerAt(lv) * scale, d.Element, sure) : p.Blow(m, d.PowerAt(lv) * scale, sure, d.Element != "" || d.Arm != "" ? (Color?)C(d) : null);
             if (ok) Rider(d, p, m, lv, p.Dealt - before);
             return ok;
         }
@@ -73,7 +87,7 @@ namespace Jade
             }
             if (m == null || !m.Alive) return;
             var s = CharStats.Of(p);
-            float atk = d.Magic ? s.MAtk * (1f + (s.MagDmg + s.Elem(d.Element)) / 100f) : s.Atk * (1f + s.PhysDmg / 100f);
+            float atk = d.Arm != "" ? Arms.BlowAttack(s) : d.Magic ? s.MAtk * (1f + (s.MagDmg + s.Elem(d.Element)) / 100f) : s.Atk * (1f + s.PhysDmg / 100f);
             switch (d.Rider)
             {
                 case "burn": m.Burn("Burning", Mathf.RoundToInt(atk * a), 4, 0.8f, Skills.Flame); break;
@@ -421,6 +435,293 @@ namespace Jade
             yield return W(0.2f);
         }
 
+        // ============================================================ the weapons' ways
+
+        /// <summary>How long after a swing begins its blow lands, for the weapon in the hand.</summary>
+        static float HitAt(string style)
+        {
+            string id = Arms.HeldId;
+            return id == "long" ? 0.44f : id == "spear" ? 0.32f : id == "bow" ? 0.36f : style == "over" ? 0.38f : 0.26f;
+        }
+
+        static string Other(string style) => style == "cut" ? "alt" : style == "alt" ? "cut" : style == "thrust" && Arms.HeldId == "spear" ? "alt" : style;
+
+        /// <summary>The mark a swing leaves in the air.</summary>
+        static void Trail(SkillDef d, Player p, Vector3 at, string style, int i, float reach)
+        {
+            Color c = Color.Lerp(C(d), Color.white, 0.35f);
+            if (style == "thrust" || (Arms.HeldId == "spear" && style != "over" && style != "sweep"))
+            {
+                Vector3 from = p.Chest + p.transform.forward * 0.5f;
+                Fx.Streak(from, from + p.transform.forward * (reach + 0.6f), c, 0.3f, 0.22f);
+                Fx.Burst(at + Vector3.up, c, 8, 4f, 0.16f, 0.3f, 1f);
+            }
+            else if (style == "over") Fx.Slash(p.Chest + Vector3.up * 0.5f, p.transform.forward, reach + 0.5f, 110f, c, 82f, 0.32f);
+            else Fx.Slash(p.Chest, p.transform.forward, reach + 0.4f, 140f, c, i % 2 == 0 ? 25f : -25f);
+        }
+
+        static float DistToLine(Vector3 point, Vector3 a, Vector3 b)
+        {
+            point.y = a.y = b.y = 0f;
+            Vector3 ab = b - a;
+            float t = ab.sqrMagnitude > 0.0001f ? Mathf.Clamp01(Vector3.Dot(point - a, ab) / ab.sqrMagnitude) : 0f;
+            return (point - (a + ab * t)).magnitude;
+        }
+
+        static List<Monster> Along(Vector3 a, Vector3 b, float width)
+        {
+            var o = new List<Monster>();
+            foreach (var m in Monster.All)
+                if (m.Alive && DistToLine(m.transform.position, a, b) <= width + m.Radius) o.Add(m);
+            return o;
+        }
+
+        /// <summary>One blow, or several one after another, on the enemy.</summary>
+        static IEnumerator WStrike(SkillDef d, Player p, Monster t, int lv)
+        {
+            bool fast = d.Hits > 2, heavy = d.PowerAt(1) >= 3f;
+            float reach = CharStats.Of(p).Range;
+            if (heavy)
+            {
+                Gather(d, p);
+                Fx.Column(p.transform.position, 0.8f, 2.4f, C(d), 0.5f, p.transform, 40f, 0.2f);
+            }
+            for (int i = 0; i < d.Hits; i++)
+            {
+                if (t == null || !t.Alive) break;
+                p.FaceTo(t.transform.position);
+                string style = d.Hits > 1 && i % 2 == 1 ? Other(d.Style) : d.Style;
+                Arms.Swing(p, style, fast ? 1.9f : heavy ? 0.8f : 1f);
+                yield return W(fast ? 0.17f : HitAt(style) / (heavy ? 0.8f : 1f));
+                if (t == null || !t.Alive) break;
+                Sfx.At("swing", p.Chest, fast ? 0.6f : 0.9f);
+                Trail(d, p, t.transform.position, style, i, reach);
+                bool last = i == d.Hits - 1;
+                Hit(d, p, t, lv, 1f, d.Rider == "sure");
+                if (heavy)
+                {
+                    Vector3 at = t.transform.position;
+                    Fx.Ring(at, 3f, C(d), 0.5f);
+                    Fx.Burst(at + Vector3.up * 0.5f, C(d), 30, 8f, 0.24f, 0.5f, 1.4f);
+                    Fx.Flash(at + Vector3.up, C(d), 9f, 3f, 0.4f);
+                    Fx.Shake(0.2f, 0.35f);
+                }
+                else if (last && fast) Fx.Shake(0.08f, 0.18f);
+                if (!last && !fast) yield return W(0.12f);
+            }
+            yield return W(heavy ? 0.4f : 0.25f);
+        }
+
+        /// <summary>A thrust that goes through everything in a line.</summary>
+        static IEnumerator WLine(SkillDef d, Player p, Monster t, int lv)
+        {
+            bool big = d.Req >= 18;
+            Color c = C(d);
+            if (big) Fx.Column(p.transform.position, 0.9f, 2.6f, c, 0.4f, p.transform, 50f, 0.2f);
+            p.FaceTo(t.transform.position);
+            Arms.Swing(p, "thrust", big ? 0.85f : 1f);
+            yield return W(HitAt("thrust") / (big ? 0.85f : 1f));
+            Sfx.At("swing", p.Chest, 1f);
+            Vector3 from = p.transform.position, to = from + p.transform.forward * d.Range;
+            Vector3 lift = Vector3.up * 1.1f;
+            Fx.Streak(from + lift + p.transform.forward * 0.6f, to + lift, c, big ? 0.9f : 0.4f, big ? 0.4f : 0.25f);
+            Fx.Streak(from + lift + p.transform.forward * 0.6f, to + lift, Color.white, big ? 0.3f : 0.14f, 0.2f);
+            Fx.Ring(to, big ? 2.4f : 1.2f, c, 0.4f);
+            if (big)
+            {
+                Fx.Flash(to + lift, c, 10f, 3f, 0.4f);
+                Fx.Shake(0.18f, 0.3f);
+                Sfx.At("cast_2", p.Chest, 0.9f);
+            }
+            foreach (var m in Along(from, to, big ? 1.5f : 1.1f))
+            {
+                Fx.Burst(m.transform.position + Vector3.up * m.Height * 0.6f, c, 10, 4f, 0.16f, 0.35f, 1f);
+                Hit(d, p, m, lv);
+            }
+            yield return W(big ? 0.4f : 0.28f);
+        }
+
+        /// <summary>A wide stroke in front.</summary>
+        static IEnumerator WCone(SkillDef d, Player p, Monster t, int lv)
+        {
+            Color c = C(d);
+            Arms.Swing(p, "sweep");
+            yield return W(HitAt("sweep"));
+            Sfx.At("swing", p.Chest, 0.9f);
+            Fx.Slash(p.Chest, p.transform.forward, d.Radius, d.Arc, c, 0f, 0.35f);
+            Fx.Slash(p.Chest + Vector3.up * 0.15f, p.transform.forward, d.Radius * 0.8f, d.Arc, Color.Lerp(c, Color.white, 0.5f), 0f, 0.3f);
+            foreach (var m in Skills.Cone(p, d.Radius, d.Arc)) Hit(d, p, m, lv);
+            Fx.Shake(0.05f, 0.15f);
+            yield return W(0.3f);
+        }
+
+        /// <summary>Full turns with the weapon held out.</summary>
+        static IEnumerator WSpin(SkillDef d, Player p, Monster t, int lv)
+        {
+            Color c = C(d);
+            for (int i = 0; i < d.Hits; i++)
+            {
+                Arms.Swing(p, "spin", 1.2f);
+                yield return p.Turn(360f, 0.3f);
+                Sfx.At("swing", p.Chest, 0.8f);
+                Fx.Ring(p.transform.position, d.Radius, c, 0.4f, 0.3f);
+                Fx.Slash(p.Chest, p.transform.forward, d.Radius, 180f, c, 0f, 0.3f);
+                Fx.Slash(p.Chest, -p.transform.forward, d.Radius, 180f, c, 0f, 0.3f);
+                Fx.Burst(p.Chest, Color.Lerp(c, Color.white, 0.4f), 12, d.Radius * 1.4f, 0.2f, 0.4f, 0.4f);
+                foreach (var m in Skills.Near(p.transform.position, d.Radius)) Hit(d, p, m, lv);
+            }
+            Wardrobe.Me?.Pose?.Stop();
+            yield return W(0.15f);
+        }
+
+        /// <summary>Across the ground to the enemy, and a blow on arriving.</summary>
+        static IEnumerator WLeap(SkillDef d, Player p, Monster t, int lv)
+        {
+            Color c = C(d);
+            Vector3 from = p.transform.position;
+            Vector3 dir = t.transform.position - from;
+            dir.y = 0f;
+            p.Act("Sword_Dash", 1.4f);
+            yield return W(0.1f);
+            Sfx.At("swing", p.Chest, 1f);
+            yield return p.Dash(t.transform.position - dir.normalized * (Mathf.Min(CharStats.Of(p).Range, 2.6f) * 0.6f + t.Radius), 0.2f);
+            Fx.Streak(from + Vector3.up, p.transform.position + Vector3.up, c, 0.8f);
+            if (t.Alive) p.FaceTo(t.transform.position);
+            Arms.Swing(p, d.Style, 1.5f);
+            yield return W(HitAt(d.Style) / 1.5f);
+            Vector3 at = t.Alive ? t.transform.position : p.transform.position + p.transform.forward * 1.5f;
+            Sfx.At("hit", at, 1f);
+            Fx.Ring(at, Mathf.Max(1.8f, d.Radius), c, 0.45f);
+            Fx.Burst(at + Vector3.up * 0.4f, c, 24, 7f, 0.22f, 0.45f, 1.2f);
+            Fx.Shake(0.14f, 0.25f);
+            if (d.Radius > 0f)
+                foreach (var m in Skills.Near(at, d.Radius)) Hit(d, p, m, lv);
+            else Hit(d, p, t, lv);
+            yield return W(0.3f);
+        }
+
+        /// <summary>A blow from above that shakes the ground round the enemy.</summary>
+        static IEnumerator WSlam(SkillDef d, Player p, Monster t, int lv)
+        {
+            Color c = C(d);
+            p.FaceTo(t.transform.position);
+            Arms.Swing(p, "over", 0.9f);
+            Vector3 at = t.transform.position;
+            Fx.Ring(at, d.Radius, c, 0.45f, 1f);
+            yield return W(HitAt("over") / 0.9f);
+            if (t.Alive) at = t.transform.position;
+            Sfx.At("hit", at, 1f);
+            Fx.Slash(p.Chest + Vector3.up * 0.5f, p.transform.forward, 3.4f, 110f, c, 82f, 0.35f);
+            Fx.Ring(at, d.Radius, Color.white, 0.4f, 0.1f);
+            Fx.Ring(at, d.Radius, c, 0.6f, 0.2f);
+            Fx.Column(at, d.Radius * 0.6f, 1.2f, new Color(0.8f, 0.72f, 0.55f), 0.5f, null, 90f, 0.35f);
+            Fx.Burst(at + Vector3.up * 0.3f, c, 34, 8f, 0.26f, 0.5f, 2f);
+            Fx.Shake(0.22f, 0.4f);
+            foreach (var m in Skills.Near(at, d.Radius)) Hit(d, p, m, lv);
+            yield return W(0.35f);
+        }
+
+        // ---- the bow
+
+        /// <summary>One arrow, or several from quick draws.</summary>
+        static IEnumerator Shot(SkillDef d, Player p, Monster t, int lv)
+        {
+            Color c = Color.Lerp(C(d), Color.white, 0.3f);
+            for (int i = 0; i < d.Hits; i++)
+            {
+                if (t == null || !t.Alive) break;
+                p.FaceTo(t.transform.position);
+                float speed = d.Hits > 1 ? 1.7f : 1.1f;
+                Arms.Swing(p, "draw", speed);
+                yield return W(HitAt("draw") / speed);
+                if (t == null || !t.Alive) break;
+                Fx.Flash(p.Hand, c, 4f, 1.6f, 0.15f);
+                bool pin = d.Rider == "stun";
+                Arms.Loose(p, t, c, () =>
+                {
+                    if (pin && t.Alive) Fx.Ring(t.transform.position, 1.4f, c, 0.6f, 1f);
+                    Hit(d, p, t, lv);
+                }, d.Hits > 1 ? 1f : 1.25f);
+                yield return W(0.1f);
+            }
+            yield return W(0.22f);
+        }
+
+        /// <summary>An arrow for every enemy in front.</summary>
+        static IEnumerator Volley(SkillDef d, Player p, Monster t, int lv)
+        {
+            Color c = Color.Lerp(C(d), Color.white, 0.3f);
+            p.FaceTo(t.transform.position);
+            Arms.Swing(p, "draw", 1f);
+            yield return W(HitAt("draw"));
+            Fx.Slash(p.Chest + p.transform.forward * 0.8f, p.transform.forward, 2.2f, d.Arc, c, 0f, 0.25f);
+            var all = Skills.Cone(p, d.Range, d.Arc);
+            if (t != null && t.Alive && !all.Contains(t)) all.Add(t);
+            foreach (var m in all)
+            {
+                var each = m;
+                Arms.Loose(p, each, c, () => Hit(d, p, each, lv));
+            }
+            // the arrows that find no one still fly
+            for (int i = all.Count; i < 5; i++)
+            {
+                float a = Mathf.Lerp(-d.Arc * 0.5f, d.Arc * 0.5f, (i + 0.5f) / 5f);
+                Arms.LooseAt(p, p.Chest + Quaternion.Euler(0f, a, 0f) * p.transform.forward * d.Range, c, null);
+            }
+            yield return W(0.3f);
+        }
+
+        /// <summary>Arrows sent up come down on a patch of ground, again and again.</summary>
+        static IEnumerator ArrowRain(SkillDef d, Player p, Monster t, int lv)
+        {
+            Color c = Color.Lerp(C(d), Color.white, 0.3f);
+            Vector3 at = t.transform.position;
+            p.FaceTo(at);
+            Arms.Swing(p, "over", 0.9f);
+            yield return W(HitAt("draw") / 0.9f);
+            for (int i = 0; i < 3; i++) Arms.LooseAt(p, p.Chest + Vector3.up * 14f + p.transform.forward * (3f + i), c, null);
+            Fx.Ring(at, d.Radius, c, d.Hits * 0.6f + 0.5f, 1f);
+            int left = d.Hits;
+            var b = new Player.Buff { Id = d.Id, Name = d.Name, Left = d.Hits * 0.6f + 0.5f, TickEvery = 0.6f };
+            b.OnTick = () =>
+            {
+                if (left-- <= 0) return;
+                for (int i = 0; i < 7; i++)
+                {
+                    Vector3 spot = at + new Vector3(Random.Range(-1f, 1f), 0f, Random.Range(-1f, 1f)) * d.Radius * 0.8f;
+                    Fx.Streak(spot + Vector3.up * 11f + new Vector3(1.5f, 0f, -1.5f), spot, c, 0.1f, 0.25f);
+                    Fx.Burst(spot + Vector3.up * 0.1f, c, 4, 2.5f, 0.12f, 0.25f, 1f);
+                }
+                Sfx.At("hit", at, 0.5f);
+                foreach (var m in Skills.Near(at, d.Radius)) Hit(d, p, m, lv);
+            };
+            p.AddBuff(b);
+            yield return W(0.3f);
+        }
+
+        /// <summary>One great arrow through everything on its way.</summary>
+        static IEnumerator ArrowLine(SkillDef d, Player p, Monster t, int lv)
+        {
+            Color c = d.Rider == "burn" ? Skills.Flame : C(d);
+            p.FaceTo(t.transform.position);
+            Arms.Swing(p, "draw", 0.75f);
+            Fx.Column(p.transform.position, 0.8f, 2.4f, c, 0.5f, p.transform, 50f, 0.22f);
+            yield return W(HitAt("draw") / 0.75f);
+            Sfx.At("cast_3", p.Chest, 0.9f);
+            Vector3 from = p.transform.position, to = from + p.transform.forward * d.Range, lift = Vector3.up * 1.3f;
+            Arms.LooseAt(p, to + lift, c, () => Fx.Ring(to, 2.5f, c, 0.5f), 2f);
+            Fx.Streak(from + lift + p.transform.forward, to + lift, c, 1f, 0.5f);
+            Fx.Streak(from + lift + p.transform.forward, to + lift, new Color(1f, 0.9f, 0.6f), 0.35f, 0.35f);
+            Fx.Flash(p.Hand, c, 9f, 3f, 0.3f);
+            Fx.Shake(0.15f, 0.3f);
+            foreach (var m in Along(from, to, 1.5f))
+            {
+                Fx.Column(m.transform.position, 0.8f, 2.5f, c, 0.7f, null, 60f, 0.3f);
+                Hit(d, p, m, lv);
+            }
+            yield return W(0.4f);
+        }
+
         // ============================================================ the first eighteen, made by hand
 
         static float P(string id, int r) => Skills.Get(id).PowerAt(r);
@@ -468,7 +769,7 @@ namespace Jade
             Fx.Streak(from, p.transform.position, Skills.Steel, 0.7f);
             Fx.Burst(t.transform.position + Vector3.up * t.Height * 0.6f, Skills.Blood, 16, 4f, 0.18f, 0.4f, 1.5f);
             if (p.Blow(t, P("lunge", r)) && t.Alive)
-                t.Burn("Bleeding", Mathf.RoundToInt(p.Stat("atk") * A("lunge", r)), 5, 1f, Skills.Blood);
+                t.Burn("Bleeding", Mathf.RoundToInt(Arms.BlowAttack(CharStats.Of(p)) * A("lunge", r)), 5, 1f, Skills.Blood);
             yield return W(0.3f);
         }
 

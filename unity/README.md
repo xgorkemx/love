@@ -4,13 +4,15 @@ A Unity 6.3 LTS (6000.3) port of the Godot client in `pc/`. The Godot project
 stays the reference; this project reads the same assets and a baked copy of the
 same world.
 
-**State: milestone 9, built and run.** Unity 6000.3.30f1 builds the Windows
+**State: milestone 10, built and run.** Unity 6000.3.30f1 builds the Windows
 and Linux players with no errors. The Linux player was run here (software
 renderer) with the built-in self test: the world loads, people and monsters
 are animated, walking, a fight, loot, the bag, wearing, potions, two
 merchants, the saved file, falling and waking, the teleport, the
-masteries and every castable skill, the Skill and Character windows (the
-twelve checks of their specification), alchemy, the dressing of the character, the look window,
+masteries and every castable skill, the five weapon builds (their rules,
+which of STR and INT makes each stronger, how each weapon is held and
+swung), the Skill and Character windows (the twelve checks of their
+specification), alchemy, the dressing of the character, the look window,
 every outfit and costume on both bodies, the worn jewellery, the quests, the
 pets and mounts, the start screens (connect, character selection, character
 design) and play on a real game server (the Godot server of `pc/`, started
@@ -108,11 +110,11 @@ Designed anew for this client (`Skills.cs` the rules, `SkillBook.cs` the
 data, `SkillActs.cs` what each skill does). The layout is the familiar one of
 mastery trees; every name, icon and effect is this game's own.
 
-- **Eleven masteries**, each with a level (0 to 24) and a tree of skills:
-  Blade Arts (the weapon), nine elements (Fire, Cold, Lightning, Force,
-  Poison, Shadow, Blood, Spirit, Dragon) and the Guardian Arts (special).
-  110 skills in all: active skills, strengthenings cast on oneself and
-  passives that are always at work.
+- **Fourteen masteries**, each with a level (0 to 24) and a tree of skills:
+  five weapon masteries (Sword and Shield, Jian Arts, Spear Arts, Bow Arts,
+  Longsword Arts) and nine elements (Fire, Cold, Lightning, Force, Poison,
+  Shadow, Blood, Spirit, Dragon). 142 skills in all: active skills,
+  strengthenings cast on oneself and passives that are always at work.
 - **The rules.** A mastery cannot pass the character's level, and all
   masteries together cannot pass three times the level, so a character
   chooses. A level of a mastery costs `20 + 8 × level` skill points. Level
@@ -128,15 +130,63 @@ mastery trees; every name, icon and effect is this game's own.
   poison lingers and weakens; shadow strikes critically and curses; blood
   gives life back; spirit heals, wards and gives mana; the dragon hits
   hardest. Element skills strike with **magical attack** against the
-  monster's magical defence; Blade Arts strike with physical attack.
-- **Eighteen builds**: each of the nine elements with the sword (most points
-  into STR; +6% physical and +8% elemental damage) or as a sage (most points
-  into INT; +12% elemental damage and the element's skills cost 10% less
-  mana). The first choice is free, changing it costs 100 gold a level.
+  monster's magical defence, whatever weapon is in the hand.
+- **Five builds, and only five: the weapon in the hand is the build**
+  (`Arms.cs`). See "The five weapon builds" below.
 - The eighteen skills of the earlier versions are in these trees with the
   same ids and strength. A saved file from before the masteries is carried
   over (`Skills.FromOldSave`): what was learned stays, its masteries are
   raised to carry it, the rest of the level's points are free.
+
+## The five weapon builds
+
+| Build | In the hands | Stat | A plain blow | Reach | Its mastery |
+| --- | --- | --- | --- | --- | --- |
+| Sword and Shield | a dao and a shield | **STR** | every 1.25 s, 100% of physical attack | 2.4 m | Sword and Shield (12 skills); the shield blocks |
+| Single Sword | a jian, the other hand empty | **INT** | every 1.06 s, 95% of magical attack | 2.4 m | Jian Arts (10); +10% cast speed |
+| Spear | a spear in both hands | **INT** | every 1.38 s, 115% of magical attack | 3.4 m | Spear Arts (10); thrusts go through a line |
+| Bow | a bow in both hands | **STR** | every 1.25 s, 90% of physical attack | 16 m | Bow Arts (10); arrows fly and land |
+| Longsword | a longsword in both hands, no shield | **STR** | every 1.63 s, 150% of physical attack | 2.8 m | Longsword Arts (10); the heaviest blows |
+
+- **STR or INT.** A STR weapon's blows and skills are counted from physical
+  attack against the monster's physical defence; an INT weapon's from
+  magical attack against its magical defence. The weapon's own attack goes
+  whole into the attack its build uses (and 60% into the other). So points
+  in the build's stat make it hit harder; points in the other stat give
+  life and defence (STR) or mana and the elements (INT) only. The self test
+  measures it in blows on a living monster at level 20 with all 57 points
+  one way or the other: every build does about 1.7 to 1.8 times the damage
+  with its own stat, and with their own stat the five builds are within
+  1.3 times of each other in damage a second (the bow and the shield pay
+  for range and blocking).
+- **The rules.** A shield goes with a dao only: taking up any other weapon
+  puts it into the bag. A weapon mastery's skills need that weapon in the
+  hand, and its passives work only while it is held; what was cast with one
+  weapon's arts ends when the weapon changes. The nine element masteries go
+  with every weapon. The Mastery tab's "Builds" panel takes up a build's
+  weapon from the bag; changing costs nothing but the points already spent.
+- **The weapons.** The weaponsmith sells three of each kind, at levels 1, 8
+  and 20: fifteen models, every one its own (`tools/pc/build_shop_weapons.py`
+  makes them in Blender; the dao and the spear lines are new). Monsters
+  leave dao and spears beside the jian. A new character wears a dao and a
+  shield and carries one plain weapon of every other kind to try them; a
+  saved file from before the builds gets the same (`Save.cs`, version 6).
+- **How they are held and swung** (`ArmPose.cs`). The animation set has no
+  spear, bow or two-handed clips, so the arms have a layer of their own
+  that runs after the clip: the weapon's path is written in the body's
+  space, the right hand is solved to the grip, the left hand to the shaft
+  (sliding along a spear) or the hilt, with two-bone IK; what the arms
+  cannot reach is brought nearer, so the hands stay on the weapon. A bow is
+  lifted, the trunk turns, the right hand draws the string to the jaw with
+  an arrow on it, and the arrow that flies is the blow (`Arms.Loose`). Each
+  weapon's skills have their own ways (`SkillActs.cs`: a strike, a line run
+  through, a fan, full turns, a leap, a slam, arrows shot, fanned, rained
+  and sent through a line), swung in the way of the weapon in the hand.
+- **The glow of "+"** is laid on every one of the fifteen models the same
+  way (`Wardrobe.Glow`): a frost edge at +3, a violet aura at +6, a light
+  from +9 and rising sparks with shifting colours at +10.
+- **Online** nothing of this is counted here: the server decides blows as
+  before, and the class rules of the server's characters stay.
 
 Monsters can be stunned, slowed, weakened, have their defence broken, bleed,
 burn and be poisoned (`Monster.cs`; bosses shake a stun off in half the time
@@ -147,7 +197,7 @@ code (`Fx.cs`).
 ## The character sheet: one source
 
 `CharStats.cs` computes one sheet from the level, STR and INT, what is worn
-(with its enhancement and stones), the passives, the build and what is cast
+(with its enhancement and stones), the passives, the weapon in the hand (the build) and what is cast
 on the character. The bars, both windows, the bag and every blow read that
 sheet (`Player.Stat`, `Player.Blow`, `Player.Spell`), so a number shown is
 the number used. With nothing worn, placed or learned it equals the Godot
@@ -175,8 +225,8 @@ a canvas 900 units high and scaled to the screen.
 | --- | --- |
 | `MMORPGWindowManager.cs` | which windows are open, which give way to which, Esc, the game menu |
 | `KeyboardInputManager.cs` | the keys of the windows and of the bar, in one table (`Press` lets a test press one) |
-| `SkillWindowController.cs` | the S window: twelve tabs, the detail panel, Upgrade |
-| `MasteryWindowController.cs` | the Mastery tab: every mastery with its Upgrade button, the chosen one, the eighteen builds |
+| `SkillWindowController.cs` | the S window: fifteen tabs, the detail panel, Upgrade |
+| `MasteryWindowController.cs` | the Mastery tab: every mastery with its Upgrade button, the chosen one, the five builds (STR or INT, and the button that takes up the weapon) |
 | `SkillTreeController.cs` | a mastery's tree: dark when locked, marked when it can be learned, joined to what it needs |
 | `SkillTooltipController.cs` | tooltips and the rows of the detail panel (now and at the next level) |
 | `SkillBarController.cs` | the bar of ten: drag and drop, keys 1 to 9 and 0, the mouse, cooldown, mana, level, the flash of use, the cast bar |

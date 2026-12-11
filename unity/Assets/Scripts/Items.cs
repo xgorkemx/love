@@ -88,6 +88,7 @@ namespace Jade
             foreach (var kv in J.D(J.Get(Data, "rarity")))
                 if (ColorUtility.TryParseHtmlString(J.S(kv.Value), out Color c)) rarity[kv.Key] = c;
             Arch = J.S(J.Get(G.World, "player"), "archetype", "eastern");
+            Arms.Register();
             Worn.Clear();
             WornPlus.Clear();
             WornOpts.Clear();
@@ -95,6 +96,9 @@ namespace Jade
                 if (Has(J.S(kv.Value))) Worn[kv.Key] = J.S(kv.Value);
             Version++;
         }
+
+        /// <summary>Add an item the baked file does not have (Arms: the dao and the spear).</summary>
+        public static void Register(string k, Dictionary<string, object> item) => all[k] = item;
 
         public static object Item(string k) => k != null && all.TryGetValue(k, out var v) ? v : null;
         public static bool Has(string k) => k != null && all.ContainsKey(k);
@@ -125,7 +129,9 @@ namespace Jade
         public static Color RarityColour(string k) =>
             rarity.TryGetValue(J.S(Item(k), "rarity", "common"), out var c) ? c : new Color(0.85f, 0.81f, 0.75f);
 
-        public static bool CanUseClass(object it) => !J.Has(it, "cls") || J.L(J.Get(it, "cls")).Contains(Arch);
+        /// <summary>Whether the class may use a piece. In a game of one's own every weapon and shield is open: the weapon is the build.</summary>
+        public static bool CanUseClass(object it) => !J.Has(it, "cls") || J.L(J.Get(it, "cls")).Contains(Arch) ||
+            (Arms.Free && (J.S(it, "slot") == "weapon" || J.S(it, "slot") == "shield"));
 
         public static int MaxStack(string k)
         {
@@ -219,7 +225,7 @@ namespace Jade
             if (!slotAccepts.ContainsKey(slot) || slotAccepts[slot] != J.S(it, "slot")) return "That does not go there.";
             if (!CanUseClass(it)) return "Your class cannot use this.";
             if (level < J.I(it, "level", 1)) return "Requires level " + J.I(it, "level", 1) + ".";
-            return "";
+            return Arms.CanWear(k, slot);
         }
 
         /// <summary>Equip from a bag slot; the replaced piece goes back into that bag slot.</summary>
@@ -234,6 +240,7 @@ namespace Jade
             SetWorn(slot, e);
             Bag[idx] = prev;
             Version++;
+            if (slot == "weapon") Arms.Enforce();
             return "";
         }
 
@@ -250,6 +257,7 @@ namespace Jade
                     SetWorn(slot, Bag[idx]);
                     Bag[idx] = mine;
                     Version++;
+                    if (slot == "weapon") Arms.Enforce();
                     return "";
                 }
                 idx = -1;

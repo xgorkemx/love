@@ -111,7 +111,7 @@ namespace Jade
                 UiKit.Text(new Rect(px, py, half - 8f, 20f), label, UiKit.Small, UiKit.Dim);
                 UiKit.Text(new Rect(px, py, half - 8f, 20f), value, UiKit.RightSmall, c);
             }
-            Pair(x, y, "Current Build", b != null ? b.Name : "none chosen", b != null ? Skills.ElementColour(b.Element) : UiKit.Dim);
+            Pair(x, y, "Current Build", b != null ? b.Name + "  (" + b.Stat + ")" : "no weapon in hand", b != null ? Color.Lerp(b.Arm.Colour, Color.white, 0.25f) : UiKit.Dim);
             Pair(x + half + 8f, y, "Current Mastery", m != null ? m.Name + "  Lv " + Skills.MasteryLevel(m.Id) : "none yet", m != null ? m.Colour : UiKit.Dim);
             int sp = CharStats.Free(p.Level);
             Pair(x, y + 22f, "Available Stat Points", sp.ToString(), sp > 0 ? UiKit.Orange : Color.white);

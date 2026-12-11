@@ -50,7 +50,10 @@ namespace Jade
                 case "damage":
                     string n = Skills.DamageNumbers(d, level, p);
                     return n == "" ? "—" : n;
-                case "area": return d.Radius > 0f ? Metres(d.Radius) : (Skills.DoesDamage(d) && d.Act != "imbue" ? "One enemy" : "—");
+                case "area":
+                    if (d.Act == "wline" || d.Act == "bline") return "Line of " + Metres(d.Range);
+                    if (d.Act == "wcone" || d.Act == "volley") return "Fan of " + d.Arc.ToString("0") + "°, " + Metres(d.Act == "volley" ? d.Range : d.Radius);
+                    return d.Radius > 0f ? Metres(d.Radius) : (Skills.DoesDamage(d) && d.Act != "imbue" ? "One enemy" : "—");
                 case "level": return Skills.ReqMastery(d, level).ToString();
                 case "mastery": return Skills.ReqMastery(d, level).ToString();
                 case "sp": return Skills.SpCost(d, level).ToString();

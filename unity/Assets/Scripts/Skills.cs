@@ -19,8 +19,11 @@ namespace Jade
         public string Id = "", Name = "", Path = "";    // Path: the mastery it belongs to
         public string Kind = "active";                  // active, buff, passive
         public string Act = "custom";                   // which of SkillActs' ways it works
-        public string Element = "";                     // "" for a plain physical skill
+        public string Element = "";                     // "" for a weapon's own skill
         public bool Magic;                              // damage from magical attack (else physical)
+        public string Arm = "";                         // the weapon it needs in the hand ("sword", "jian", "spear", "bow", "long"); "" goes with any
+        public string Style = "cut";                    // how the weapon is swung: cut, alt, sweep, over, thrust, spin
+        public float Arc = 150f;                        // the width of a sweep or a volley, in degrees
         public int Req = 1;                             // mastery level for its first level; each further level asks one more
         public int Row, Col;                            // its place in the tree
         public string[] Pre = new string[0];            // skills that must be known first
@@ -49,31 +52,34 @@ namespace Jade
         public SkillDef Lasts(float dur, float durUp = 0f) { Dur = dur; DurUp = durUp; return this; }
         public SkillDef Mod(string stat, float amt, float up) { Mods.Add(new SkillMod { Stat = stat, Amt = amt, Up = up }); return this; }
         public SkillDef Says(string blurb) { Blurb = blurb; return this; }
+        public SkillDef Sw(string style, float arc = 150f) { Style = style; Arc = arc; return this; }
     }
 
     /// <summary>A mastery: a school of skills with its own level.</summary>
     public class MasteryDef
     {
         public string Id = "", Name = "", Tab = "", Kind = "element", Text = "";
+        public string Arm = "";             // a weapon mastery: the weapon its skills need
         public Color Colour = Color.white;
     }
 
-    /// <summary>A build: a named way to play, one of the eighteen the player may choose.</summary>
+    /// <summary>A build: one of the five weapons a character may fight with (Arms holds what each does).</summary>
     public class BuildDef
     {
-        public string Id = "", Name = "", Element = "", Focus = "weapon", Text = "";
-        public float StrShare = 0.5f;       // the share of stat points it would put into STR (a suggestion, never enforced)
-        public string Second => Focus == "weapon" ? "weapon" : "special";
+        public string Id = "", Name = "", Text = "";
+        public ArmType Arm => Arms.Get(Id);
+        public string Stat => Arm != null ? Arm.Stat : "STR";
     }
 
     /// <summary>
-    /// Masteries and skills, in the manner of the Godot client's SkillBook:
-    /// eleven masteries (the weapon, nine elements, the guardian's special
-    /// arts), each with a level and a tree of skills. Skill points come with
-    /// levels and kills; they raise masteries and skills. A mastery cannot
-    /// pass the character's level, and all masteries together cannot pass
-    /// three times it, so a character chooses what to be. Eighteen builds name
-    /// the common choices.
+    /// Masteries and skills: fourteen masteries (one for each of the five
+    /// weapons, and nine elements that go with any of them), each with a
+    /// level and a tree of skills. Skill points come with levels and kills;
+    /// they raise masteries and skills. A mastery cannot pass the character's
+    /// level, and all masteries together cannot pass three times it, so a
+    /// character chooses what to be. The build is the weapon in the hand: a
+    /// weapon mastery's skills need that weapon, and its passives work only
+    /// while it is held.
     /// </summary>
     public static class Skills
     {
@@ -88,7 +94,8 @@ namespace Jade
         public static readonly Dictionary<string, int> Mastery = new Dictionary<string, int>();
         public static readonly string[] Bar = new string[BarSize];
         public static int Sp = StartSp;
-        public static string Build = "";
+        /// <summary>The build is the weapon in the hand ("" with none).</summary>
+        public static string Build => Arms.HeldId;
         public static float GlobalReady;
         static readonly Dictionary<string, SkillDef> byId = new Dictionary<string, SkillDef>();
         static readonly Dictionary<string, MasteryDef> masteryById = new Dictionary<string, MasteryDef>();
@@ -312,52 +319,51 @@ namespace Jade
             Mastery.Clear();
             for (int i = 0; i < BarSize; i++) Bar[i] = null;
             Sp = SpFromLevels(level);
-            Build = "";
             CharStats.Version++;
         }
 
         // ------------------------------------------------------------ builds
 
-        public static int BuildPrice(int level) => Build == "" ? 0 : 100 * level;
-
-        /// <summary>Choose a build: free the first time, gold to change one's mind.</summary>
+        /// <summary>Take up a build: its weapon comes out of the bag into the hand. Changing costs nothing but the weapon.</summary>
         public static string SetBuild(Player p, string id)
         {
-            var b = BuildOf(id);
-            if (b == null) return "No such build.";
-            if (Build == id) return "That is already your build.";
-            int price = BuildPrice(p.Level);
-            if (p.Gold < price) return "Not enough gold (need " + Economy.Fmt(price) + ").";
-            p.Gold -= price;
-            Build = id;
-            CharStats.Version++;
-            p.EquipmentChanged();
-            return "";
+            if (BuildOf(id) == null) return "No such build.";
+            string why = Arms.TakeUp(p, id);
+            if (why == "") CharStats.Version++;
+            return why;
         }
 
-        /// <summary>What a build gives, as modifier lines for its card.</summary>
-        public static string BuildGift(BuildDef b) => b.Focus == "weapon"
-            ? "+6% physical damage, +8% " + ElementName(b.Element) + " damage"
-            : "+12% " + ElementName(b.Element) + " damage, " + ElementName(b.Element) + " skills cost 10% less mana";
+        /// <summary>What a build's weapon does, in a line for its card.</summary>
+        public static string BuildGift(BuildDef b)
+        {
+            var t = b.Arm;
+            if (t == null) return "";
+            string s = "A blow every " + (CharStats.BaseAttackEvery * t.Every).ToString("0.##") + " s for " + Mathf.RoundToInt(t.Dmg * 100f) + "% of " + t.StatName + ", reach " + t.Range.ToString("0.#") + " m";
+            if (t.Cast > 0f) s += ", +" + t.Cast.ToString("0") + "% cast speed";
+            if (t.Shield) s += ", the shield blocks";
+            return s + ".";
+        }
 
-        /// <summary>The percent modifiers of every passive skill known and of the build, added into `into`.</summary>
+        /// <summary>What ten points of a stat do for a build (the answer to "STR or INT?").</summary>
+        public static string BuildAdvice(BuildDef b)
+        {
+            var t = b.Arm;
+            if (t == null) return "";
+            return t.Magic
+                ? "INT build. Each point of INT: +" + CharStats.IntMAtk.ToString("0.#") + " magical attack, +" + CharStats.IntMagDmg.ToString("0.##") + "% magical damage, +" + CharStats.IntMp.ToString("0") + " mana. STR adds life and defence only."
+                : "STR build. Each point of STR: +" + CharStats.StrAtk.ToString("0.#") + " physical attack, +" + CharStats.StrPhysDmg.ToString("0.##") + "% physical damage, +" + CharStats.StrHp.ToString("0") + " life. INT adds mana and the elements only.";
+        }
+
+        /// <summary>The percent modifiers of every passive skill known, added into `into` (a weapon's passives only while it is held).</summary>
         public static void PassiveMods(Dictionary<string, float> into)
         {
             void Add(string k, float v) => into[k] = (into.TryGetValue(k, out float old) ? old : 0f) + v;
             foreach (var kv in Rank)
             {
                 var d = Get(kv.Key);
-                if (d == null || d.Kind != "passive" || kv.Value <= 0) continue;
+                if (d == null || d.Kind != "passive" || kv.Value <= 0 || !Arms.Fits(d)) continue;
                 foreach (var m in d.Mods) Add(m.Stat, m.At(kv.Value));
             }
-            var b = BuildOf(Build);
-            if (b == null) return;
-            if (b.Focus == "weapon")
-            {
-                Add("phys_dmg", 6f);
-                Add(b.Element + "_dmg", 8f);
-            }
-            else Add(b.Element + "_dmg", 12f);
         }
 
         // ------------------------------------------------------------ casting
@@ -365,8 +371,6 @@ namespace Jade
         public static int Cost(SkillDef d, int rank, int level)
         {
             float c = d.Mp * (1f + 0.12f * (Mathf.Max(1, rank) - 1)) * (1f + 0.035f * (level - 1));
-            var b = BuildOf(Build);
-            if (b != null && b.Focus == "spell" && d.Element == b.Element) c *= 0.9f;
             return Mathf.RoundToInt(c);
         }
 
@@ -443,12 +447,19 @@ namespace Jade
         /// <summary>Whether a skill's power is damage (a ward's is what it takes, a healing's what it gives back).</summary>
         public static bool DoesDamage(SkillDef d) => d.Power > 0f && d.Act != "ward" && d.Act != "heal" && d.Kind != "passive";
 
+        /// <summary>The weapon a skill needs, as a line for its card ("" for the elements' skills).</summary>
+        public static string ArmLine(SkillDef d)
+        {
+            var t = Arms.Get(d.Arm);
+            return t == null ? "" : "Weapon: " + t.Weapon + (t.Shield ? " and shield" : "") + (Arms.HeldId == t.Id ? "" : "  (not in hand)");
+        }
+
         /// <summary>The damage of a skill at a level, as it is said: "150% of magical attack" (or "" for one that does none).</summary>
         public static string DamageText(SkillDef d, int level)
         {
             if (!DoesDamage(d)) return "";
             string of = d.Magic ? "magical attack" : "physical attack";
-            if (d.Act == "imbue") return "+" + Pct(d.PowerAt(level)) + " of physical attack on every blow";
+            if (d.Act == "imbue") return "+" + Pct(d.PowerAt(level)) + " of the weapon's attack on every blow";
             return Pct(d.PowerAt(level)) + " of " + of + (d.Hits > 1 ? "  x" + d.Hits : "");
         }
 
@@ -459,10 +470,11 @@ namespace Jade
             var s = CharStats.Of(p);
             if (d.Act == "imbue")
             {
-                float add = s.Atk * d.PowerAt(level) * (1f + s.Elem(d.Element) / 100f);
+                float add = Arms.BaseAttack(s) * d.PowerAt(level) * (1f + s.Elem(d.Element) / 100f);
                 return "+" + Mathf.RoundToInt(add * (1f - CharStats.Spread)) + " - " + Mathf.RoundToInt(add * (1f + CharStats.Spread));
             }
-            float one = d.Magic ? s.MAtk * (1f + (s.MagDmg + s.Elem(d.Element)) / 100f) : s.Atk * (1f + s.PhysDmg / 100f);
+            float one = d.Arm != "" && d.Arm == Arms.HeldId ? Arms.BlowAttack(s)
+                : d.Magic ? s.MAtk * (1f + (s.MagDmg + s.Elem(d.Element)) / 100f) : s.Atk * (1f + s.PhysDmg / 100f);
             one *= d.PowerAt(level);
             return Mathf.RoundToInt(one * (1f - CharStats.Spread)) + " - " + Mathf.RoundToInt(one * (1f + CharStats.Spread)) + (d.Hits > 1 ? "  x" + d.Hits : "");
         }
@@ -512,6 +524,24 @@ namespace Jade
                     if (d.Power > 0f) o.Add("Restores " + Pct(d.PowerAt(level)) + " of your life at once.");
                     if (d.Amt > 0f) o.Add((d.Rider == "mana" ? "Restores " + Pct(d.AmtAt(level)) + " of your mana." : "Then " + Pct(d.AmtAt(level)) + " more each second for " + Sec(d.RDurAt(level)) + "."));
                     break;
+                case "wline":
+                case "bline":
+                    o.Add("Damage: " + DamageText(d, level) + " to every enemy in a line of " + d.Range.ToString("0.#") + " m.");
+                    break;
+                case "wcone":
+                    o.Add("Damage: " + DamageText(d, level) + " to every enemy in front within " + d.Radius.ToString("0.#") + " m.");
+                    break;
+                case "volley":
+                    o.Add("An arrow for every enemy in front within " + d.Range.ToString("0.#") + " m: " + DamageText(d, level) + " each.");
+                    break;
+                case "wspin":
+                    o.Add(d.Hits + " turns, each " + Pct(d.PowerAt(level)) + " of " + (d.Magic ? "magical" : "physical") + " attack to all within " + d.Radius.ToString("0.#") + " m.");
+                    break;
+                case "wleap":
+                case "wslam":
+                    o.Add("Damage: " + DamageText(d, level) + (d.Radius > 0f ? " to all within " + d.Radius.ToString("0.#") + " m of the enemy." : "."));
+                    break;
+                case "arain":
                 case "rain":
                     o.Add(d.Hits + " falls, each " + Pct(d.PowerAt(level)) + " of " + (d.Magic ? "magical" : "physical") + " attack to all within " + d.Radius.ToString("0.#") + " m.");
                     break;
@@ -559,6 +589,8 @@ namespace Jade
         public static MasteryDef AddMastery(string id, string name, string tab, string kind, Color colour, string text)
         {
             var m = new MasteryDef { Id = id, Name = name, Tab = tab, Kind = kind, Colour = colour, Text = text };
+            var arm = kind == "weapon" ? Arms.OfMastery(id) : null;
+            if (arm != null) m.Arm = arm.Id;
             Masteries.Add(m);
             masteryById[id] = m;
             return m;
@@ -615,7 +647,6 @@ namespace Jade
                 else Rank.Remove(d.Id);
             }
             Sp = Mathf.Max(0, Sp);
-            if (BuildOf(Build) == null) Build = "";
             CharStats.Version++;
         }
     }

@@ -10,6 +10,10 @@ namespace Jade
         public int Atk, MAtk, MaxHp, MaxMp, Hit, Parry, Def, MDef;
         public float Crit, CritDmg, PhysDmg, MagDmg, AtkSpeed, CastSpeed, Speed, Range;
         public float Block, Evade, PhysPen, MagPen, HpRegen, MpRegen;
+        /// <summary>The weapon in the hand: seconds between plain blows, and what a plain blow is worth (times the attack).</summary>
+        public float Every = CharStats.BaseAttackEvery, BlowMult = 1f;
+        /// <summary>Whether the weapon's blows are counted from magical attack (a jian, a spear).</summary>
+        public bool Magical;
         public readonly Dictionary<string, float> ElemDmg = new Dictionary<string, float>();
         public readonly Dictionary<string, float> Res = new Dictionary<string, float>();
         public int AtkMin => CharStats.R(Atk * (1f - CharStats.Spread));
@@ -102,13 +106,15 @@ namespace Jade
 
         static StatSheet cached;
         static int keyLevel = -1, keyItems = -1, keyVersion = -1, keyBuffs = -1;
+        static bool keyFree = true;
         static string keyArch = "";
         static readonly Dictionary<string, float> mods = new Dictionary<string, float>();
 
         /// <summary>The sheet as it is now (cached until something changes).</summary>
         public static StatSheet Of(Player p)
         {
-            if (cached != null && keyLevel == p.Level && keyItems == Items.Version && keyVersion == Version && keyBuffs == p.BuffVersion && keyArch == Items.Arch) return cached;
+            if (cached != null && keyLevel == p.Level && keyItems == Items.Version && keyVersion == Version && keyBuffs == p.BuffVersion && keyArch == Items.Arch && keyFree == Arms.Free) return cached;
+            keyFree = Arms.Free;
             keyLevel = p.Level;
             keyItems = Items.Version;
             keyVersion = Version;
@@ -154,10 +160,16 @@ namespace Jade
             s.Vit = a[3] + Mathf.FloorToInt(grow * 0.5f);
             bool archer = Items.Arch == "archer";
             float eqAtk = Items.Bonus("atk");
+            // the weapon in the hand: a jian and a spear are guided by inner force, so their own attack
+            // goes whole into magical attack; the others' goes whole into physical attack
+            var arm = Arms.Held;
+            bool inner = arm != null && arm.Magic;
+            float toAtk = inner ? 0.6f : 1f, toMAtk = inner ? 1f : 0.6f;
+            s.Magical = inner;
 
             float atkBase = archer ? s.Dex * 1.4f + s.Str * StrAtkArcher : s.Str * StrAtk;
-            s.Atk = R((atkBase + L * 3 + eqAtk) * (1f + BuffSum(b => b.Atk) + Pm("atk")));
-            s.MAtk = R((s.Int * IntMAtk + L * 3 + eqAtk * 0.6f + Items.Bonus("matk")) * (1f + Pm("matk")));
+            s.Atk = R((atkBase + L * 3 + eqAtk * toAtk) * (1f + BuffSum(b => b.Atk) + Pm("atk")));
+            s.MAtk = R((s.Int * IntMAtk + L * 3 + eqAtk * toMAtk + Items.Bonus("matk")) * (1f + (inner ? BuffSum(b => b.Atk) : 0f) + Pm("matk")));
             s.MaxHp = R((80 + s.Vit * 12 + L * 22 + s.Str * StrHp + Items.Bonus("hp")) * (1f + Pm("hp")));
             s.MaxMp = R((40 + s.Int * IntMp + L * 12 + Items.Bonus("mp")) * (1f + Pm("mp")));
             s.Hit = R((s.Dex * 2 + L + Items.Bonus("hit")) * (1f + Pm("hit")));
@@ -176,11 +188,14 @@ namespace Jade
             s.Res["lightning"] = Mathf.Min(ResCap, Items.Bonus("res_light") + Mv("res_lightning") + Mv("res_all"));
             s.Res["poison"] = Mathf.Min(ResCap, Mv("res_poison") + Mv("res_all"));
             s.AtkSpeed = Mv("aspd");
-            s.CastSpeed = Mv("cspd");
+            s.CastSpeed = Mv("cspd") + (arm != null ? arm.Cast : 0f);
             s.Speed = Items.Bonus("speed") + Pm("speed");
-            s.Range = BaseRange * (1f + Pm("range"));
-            // a shield on the arm blocks; nothing blocks without one
-            s.Block = Items.Worn.ContainsKey("shield") ? Mathf.Min(60f, 10f + Mv("block")) : 0f;
+            s.Range = (arm != null ? arm.Range : BaseRange) * (1f + Pm("range"));
+            s.Every = BaseAttackEvery * (arm != null ? arm.Every : 1f) / (1f + s.AtkSpeed / 100f);
+            s.BlowMult = arm != null ? arm.Dmg : 1f;
+            // a shield on the arm blocks; nothing blocks without one (and only a dao leaves an arm for it)
+            bool shield = Items.Worn.ContainsKey("shield") && (arm == null || arm.Shield || !Arms.Free);
+            s.Block = shield ? Mathf.Min(60f, 10f + Mv("block")) : 0f;
             s.Evade = Mathf.Min(40f, Mv("evade"));
             s.PhysPen = Mathf.Min(60f, Mv("ppen"));
             s.MagPen = Mathf.Min(60f, Mv("mpen"));

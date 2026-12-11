@@ -38,6 +38,8 @@ namespace Jade
         public int BuiltGender { get; private set; }
         public bool Stale => BuiltGender != Looks.Gender;
         public Jewels Jewels => jewels;
+        /// <summary>The arms' own layer: a spear and a longsword in both hands, a bow drawn.</summary>
+        public ArmPose Pose { get; private set; }
         public int PartCount => parts.Count;
 
         /// <summary>The player's body under `parent`, or null when the world file has no wardrobe.</summary>
@@ -89,6 +91,7 @@ namespace Jade
             anim = body.AddComponent<AnimPlayer>();
             anim.Setup(AvatarView.HumanClips());
             Me = w;
+            w.Pose = ArmPose.Attach(w);
             w.Dress();
             return body;
         }
@@ -274,6 +277,8 @@ namespace Jade
             if (Items.Worn.TryGetValue("shield", out string sk)) sm = Folk.ArmOf(sk, Items.Arch, true);
             bool bow = J.S(J.Get(J.Get(data, "models"), wm), "kind") == "bow";
             if (bow) sm = "";                    // a bow is held in the left hand and needs both
+            var arm = Arms.Free ? Arms.Held : null;
+            if (arm != null && !arm.Shield) sm = "";   // only a dao leaves the other arm for a shield
             Hold(ref main, ref mainSig, wm, Items.PlusOf("weapon"), bow ? handL : handR);
             Hold(ref off, ref offSig, sm, Items.PlusOf("shield"), handL);
             MainModel = wm;

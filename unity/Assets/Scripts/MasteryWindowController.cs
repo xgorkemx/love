@@ -37,12 +37,12 @@ namespace Jade
         {
             var b = Skills.BuildOf(id);
             string why = Skills.SetBuild(p, id);
-            SkillWindowController.Say(why == "" ? "You follow the way of the " + b.Name + "." : why, why == "");
+            SkillWindowController.Say(why == "" ? "You take up the " + b.Arm.Weapon + ": the way of the " + b.Name + " (" + b.Stat + ")." : why, why == "");
             if (why == "") Sfx.Play("coin", 0.5f);
             return why;
         }
 
-        static string KindName(MasteryDef m) => m.Kind == "weapon" ? "Weapon mastery" : m.Kind == "special" ? "Special mastery" : "Element mastery";
+        static string KindName(MasteryDef m) => m.Arm != "" && Arms.Get(m.Arm) != null ? "Weapon mastery  ·  " + Arms.Get(m.Arm).Stat + "  ·  with a " + Arms.Get(m.Arm).Weapon : m.Kind == "weapon" ? "Weapon mastery" : "Element mastery  ·  any weapon";
 
         public static void Draw(Hud h, Player p, Rect area)
         {
@@ -70,15 +70,29 @@ namespace Jade
                 bool on = Selected == m.Id;
                 UiKit.Box(r, on ? new Color(m.Colour.r * 0.2f, m.Colour.g * 0.2f, m.Colour.b * 0.2f, 0.9f) : new Color(1f, 1f, 1f, 0.03f + 0.05f * hov), 6f);
                 if (on) UiKit.Frame(r, new Color(m.Colour.r, m.Colour.g, m.Colour.b, 0.8f), 1.2f, 6f);
-                var ic = new Rect(r.x + 5f, r.y + (r.height - 34f) * 0.5f, 34f, 34f);
+                // fourteen masteries leave a row one line: the name, the meter, the level and the button side by side
+                bool slim = r.height < 38f;
+                float icon = slim ? Mathf.Min(26f, r.height - 2f) : 34f;
+                var ic = new Rect(r.x + 5f, r.y + (r.height - icon) * 0.5f, icon, icon);
                 UiKit.Box(ic, UiKit.Ink, 6f);
-                UiKit.Pic(new Rect(ic.x + 3f, ic.y + 3f, 28f, 28f), Icons.Mastery(m.Id), ml > 0 ? m.Colour : new Color(m.Colour.r, m.Colour.g, m.Colour.b, 0.5f));
-                UiKit.Text(new Rect(r.x + 46f, r.y + 2f, 150f, 20f), m.Name, UiKit.Label, ml > 0 ? Color.white : UiKit.Dim);
-                UiKit.Text(new Rect(r.x + 46f, r.y + r.height - 20f, 170f, 18f), known + " known  ·  " + open + " of " + all + " open", UiKit.Small, UiKit.Dim);
-                UiKit.Meter(new Rect(r.x + 200f, r.y + 8f, r.width - 322f, 10f), ml / (float)Skills.MasteryCap, m.Colour);
-                UiKit.Text(new Rect(r.x + 200f, r.y + r.height - 21f, r.width - 322f, 18f), "Lv " + ml + " / " + Skills.MasteryCap, UiKit.CentreSmall, ml > 0 ? UiKit.GoldHi : UiKit.Dim);
+                UiKit.Pic(new Rect(ic.x + 3f, ic.y + 3f, icon - 6f, icon - 6f), Icons.Mastery(m.Id), ml > 0 ? m.Colour : new Color(m.Colour.r, m.Colour.g, m.Colour.b, 0.5f));
+                float bh = Mathf.Min(30f, r.height - 2f);
+                if (slim)
+                {
+                    float my = r.y + (r.height - 20f) * 0.5f;
+                    UiKit.Text(new Rect(r.x + 38f, my, 132f, 20f), m.Name, UiKit.Small, ml > 0 ? Color.white : UiKit.Paper);
+                    UiKit.Meter(new Rect(r.x + 172f, r.y + (r.height - 8f) * 0.5f, r.width - 172f - 172f, 8f), ml / (float)Skills.MasteryCap, m.Colour);
+                    UiKit.Text(new Rect(r.xMax - 168f, my, 58f, 20f), "Lv " + ml + " / " + Skills.MasteryCap, UiKit.RightSmall, ml > 0 ? UiKit.GoldHi : UiKit.Dim);
+                }
+                else
+                {
+                    UiKit.Text(new Rect(r.x + 46f, r.y + 2f, 150f, 20f), m.Name, UiKit.Label, ml > 0 ? Color.white : UiKit.Dim);
+                    UiKit.Text(new Rect(r.x + 46f, r.y + r.height - 20f, 170f, 18f), known + " known  ·  " + open + " of " + all + " open", UiKit.Small, UiKit.Dim);
+                    UiKit.Meter(new Rect(r.x + 200f, r.y + 8f, r.width - 322f, 10f), ml / (float)Skills.MasteryCap, m.Colour);
+                    UiKit.Text(new Rect(r.x + 200f, r.y + r.height - 21f, r.width - 322f, 18f), "Lv " + ml + " / " + Skills.MasteryCap, UiKit.CentreSmall, ml > 0 ? UiKit.GoldHi : UiKit.Dim);
+                }
                 string why = Skills.CanRaise(m, p.Level);
-                var br = new Rect(r.xMax - 114f, r.y + (r.height - 30f) * 0.5f, 108f, 30f);
+                var br = new Rect(r.xMax - (slim ? 104f : 114f), r.y + (r.height - bh) * 0.5f, slim ? 100f : 108f, bh);
                 if (ml >= Skills.MasteryCap) UiKit.Text(br, "highest", UiKit.CentreSmall, UiKit.GoldHi);
                 else
                 {
@@ -163,20 +177,27 @@ namespace Jade
             UiKit.Section(new Rect(right.x + 10f, right.y + 6f, right.width - 20f, 26f), "Builds  (" + Skills.Builds.Count + ")", UiKit.Blue);
             var mine = Skills.BuildOf(Skills.Build);
             if (BuildSel == "" || Skills.BuildOf(BuildSel) == null) BuildSel = mine != null ? mine.Id : Skills.Builds[0].Id;
-            float cw = (right.width - 18f) * 0.5f, ch = 30f;
+            float cw = right.width - 12f, ch = 40f;
             for (int i = 0; i < Skills.Builds.Count; i++)
             {
                 var b = Skills.Builds[i];
-                var r = new Rect(right.x + 6f + (i % 2) * (cw + 6f), right.y + 36f + (i / 2) * (ch + 3f), cw, ch);
+                var t = b.Arm;
+                var r = new Rect(right.x + 6f, right.y + 36f + i * (ch + 4f), cw, ch);
                 buildsDrawn++;
-                Color c = Skills.ElementColour(b.Element);
+                Color c = t.Colour;
                 bool over = UiKit.Over(r), isMine = Skills.Build == b.Id, on = BuildSel == b.Id;
                 float hov = UIAnimationController.Hover("build." + b.Id, over);
                 UiKit.Box(r, isMine ? new Color(0.3f, 0.24f, 0.08f, 0.9f) : new Color(1f, 1f, 1f, 0.03f + 0.06f * hov), 5f);
                 UiKit.Frame(r, isMine ? UiKit.GoldHi : on ? UiKit.Blue : new Color(1f, 1f, 1f, 0.1f + 0.2f * hov), isMine || on ? 1.4f : 1f, 5f);
-                UiKit.Pic(new Rect(r.x + 4f, r.y + 4f, 22f, 22f), Icons.Mastery(b.Element), c);
-                UiKit.Pic(new Rect(r.x + 16f, r.y + 14f, 14f, 14f), Icons.Shape(b.Focus == "weapon" ? "jian" : "gem"), new Color(1f, 1f, 1f, 0.9f));
-                UiKit.Text(new Rect(r.x + 34f, r.y, r.width - 36f, r.height), b.Name, UiKit.Small, isMine ? UiKit.GoldHi : Color.Lerp(UiKit.Paper, Color.white, hov));
+                UiKit.Pic(new Rect(r.x + 6f, r.y + 5f, 30f, 30f), Icons.Shape(t.Shape), c);
+                UiKit.Text(new Rect(r.x + 44f, r.y + 2f, r.width - 100f, 20f), b.Name, UiKit.Small, isMine ? UiKit.GoldHi : Color.Lerp(UiKit.Paper, Color.white, hov));
+                UiKit.Text(new Rect(r.x + 44f, r.y + 19f, r.width - 100f, 18f), t.Hands, UiKit.Small, UiKit.Dim);
+                // STR or INT, at a glance
+                var tag = new Rect(r.xMax - 50f, r.y + 9f, 42f, 22f);
+                Color tc = t.Magic ? new Color(0.45f, 0.65f, 1f) : new Color(1f, 0.55f, 0.35f);
+                UiKit.Box(tag, new Color(tc.r * 0.3f, tc.g * 0.3f, tc.b * 0.3f, 0.9f), 4f);
+                UiKit.Frame(tag, tc, 1f, 4f);
+                UiKit.Text(tag, t.Stat, UiKit.CentreSmall, Color.Lerp(tc, Color.white, 0.4f));
                 if (UiKit.Click(r))
                 {
                     BuildSel = b.Id;
@@ -185,30 +206,30 @@ namespace Jade
             }
             LastBuilds = buildsDrawn;
             var card = Skills.BuildOf(BuildSel);
-            float cy = right.y + 36f + ((Skills.Builds.Count + 1) / 2) * (ch + 3f) + 6f;
+            float cy = right.y + 36f + Skills.Builds.Count * (ch + 4f) + 4f;
             if (card != null)
             {
-                Color c = Skills.ElementColour(card.Element);
+                var t = card.Arm;
+                Color c = t.Colour;
                 UiKit.Box(new Rect(right.x + 6f, cy, right.width - 12f, right.yMax - cy - 6f), new Color(c.r * 0.12f, c.g * 0.12f, c.b * 0.12f, 0.85f), 6f);
                 UiKit.Text(new Rect(right.x + 14f, cy + 4f, right.width - 28f, 24f), card.Name, UiKit.Head, Color.Lerp(c, Color.white, 0.3f));
                 UiKit.Text(new Rect(right.x + 14f, cy + 4f, right.width - 28f, 24f), Skills.Build == card.Id ? "your build" : "", UiKit.RightSmall, UiKit.GoldHi);
                 float y = cy + 30f;
-                float th = UiKit.WrapSmall.CalcHeight(new GUIContent(card.Text), right.width - 28f);
-                UiKit.Text(new Rect(right.x + 14f, y, right.width - 28f, th), card.Text, UiKit.WrapSmall, UiKit.Paper);
-                y += th + 4f;
-                string gift = Skills.BuildGift(card);
-                float gh = UiKit.WrapSmall.CalcHeight(new GUIContent(gift), right.width - 28f);
-                UiKit.Text(new Rect(right.x + 14f, y, right.width - 28f, gh), gift, UiKit.WrapSmall, UiKit.Orange);
-                y += gh + 4f;
-                var second = Skills.MasteryOf(card.Second);
-                string plan = "Masteries: " + Skills.ElementName(card.Element) + (second != null ? " and " + second.Name : "") + ".  Points: about "
-                    + Mathf.RoundToInt(card.StrShare * 100f) + "% STR, " + Mathf.RoundToInt((1f - card.StrShare) * 100f) + "% INT.";
-                float ph = UiKit.WrapSmall.CalcHeight(new GUIContent(plan), right.width - 28f);
-                UiKit.Text(new Rect(right.x + 14f, y, right.width - 28f, ph), plan, UiKit.WrapSmall, UiKit.Dim);
+                void Para(string text, Color col)
+                {
+                    float th = UiKit.WrapSmall.CalcHeight(new GUIContent(text), right.width - 28f);
+                    UiKit.Text(new Rect(right.x + 14f, y, right.width - 28f, th), text, UiKit.WrapSmall, col);
+                    y += th + 4f;
+                }
+                Para(card.Text, UiKit.Paper);
+                Para(Skills.BuildGift(card), UiKit.Orange);
+                Para(Skills.BuildAdvice(card), t.Magic ? new Color(0.6f, 0.78f, 1f) : new Color(1f, 0.7f, 0.5f));
+                var own = Skills.MasteryOf(t.Mastery);
+                Para("Skills: " + (own != null ? own.Name : "") + " (Lv " + Skills.MasteryLevel(t.Mastery) + "). The element masteries go with any weapon.", UiKit.Dim);
                 bool isMine = Skills.Build == card.Id;
-                int price = Skills.BuildPrice(p.Level);
-                string label = isMine ? "Your build" : price == 0 ? "Choose this build  (free)" : "Change to this build  (" + Economy.Fmt(price) + " gold)";
-                if (UiKit.Button(new Rect(right.x + 14f, right.yMax - 44f, right.width - 28f, 32f), label, "build.take", !isMine, UiKit.Blue, UiKit.CentreSmall)) PressBuild(p, card.Id);
+                bool have = Arms.BestInBag(card.Id, p.Level) >= 0;
+                string label = isMine ? "Your build  (the " + t.Weapon + " is in your hand)" : !Arms.Free ? "On a server the weapon is chosen in the bag" : have ? "Take up the " + t.Weapon : "No " + t.Weapon + " in the bag  (weaponsmith)";
+                if (UiKit.Button(new Rect(right.x + 14f, right.yMax - 44f, right.width - 28f, 32f), label, "build.take", !isMine && have && Arms.Free, UiKit.Blue, UiKit.CentreSmall)) PressBuild(p, card.Id);
             }
         }
     }

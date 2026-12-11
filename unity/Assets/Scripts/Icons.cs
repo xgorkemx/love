@@ -25,9 +25,7 @@ namespace Jade
                     var jewel = Jewels.Of(k);
                     if (jewel != null) return s + "_" + jewel.Form;      // every set has its own drawing
                     if (s != "weapon") return s;
-                    var cls = J.L(J.Get(it, "cls"));
-                    if (k.StartsWith("archer") || cls.Contains("archer")) return "bow";
-                    return k.StartsWith("eastern") || (cls.Count == 1 && J.S(cls[0]) == "eastern") ? "jian" : "sword";
+                    return Arms.Of(k)?.Shape ?? "jian";      // a dao, a jian, a spear, a bow or a longsword
                 case "consumable":
                     object heal = J.Get(it, "heal");
                     return J.Has(heal, "mp") && !J.Has(heal, "hp") ? "potion_mp" : "potion_hp";
@@ -360,6 +358,76 @@ namespace Jade
                     Arc(0.75f, 0.52f, 0.46f, 0.4f, 0.05f, 200f, 300f);
                     Arc(0.75f, 0.52f, 0.46f, 0.4f, 0.05f, 20f, 100f);
                     break;
+                // ---- the weapons' ways
+                case "act_wstrike":     // a cut: a blade and the stroke it leaves
+                    Poly(1f, 0.9f, 0.08f, 0.92f, 0.2f, 0.36f, 0.72f, 0.26f, 0.62f);
+                    Line(0.7f, 0.2f, 0.58f, 0.4f, 0.8f, 0.06f);
+                    Line(0.6f, 0.26f, 0.74f, 0.12f, 0.9f, 0.06f);
+                    Arc(0.75f, 0.3f, 0.3f, 0.56f, 0.05f, 20f, 80f);
+                    break;
+                case "act_wline":       // run through: a point passing three in a row
+                    Line(1f, 0.06f, 0.5f, 0.74f, 0.5f, 0.07f);
+                    Poly(1f, 0.96f, 0.5f, 0.7f, 0.36f, 0.7f, 0.64f);
+                    for (int i = 0; i < 3; i++) Arc(0.7f, 0.24f + i * 0.2f, 0.5f, 0.2f, 0.045f, -70f, 70f);
+                    break;
+                case "act_wcone":       // a wide stroke: a fan
+                    Arc(1f, 0.5f, 0.86f, 0.7f, 0.1f, 215f, 325f);
+                    Arc(0.75f, 0.5f, 0.86f, 0.48f, 0.07f, 220f, 320f);
+                    Arc(0.6f, 0.5f, 0.86f, 0.28f, 0.06f, 225f, 315f);
+                    Disc(1f, 0.5f, 0.86f, 0.07f);
+                    break;
+                case "act_wspin":       // a full turn: two strokes chasing each other
+                    Arc(1f, 0.5f, 0.5f, 0.36f, 0.09f, 10f, 150f);
+                    Arc(1f, 0.5f, 0.5f, 0.36f, 0.09f, 190f, 330f);
+                    Poly(1f, 0.1f, 0.5f, 0.3f, 0.52f, 0.2f, 0.74f);
+                    Poly(1f, 0.9f, 0.5f, 0.7f, 0.48f, 0.8f, 0.26f);
+                    Disc(0.7f, 0.5f, 0.5f, 0.09f);
+                    break;
+                case "act_wleap":       // a leap that ends in a blow
+                    Arc(0.8f, 0.42f, 0.7f, 0.42f, 0.06f, 185f, 320f);
+                    Poly(1f, 0.82f, 0.74f, 0.62f, 0.5f, 0.94f, 0.46f);
+                    Box(0.75f, 0.06f, 0.84f, 0.94f, 0.9f);
+                    Disc(0.6f, 0.08f, 0.7f, 0.06f);
+                    break;
+                case "act_wslam":       // from above into the ground
+                    Poly(1f, 0.5f, 0.72f, 0.3f, 0.44f, 0.44f, 0.44f, 0.44f, 0.06f, 0.56f, 0.06f, 0.56f, 0.44f, 0.7f, 0.44f);
+                    Box(0.8f, 0.06f, 0.74f, 0.94f, 0.8f);
+                    Zig(0.7f, 0.04f, 0.3f, 0.8f, 0.22f, 0.88f, 0.28f, 0.95f);
+                    Zig(0.7f, 0.04f, 0.7f, 0.8f, 0.78f, 0.88f, 0.72f, 0.95f);
+                    Zig(0.7f, 0.04f, 0.5f, 0.8f, 0.54f, 0.9f, 0.48f, 0.96f);
+                    break;
+                case "act_shot":        // an arrow on its way
+                    Line(1f, 0.12f, 0.88f, 0.76f, 0.24f, 0.06f);
+                    Poly(1f, 0.94f, 0.06f, 0.62f, 0.2f, 0.8f, 0.38f);
+                    Line(0.7f, 0.12f, 0.88f, 0.08f, 0.7f, 0.05f);
+                    Line(0.7f, 0.12f, 0.88f, 0.3f, 0.92f, 0.05f);
+                    break;
+                case "act_volley":      // arrows fanned out
+                    for (int i = 0; i < 3; i++)
+                    {
+                        float a = (-90f + (i - 1) * 32f) * Mathf.Deg2Rad, c = Mathf.Cos(a), n = Mathf.Sin(a), bx = 0.5f, by = 0.94f, len = i == 1 ? 0.72f : 0.66f;
+                        float tx = bx + c * len, ty = by + n * len;
+                        Line(i == 1 ? 1f : 0.8f, bx, by, tx, ty, 0.05f);
+                        Poly(i == 1 ? 1f : 0.8f, tx + c * 0.14f, ty + n * 0.14f, tx - n * 0.09f, ty + c * 0.09f, tx + n * 0.09f, ty - c * 0.09f);
+                    }
+                    break;
+                case "act_arain":       // arrows coming down on a patch of ground
+                    for (int i = 0; i < 3; i++)
+                    {
+                        float x = 0.26f + i * 0.24f, y = i == 1 ? 0.06f : 0.18f;
+                        Line(i == 1 ? 1f : 0.8f, x, y, x, y + 0.46f, 0.05f);
+                        Poly(i == 1 ? 1f : 0.8f, x, y + 0.62f, x - 0.09f, y + 0.44f, x + 0.09f, y + 0.44f);
+                    }
+                    Arc(0.6f, 0.5f, 0.9f, 0.4f, 0.045f, 180f, 360f);
+                    break;
+                case "act_bline":       // one great arrow through all of them
+                    Line(1f, 0.04f, 0.5f, 0.74f, 0.5f, 0.09f);
+                    Poly(1f, 0.98f, 0.5f, 0.68f, 0.3f, 0.68f, 0.7f);
+                    Line(0.7f, 0.04f, 0.5f, 0.14f, 0.3f, 0.05f);
+                    Line(0.7f, 0.04f, 0.5f, 0.14f, 0.7f, 0.05f);
+                    Disc(0.6f, 0.36f, 0.2f, 0.08f);
+                    Disc(0.6f, 0.56f, 0.82f, 0.08f);
+                    break;
                 case "act_bolt":        // a dart flying up to the right
                     Poly(1f, 0.92f, 0.08f, 0.54f, 0.2f, 0.8f, 0.46f);
                     Line(1f, 0.66f, 0.34f, 0.3f, 0.7f, 0.1f);
@@ -493,10 +561,40 @@ namespace Jade
                     Line(0.85f, 0.76f, 0.2f, 0.7f, 0.04f, 0.05f);
                     Line(0.85f, 0.86f, 0.24f, 0.94f, 0.08f, 0.05f);
                     break;
-                case "el_weapon":       // two blades crossed
-                    Poly(1f, 0.14f, 0.2f, 0.24f, 0.14f, 0.86f, 0.74f, 0.8f, 0.84f);
-                    Poly(0.8f, 0.86f, 0.2f, 0.76f, 0.14f, 0.14f, 0.74f, 0.2f, 0.84f);
-                    Disc(1f, 0.5f, 0.49f, 0.08f);
+                case "el_weapon":       // the single jian: a straight blade, point up, with its tassel
+                    Poly(1f, 0.5f, 0.03f, 0.57f, 0.14f, 0.56f, 0.64f, 0.44f, 0.64f, 0.43f, 0.14f);
+                    Box(0.75f, 0.32f, 0.64f, 0.68f, 0.71f);
+                    Box(0.85f, 0.46f, 0.71f, 0.54f, 0.88f);
+                    Disc(0.8f, 0.5f, 0.9f, 0.06f);
+                    Line(0.6f, 0.5f, 0.92f, 0.66f, 0.98f, 0.035f);
+                    break;
+                case "el_spear":        // a spear, point up, with its tassel
+                    Line(0.85f, 0.26f, 0.94f, 0.66f, 0.3f, 0.055f);
+                    Poly(1f, 0.82f, 0.04f, 0.76f, 0.32f, 0.66f, 0.3f, 0.6f, 0.2f);
+                    Poly(0.65f, 0.56f, 0.34f, 0.7f, 0.42f, 0.6f, 0.56f, 0.5f, 0.46f);
+                    break;
+                case "el_bow":          // a strung bow with an arrow on it
+                    Arc(1f, 0.16f, 0.5f, 0.52f, 0.085f, -58f, 58f);
+                    Line(0.6f, 0.435f, 0.06f, 0.435f, 0.94f, 0.03f);
+                    Line(0.85f, 0.3f, 0.5f, 0.88f, 0.5f, 0.045f);
+                    Poly(0.85f, 0.97f, 0.5f, 0.82f, 0.4f, 0.82f, 0.6f);
+                    break;
+                case "el_long":         // a great sword, point down
+                    Poly(1f, 0.5f, 0.97f, 0.4f, 0.84f, 0.4f, 0.3f, 0.6f, 0.3f, 0.6f, 0.84f);
+                    Box(0.75f, 0.22f, 0.23f, 0.78f, 0.31f);
+                    Box(0.85f, 0.45f, 0.06f, 0.55f, 0.23f);
+                    Disc(0.8f, 0.5f, 0.06f, 0.07f);
+                    break;
+                case "dao":             // a curved single-edged blade with a round guard
+                    Poly(1f, 0.9f, 0.06f, 0.94f, 0.3f, 0.8f, 0.5f, 0.5f, 0.68f, 0.4f, 0.58f, 0.62f, 0.44f, 0.78f, 0.26f);
+                    Disc(0.7f, 0.4f, 0.66f, 0.1f);
+                    Line(0.5f, 0.36f, 0.7f, 0.2f, 0.86f, 0.075f);
+                    Disc(0.75f, 0.17f, 0.89f, 0.06f);
+                    break;
+                case "spear":           // a long shaft, a leaf point and a tassel
+                    Line(0.6f, 0.1f, 0.92f, 0.72f, 0.28f, 0.05f);
+                    Poly(1f, 0.94f, 0.05f, 0.84f, 0.3f, 0.74f, 0.3f, 0.7f, 0.18f);
+                    Poly(0.8f, 0.62f, 0.3f, 0.74f, 0.38f, 0.66f, 0.5f, 0.56f, 0.42f);
                     break;
                 case "el_special":      // the guard: a shield with a boss
                     Poly(0.8f, 0.5f, 0.06f, 0.86f, 0.2f, 0.84f, 0.56f, 0.5f, 0.94f, 0.16f, 0.56f, 0.14f, 0.2f);

@@ -9,12 +9,16 @@ namespace Jade
     /// skill window, the bar, the character sheet and combat alike. To change
     /// a number, a name or a tree, change it here.
     ///
-    /// Each element's tree has the same bones (an edge on the weapon, a bolt,
-    /// a strengthening, a wave, a passive, a ward, a blast, a special art, a
-    /// rain and a master skill) with its own marks: fire burns, cold slows and
-    /// freezes, lightning is quick and stuns, force breaks armour and throws,
-    /// poison lingers and weakens, shadow strikes critically and curses, blood
-    /// returns life, spirit heals and wards, the dragon hits hardest.
+    /// Five weapon masteries come first, one for each build (the jian, the
+    /// dao and shield, the spear, the bow, the longsword); their skills need
+    /// that weapon in the hand. Then the nine elements, which go with any
+    /// weapon. Each element's tree has the same bones (an edge on the weapon,
+    /// a bolt, a strengthening, a wave, a passive, a ward, a blast, a special
+    /// art, a rain and a master skill) with its own marks: fire burns, cold
+    /// slows and freezes, lightning is quick and stuns, force breaks armour
+    /// and throws, poison lingers and weakens, shadow strikes critically and
+    /// curses, blood returns life, spirit heals and wards, the dragon hits
+    /// hardest.
     /// </summary>
     public static class SkillBook
     {
@@ -31,8 +35,12 @@ namespace Jade
         {
             var d = new SkillDef { Id = id, Name = name, Path = cur, Act = act, Req = req, Mp = mp, Cd = cd, Cast = cast, Range = range, Radius = radius };
             d.Element = curM.Kind == "element" ? cur : "";
-            d.Magic = d.Element != "" && act != "imbue" && act != "ward";
-            d.NeedsTarget = act == "bolt" || act == "strike" || act == "blast" || act == "rain" || act == "chain" || act == "curse";
+            d.Arm = curM.Arm;
+            // an element's spell is magical; a weapon's skill is whatever its weapon is (a jian and a spear: magical)
+            var arm = Arms.Get(d.Arm);
+            d.Magic = d.Element != "" ? act != "imbue" && act != "ward" : arm != null && arm.Magic;
+            d.NeedsTarget = act == "bolt" || act == "strike" || act == "blast" || act == "rain" || act == "chain" || act == "curse" ||
+                act == "wstrike" || act == "wline" || act == "wleap" || act == "wslam" || act == "shot" || act == "volley" || act == "arain" || act == "bline";
             d.Kind = act == "passive" ? "passive" : (act == "imbue" || act == "ward" || act == "body" ? "buff" : "active");
             d.Run = (p, t, lv) => SkillActs.Run(d, p, t, lv);
             return Skills.Add(d);
@@ -59,6 +67,7 @@ namespace Jade
         static SkillDef Rain(string id, string name, string pre) => N(id, name, "rain", 13, 42f, 22f, 0.7f, 14f, 5f).Dmg(0.6f, 0.06f, 5).At(3, 1, pre);
         static SkillDef Cap(string id, string name, string pre) => N(id, name, "blast", 18, 60f, 40f, 1f, 14f, 5.5f).Dmg(3.6f, 0.3f).At(4, 1, pre);
 
+        static string Of(SkillDef d) => d.Magic ? "magical attack" : "physical attack";
         static string Pct(float x) => Mathf.RoundToInt(x * 100f) + "%";
         static string Sec(float x) => x.ToString("0.#") + " s";
 
@@ -66,13 +75,14 @@ namespace Jade
         {
             const float Melee = 2.7f;
 
-            // ============================================================ the weapon
-            Open("weapon", "Blade Arts", "Weapon", "weapon", new Color(1f, 0.62f, 0.5f),
-                "The sword itself: cuts, sweeps and lunges. Its skills strike with physical attack, so STR makes them stronger.");
+            // ============================================================ the five weapons
+            // ---- Single Sword: a jian and an empty hand (INT)
+            Open("weapon", "Jian Arts", "Jian", "weapon", new Color(0.62f, 0.85f, 1f),
+                "The single sword: a straight jian guided by inner force. Quick cuts, sweeps and lunges, counted from magical attack, so INT makes them stronger. Needs a jian in hand.");
             Old("twin", "Twin Cut", 1, 12f, 4f, Melee, 0f, true,
-                (d, r) => "Two quick cuts, each for " + Pct(d.PowerAt(r)) + " of your physical attack.", SkillActs.Twin).Dmg(0.8f, 0.08f, 2).At(0, 0);
+                (d, r) => "Two quick cuts, each for " + Pct(d.PowerAt(r)) + " of your " + Of(d) + ".", SkillActs.Twin).Dmg(0.8f, 0.08f, 2).At(0, 0);
             Old("crescent", "Crescent Sweep", 3, 18f, 8f, 0f, 4.2f, false,
-                (d, r) => "A wide sweep: " + Pct(d.PowerAt(r)) + " of your physical attack to every enemy in front of you.", SkillActs.Crescent).Dmg(1.25f, 0.12f).At(1, 0, "twin");
+                (d, r) => "A wide sweep: " + Pct(d.PowerAt(r)) + " of your " + Of(d) + " to every enemy in front of you.", SkillActs.Crescent).Dmg(1.25f, 0.12f).At(1, 0, "twin");
             Old("lunge", "Piercing Lunge", 6, 22f, 10f, 13f, 0f, true,
                 (d, r) => "Leap to the enemy and run it through for " + Pct(d.PowerAt(r)) + ". It bleeds for " + Pct(d.AmtAt(r)) + " five times.", SkillActs.Lunge)
                 .Dmg(1.7f, 0.15f).Rid("", 0.12f, 0.02f).At(1, 1, "twin");
@@ -84,10 +94,85 @@ namespace Jade
             Old("thousand", "Thousand Cuts", 18, 50f, 28f, Melee, 0f, true,
                 (d, r) => "Six cuts faster than the eye, " + Pct(d.PowerAt(r)) + " each; the last, for " + Pct(d.PowerAt(r) * 2f) + ", is always critical.", SkillActs.Thousand)
                 .Dmg(0.6f, 0.06f, 6).At(3, 1, "sunder");
-            N("w_honed", "Honed Edge", "passive", 2, 0f, 0f, 0f).Mod("atk", 2f, 1f).At(0, 2).Says("An edge kept keen.");
+            N("w_honed", "Honed Edge", "passive", 2, 0f, 0f, 0f).Mod("matk", 2f, 1f).At(0, 2).Says("An edge kept keen, a mind kept clear.");
             N("w_footing", "Sure Footing", "passive", 5, 0f, 0f, 0f).Mod("hit", 3f, 2f).Mod("parry", 3f, 2f).At(1, 2, "w_honed").Says("Feet that find their place.");
             N("w_dance", "Sword Dance", "body", 9, 24f, 40f, 0f).Mod("aspd", 12f, 2f).Mod("speed", 5f, 1f).Lasts(20f, 1f).At(2, 2, "w_footing").Says("The blade and the feet move as one.");
-            N("w_tempo", "Killing Tempo", "passive", 15, 0f, 0f, 0f).Mod("crit", 1f, 0.5f).Mod("ppen", 3f, 1f).At(3, 2, "w_dance").Says("Every opening is taken.");
+            N("w_tempo", "Killing Tempo", "passive", 15, 0f, 0f, 0f).Mod("crit", 1f, 0.5f).Mod("mpen", 3f, 1f).At(3, 2, "w_dance").Says("Every opening is taken.");
+
+            // ---- Sword and Shield: a dao and a shield (STR)
+            Open("special", "Sword and Shield", "Dao", "weapon", new Color(1f, 0.86f, 0.45f),
+                "The dao and the shield: the cut, the bash, the set stance, the healing breath and the war cry. Its blows are physical, so STR makes them stronger. Needs a dao in hand.");
+            Old("bash", "Shield Bash", 1, 12f, 8f, Melee, 0f, true,
+                (d, r) => "Strike with the shield for " + Pct(d.PowerAt(r)) + " of your physical attack and stun for " + Sec(d.RDurAt(r)) + ".", SkillActs.Bash)
+                .Dmg(1.1f, 0.1f).Rid("", 0f, 0f, 1.2f, 0.2f).At(0, 0);
+            N("ss_cut", "Tiger Cut", "wstrike", 1, 12f, 4f, 0f, Melee).Dmg(0.85f, 0.08f, 2).Rid("bleed", 0.06f, 0.01f).Sw("cut").At(0, 1).Says("Two cuts of the dao, down and across; the wound bleeds.");
+            var stance = Old("stance", "Iron Stance", 3, 20f, 30f, 0f, 0f, false,
+                (d, r) => "Set your feet: " + Pct(d.AmtAt(r)) + " more defence for 20 s.", SkillActs.Stance).Rid("", 0.2f, 0.04f).At(1, 0, "bash");
+            stance.Kind = "buff";
+            Old("breath", "Mending Breath", 6, 30f, 20f, 0f, 0f, false,
+                (d, r) => "Heal " + Pct(d.AmtAt(r)) + " of your life at once and 2% more each second for 5 s.", SkillActs.Breath).Rid("", 0.1f, 0.02f).At(1, 1, "ss_cut");
+            Old("charge", "Bulwark Charge", 10, 26f, 14f, 13f, 2.8f, true,
+                (d, r) => "Rush shield first into the enemy: " + Pct(d.PowerAt(r)) + " to all at the landing, thrown back and stunned for 1 s.", SkillActs.Charge)
+                .Dmg(1.2f, 0.12f).At(2, 0, "stance");
+            var thorns = Old("thorns", "Thorn Guard", 14, 36f, 40f, 0f, 0f, false,
+                (d, r) => "For 10 s a ward takes up to " + Pct(d.PowerAt(r)) + " of your life in blows, and " + Pct(d.AmtAt(r)) + " of every blow is returned.", SkillActs.Thorns)
+                .Dmg(0.12f, 0.03f).Rid("", 0.25f, 0.05f).At(2, 1, "breath");
+            thorns.Kind = "buff";
+            thorns.Act = "ward";
+            N("ss_ring", "Nine-Ring Whirl", "wspin", 16, 38f, 18f, 0f, 0f, 4.4f).Dmg(1.05f, 0.1f, 2).Rid("sunder", 0.12f, 0.015f, 6f).At(3, 1, "thorns").Says("Turn twice behind the shield; the ringing dao opens every armour round you.");
+            var cry = Old("cry", "War Cry", 18, 45f, 60f, 0f, 8f, false,
+                (d, r) => "For 15 s: " + Pct(d.AmtAt(r)) + " more attack and " + Pct(0.06f + 0.01f * (r - 1)) + " more critical chance. Enemies who hear it hit 15% weaker for 8 s.", SkillActs.Cry)
+                .Rid("", 0.15f, 0.03f).At(3, 0, "charge");
+            cry.Kind = "buff";
+            N("g_bulwark", "Bulwark", "passive", 2, 0f, 0f, 0f).Mod("def", 2f, 1f).Mod("block", 2f, 1f).At(0, 2).Says("The shield is part of the arm.");
+            N("g_vigour", "Vigour", "passive", 5, 0f, 0f, 0f).Mod("hp", 2f, 1f).Mod("hpregen", 10f, 5f).At(1, 2, "g_bulwark").Says("A body that does not tire.");
+            N("g_resolve", "Resolve", "passive", 9, 0f, 0f, 0f).Mod("res_all", 3f, 1.5f).Mod("mdef", 3f, 1.5f).At(2, 2, "g_vigour").Says("Neither fire nor frost turns you.");
+            N("g_stand", "Last Stand", "heal", 15, 40f, 90f, 0f).Dmg(0.25f, 0.03f).At(3, 2, "g_resolve").Says("On the edge of falling, rise.");
+
+            // ---- Spear: both hands on the shaft (INT)
+            const float Pole = 3.7f;
+            Open("spear", "Spear Arts", "Spear", "weapon", new Color(0.55f, 1f, 0.8f),
+                "The spear in both hands: thrusts that pierce a whole line, sweeps that keep a crowd off, and a leap out of the sky. Counted from magical attack, so INT makes them stronger. Needs a spear in hand.");
+            N("sp_thrust", "Serpent Thrust", "wline", 1, 12f, 4f, 0f, 5f).Dmg(1.45f, 0.14f).Sw("thrust").At(0, 0).Says("A thrust that goes through the enemy and whatever stands behind it.");
+            N("sp_reach", "Long Reach", "passive", 2, 0f, 0f, 0f).Mod("range", 4f, 1.5f).Mod("matk", 2f, 1f).At(0, 2).Says("An arm's length more than anyone expects.");
+            N("sp_sweep", "Crane Sweep", "wcone", 3, 18f, 8f, 0f, 0f, 4.8f).Dmg(1.15f, 0.11f).Rid("slow", 0.3f, 0.02f, 3f, 0.2f).Sw("sweep", 170f).At(1, 0, "sp_thrust").Says("The shaft swings wide at the knees; legs give way.");
+            N("sp_vault", "Dragon Vault", "wleap", 6, 22f, 10f, 0f, 13f, 3f).Dmg(1.5f, 0.14f).Rid("stun", 0f, 0f, 0.8f, 0.1f).Sw("over").At(1, 1, "sp_thrust").Says("Vault on the spear and come down point first; all at the landing are stunned.");
+            N("sp_flow", "Flowing Guard", "passive", 5, 0f, 0f, 0f).Mod("parry", 4f, 2f).Mod("def", 2f, 1f).Mod("mdef", 2f, 1f).At(1, 2, "sp_reach").Says("The turning shaft is a wall.");
+            N("sp_whirl", "Whirlwind Shaft", "wspin", 10, 30f, 14f, 0f, 0f, 5f).Dmg(0.62f, 0.06f, 3).Rid("push", 1.2f, 0.1f).At(2, 0, "sp_sweep").Says("Three turns of the whole spear; everything near is cut and thrown back.");
+            N("sp_coil", "Coiled Dragon", "body", 9, 24f, 40f, 0f).Mod("matk", 8f, 1.5f).Mod("mpen", 6f, 1f).Lasts(25f, 1f).At(2, 2, "sp_flow").Says("Breath gathered low: every thrust strikes harder and deeper.");
+            N("sp_fangs", "Hundred Fangs", "wstrike", 14, 36f, 16f, 0f, Pole).Dmg(0.5f, 0.05f, 7).Rid("sunder", 0.03f, 0.004f, 6f).Sw("thrust").At(2, 1, "sp_vault").Says("Seven thrusts faster than the eye; each one loosens the armour a little more.");
+            N("sp_saint", "Spear Saint", "passive", 15, 0f, 0f, 0f).Mod("crit", 1f, 0.5f).Mod("mag_dmg", 3f, 1f).At(3, 2, "sp_coil").Says("The point goes where the eye goes.");
+            N("sp_pierce", "Heaven Piercer", "wline", 18, 56f, 30f, 0.6f, 9f).Dmg(3.4f, 0.3f).Rid("bleed", 0.2f, 0.02f).Sw("thrust").At(3, 1, "sp_fangs").Says("All the body's force down one line: nine metres of everything, run through.");
+
+            // ---- Bow: both hands on the bow (STR)
+            const float Shot = 18f;
+            Open("bow", "Bow Arts", "Bow", "weapon", new Color(0.7f, 1f, 0.45f),
+                "The bow: aimed shots, volleys and arrows from the sky, all from far away. The draw is the arm's strength: its arrows are physical, so STR makes them stronger. Needs a bow in hand.");
+            N("bw_shot", "Aimed Shot", "shot", 1, 12f, 4f, 0.3f, Shot).Dmg(1.6f, 0.15f).At(0, 0).Says("One arrow, held a breath longer.");
+            N("bw_eye", "Hawk Eye", "passive", 2, 0f, 0f, 0f).Mod("hit", 4f, 2f).Mod("range", 3f, 1f).At(0, 2).Says("Nothing far is small.");
+            N("bw_twin", "Twin Arrows", "shot", 3, 16f, 6f, 0f, Shot).Dmg(0.88f, 0.085f, 2).At(1, 0, "bw_shot").Says("Two arrows from one draw.");
+            N("bw_fan", "Fan Volley", "volley", 6, 24f, 10f, 0.2f, 14f).Dmg(1.1f, 0.1f).Sw("draw", 70f).At(1, 1, "bw_shot").Says("A fan of arrows: one for every enemy in front of you.");
+            N("bw_step", "Skirmisher", "passive", 5, 0f, 0f, 0f).Mod("speed", 3f, 1f).Mod("evade", 2f, 1f).At(1, 2, "bw_eye").Says("Never where the blow lands.");
+            N("bw_pin", "Pinning Arrow", "shot", 10, 26f, 14f, 0.2f, Shot).Dmg(1.4f, 0.13f).Rid("stun", 0f, 0f, 1.5f, 0.15f).At(2, 0, "bw_twin").Says("An arrow through the foot nails the enemy where it stands.");
+            N("bw_breath", "Steady Breath", "body", 9, 22f, 40f, 0f).Mod("aspd", 10f, 2f).Mod("crit", 4f, 0.6f).Lasts(20f, 1f).At(2, 2, "bw_step").Says("Breathe out, and loose: faster draws, truer arrows.");
+            N("bw_rain", "Arrow Rain", "arain", 14, 40f, 22f, 0.5f, 16f, 5f).Dmg(0.55f, 0.055f, 5).Sw("over").At(2, 1, "bw_fan").Says("Arrows loosed at the sky come down on a patch of ground.");
+            N("bw_dead", "Deadeye", "passive", 15, 0f, 0f, 0f).Mod("crit", 1f, 0.5f).Mod("ppen", 3f, 1f).At(3, 2, "bw_breath").Says("The gap in the armour is the whole target.");
+            N("bw_phoenix", "Phoenix Arrow", "bline", 18, 56f, 30f, 0.7f, 20f).Dmg(3.2f, 0.28f).Rid("burn", 0.15f, 0.02f).At(3, 1, "bw_rain").Says("An arrow of fire that passes through everything on its way and leaves it burning.");
+
+            // ---- Longsword: both hands on the hilt, no shield (STR)
+            const float Blade = 3.1f;
+            Open("long", "Longsword Arts", "Long", "weapon", new Color(1f, 0.55f, 0.42f),
+                "The longsword in both hands: the slowest blows and the heaviest, wide arcs and one stroke that ends a fight. Its blows are physical, so STR makes them stronger. Needs a longsword in hand.");
+            N("ls_cleave", "Cleave", "wstrike", 1, 12f, 5f, 0f, Blade).Dmg(1.7f, 0.16f).Sw("over").At(0, 0).Says("The whole blade from above.");
+            N("ls_might", "Two-Handed Might", "passive", 2, 0f, 0f, 0f).Mod("atk", 3f, 1f).Mod("phys_dmg", 2f, 1f).At(0, 2).Says("Both hands, all the back.");
+            N("ls_arc", "Reaping Arc", "wcone", 3, 18f, 8f, 0f, 0f, 4.6f).Dmg(1.35f, 0.13f).Rid("bleed", 0.08f, 0.012f).Sw("sweep", 170f).At(1, 0, "ls_cleave").Says("A stroke as wide as a scythe's; what it touches bleeds.");
+            N("ls_rush", "Bull Rush", "wleap", 6, 22f, 10f, 0f, 13f).Dmg(1.8f, 0.17f).Rid("push", 2.5f, 0.15f).Sw("thrust").At(1, 1, "ls_cleave").Says("Run the enemy down point first and throw it back.");
+            N("ls_grit", "Grit", "passive", 5, 0f, 0f, 0f).Mod("hp", 2f, 1f).Mod("def", 2f, 1f).At(1, 2, "ls_might").Says("No shield; no need.");
+            N("ls_split", "Earthsplitter", "wslam", 10, 30f, 14f, 0f, Blade, 3.5f).Dmg(1.9f, 0.18f).Rid("stun", 0f, 0f, 1f, 0.1f).Sw("over").At(2, 0, "ls_arc").Says("The blade comes down on the ground itself; all near the enemy are stunned.");
+            N("ls_rage", "Blood Rage", "body", 9, 24f, 40f, 0f).Mod("atk", 10f, 1.5f).Mod("aspd", 8f, 1.5f).Lasts(20f, 1f).At(2, 2, "ls_grit").Says("The slow sword stops being slow.");
+            N("ls_storm", "Iron Tempest", "wspin", 14, 38f, 16f, 0f, 0f, 5f).Dmg(0.78f, 0.075f, 3).At(2, 1, "ls_rush").Says("Three full turns with the blade held out.");
+            N("ls_break", "Armour Breaker", "passive", 15, 0f, 0f, 0f).Mod("ppen", 4f, 1f).Mod("crit", 1f, 0.4f).At(3, 2, "ls_rage").Says("Plate is only slower leather.");
+            N("ls_exec", "Executioner", "wstrike", 18, 58f, 30f, 0.5f, Blade).Dmg(4.2f, 0.36f).Rid("sure", 0f, 0f).Sw("over").At(3, 1, "ls_storm").Says("One stroke with nothing held back. Always a critical hit.");
 
             // ============================================================ fire
             Open("fire", "Fire", "Fire", "element", Skills.Flame, "Burning. Fire skills leave enemies alight and make the caster's blows and spells land harder.");
@@ -219,61 +304,13 @@ namespace Jade
             Rain("dragon_rain", "Sky Serpent", "dragon_blast").Says("A serpent of cloud strikes again and again.");
             Cap("dragon_cap", "Jade Dragon", "dragon_rain").Dmg(4f, 0.32f).Rid("burn", 0.2f, 0.02f).Says("The Jade Dragon itself comes down on the enemy.");
 
-            // ============================================================ the guardian's special arts
-            Open("special", "Guardian Arts", "Special", "special", new Color(1f, 0.86f, 0.45f),
-                "The guardian's arts: the shield, the set stance, the healing breath and the war cry. They hold the line whatever else is learned.");
-            Old("bash", "Shield Bash", 1, 12f, 8f, Melee, 0f, true,
-                (d, r) => "Strike with the shield for " + Pct(d.PowerAt(r)) + " of your physical attack and stun for " + Sec(d.RDurAt(r)) + ".", SkillActs.Bash)
-                .Dmg(1.1f, 0.1f).Rid("", 0f, 0f, 1.2f, 0.2f).At(0, 0);
-            var stance = Old("stance", "Iron Stance", 3, 20f, 30f, 0f, 0f, false,
-                (d, r) => "Set your feet: " + Pct(d.AmtAt(r)) + " more defence for 20 s.", SkillActs.Stance).Rid("", 0.2f, 0.04f).At(1, 0, "bash");
-            stance.Kind = "buff";
-            Old("breath", "Mending Breath", 6, 30f, 20f, 0f, 0f, false,
-                (d, r) => "Heal " + Pct(d.AmtAt(r)) + " of your life at once and 2% more each second for 5 s.", SkillActs.Breath).Rid("", 0.1f, 0.02f).At(1, 1, "bash");
-            Old("charge", "Bulwark Charge", 10, 26f, 14f, 13f, 2.8f, true,
-                (d, r) => "Rush shield first into the enemy: " + Pct(d.PowerAt(r)) + " to all at the landing, thrown back and stunned for 1 s.", SkillActs.Charge)
-                .Dmg(1.2f, 0.12f).At(2, 0, "stance");
-            var thorns = Old("thorns", "Thorn Guard", 14, 36f, 40f, 0f, 0f, false,
-                (d, r) => "For 10 s a ward takes up to " + Pct(d.PowerAt(r)) + " of your life in blows, and " + Pct(d.AmtAt(r)) + " of every blow is returned.", SkillActs.Thorns)
-                .Dmg(0.12f, 0.03f).Rid("", 0.25f, 0.05f).At(2, 1, "breath");
-            thorns.Kind = "buff";
-            thorns.Act = "ward";
-            var cry = Old("cry", "War Cry", 18, 45f, 60f, 0f, 8f, false,
-                (d, r) => "For 15 s: " + Pct(d.AmtAt(r)) + " more attack and " + Pct(0.06f + 0.01f * (r - 1)) + " more critical chance. Enemies who hear it hit 15% weaker for 8 s.", SkillActs.Cry)
-                .Rid("", 0.15f, 0.03f).At(3, 0, "charge");
-            cry.Kind = "buff";
-            N("g_bulwark", "Bulwark", "passive", 2, 0f, 0f, 0f).Mod("def", 2f, 1f).Mod("block", 2f, 1f).At(0, 2).Says("The shield is part of the arm.");
-            N("g_vigour", "Vigour", "passive", 5, 0f, 0f, 0f).Mod("hp", 2f, 1f).Mod("hpregen", 10f, 5f).At(1, 2, "g_bulwark").Says("A body that does not tire.");
-            N("g_resolve", "Resolve", "passive", 9, 0f, 0f, 0f).Mod("res_all", 3f, 1.5f).Mod("mdef", 3f, 1.5f).At(2, 2, "g_vigour").Says("Neither fire nor frost turns you.");
-            N("g_stand", "Last Stand", "heal", 15, 40f, 90f, 0f).Dmg(0.25f, 0.03f).At(3, 2, "g_resolve").Says("On the edge of falling, rise.");
-
-            // ============================================================ the eighteen builds: nine elements, two ways each
-            string[][] names =
-            {
-                new[] { "fire", "Ember Blade", "Pyre Sage", "a burning sword", "fire called from afar" },
-                new[] { "cold", "Frost Warden", "Winter Sage", "a sword of rime that slows what it cuts", "ice and blizzards that hold enemies still" },
-                new[] { "lightning", "Storm Blade", "Tempest Caller", "the fastest sword and the quickest feet", "bolts that leap from enemy to enemy" },
-                new[] { "force", "Iron Fist", "Earthshaker", "blows that break armour", "the earth itself thrown at the enemy" },
-                new[] { "poison", "Viper Blade", "Plague Doctor", "a venomed edge and a long fight", "clouds and rains that wear enemies away" },
-                new[] { "shadow", "Night Blade", "Umbral Sage", "critical strikes from behind", "curses and darkness" },
-                new[] { "blood", "Crimson Reaver", "Blood Seer", "a sword that feeds its bearer", "spells that take life and give it back" },
-                new[] { "spirit", "Spirit Knight", "Soul Mender", "a guarded fighter who never runs dry", "healing, wards and holy light" },
-                new[] { "dragon", "Dragon Knight", "Dragon Sage", "the heaviest blows there are", "the dragon's breath and roar" },
-            };
-            foreach (var n in names)
-            {
-                string el = Skills.ElementName(n[0]);
-                Skills.Builds.Add(new BuildDef
-                {
-                    Id = n[0] + "_blade", Name = n[1], Element = n[0], Focus = "weapon", StrShare = 0.8f,
-                    Text = "Blade Arts with " + el + ": " + n[3] + ". Most points into STR.",
-                });
-                Skills.Builds.Add(new BuildDef
-                {
-                    Id = n[0] + "_sage", Name = n[2], Element = n[0], Focus = "spell", StrShare = 0.2f,
-                    Text = el + " with the Guardian Arts: " + n[4] + ". Most points into INT.",
-                });
-            }
+            // ============================================================ the five builds: the weapon in the hand
+            foreach (var t in Arms.Types) Skills.Builds.Add(new BuildDef { Id = t.Id, Name = t.Name, Text = t.Text });
+            // the masteries in the builds' order, then the elements
+            var order = new System.Collections.Generic.Dictionary<string, int>();
+            for (int i = 0; i < Arms.Types.Count; i++) order[Arms.Types[i].Mastery] = i;
+            for (int i = 0; i < Skills.Elements.Length; i++) order[Skills.Elements[i]] = 10 + i;
+            Skills.Masteries.Sort((a, b) => (order.TryGetValue(a.Id, out int x) ? x : 99).CompareTo(order.TryGetValue(b.Id, out int y) ? y : 99));
         }
     }
 }

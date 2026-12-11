@@ -13,7 +13,7 @@ namespace Jade
     {
         public static Player Me;
         const float WalkSpeed = 6.6f;
-        float AttackEvery => CharStats.BaseAttackEvery / (1f + CharStats.Of(this).AtkSpeed / 100f);
+        float AttackEvery => CharStats.Of(this).Every;
         float AttackRange => CharStats.Of(this).Range;
         const float HitTime = 0.35f;
         const float TalkRange = 3.2f;
@@ -121,6 +121,7 @@ namespace Jade
             internal float tick, heal;
         }
 
+        public bool Deathless;                      // blows cannot take the last of the life (the test walk's pictures)
         public bool HoldBlows;                      // no plain blows (the test walk measures skills alone)
         public long Dealt;                          // all the damage done so far (for the test walk)
         public long Rolled;                         // of it, the blows and spells themselves (not what burns, bleeds or is thrown back)
@@ -239,6 +240,12 @@ namespace Jade
             int rank = Skills.RankOf(id);
             if (d == null || rank <= 0 || !Alive || Travelling || Online.Active) return false;
             if (Busy || Time.time < Skills.GlobalReady) return false;
+            string need = Arms.Needs(d);
+            if (need != "")
+            {
+                Say(need);
+                return false;
+            }
             if (Skills.WaitLeft(id) > 0f)
             {
                 Say(d.Name + " is not ready yet.");
@@ -316,6 +323,8 @@ namespace Jade
             if (anim == null) return;
             string c = anim.Pick(clip, "Sword_Attack", "Sword_Regular_A", "Punch_Cross");
             if (c != "") anim.Play(c, false, 0.08f, speed, true);
+            // a spell is cast with the arms' own gesture: a spear or a longsword rides along in one hand meanwhile
+            if (clip.StartsWith("Spell") || clip == "Idle_Rail_Call") Wardrobe.Me?.Pose?.Free(0.75f / Mathf.Max(0.3f, speed));
         }
 
         public void FaceTo(Vector3 point) => Face(point - transform.position, 1f);
@@ -349,14 +358,20 @@ namespace Jade
             }
         }
 
-        /// <summary>A physical blow of `mult` times the attack, rolled by the game's rules. True when it lands.</summary>
+        /// <summary>
+        /// A blow of the weapon, `mult` times the attack, rolled by the game's
+        /// rules. A dao, a bow and a longsword strike with physical attack
+        /// against physical defence; a jian and a spear with magical attack
+        /// against magical defence. True when it lands.
+        /// </summary>
         public bool Blow(Monster m, float mult, bool sureCrit = false, Color? tint = null)
         {
             if (m == null || !m.Alive || !Alive) return false;
             lastHit = Time.time;
             var s = CharStats.Of(this);
             int diff = Level - m.Level;
-            float atk = s.Atk * (1f + s.PhysDmg / 100f);
+            bool inner = s.Magical;
+            float atk = Arms.BlowAttack(s), plain = Arms.BaseAttack(s);
             var blow = Rules.RollDamage(atk, s.Hit, m.Parry, diff, mult, sureCrit ? 2f : s.Crit);
             if (!blow.Hit && !sureCrit)
             {
@@ -367,7 +382,7 @@ namespace Jade
             // STR sharpens critical blows beyond the rules' 1.75
             if (blow.Crit) blow.Raw *= s.CritDmg / Rules.CritBase;
             Sfx.At("hit", m.transform.position + Vector3.up, blow.Crit ? 1f : 0.8f);
-            int dealt = Rules.Mitigate(blow.Raw, m.Def * (1f - s.PhysPen / 100f), diff);
+            int dealt = Rules.Mitigate(blow.Raw, inner ? m.MDef * (1f - s.MagPen / 100f) : m.Def * (1f - s.PhysPen / 100f), diff);
             Dealt += dealt;
             Rolled += dealt;
             if (m.TakeHit(dealt, blow.Crit, blow.Crit ? null : tint))
@@ -380,7 +395,7 @@ namespace Jade
             {
                 float pct = Items.Bonus("el_" + el);
                 if (pct <= 0f || !m.Alive) continue;
-                int extra = Mathf.Max(1, Mathf.RoundToInt(s.Atk * pct / 100f * mult * Rules.Spread()));
+                int extra = Mathf.Max(1, Mathf.RoundToInt(plain * pct / 100f * mult * Rules.Spread()));
                 Raw(m, extra, Alchemy.ElementColour(el));
             }
             // an edge cast on the weapon: its element on every blow, and now and then its mark
@@ -389,7 +404,7 @@ namespace Jade
                 var d = Buffs[i].Imbue;
                 if (d == null) continue;
                 int lv = Buffs[i].ImbueLevel;
-                int extra = Mathf.Max(1, Mathf.RoundToInt(s.Atk * d.PowerAt(lv) * (1f + s.Elem(d.Element) / 100f) * mult * Rules.Spread()));
+                int extra = Mathf.Max(1, Mathf.RoundToInt(plain * d.PowerAt(lv) * (1f + s.Elem(d.Element) / 100f) * mult * Rules.Spread()));
                 Raw(m, extra, Skills.Colour(d));
                 bool always = d.Rider == "leech" || d.Rider == "mana";
                 if (always || Rules.Chance(1f / 3f)) SkillActs.Rider(d, this, m, lv, extra);
@@ -472,6 +487,7 @@ namespace Jade
         /// <summary>After a change of equipment: life and mana cannot stay above their new tops.</summary>
         public void EquipmentChanged()
         {
+            Arms.Changed(this);
             Hp = Mathf.Min(Hp, Stat("maxHP"));
             Mp = Mathf.Min(Mp, Stat("maxMP"));
         }
@@ -692,10 +708,12 @@ namespace Jade
                     {
                         DismountToFight();
                         attackCd = AttackEvery;
-                        blowAt = HitTime;
+                        // a longsword comes round more slowly; an arrow leaves when the string is let go
+                        blowAt = HitTime * Mathf.Clamp(CharStats.Of(this).Every / CharStats.BaseAttackEvery, 0.85f, 1.3f);
                         blowOn = Target;
                         Play("Attack", false, true);
-                        Sfx.At("swing", transform.position + Vector3.up, 0.7f);
+                        Arms.Swing(this, "basic", HitTime / blowAt);
+                        if (Arms.HeldId != "bow") Sfx.At("swing", transform.position + Vector3.up, 0.7f);
                     }
                 }
             }
@@ -845,7 +863,9 @@ namespace Jade
             var m = blowOn;
             blowOn = null;
             if (Online.Active) return;          // the server strikes; its numbers come back
-            Blow(m, 1f);
+            float mult = CharStats.Of(this).BlowMult;
+            if (Arms.HeldId == "bow") Arms.Loose(this, m, Arms.Tint, () => Blow(m, mult));
+            else Blow(m, mult);
         }
 
         /// <summary>What the monster leaves lies on the ground around where it fell.</summary>
@@ -912,7 +932,7 @@ namespace Jade
                 Hud.Float(transform.position + Vector3.up * 2f, "Warded", Skills.Thorn);
                 return;
             }
-            Hp = Mathf.Max(0, Hp - damage);
+            Hp = Mathf.Max(Deathless ? 1 : 0, Hp - damage);
             Hud.Float(transform.position + Vector3.up * 2f, "-" + damage, new Color(1f, 0.35f, 0.3f), crit);
             if (Target == null && !hasGoal) Target = from;
             if (Hp > 0) return;
