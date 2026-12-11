@@ -113,6 +113,7 @@ namespace Jade
                 All.Add(p);
                 byId[p.Id] = p;
             }
+            RegisterItems();
         }
 
         public static PetDef Get(string id) => id != null && byId.TryGetValue(id, out var p) ? p : null;
@@ -143,10 +144,84 @@ namespace Jade
             if (d == null) return "There is no such animal.";
             if (Owned.Contains(id)) return d.Name + " is already yours.";
             if (p.Gold < d.Price) return "Not enough gold: " + d.Name + " costs " + Economy.Fmt(d.Price) + ".";
+            if (Items.FreeSlots() == 0) return BagFull;
             p.Gold -= d.Price;
-            Owned.Add(id);
-            Version++;
+            Take(id);
             return "";
+        }
+
+        // ------------------------------------------------------------ the summon item in the bag
+
+        public const string BagFull = "Your bag is full. Free a slot first.";
+        public static string ItemOf(string id) => "summon_" + id;
+        /// <summary>The animal a bag item calls ("" for anything else).</summary>
+        public static string OfItem(string key) => J.S(Items.Item(key), "pet");
+
+        /// <summary>
+        /// Every animal has an item of its own: bought, it lies in the bag, and
+        /// a double click on it calls the animal or sends it back.  It cannot
+        /// be sold, and one that goes missing is put back when the game loads.
+        /// </summary>
+        public static void RegisterItems()
+        {
+            foreach (var d in All)
+                Items.Register(ItemOf(d.Id), new Dictionary<string, object>
+                {
+                    { "kind", "pet" }, { "name", d.Name }, { "pet", d.Id }, { "nosell", true }, { "rarity", d.Kind == "mount" ? "epic" : "rare" },
+                    { "desc", d.Desc + "\n" + (d.Kind == "mount" ? "Double-click: mount or dismount." : "Double-click: call it or send it back.") },
+                });
+        }
+
+        /// <summary>The animal becomes the player's, and its summon item goes into the bag.</summary>
+        public static void Take(string id)
+        {
+            Owned.Add(id);
+            Items.Add(ItemOf(id));
+            Version++;
+        }
+
+        /// <summary>A summon item in the bag for every owned animal that has none (older saves). Returns how many were added.</summary>
+        public static int StockBag()
+        {
+            int added = 0;
+            foreach (string id in Owned)
+                if (Items.Has(ItemOf(id)) && Items.Count(ItemOf(id)) == 0 && Items.Add(ItemOf(id)) == 0) added++;
+            return added;
+        }
+
+        static readonly Dictionary<string, Texture2D> itemPics = new Dictionary<string, Texture2D>();
+
+        /// <summary>The picture of an animal's summon item: the animal itself, photographed once.</summary>
+        public static Texture2D ItemPicture(string key)
+        {
+            if (itemPics.TryGetValue(key, out var t)) return t;
+            wanted.Add(key);         // taken in Tick: a camera is not rendered in the middle of drawing the windows
+            return null;
+        }
+
+        static readonly HashSet<string> wanted = new HashSet<string>();
+
+        static void TakePictures()
+        {
+            if (wanted.Count == 0) return;
+            string key = null;
+            foreach (string k in wanted) { key = k; break; }
+            wanted.Remove(key);
+            Texture2D t = null;
+            var d = Get(OfItem(key));
+            var rt = d != null ? PetUi.Picture(d, 128) : null;
+            if (rt != null)
+            {
+                var old = RenderTexture.active;
+                RenderTexture.active = rt;
+                t = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false) { name = "PetItem_" + d.Id };
+                t.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+                t.Apply();
+                RenderTexture.active = old;
+                rt.Release();
+                Object.Destroy(rt);
+            }
+            itemPics[key] = t;
         }
 
         /// <summary>Call an animal out, or send away the one that is out. Returns "" or why not.</summary>
@@ -239,6 +314,7 @@ namespace Jade
         /// <summary>The animals in the world are the ones that are out (called every frame; cheap when nothing changed).</summary>
         public static void Tick(Player p)
         {
+            TakePictures();
             if (applied == Version && (MountActor.Me != null) == (OutOf("mount") != "")) return;
             applied = Version;
             for (int i = PetActor.All.Count - 1; i >= 0; i--)
@@ -315,6 +391,7 @@ namespace Jade
                 int lv = Mathf.Clamp(J.I(r[0]), 1, MaxLevel(ownerLevel, cap));
                 grown[kv.Key] = new[] { lv, Mathf.Clamp(J.I(r[1]), 0, ExpToNext(lv) - 1) };
             }
+            StockBag();          // the bag is read before the animals
             Version++;
         }
     }

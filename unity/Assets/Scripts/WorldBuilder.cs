@@ -29,6 +29,12 @@ namespace Jade
                 go.transform.localScale = Vector3.Scale(prefab.transform.localScale, G.Scale(J.Get(d, "s")));
                 if (path.StartsWith("architecture/")) Mats.Fix(go, J.S(d, "roof"));
                 Colliders(go.transform, J.Get(G.Manifest, Path.GetFileNameWithoutExtension(path)));
+                if (path.EndsWith("canal_bridge.glb"))
+                {
+                    // the deck is walked on by height (G.DeckAt); its box would only catch the feet
+                    foreach (var box in go.GetComponentsInChildren<BoxCollider>())
+                        if (box.transform.localPosition.y < 0f) Object.Destroy(box.gameObject);
+                }
                 if (++n % 60 == 0) yield return null;
             }
             // Constantinople, rebuilt from the Blender kit (tools/unity/city)

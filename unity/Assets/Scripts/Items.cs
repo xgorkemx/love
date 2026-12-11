@@ -90,6 +90,7 @@ namespace Jade
                 if (ColorUtility.TryParseHtmlString(J.S(kv.Value), out Color c)) rarity[kv.Key] = c;
             Arch = J.S(J.Get(G.World, "player"), "archetype", "eastern");
             Arms.Register();
+            Pets.RegisterItems();
             Worn.Clear();
             WornPlus.Clear();
             WornOpts.Clear();
@@ -138,7 +139,7 @@ namespace Jade
         {
             object it = Item(k);
             string kind = J.S(it, "kind");
-            if (kind == "equip" || kind == "avatar") return 1;
+            if (kind == "equip" || kind == "avatar" || kind == "pet") return 1;
             return J.I(it, "stack", stackMax);
         }
 

@@ -26,6 +26,20 @@ namespace Jade
         public static object Manifest;          // architecture.json (sizes and box colliders)
         public static float WalkXMin, WalkXMax, WalkZMin, WalkZMax;   // Unity space
 
+        /// <summary>
+        /// A bridge deck (world.json "bridges"): a strip along a line with its
+        /// height at stations along it.  On the strip the deck is the floor,
+        /// whatever the ground (a stream bed, the canal) does underneath.
+        /// </summary>
+        sealed class Deck
+        {
+            public float X, Z, Dx, Dz, HalfWidth, Reach;   // Godot axes
+            public float[] T, Y;
+            public string Kind;
+        }
+        static readonly List<Deck> decks = new List<Deck>();
+        public static int DeckCount => decks.Count;
+
         static readonly Dictionary<string, GameObject> prefabs = new Dictionary<string, GameObject>();
         static readonly Dictionary<string, Texture2D> textures = new Dictionary<string, Texture2D>();
         static readonly Dictionary<string, Shader> shaders = new Dictionary<string, Shader>();
@@ -79,6 +93,52 @@ namespace Jade
             WalkXMax = -J.F(w, "x_min");
             WalkZMin = J.F(w, "z_min");
             WalkZMax = J.F(w, "z_max");
+            decks.Clear();
+            foreach (object b in J.L(J.Get(World, "bridges")))
+            {
+                var p = J.L(J.Get(b, "p"));
+                var along = J.L(J.Get(b, "dir"));
+                var prof = J.L(J.Get(b, "prof"));
+                if (p.Count < 2 || along.Count < 2 || prof.Count < 4) continue;
+                var k = new Deck { X = J.F(p[0]), Z = J.F(p[1]), Dx = J.F(along[0]), Dz = J.F(along[1]), HalfWidth = J.F(b, "w"), Kind = J.S(b, "kind"), T = new float[prof.Count / 2], Y = new float[prof.Count / 2] };
+                for (int i = 0; i < k.T.Length; i++)
+                {
+                    k.T[i] = J.F(prof[i * 2]);
+                    k.Y[i] = J.F(prof[i * 2 + 1]);
+                }
+                k.Reach = Mathf.Max(Mathf.Abs(k.T[0]), Mathf.Abs(k.T[k.T.Length - 1])) + k.HalfWidth;
+                decks.Add(k);
+            }
+        }
+
+        /// <summary>Points on the ground a little beyond both ends of a bridge (Unity space), and its kind.</summary>
+        public static void DeckEnds(int index, float beyond, out Vector3 a, out Vector3 b, out string kind)
+        {
+            var k = decks[index];
+            float t0 = k.T[0] - beyond, t1 = k.T[k.T.Length - 1] + beyond;
+            a = OnGround(new Vector3(-(k.X + k.Dx * t0), 0f, k.Z + k.Dz * t0));
+            b = OnGround(new Vector3(-(k.X + k.Dx * t1), 0f, k.Z + k.Dz * t1));
+            kind = k.Kind;
+        }
+
+        /// <summary>The deck of a bridge over a Unity-space point, or false.</summary>
+        public static bool DeckAt(float ux, float uz, out float y)
+        {
+            float gx = -ux;
+            for (int n = 0; n < decks.Count; n++)
+            {
+                var k = decks[n];
+                float ox = gx - k.X, oz = uz - k.Z;
+                if (Mathf.Abs(ox) > k.Reach || Mathf.Abs(oz) > k.Reach) continue;
+                float t = ox * k.Dx + oz * k.Dz, side = ox * k.Dz - oz * k.Dx;
+                if (Mathf.Abs(side) > k.HalfWidth || t < k.T[0] || t > k.T[k.T.Length - 1]) continue;
+                int i = 1;
+                while (i < k.T.Length - 1 && t > k.T[i]) i++;
+                y = Mathf.Lerp(k.Y[i - 1], k.Y[i], Mathf.InverseLerp(k.T[i - 1], k.T[i], t));
+                return true;
+            }
+            y = 0f;
+            return false;
         }
 
         static string Text(string path)
@@ -88,8 +148,22 @@ namespace Jade
             return t.text;
         }
 
-        /// <summary>Ground height at a Unity-space point (bilinear, like the Godot terrain).</summary>
+        /// <summary>What carries a walker at a Unity-space point: the ground, or a bridge deck over it.</summary>
         public static float HeightAt(float ux, float uz)
+        {
+            float h = TerrainAt(ux, uz);
+            return DeckAt(ux, uz, out float deck) && deck > h ? deck : h;
+        }
+
+        /// <summary>
+        /// Can one walk from a point at height y to the next?  Not into water,
+        /// not out of the world, and not straight up the side of a bridge.
+        /// </summary>
+        public static bool CanStep(float fromY, float ux, float uz, float stride) =>
+            Walkable(ux, uz) && HeightAt(ux, uz) - fromY <= 0.9f + stride * 1.5f;
+
+        /// <summary>Ground height at a Unity-space point (bilinear, like the Godot terrain).</summary>
+        public static float TerrainAt(float ux, float uz)
         {
             float fx = Mathf.Clamp((-ux - XMin) / Cell, 0f, NX - 1.001f);
             float fz = Mathf.Clamp((uz - ZMin) / Cell, 0f, NZ - 1.001f);

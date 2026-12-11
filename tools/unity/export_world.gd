@@ -5,7 +5,8 @@ extends SceneTree
 ##   terrain.bin  heights and ground layers of every grid point
 ##   scatter.bin  the trees, rocks and bushes (model, place, turn, size)
 ##   world.json   placed models, people (NPCs and their looks), monsters,
-##                the teleporters, tree trunks, the player's look and stats
+##                the teleporters, tree trunks, the bridge decks, the
+##                player's look and stats
 ## Everything is written in Godot's coordinates; the Unity side converts
 ## (x is mirrored there, the way its glTF importer mirrors the models).
 ##   cd pc && xvfb-run -a godot --path . -s ../tools/unity/export_world.gd
@@ -432,7 +433,61 @@ func _go() -> void:
 		var cd: Dictionary = TD.city(id)
 		tp[id] = {"name": cd.name, "subtitle": cd.subtitle, "gate": [cd.gate.x, cd.gate.y], "arrive_yaw": cd.arrive_yaw,
 			"npc": [cd.npc.x, cd.npc.y], "npc_name": cd.npc_name, "to": TD.destinations(id), "art": _rel(String(cd.art))}
+	# ---- bridges: on a deck the deck is the floor, whatever the ground under it does.
+	# Each is a strip along a line (p, dir, half width w) with its height at stations
+	# along it (prof: t, y, t, y ...), the same figures world.gd builds the bridge from.
+	var bridges := []
+	var crossings: Array = T.bridges()
+	for bx: float in load("res://scripts/world/city.gd").BRIDGES:
+		crossings.append({"p": Vector2(bx, T.CANAL_Z), "dir": Vector2(0, 1), "kind": "stream", "span": 20.0, "deck": T.CITY_Y})
+	for b: Dictionary in crossings:
+		var kind := String(b.kind)
+		var bp: Vector2 = b.p
+		var bd: Vector2 = b.dir
+		var half := float(b.span) / 2.0
+		var ramp := 8.0          # how far the ramp runs past the deck's end
+		var mid := 4.0           # where world.gd measures the ramp's drop
+		var wide := 2.3
+		var deck: float = T.RIVER_Y + 2.3
+		var prof := []
+		if kind == "stream":
+			half = 10.0
+			ramp = 6.0
+			mid = 3.0
+			wide = 3.05
+			var e0 := bp - bd * (half + 0.5)
+			var e1 := bp + bd * (half + 0.5)
+			deck = float(b.deck) if b.has("deck") else maxf(maxf(float(t.height_at(e0.x, e0.y)), float(t.height_at(e1.x, e1.y))), T.RIVER_Y + 2.2) + 0.03
+		if kind == "foot":
+			var river := int(b.water) < 0
+			var rise := 3.2 if river else 1.4
+			var segs := 12 if river else 8
+			ramp = 2.8
+			mid = 1.4
+			wide = 1.15
+			var f0 := bp - bd * half
+			var f1 := bp + bd * half
+			deck = maxf(float(t.height_at(f0.x, f0.y)), float(t.height_at(f1.x, f1.y)))
+			for k in segs + 1:
+				var u := -1.0 + 2.0 * k / segs
+				prof.append([u * half, deck + rise * (1.0 - u * u)])
+		else:
+			prof = [[-half, deck], [half, deck]]
+		for sgn in [-1, 1]:
+			var end: Vector2 = bp + bd * sgn * (half + mid)
+			var drop: float = deck - float(t.height_at(end.x, end.y))
+			if drop > 0.05:
+				if sgn < 0:
+					prof.push_front([-(half + ramp), deck - drop])
+				else:
+					prof.append([half + ramp, deck - drop])
+		var flat := []
+		for st: Array in prof:
+			flat.append(snappedf(st[0], 0.001))
+			flat.append(snappedf(st[1], 0.001))
+		bridges.append({"p": [snappedf(bp.x, 0.001), snappedf(bp.y, 0.001)], "dir": [snappedf(bd.x, 0.00001), snappedf(bd.y, 0.00001)], "w": wide, "kind": kind, "prof": flat})
 	var world := {
+		"bridges": bridges,
 		"layers": T.LAYERS, "models": models, "built": built_index, "scatter": scatter_index, "people": people, "looks": looks,
 		"monsters": monsters, "monster_looks": mon_looks, "trunks": trunks,
 		"player": {"look": _look(w.player.avatar), "start": _v(Vector3(0, t.height_at(0, 24), 24)), "yaw": PI,

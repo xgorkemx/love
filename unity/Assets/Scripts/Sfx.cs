@@ -142,7 +142,7 @@ namespace Jade
             for (int k = 0; k < 8; k++)
             {
                 float a = k * Mathf.PI / 4f;
-                if (G.HeightAt(at.x + Mathf.Cos(a) * 14f, at.z + Mathf.Sin(a) * 14f) < G.WaterY - 0.15f) return "ambient_river";
+                if (G.TerrainAt(at.x + Mathf.Cos(a) * 14f, at.z + Mathf.Sin(a) * 14f) < G.WaterY - 0.15f) return "ambient_river";
             }
             switch (G.LayerName(at.x, at.z))
             {

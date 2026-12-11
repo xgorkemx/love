@@ -340,8 +340,8 @@ namespace Jade
             for (float t = 0f; t < seconds; t += Time.deltaTime)
             {
                 Vector3 want = from + flat * Mathf.Clamp01((t + Time.deltaTime) / seconds);
-                if (!G.Walkable(want.x, want.z)) break;
                 Vector3 step = want - transform.position;
+                if (!G.CanStep(transform.position.y, want.x, want.z, new Vector2(step.x, step.z).magnitude)) break;
                 step.y = G.HeightAt(want.x, want.z) - transform.position.y;
                 body.Move(step);
                 yield return null;
@@ -521,6 +521,15 @@ namespace Jade
                     Hud.Log(why != "" ? why : "Equipped " + Items.Title(k, Items.PlusOf(J.S(it, "slot"))) + ".");
                     Sfx.Play("ui_click", 0.6f);
                     EquipmentChanged();
+                    break;
+                case "pet":
+                    // the summon item stays in the bag: it calls the animal, or sends it back
+                    string pet = Pets.OfItem(k);
+                    bool wasOut = Pets.IsOut(pet);
+                    string no = Pets.Toggle(this, pet);
+                    if (no == "") Pets.Tick(this);
+                    Hud.Log(no != "" ? no : wasOut ? Items.Name(k) + " goes to rest." : Items.Name(k) + " comes to your side.");
+                    Sfx.Play("ui_click", 0.6f);
                     break;
                 default:
                     Hud.Log(Items.Name(k) + " cannot be used.");
@@ -837,7 +846,7 @@ namespace Jade
             Vector3 pos = transform.position;
             Vector3 step = dir * MoveSpeed * dt;
             Vector3 next = pos + step;
-            if (!G.Walkable(next.x, next.z))
+            if (!G.CanStep(pos.y, next.x, next.z, new Vector2(step.x, step.z).magnitude))
             {
                 hasGoal = false;
                 return;

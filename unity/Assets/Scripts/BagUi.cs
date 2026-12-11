@@ -310,7 +310,7 @@ namespace Jade
                 if (st != null)
                 {
                     string kind = Items.Kind(st.Key);
-                    Tip(st.Key, st.N, -1, forAlchemy ? "Right-click: place in the alchemy window" : ShopOpen ? "Right-click: sell" : (kind == "equip" ? "Right-click: wear" : (kind == "consumable" ? "Right-click: use" : "")), st.Plus, st.Opts);
+                    Tip(st.Key, st.N, -1, forAlchemy ? "Right-click: place in the alchemy window" : ShopOpen ? "Right-click: sell" : (kind == "equip" ? "Right-click: wear" : (kind == "consumable" ? "Right-click: use" : (kind == "pet" ? (Pets.IsOut(Pets.OfItem(st.Key)) ? "Double-click: send back" : "Double-click: call") : ""))), st.Plus, st.Opts);
                 }
                 if (e.type == EventType.MouseDown && st != null)
                 {

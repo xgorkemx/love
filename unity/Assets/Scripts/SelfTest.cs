@@ -53,7 +53,7 @@ namespace Jade
             int netArg = Array.IndexOf(cmd, "-jadenet");
             string netWhere = netArg >= 0 && netArg + 1 < cmd.Length ? cmd[netArg + 1] : "";
             // -jadeall: every walk, and the online one too when a server is named
-            if (Array.IndexOf(cmd, "-jadeall") < 0 && (Array.IndexOf(cmd, "-jadeskills") >= 0 || Array.IndexOf(cmd, "-jadearms") >= 0 || Array.IndexOf(cmd, "-jadelook") >= 0 || Array.IndexOf(cmd, "-jadequest") >= 0 || Array.IndexOf(cmd, "-jadepets") >= 0 || Array.IndexOf(cmd, "-jademall") >= 0 || Array.IndexOf(cmd, "-jadestatus") >= 0 || Array.IndexOf(cmd, "-jadebag") >= 0 || Array.IndexOf(cmd, "-jadeicons") >= 0 || Array.IndexOf(cmd, "-jadecity") >= 0 || netWhere != ""))
+            if (Array.IndexOf(cmd, "-jadeall") < 0 && (Array.IndexOf(cmd, "-jadeskills") >= 0 || Array.IndexOf(cmd, "-jadearms") >= 0 || Array.IndexOf(cmd, "-jadelook") >= 0 || Array.IndexOf(cmd, "-jadequest") >= 0 || Array.IndexOf(cmd, "-jadepets") >= 0 || Array.IndexOf(cmd, "-jademall") >= 0 || Array.IndexOf(cmd, "-jadestatus") >= 0 || Array.IndexOf(cmd, "-jadebag") >= 0 || Array.IndexOf(cmd, "-jadeicons") >= 0 || Array.IndexOf(cmd, "-jadecity") >= 0 || Array.IndexOf(cmd, "-jadebridge") >= 0 || netWhere != ""))
             {
                 // only some of the walks (a short run, for working on them)
                 if (Array.IndexOf(cmd, "-jadeskills") >= 0)
@@ -70,6 +70,7 @@ namespace Jade
                 if (Array.IndexOf(cmd, "-jadebag") >= 0) yield return BagWalk(p);
                 if (Array.IndexOf(cmd, "-jadeicons") >= 0) yield return IconsWalk(p);
                 if (Array.IndexOf(cmd, "-jadecity") >= 0) yield return CityWalk(p);
+                if (Array.IndexOf(cmd, "-jadebridge") >= 0) yield return BridgeWalk(p);
                 if (netWhere != "") yield return NetWalk(p, netWhere);
                 Note("errors " + errors + "  fps " + (1f / Mathf.Max(Time.smoothDeltaTime, 0.0001f)).ToString("0.0"));
                 File.WriteAllLines(Path.Combine(dir, "report.txt"), report.ToArray());
@@ -3118,6 +3119,25 @@ namespace Jade
                 MallUi.Press(p);
                 yield return Frames(6);
                 Check(!Pets.IsOut(pet.Id) && Mall.State(pet) == "Owned", pet.Name + " did not go back");
+                // bought, its summon item lies in the bag; used there, it calls the animal and sends it back
+                string call = Pets.ItemOf(pet.Id);
+                int at = Array.FindIndex(Items.Bag, e => e != null && e.Key == call);
+                Check(Items.Count(call) == 1 && at >= 0 && Items.Kind(call) == "pet", pet.Name + " left no summon item in the bag");
+                if (at >= 0)
+                {
+                    p.UseBagSlot(at);
+                    yield return Frames(4);
+                    bool came = Pets.IsOut(pet.Id);
+                    p.UseBagSlot(at);
+                    yield return Frames(4);
+                    Note("  bag: " + Items.Name(call) + " in slot " + at + ", called " + came + ", sent back " + !Pets.IsOut(pet.Id) + ", still in the bag " + (Items.Count(call) == 1));
+                    Check(came && !Pets.IsOut(pet.Id) && Items.Count(call) == 1, "the summon item of " + pet.Name + " does not call it and send it back");
+                    bool sold = Economy.Sell(p, at, out string _);
+                    Check(!sold && Items.Count(call) == 1, "a summon item could be sold");
+                    // one that went missing comes back for an animal that is owned
+                    Items.Bag[at] = null;
+                    Check(Pets.StockBag() == 1 && Items.Count(call) == 1, "a missing summon item was not put back");
+                }
             }
             Check(MountActor.Me == null, "still mounted after Dismount");
 
@@ -3194,6 +3214,17 @@ namespace Jade
             }
             Looks.SetGender(1 - Looks.Gender);
             Hud.I.Hidden = false;
+            // the bag with the three summon items, each with the animal's own picture
+            Hud.I.CloseWindows();
+            BagUi.BagOpen = true;
+            string firstCall = Pets.ItemOf(Mall.Of("pet", "growth")[0].Id);
+            yield return WaitFor(() => Pets.ItemPicture(firstCall) != null, 20f);
+            Check(Pets.ItemPicture(firstCall) != null && Icons.For(firstCall) == Pets.ItemPicture(firstCall), "a summon item has no picture of its animal");
+            yield return Shot("mall_bag_pets", 8);
+            BagUi.BagOpen = false;
+            for (int i = 0; i < Items.Bag.Length; i++)
+                if (Items.Bag[i] != null && Items.Kind(Items.Bag[i].Key) == "pet") Items.Bag[i] = null;
+            Items.Version++;
             Looks.Reset();
             Pets.Reset();
             Pets.Tick(p);
@@ -4319,6 +4350,47 @@ namespace Jade
         /// the great church, the market, from the ground and from above; and
         /// Dunhuang once, to see what the camera's finishing passes do there.
         /// </summary>
+        /// <summary>Every bridge of the region, walked from one bank to the other and back.</summary>
+        IEnumerator BridgeWalk(Player p)
+        {
+            Note("bridges: " + G.DeckCount);
+            Check(G.DeckCount >= 11, "world.json lists " + G.DeckCount + " bridges, 11 stand in the region");
+            Hud.I.Hidden = true;
+            var shown = new HashSet<string>();
+            for (int i = 0; i < G.DeckCount; i++)
+            {
+                G.DeckEnds(i, 3f, out Vector3 a, out Vector3 b, out string kind);
+                Check(G.Walkable(a.x, a.z) && G.Walkable(b.x, b.z), "bridge " + i + " (" + kind + "): a bank end is not walkable");
+                Vector3 mid = (a + b) * 0.5f;
+                Check(!(G.TerrainAt(mid.x, mid.z) > G.WaterY - 0.6f) && G.Walkable(mid.x, mid.z), "bridge " + i + " (" + kind + "): the middle is not a deck over water");
+                for (int way = 0; way < 2; way++)
+                {
+                    Vector3 from = way == 0 ? a : b, to = way == 0 ? b : a;
+                    p.Place(from, Quaternion.LookRotation(new Vector3(to.x - from.x, 0f, to.z - from.z)));
+                    CameraRig.I.SetView(Quaternion.LookRotation(to - from).eulerAngles.y + 35f, 22f, 16f);
+                    yield return null;
+                    p.WalkTo(to);
+                    float limit = Time.time + Vector3.Distance(from, to) / Mathf.Max(1f, p.MoveSpeed) * 4f + 6f, top = float.MinValue;
+                    bool shot = false;
+                    while (p.HasGoal && Time.time < limit)
+                    {
+                        top = Mathf.Max(top, p.transform.position.y);
+                        if (way == 0 && !shot && !shown.Contains(kind + "!") && Vector3.Distance(p.transform.position, mid) < 2.5f)
+                        {
+                            shot = true;
+                            shown.Add(kind + "!");
+                            yield return Shot("bridge_" + kind, 2);
+                        }
+                        yield return null;
+                    }
+                    float off = Vector2.Distance(new Vector2(p.transform.position.x, p.transform.position.z), new Vector2(to.x, to.z));
+                    Note("bridge " + i + " " + kind + " way " + way + ": ended " + off.ToString("0.00") + " m from the far bank, highest " + top.ToString("0.00"));
+                    Check(off < 1.2f, "bridge " + i + " (" + kind + ") way " + way + ": the walk stopped " + off.ToString("0.0") + " m short");
+                }
+            }
+            Hud.I.Hidden = false;
+        }
+
         IEnumerator CityWalk(Player p)
         {
             Note("city kit: ready " + City2.Ready + ", models " + City2.Models.Count);

@@ -158,6 +158,7 @@ namespace Jade
             if (!Fits(it)) return it.Name + " is cut for the " + (it.Gender == 0 ? "male" : "female") + " body.";
             if (Owned(it)) return it.Name + " is already yours.";
             if (!CanPay(it.Price)) return "Not enough Silk (need " + Economy.Fmt(it.Price) + ", have " + Economy.Fmt(Wallet) + ").";
+            if (it.Cat != "avatar" && Jade.Items.FreeSlots() == 0) return Pets.BagFull;
             if (!TestMode) Wallet -= it.Price;
             if (it.Cat == "avatar")
             {
@@ -166,8 +167,7 @@ namespace Jade
             }
             else
             {
-                Pets.Owned.Add(it.Id);
-                Pets.Version++;
+                Pets.Take(it.Id);        // and its summon item into the bag
             }
             Log.Insert(0, new Entry { Name = it.Name, Price = it.Price, When = System.DateTime.Now.ToString("yyyy-MM-dd HH:mm") });
             while (Log.Count > LogMax) Log.RemoveAt(Log.Count - 1);
@@ -216,7 +216,7 @@ namespace Jade
             if (no != "") return no;
             ok = true;
             if (it.Cat == "avatar") Looks.Wear(it.Slot, it.Theme);
-            string paid = "Bought " + it.Name + " for " + Economy.Fmt(it.Price) + " Silk" + (TestMode ? " (test mode: free)." : ".");
+            string paid = "Bought " + it.Name + " for " + Economy.Fmt(it.Price) + " Silk" + (TestMode ? " (test mode: free)." : ".") + (it.Cat == "avatar" ? "" : " It is in your bag.");
             Hud.Log(paid);
             return paid;
         }

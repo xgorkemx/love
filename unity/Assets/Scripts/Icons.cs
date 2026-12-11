@@ -49,6 +49,7 @@ namespace Jade
         public static Color TintFor(string k)
         {
             if (ItemPics.Of(k) != null) return Color.white;      // its own picture is in its own colours
+            if (Items.Kind(k) == "pet" && Pets.ItemPicture(k) != null) return Color.white;
             object it = Items.Item(k);
             if (J.Has(it, "look") && Items.Has(J.S(it, "look")) && J.S(it, "look") != k) return TintFor(J.S(it, "look"));
             string tint = J.S(it, "tint");
@@ -80,6 +81,7 @@ namespace Jade
         public static Texture2D For(string k)
         {
             var own = ItemPics.Of(k);
+            if (own == null && Items.Kind(k) == "pet") own = Pets.ItemPicture(k);
             return own != null ? own : Shape(ShapeFor(k));
         }
 
