@@ -462,6 +462,393 @@ namespace Jade
             l.Mat = m;
         }
 
+        // ------------------------------------------------------------ the burning hand
+
+        static Texture2D flame, glint;
+
+        static void InitGrasp()
+        {
+            Init();
+            if (flame != null) return;
+            // a tongue of flame: wide low down, drawn out to a point, its sides licking
+            flame = Paint("fx_flame", (u, v) =>
+            {
+                float x = (u - 0.5f) * 2f;
+                float lick = 1f + 0.16f * Mathf.Sin(v * 11f + x * 5f) + 0.1f * Mathf.Sin(v * 23f - x * 9f);
+                float wide = 1.75f * Mathf.Sqrt(Mathf.Clamp01(v)) * Mathf.Pow(Mathf.Clamp01(1f - v), 0.8f) * lick;
+                if (wide <= 0.001f) return 0f;
+                float a = Mathf.Clamp01(1f - Mathf.Abs(x) / wide);
+                return Mathf.Pow(a, 1.4f) * Mathf.Clamp01(v * 7f);
+            });
+            // a point of light with four rays (a crystal of ice catching the light)
+            glint = Paint("fx_glint", (u, v) =>
+            {
+                float x = Mathf.Abs(u - 0.5f) * 2f, y = Mathf.Abs(v - 0.5f) * 2f;
+                float rays = Mathf.Clamp01(1f - (Mathf.Sqrt(x) + Mathf.Sqrt(y)));
+                float core = Mathf.Clamp01(1f - Mathf.Sqrt(x * x + y * y) * 3.2f);
+                return Mathf.Clamp01(rays * rays * 3f + core);
+            });
+        }
+
+        static ParticleSystem Loop(Transform root, string name, Texture2D tex, bool additive, float rate, float lifeMin, float lifeMax, float sizeMin, float sizeMax, float radius = 0.05f)
+        {
+            var ps = System(name, root.position, tex, Color.white, additive, out var go);
+            go.transform.SetParent(root, false);
+            go.transform.localPosition = Vector3.zero;
+            var main = ps.main;
+            main.loop = true;
+            main.duration = 1f;
+            main.stopAction = ParticleSystemStopAction.None;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(lifeMin, lifeMax);
+            main.startSpeed = 0f;
+            main.startSize = new ParticleSystem.MinMaxCurve(sizeMin, sizeMax);
+            main.maxParticles = 160;
+            var em = ps.emission;
+            em.rateOverTime = rate;
+            var sh = ps.shape;
+            sh.shapeType = ParticleSystemShapeType.Sphere;
+            sh.radius = radius;
+            return ps;
+        }
+
+        static void Colours(ParticleSystem ps, Color[] cols, float[] alphas)
+        {
+            var ck = new GradientColorKey[cols.Length];
+            for (int i = 0; i < cols.Length; i++) ck[i] = new GradientColorKey(cols[i], cols.Length == 1 ? 0f : i / (float)(cols.Length - 1));
+            var ak = new GradientAlphaKey[alphas.Length];
+            for (int i = 0; i < alphas.Length; i++) ak[i] = new GradientAlphaKey(alphas[i], alphas.Length == 1 ? 0f : i / (float)(alphas.Length - 1));
+            var g = new Gradient();
+            g.SetKeys(ck, ak);
+            var col = ps.colorOverLifetime;
+            col.enabled = true;
+            col.color = g;
+        }
+
+        static void Drift(ParticleSystem ps, float across, float yMin, float yMax)
+        {
+            var vel = ps.velocityOverLifetime;
+            vel.enabled = true;
+            vel.space = ParticleSystemSimulationSpace.World;
+            vel.x = new ParticleSystem.MinMaxCurve(-across, across);
+            vel.y = new ParticleSystem.MinMaxCurve(yMin, yMax);
+            vel.z = new ParticleSystem.MinMaxCurve(-across, across);
+        }
+
+        static void Wander(ParticleSystem ps, float strength, float frequency)
+        {
+            var n = ps.noise;
+            n.enabled = true;
+            n.strength = strength;
+            n.frequency = frequency;
+            n.scrollSpeed = 0.9f;
+        }
+
+        static void Swell(ParticleSystem ps, float from, float mid, float to)
+        {
+            var size = ps.sizeOverLifetime;
+            size.enabled = true;
+            size.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, from), new Keyframe(0.3f, mid), new Keyframe(1f, to)));
+        }
+
+        /// <summary>
+        /// The weapon hand alight with an element for `seconds`: fire (tongues
+        /// of flame, embers, a little smoke, a light that flickers), cold (mist
+        /// that sinks, crystals that glint) or lightning (arcs that jump about
+        /// the fist and along the weapon, sparks). It sits on the fist and runs
+        /// a little way along what the fist holds; what it sheds is left behind
+        /// in the air as the hand moves.
+        /// </summary>
+        public static GameObject Grasp(Transform hand, Vector3 offset, string element, Color c, float seconds)
+        {
+            InitGrasp();
+            var root = new GameObject("FxGrasp");
+            root.transform.position = hand.position + offset;
+            var g = root.AddComponent<GraspFx>();
+            g.Hand = hand;
+            g.Offset = offset;
+            g.Element = element;
+            g.Span = seconds;
+            var along = new GameObject("Along");
+            along.transform.SetParent(root.transform, false);
+            g.Along = along.transform;
+            var hot = Color.Lerp(c, Color.white, 0.75f);
+            if (element == "cold")
+            {
+                // breath of frost sinking from the fist
+                var mist = Loop(root.transform, "Mist", dot, false, 26f, 1f, 1.7f, 0.2f, 0.38f, 0.08f);
+                Colours(mist, new[] { new Color(0.9f, 0.97f, 1f), new Color(0.72f, 0.88f, 1f) }, new[] { 0f, 0.5f, 0.3f, 0f });
+                Drift(mist, 0.1f, -0.42f, -0.12f);
+                Wander(mist, 0.12f, 1.2f);
+                Swell(mist, 0.5f, 1f, 1.8f);
+                var ice = Loop(root.transform, "Ice", glint, true, 20f, 0.35f, 0.7f, 0.09f, 0.2f, 0.14f);
+                Colours(ice, new[] { Color.white, hot }, new[] { 0f, 1f, 0f });
+                var im = ice.main;
+                im.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 0.5f);
+                var core = Loop(root.transform, "Core", dot, true, 10f, 0.35f, 0.6f, 0.3f, 0.42f, 0.02f);
+                Colours(core, new[] { hot, c }, new[] { 0f, 0.5f, 0f });
+                // rime on what the hand holds, and its cold breath falling from it
+                var shed = Loop(along.transform, "Rime", glint, true, 24f, 0.35f, 0.8f, 0.06f, 0.13f);
+                Colours(shed, new[] { Color.white, hot }, new[] { 0f, 0.95f, 0f });
+                Drift(shed, 0.04f, -0.3f, -0.05f);
+                var breath = Loop(along.transform, "Breath", dot, false, 12f, 0.8f, 1.3f, 0.12f, 0.2f);
+                Colours(breath, new[] { new Color(0.9f, 0.97f, 1f), new Color(0.72f, 0.88f, 1f) }, new[] { 0f, 0.34f, 0.2f, 0f });
+                Drift(breath, 0.06f, -0.36f, -0.1f);
+                Swell(breath, 0.5f, 1f, 1.7f);
+                g.Sheds = new[] { shed, breath };
+            }
+            else if (element == "lightning")
+            {
+                // a charge that stays on the fist, and its flashes
+                var halo = Loop(root.transform, "Halo", dot, true, 8f, 0.35f, 0.55f, 0.3f, 0.42f, 0.02f);
+                Colours(halo, new[] { hot, c }, new[] { 0f, 0.34f, 0f });
+                var core = Loop(root.transform, "Core", dot, true, 16f, 0.1f, 0.22f, 0.22f, 0.4f, 0.02f);
+                Colours(core, new[] { Color.white, hot }, new[] { 0.75f, 0f });
+                var sparks = Loop(root.transform, "Sparks", dot, true, 26f, 0.2f, 0.45f, 0.03f, 0.06f, 0.05f);
+                Colours(sparks, new[] { Color.white, hot, c }, new[] { 1f, 0.8f, 0f });
+                var sm = sparks.main;
+                sm.startSpeed = new ParticleSystem.MinMaxCurve(0.8f, 2.6f);
+                sm.gravityModifier = 0.9f;
+                var shed = Loop(along.transform, "Crawl", glint, true, 22f, 0.1f, 0.24f, 0.07f, 0.16f);
+                Colours(shed, new[] { Color.white, hot }, new[] { 0.95f, 0f });
+                var cm = shed.main;
+                cm.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 0.5f);
+                g.Sheds = new[] { shed };
+                // the arcs themselves
+                g.ArcMat = Mat(dot, Color.Lerp(c, Color.white, 0.6f) * 3f);
+                g.Arcs = new LineRenderer[7];
+                for (int i = 0; i < g.Arcs.Length; i++)
+                {
+                    var a = new GameObject("Arc" + i);
+                    a.transform.SetParent(root.transform, false);
+                    var lr = a.AddComponent<LineRenderer>();
+                    lr.sharedMaterial = g.ArcMat;
+                    lr.textureMode = LineTextureMode.Stretch;
+                    lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    lr.receiveShadows = false;
+                    lr.useWorldSpace = true;
+                    lr.positionCount = 9;
+                    lr.numCapVertices = 1;
+                    lr.widthCurve = new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(1f, 0.25f));
+                    g.Arcs[i] = lr;
+                }
+            }
+            else
+            {
+                // tongues of flame: white-yellow at the root, orange, then a dull red that thins out
+                var fire = Loop(root.transform, "Flame", flame, true, 42f, 0.35f, 0.7f, 0.2f, 0.4f, 0.055f);
+                Colours(fire, new[] { new Color(1f, 0.97f, 0.78f), new Color(1f, 0.74f, 0.22f), new Color(1f, 0.4f, 0.07f), new Color(0.55f, 0.09f, 0.02f) }, new[] { 0f, 0.95f, 0.6f, 0f });
+                Drift(fire, 0.08f, 0.6f, 1.3f);
+                Wander(fire, 0.16f, 2.2f);
+                Swell(fire, 0.55f, 1f, 0.22f);
+                var fm = fire.main;
+                fm.startRotation = new ParticleSystem.MinMaxCurve(-0.35f, 0.35f);
+                var core = Loop(root.transform, "Core", dot, true, 12f, 0.25f, 0.4f, 0.26f, 0.38f, 0.02f);
+                Colours(core, new[] { new Color(1f, 0.9f, 0.6f), new Color(1f, 0.5f, 0.1f) }, new[] { 0f, 0.6f, 0f });
+                var embers = Loop(root.transform, "Embers", dot, true, 16f, 0.7f, 1.4f, 0.022f, 0.05f, 0.08f);
+                Colours(embers, new[] { new Color(1f, 0.85f, 0.4f), new Color(1f, 0.4f, 0.08f), new Color(0.6f, 0.1f, 0.02f) }, new[] { 1f, 0.9f, 0f });
+                Drift(embers, 0.15f, 0.7f, 1.7f);
+                Wander(embers, 0.55f, 1.6f);
+                var smoke = Loop(root.transform, "Smoke", dot, false, 5f, 0.9f, 1.5f, 0.16f, 0.28f, 0.04f);
+                Colours(smoke, new[] { new Color(0.16f, 0.12f, 0.1f), new Color(0.08f, 0.07f, 0.07f) }, new[] { 0f, 0.16f, 0.1f, 0f });
+                Drift(smoke, 0.08f, 0.8f, 1.3f);
+                Wander(smoke, 0.2f, 1f);
+                Swell(smoke, 0.5f, 1f, 2f);
+                var shed = Loop(along.transform, "Lick", flame, true, 40f, 0.28f, 0.52f, 0.13f, 0.26f);
+                Colours(shed, new[] { new Color(1f, 0.9f, 0.6f), new Color(1f, 0.55f, 0.12f), new Color(0.6f, 0.1f, 0.02f) }, new[] { 0f, 0.8f, 0.45f, 0f });
+                Drift(shed, 0.05f, 0.45f, 1f);
+                Wander(shed, 0.14f, 2.4f);
+                var lm = shed.main;
+                lm.startRotation = new ParticleSystem.MinMaxCurve(-0.35f, 0.35f);
+                var trail = Loop(along.transform, "Trail", dot, true, 12f, 0.6f, 1.1f, 0.02f, 0.045f);
+                Colours(trail, new[] { new Color(1f, 0.85f, 0.4f), new Color(1f, 0.4f, 0.08f), new Color(0.6f, 0.1f, 0.02f) }, new[] { 1f, 0.9f, 0f });
+                Drift(trail, 0.12f, 0.5f, 1.4f);
+                Wander(trail, 0.5f, 1.6f);
+                g.Sheds = new[] { shed, trail };
+            }
+            // the element running over the weapon itself
+            g.Shell = new Material(G.Shader("JadeEnhance")) { name = "imbue " + element };
+            g.Shell.SetColor("_Color", element == "fire" ? new Color(1f, 0.5f, 0.12f) : Color.Lerp(c, Color.white, element == "cold" ? 0.12f : 0.2f));
+            g.Shell.SetFloat("_Rim", element == "cold" ? 1.25f : 0.9f);
+            g.Shell.SetFloat("_Sweep", element == "lightning" ? 0.9f : 0.35f);
+            g.Shell.SetFloat("_Flow", element == "cold" ? 0.55f : 1.15f);
+            g.Shell.SetFloat("_Pulse", element == "cold" ? 0.15f : 0.3f);
+            g.Shell.SetFloat("_Rainbow", 0f);
+            g.Shell.SetFloat("_Grow", 0.006f);
+            g.Shell.SetFloat("_Speed", element == "lightning" ? 3.4f : element == "cold" ? 0.7f : 1.9f);
+            g.Shell.SetFloat("_Energy", 0f);
+            // its light on the arm and the ground
+            var lg = new GameObject("Glow");
+            lg.transform.SetParent(root.transform, false);
+            lg.transform.localPosition = Vector3.up * 0.12f;
+            var l = lg.AddComponent<Light>();
+            l.type = LightType.Point;
+            l.color = Color.Lerp(c, Color.white, 0.25f);
+            l.range = 3.4f;
+            l.intensity = 1.5f;
+            l.shadows = LightShadows.None;
+            g.Glow = l;
+            foreach (var ps in root.GetComponentsInChildren<ParticleSystem>(true)) ps.gameObject.SetActive(true);
+            // it takes: a puff and a flash as the hand lights
+            Burst(root.transform.position, hot, 22, 3f, 0.16f, 0.4f, 0f);
+            Flash(root.transform.position, c, 5f, 2.5f, 0.35f);
+            return root;
+        }
+
+        /// <summary>Keeps a burning hand on the fist and along the weapon, flickers its light, redraws its arcs.</summary>
+        public class GraspFx : MonoBehaviour
+        {
+            public Transform Hand, Along;
+            public Vector3 Offset;
+            public string Element = "";
+            public float Span = 10f;
+            public Light Glow;
+            public ParticleSystem[] Sheds;
+            public Material Shell;
+            readonly List<GameObject> shells = new List<GameObject>();
+            GameObject shellOn;
+            Transform blade;
+            Vector3 bladeMid;
+            Quaternion bladeTurn = Quaternion.identity;
+            float bladeLen;
+            public LineRenderer[] Arcs;
+            public Material ArcMat;
+            /// <summary>How many of them burn now (the test walk).</summary>
+            public static int Alive;
+            float age, redraw, seed;
+            bool dying;
+
+            void OnEnable()
+            {
+                Alive++;
+                seed = UnityEngine.Random.value * 50f;
+            }
+
+            void OnDisable() => Alive--;
+
+            void LateUpdate()
+            {
+                if (Hand == null)
+                {
+                    Destroy(gameObject);
+                    return;
+                }
+                age += Time.deltaTime;
+                // on the fist: where the weapon is gripped, when there is one
+                GameObject held = Wardrobe.Me != null ? Wardrobe.Me.Main : null;
+                Vector3 fist = held != null ? held.transform.position : Hand.position + Offset;
+                transform.position = fist;
+                if (held != shellOn) Sheathe(held);
+                Vector3 axis = Vector3.up, mid = fist;
+                float len = 0.5f;
+                if (blade != null && Along != null)
+                {
+                    // the weapon's own long line, from its largest mesh
+                    mid = blade.TransformPoint(bladeMid);
+                    Quaternion turn = blade.rotation * bladeTurn;
+                    axis = turn * Vector3.up;
+                    len = Mathf.Clamp(bladeLen * blade.lossyScale.y, 0.3f, 2.6f);
+                    Along.SetPositionAndRotation(mid, turn);
+                    if (Sheds != null)
+                        foreach (var shed in Sheds)
+                        {
+                            var sh = shed.shape;
+                            sh.shapeType = ParticleSystemShapeType.Box;
+                            sh.scale = new Vector3(0.04f, len * 0.9f, 0.04f);
+                            if (!dying && !shed.isEmitting) shed.Play(true);
+                        }
+                }
+                else if (Sheds != null)
+                    foreach (var shed in Sheds)
+                        if (shed.isEmitting) shed.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+                // the last half second: nothing new is shed, and what there is dies away
+                float left = Span - age;
+                if (left < 0.5f && !dying)
+                {
+                    dying = true;
+                    foreach (var ps in GetComponentsInChildren<ParticleSystem>()) ps.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+                }
+                float fade = Mathf.Clamp01(left / 0.5f) * Mathf.Clamp01(age / 0.25f);
+                if (Glow != null)
+                {
+                    float f = Element == "lightning" ? (UnityEngine.Random.value < 0.25f ? 3.2f : UnityEngine.Random.Range(0.7f, 1.6f))
+                        : Element == "cold" ? 1.25f + 0.2f * Mathf.Sin(age * 2.2f)
+                        : 1.3f + 1.1f * Mathf.PerlinNoise(seed, age * 9f);
+                    Glow.intensity = f * fade;
+                }
+                if (Shell != null)
+                    Shell.SetFloat("_Energy", fade * (Element == "lightning" ? (UnityEngine.Random.value < 0.2f ? 2.2f : 0.95f) : Element == "cold" ? 1.05f + 0.12f * Mathf.Sin(age * 2.2f) : 1.5f + 0.7f * Mathf.PerlinNoise(seed + 9f, age * 7f)));
+                if (Arcs == null) return;
+                redraw -= Time.deltaTime;
+                if (redraw > 0f) return;
+                redraw = UnityEngine.Random.Range(0.045f, 0.085f);
+                for (int i = 0; i < Arcs.Length; i++)
+                {
+                    var lr = Arcs[i];
+                    bool on = !dying && UnityEngine.Random.value < (i < 2 ? 0.85f : 0.6f);
+                    lr.enabled = on;
+                    if (!on) continue;
+                    // two run along the weapon; the others leap out of the fist and curl back
+                    Vector3 from = fist + UnityEngine.Random.insideUnitSphere * 0.03f;
+                    Vector3 to = i < 2 && blade != null ? mid + axis * len * UnityEngine.Random.Range(-0.46f, 0.46f) + UnityEngine.Random.insideUnitSphere * 0.04f
+                        : fist + UnityEngine.Random.onUnitSphere * UnityEngine.Random.Range(0.2f, 0.45f);
+                    if (i == 1 && blade != null) from = mid + axis * len * UnityEngine.Random.Range(-0.46f, 0.46f);
+                    float jag = Mathf.Max(0.03f, (to - from).magnitude * 0.17f);
+                    int n = lr.positionCount;
+                    for (int k = 0; k < n; k++)
+                    {
+                        float t = k / (float)(n - 1);
+                        lr.SetPosition(k, Vector3.Lerp(from, to, t) + UnityEngine.Random.insideUnitSphere * jag * Mathf.Sin(t * Mathf.PI));
+                    }
+                    lr.widthMultiplier = UnityEngine.Random.Range(0.02f, 0.045f);
+                }
+            }
+
+            /// <summary>Lays the element's shell over the weapon in the hand (and takes it off the one before).</summary>
+            void Sheathe(GameObject held)
+            {
+                foreach (var old in shells)
+                    if (old != null) Destroy(old);
+                shells.Clear();
+                shellOn = held;
+                blade = null;
+                if (held == null || Shell == null) return;
+                float longest = 0f;
+                foreach (var mf in held.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    Mesh mesh = mf.sharedMesh;
+                    if (mesh == null || mf.GetComponent<MeshRenderer>() == null || mf.name == "Glow" || mf.name == "Imbue") continue;
+                    var shell = new GameObject("Imbue");
+                    shell.layer = mf.gameObject.layer;
+                    shell.transform.SetParent(mf.transform, false);
+                    shell.AddComponent<MeshFilter>().sharedMesh = mesh;
+                    var r = shell.AddComponent<MeshRenderer>();
+                    var mats = new Material[Mathf.Max(1, mesh.subMeshCount)];
+                    for (int i = 0; i < mats.Length; i++) mats[i] = Shell;
+                    r.sharedMaterials = mats;
+                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    r.receiveShadows = false;
+                    shells.Add(shell);
+                    Vector3 size = Vector3.Scale(mesh.bounds.size, mf.transform.lossyScale);
+                    float l = Mathf.Max(size.x, Mathf.Max(size.y, size.z));
+                    if (l <= longest) continue;
+                    longest = l;
+                    blade = mf.transform;
+                    bladeMid = mesh.bounds.center;
+                    Vector3 way = size.x >= size.y && size.x >= size.z ? Vector3.right : size.y >= size.z ? Vector3.up : Vector3.forward;
+                    bladeTurn = Quaternion.FromToRotation(Vector3.up, way);
+                    bladeLen = l / Mathf.Max(0.0001f, mf.transform.lossyScale.y);
+                }
+            }
+
+            void OnDestroy()
+            {
+                foreach (var old in shells)
+                    if (old != null) Destroy(old);
+                if (ArcMat != null) Destroy(ArcMat);
+                if (Shell != null) Destroy(Shell);
+            }
+        }
+
         public static void Shake(float metres, float seconds)
         {
             if (CameraRig.I != null) CameraRig.I.Shake(metres, seconds);

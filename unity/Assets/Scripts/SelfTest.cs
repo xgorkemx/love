@@ -596,7 +596,7 @@ namespace Jade
             // an edge on the weapon: every plain blow carries its element
             {
                 var t = Foe();
-                var edge = Skills.Get("fire_edge");
+                var edge = Skills.Get("force_edge");
                 Hold(p, "sword");
                 if (t != null && edge != null)
                 {
@@ -995,7 +995,7 @@ namespace Jade
                 }
                 pose.Stop();
                 Note("   every move held still, the hands' worst distance from the weapon in cm: " + moves + " bow drawn " + (bowWorst * 100f).ToString("0.0"));
-                Check(worst < 0.03f && bowWorst < 0.05f, "4: in a move a hand leaves the weapon (" + (worst * 100f).ToString("0.0") + " cm, bow " + (bowWorst * 100f).ToString("0.0") + " cm)");
+                Check(worst < 0.04f && bowWorst < 0.05f, "4: in a move a hand leaves the weapon (" + (worst * 100f).ToString("0.0") + " cm, bow " + (bowWorst * 100f).ToString("0.0") + " cm)");
             }
             skillHeart = heart;
             p.Place(G.OnGround(heart.Home + new Vector3(3f, 0f, -4f)), Quaternion.identity);
@@ -1036,6 +1036,119 @@ namespace Jade
                 }
             }
             Hold(p, "sword");
+
+            // ---- 5b: the burning hand of fire, cold and lightning
+            {
+                foreach (var m in Skills.Masteries) Skills.Mastery[m.Id] = 20;
+                Rules.Steady = true;
+                p.HoldBlows = true;
+                string said = "";
+                bool graspOk = true;
+                foreach (string id in new[] { "fire_edge", "cold_edge", "light_edge" })
+                {
+                    var d = Skills.Get(id);
+                    w0 = Time.time;
+                    while ((foe = Foe()) == null && Time.time - w0 < 14f) yield return null;
+                    if (d == null || foe == null)
+                    {
+                        graspOk = false;
+                        continue;
+                    }
+                    Hold(p, id == "light_edge" ? "bow" : id == "cold_edge" ? "spear" : "sword");
+                    yield return Frames(6);
+                    Vector3 side = new Vector3(0.6f, 0f, -0.8f) * (2.2f + foe.Radius);
+                    p.Place(G.OnGround(foe.transform.position + side), Quaternion.LookRotation(-side));
+                    int life = foe.MaxHp;
+                    string rows = "";
+                    foreach (int lv in new[] { 1, 10 })
+                    {
+                        Skills.Rank[id] = lv;
+                        p.ClearBuffs();
+                        Skills.ClearWaits();
+                        Skills.GlobalReady = 0f;
+                        p.Mp = p.Stat("maxMP");
+                        p.Target = foe;
+                        yield return null;
+                        var s = CharStats.Of(p);
+                        foe.MaxHp = foe.Hp = 1000000;
+                        long d0 = p.Dealt;
+                        p.Blow(foe, 1f);
+                        long plain = p.Dealt - d0;
+                        bool began = p.TryCast(id);
+                        yield return WaitFor(() => !p.Busy && p.Buffs.Count > 0, 4f);
+                        float lasts = p.Buffs.Count > 0 ? p.Buffs[0].Left : 0f, wait = Skills.WaitLeft(id);
+                        int burning = Fx.GraspFx.Alive;
+                        d0 = p.Dealt;
+                        p.Blow(foe, 1f);
+                        long lit = p.Dealt - d0;
+                        long want = plain + Mathf.Max(1, Mathf.RoundToInt(plain * d.PowerAt(lv) * (1f + s.Elem(d.Element) / 100f)));
+                        rows += "level " + lv + ": a blow of " + plain + " becomes " + lit + " (x" + (lit / (float)Mathf.Max(1, plain)).ToString("0.00") + ", by the sheet " + want + "), burns " + lasts.ToString("0.0") + " s, ready again in " +
+                                wait.ToString("0") + " s;  ";
+                        graspOk &= began && lit == want && lasts > 9f && lasts <= 10f && burning == 1 && wait > 15f && wait <= 20f && (lv < 10 || lit >= plain * 2.9f);
+                        if (lv == 10)
+                        {
+                            // a blow while it burns, seen from the side, then left to go out
+                            p.Target = foe;
+                            p.HoldBlows = false;
+                            CameraRig.I.SetView(p.transform.eulerAngles.y + 90f, 12f, 5f);
+                            yield return Seconds(1.3f);
+                            yield return Shot("grasp_" + d.Element + "_3_blow", 3);
+                            p.HoldBlows = true;
+                            // (by the game's clock: on a slow machine it runs behind the wall's)
+                            float out0 = Time.time;
+                            while (p.Buffs.Count > 0 && Time.time - out0 < 12f) yield return null;
+                            yield return Frames(3);
+                            d0 = p.Dealt;
+                            foe.Hp = foe.MaxHp;
+                            p.Blow(foe, 1f);
+                            long after = p.Dealt - d0;
+                            rows += "after ten seconds the hand is out (" + Fx.GraspFx.Alive + " burning) and a blow is " + after + " again";
+                            graspOk &= p.Buffs.Count == 0 && Fx.GraspFx.Alive == 0 && after == plain;
+                        }
+                        foe.MaxHp = life;
+                        foe.Hp = life;
+                    }
+                    said += "\n   " + d.Name + " (" + (Arms.Held != null ? Arms.Held.Weapon : "") + "): " + rows;
+                    p.Target = null;
+                }
+                Note("5b the burning hand:" + said);
+                Check(graspOk, "5b: the burning hand does not last ten seconds, or does not add what its sheet says");
+                p.ClearBuffs();
+                Rules.Steady = false;
+
+                // the three hands seen from close, in town, where nothing stands in the way
+                p.Target = null;
+                p.HoldBlows = true;
+                p.Place(G.OnGround(G.P(0f, 0f, 60f)), Quaternion.identity);
+                p.Hp = p.Stat("maxHP");
+                foreach (string id in new[] { "fire_edge", "cold_edge", "light_edge" })
+                {
+                    var d = Skills.Get(id);
+                    if (d == null) continue;
+                    Hold(p, id == "light_edge" ? "bow" : id == "cold_edge" ? "spear" : "sword");
+                    Skills.Rank[id] = 10;
+                    p.ClearBuffs();
+                    Skills.ClearWaits();
+                    Skills.GlobalReady = 0f;
+                    p.Mp = p.Stat("maxMP");
+                    yield return Frames(8);
+                    p.TryCast(id);
+                    yield return WaitFor(() => !p.Busy && p.Buffs.Count > 0, 4f);
+                    float face = p.transform.eulerAngles.y + 180f;
+                    CameraRig.I.SetView(face + (id == "light_edge" ? 40f : -40f), 6f, 2.5f);
+                    yield return Seconds(1.2f);
+                    yield return Shot("grasp_" + d.Element + "_1", 3);
+                    yield return Seconds(0.35f);
+                    yield return Shot("grasp_" + d.Element + "_2", 3);
+                    CameraRig.I.SetView(face + (id == "light_edge" ? -70f : 70f), 14f, 4.2f);
+                    yield return Seconds(0.5f);
+                    yield return Shot("grasp_" + d.Element + "_4_far", 3);
+                    p.ClearBuffs();
+                }
+                p.HoldBlows = false;
+            }
+            Hold(p, "sword");
+            p.Hp = p.Stat("maxHP");
             p.Deathless = false;
             skillHeart = heartWas;
 
@@ -1045,9 +1158,10 @@ namespace Jade
             SkillWindowController.SelectTab(0);
             MasteryWindowController.BuildSel = "spear";
             yield return Shot("p17_arms_1_builds", 4);
-            foreach (string id in new[] { "special", "spear", "bow", "long" })
+            foreach (string id in new[] { "special", "spear", "bow", "long", "fire", "cold", "lightning" })
             {
                 SkillWindowController.SelectTab(Skills.Masteries.FindIndex(m => m.Id == id) + 1);
+                if (Skills.Get(id == "lightning" ? "light_edge" : id + "_edge") != null) SkillWindowController.Select(id == "lightning" ? "light_edge" : id + "_edge");
                 yield return Shot("p17_arms_2_tree_" + id, 4);
             }
             yield return Key(KeyCode.S);

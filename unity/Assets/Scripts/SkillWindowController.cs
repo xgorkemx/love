@@ -4,10 +4,11 @@ using UnityEngine;
 namespace Jade
 {
     /// <summary>
-    /// The Skill and Mastery window (key S): twelve tabs (the masteries, then
-    /// the weapon skills, the nine elements and the special skills), a tree
-    /// of the tab's skills, and beside it everything about the skill chosen
-    /// with its Upgrade button. Nothing here keeps numbers of its own: levels,
+    /// The Skill and Mastery window (key S): three kinds of tab (the
+    /// masteries, the weapons, the elements) and under them one tab for each
+    /// mastery; a mastery's skills stand in lines of tiles, each with its
+    /// level and an ADD or MAX button, and beside them everything about the
+    /// skill chosen with its Upgrade button. Nothing here keeps numbers of its own: levels,
     /// points and effects are read from and written to Skills.
     /// </summary>
     public static class SkillWindowController
@@ -22,6 +23,33 @@ namespace Jade
         public static int TabCount => Skills.Masteries.Count + 1;
         public static string TabName(int i) => i == 0 ? "Mastery" : Skills.Masteries[i - 1].Tab;
         public static MasteryDef TabMastery => Tab >= 1 && Tab <= Skills.Masteries.Count ? Skills.Masteries[Tab - 1] : null;
+
+        static readonly string[] GroupNames = { "Mastery", "Weapon", "Element" };
+        static readonly int[] lastOf = { 0, 0, 0 };
+
+        /// <summary>The kind a tab belongs to: 0 the masteries, 1 a weapon's skills, 2 an element's.</summary>
+        public static int Group(int tab) => tab <= 0 || tab > Skills.Masteries.Count ? 0 : (Skills.Masteries[tab - 1].Kind == "weapon" ? 1 : 2);
+
+        /// <summary>Go to a kind: the tab last looked at there, or the weapon in the hand, or its first.</summary>
+        public static void SelectGroup(int g)
+        {
+            if (g <= 0)
+            {
+                SelectTab(0);
+                return;
+            }
+            int to = lastOf[g];
+            if (to <= 0 || Group(to) != g)
+            {
+                to = 0;
+                var held = Arms.Held;
+                for (int i = 1; i < TabCount && to == 0; i++)
+                    if (Group(i) == g && (g != 1 || held == null || Skills.Masteries[i - 1].Id == held.Mastery)) to = i;
+                for (int i = 1; i < TabCount && to == 0; i++)
+                    if (Group(i) == g) to = i;
+            }
+            SelectTab(to);
+        }
 
         public static Rect WinRect(float w)
         {
@@ -52,6 +80,7 @@ namespace Jade
         public static void SelectTab(int i)
         {
             Tab = Mathf.Clamp(i, 0, TabCount - 1);
+            lastOf[Group(Tab)] = Tab;
             var m = TabMastery;
             if (m == null) return;
             MasteryWindowController.Selected = m.Id;
@@ -71,6 +100,7 @@ namespace Jade
             Selected = id;
             int t = Skills.Masteries.FindIndex(m => m.Id == d.Path);
             if (t >= 0) Tab = t + 1;
+            lastOf[Group(Tab)] = Tab;
         }
 
         /// <summary>
@@ -110,21 +140,36 @@ namespace Jade
             UiKit.Text(new Rect(win.xMax - 330f, win.y + 8f, 280f, 28f), "Level " + p.Level + "   ·   key " + KeyboardInputManager.Hint("skills"), UiKit.RightSmall, UiKit.Dim);
             if (UiKit.CloseButton(win, "skills")) Show(false);
 
-            // the tabs
-            int n = TabCount;
-            float tw = (win.width - 24f) / n;
-            for (int i = 0; i < n; i++)
+            // the tabs: three kinds above (the masteries, the weapons, the elements), and under them the masteries of the kind chosen
+            var mastery = TabMastery;
+            int group = Group(Tab);
+            for (int gi = 0; gi < 3; gi++)
             {
-                var m = i == 0 ? null : Skills.Masteries[i - 1];
-                Color c = m != null ? m.Colour : UiKit.Gold;
-                var r = new Rect(win.x + 12f + i * tw, win.y + 48f, tw - 4f, 32f);
-                if (UiKit.Tab(r, TabName(i), Tab == i, "stab." + i, c, m != null ? Icons.Mastery(m.Id) : null)) SelectTab(i);
-                if (m != null && Skills.MasteryLevel(m.Id) > 0)
-                    UiKit.Text(new Rect(r.xMax - 22f, r.y - 5f, 22f, 14f), Skills.MasteryLevel(m.Id).ToString(), UiKit.RightSmall, UiKit.GoldHi);
+                var r = new Rect(win.x + 12f + gi * 164f, win.y + 46f, 158f, 32f);
+                Color gc = gi == 0 ? UiKit.Gold : gi == 1 ? new Color(0.78f, 0.84f, 0.92f) : new Color(0.62f, 0.78f, 1f);
+                if (UiKit.Tab(r, GroupNames[gi], group == gi, "sgroup." + gi, gc, gi == 1 ? Icons.Shape("jian") : gi == 2 ? Icons.Mastery("fire") : null)) SelectGroup(gi);
+            }
+            float sub = 0f;
+            if (group > 0)
+            {
+                sub = 36f;
+                int count = 0;
+                for (int i = 1; i < TabCount; i++) if (Group(i) == group) count++;
+                float tw = Mathf.Min(150f, (win.width - 24f) / count);
+                int at = 0;
+                for (int i = 1; i < TabCount; i++)
+                {
+                    if (Group(i) != group) continue;
+                    var m = Skills.Masteries[i - 1];
+                    var r = new Rect(win.x + 12f + at * tw, win.y + 84f, tw - 4f, 30f);
+                    at++;
+                    if (UiKit.Tab(r, TabName(i), Tab == i, "stab." + i, m.Colour, Icons.Mastery(m.Id))) SelectTab(i);
+                    if (Skills.MasteryLevel(m.Id) > 0)
+                        UiKit.Text(new Rect(r.xMax - 24f, r.y - 4f, 22f, 14f), Skills.MasteryLevel(m.Id).ToString(), UiKit.RightSmall, UiKit.GoldHi);
+                }
             }
 
-            var area = new Rect(win.x + 12f, win.y + 88f, win.width - 24f, win.height - 100f);
-            var mastery = TabMastery;
+            var area = new Rect(win.x + 12f, win.y + 88f + sub, win.width - 24f, win.height - 100f - sub);
             if (mastery == null) MasteryWindowController.Draw(h, p, new Rect(area.x, area.y, area.width, area.height - 28f));
             else TreeTab(h, p, mastery, area);
 
@@ -152,8 +197,12 @@ namespace Jade
             UiKit.Frame(ic, m.Colour, 1.5f, 8f);
             UiKit.Pic(new Rect(ic.x + 5f, ic.y + 5f, 38f, 38f), Icons.Mastery(m.Id), m.Colour);
             UiKit.Text(new Rect(head.x + 66f, head.y + 6f, 300f, 24f), m.Name, UiKit.Head, Color.Lerp(m.Colour, Color.white, 0.3f));
-            UiKit.Meter(new Rect(head.x + 66f, head.y + 36f, 240f, 10f), ml / (float)Skills.MasteryCap, m.Colour);
-            UiKit.Text(new Rect(head.x + 314f, head.y + 30f, 110f, 22f), "Lv " + ml + " / " + Skills.MasteryCap, UiKit.Small, UiKit.GoldHi);
+            UiKit.Meter(new Rect(head.x + 66f, head.y + 36f, 200f, 10f), ml / (float)Skills.MasteryCap, m.Colour);
+            // the mastery's level, in a box of its own
+            var lvBox = new Rect(head.x + 280f, head.y + 14f, 96f, 34f);
+            UiKit.Box(lvBox, new Color(0.01f, 0.012f, 0.02f, 0.95f), 5f);
+            UiKit.Frame(lvBox, new Color(m.Colour.r, m.Colour.g, m.Colour.b, 0.6f), 1.2f, 5f);
+            UiKit.Text(lvBox, "Lv  <b>" + ml + "</b>  <size=11>/ " + Skills.MasteryCap + "</size>", UiKit.Centre, UiKit.GoldHi);
             string whyM = Skills.CanRaise(m, p.Level);
             var up = new Rect(head.xMax - 236f, head.y + 13f, 226f, 36f);
             if (ml >= Skills.MasteryCap) UiKit.Text(up, "Highest level", UiKit.Centre, UiKit.GoldHi);
@@ -166,7 +215,7 @@ namespace Jade
             // the tree
             var tree = new Rect(area.x, area.y + 70f, tw, area.height - 70f - 30f);
             UiKit.Inset(tree);
-            string hit = SkillTreeController.Draw(h, p, m, new Rect(tree.x + 8f, tree.y + 8f, tree.width - 16f, tree.height - 12f), Selected);
+            string hit = SkillTreeController.Rows(h, p, m, new Rect(tree.x + 8f, tree.y + 8f, tree.width - 16f, tree.height - 16f), Selected);
             if (hit != "") Selected = hit;
 
             // the skill chosen
@@ -192,7 +241,7 @@ namespace Jade
             float x = det.x + 14f, wide = det.width - 28f;
             var ic = new Rect(x, det.y + 12f, 60f, 60f);
             UiKit.Box(ic, UiKit.Ink, 8f);
-            SkillBarController.DrawIcon(ic, d, rank > 0 ? 1f : 0.55f);
+            SkillTreeController.Tile(ic, d, rank > 0 ? 1f : 0.6f, 8f);
             UiKit.Frame(ic, c, 1.6f, 8f);
             UiKit.Text(new Rect(x + 72f, det.y + 10f, wide - 72f, 26f), d.Name, UiKit.Head, Color.Lerp(c, Color.white, 0.3f));
             UiKit.Text(new Rect(x + 72f, det.y + 34f, wide - 72f, 18f), SkillTooltipController.KindLine(d), UiKit.Small, UiKit.Dim);

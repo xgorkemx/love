@@ -404,8 +404,11 @@ namespace Jade
                 var d = Buffs[i].Imbue;
                 if (d == null) continue;
                 int lv = Buffs[i].ImbueLevel;
-                int extra = Mathf.Max(1, Mathf.RoundToInt(plain * d.PowerAt(lv) * (1f + s.Elem(d.Element) / 100f) * mult * Rules.Spread()));
+                // a burning hand adds a share of the blow as it landed; an edge a share of the weapon's attack
+                int extra = d.Grasp ? Mathf.Max(1, Mathf.RoundToInt(dealt * d.PowerAt(lv) * (1f + s.Elem(d.Element) / 100f)))
+                    : Mathf.Max(1, Mathf.RoundToInt(plain * d.PowerAt(lv) * (1f + s.Elem(d.Element) / 100f) * mult * Rules.Spread()));
                 Raw(m, extra, Skills.Colour(d));
+                if (d.Grasp) Fx.Burst(m.transform.position + Vector3.up * (m.Height * 0.55f), Skills.Colour(d), 8, 3f, 0.16f, 0.3f);
                 bool always = d.Rider == "leech" || d.Rider == "mana";
                 if (always || Rules.Chance(1f / 3f)) SkillActs.Rider(d, this, m, lv, extra);
             }

@@ -58,6 +58,17 @@ namespace Jade
 
         // the bones of an element's tree
         static SkillDef Edge(string id, string name) => N(id, name, "imbue", 1, 16f, 30f, 0f).Dmg(0.16f, 0.02f).Lasts(30f, 2f).At(0, 0);
+        /// <summary>
+        /// The imbue of fire, cold and lightning: the weapon hand burns for ten
+        /// seconds, and every blow in that time does once to twice as much again
+        /// in the element (level 1: +110%, level 10: +200%, so 50 becomes 150).
+        /// </summary>
+        static SkillDef Grasp(string id, string name)
+        {
+            var d = N(id, name, "imbue", 1, 18f, 20f, 0f).Dmg(1.1f, 0.1f).Lasts(10f).At(0, 0);
+            d.Grasp = true;
+            return d;
+        }
         static SkillDef Bolt(string id, string name) => N(id, name, "bolt", 1, 14f, 3f, 0.3f, 16f).Dmg(1.4f, 0.14f).At(0, 1);
         static SkillDef Pass(string id, string name) => N(id, name, "passive", 2, 0f, 0f, 0f).At(0, 2);
         static SkillDef Body(string id, string name, string pre) => N(id, name, "body", 4, 22f, 45f, 0f).Lasts(30f, 2f).At(1, 0, pre);
@@ -176,7 +187,7 @@ namespace Jade
 
             // ============================================================ fire
             Open("fire", "Fire", "Fire", "element", Skills.Flame, "Burning. Fire skills leave enemies alight and make the caster's blows and spells land harder.");
-            Edge("fire_edge", "Ember Edge").Rid("burn", 0.06f, 0.01f).Says("Fire runs along the weapon.");
+            Grasp("fire_edge", "Ember Grasp").Rid("burn", 0.06f, 0.01f).Says("The weapon hand takes fire, and the fire goes into every blow.");
             Bolt("fire_bolt", "Cinder Lance").Rid("burn", 0.1f, 0.015f).Says("A lance of fire thrown at one enemy.");
             Pass("fire_pass", "Kindled Spirit").Mod("fire_dmg", 4f, 2f).Mod("res_fire", 4f, 2f).Says("The fire within does not go out.");
             Body("fire_body", "Furnace Heart", "fire_edge").Mod("atk", 6f, 1f).Mod("matk", 6f, 1f).Says("Heat in the blood: every strike and spell lands harder.");
@@ -191,7 +202,7 @@ namespace Jade
 
             // ============================================================ cold
             Open("cold", "Cold", "Cold", "element", Skills.Frost, "Slowing and freezing. Cold holds enemies where they stand and hardens the body against blows.");
-            Edge("cold_edge", "Rime Edge").Rid("slow", 0.25f, 0.02f, 3f).Says("Frost creeps along the weapon.");
+            Grasp("cold_edge", "Rime Grasp").Rid("slow", 0.25f, 0.02f, 3f).Says("Frost closes over the weapon hand, and its cold goes into every blow.");
             Bolt("cold_bolt", "Glacier Spike").Rid("slow", 0.3f, 0.02f, 3f, 0.2f).Says("A spike of old ice thrown at one enemy.");
             Pass("cold_pass", "Still Water").Mod("cold_dmg", 4f, 2f).Mod("def", 2f, 1f).Says("Calm as a frozen lake.");
             Body("cold_body", "Winter Skin", "cold_edge").Mod("def", 10f, 2f).Mod("mdef", 10f, 2f).Says("Skin like river ice.");
@@ -206,7 +217,7 @@ namespace Jade
 
             // ============================================================ lightning
             Open("lightning", "Lightning", "Lightning", "element", Skills.Spark, "Speed. Fast bolts that leap between enemies, quick feet, and thunder that stuns.");
-            Edge("light_edge", "Storm Edge").Rid("stun", 0f, 0f, 0.6f, 0.05f).Says("Sparks crawl along the weapon.");
+            Grasp("light_edge", "Storm Grasp").Rid("stun", 0f, 0f, 0.6f, 0.05f).Says("Lightning gathers in the weapon hand and leaps out with every blow.");
             Old("spark", "Spark Bolt", 1, 14f, 3f, 16f, 0f, true,
                 (d, r) => "Throw a bolt of lightning for " + Pct(d.PowerAt(r)) + " of your magical attack.", SkillActs.SparkBolt).Dmg(1.4f, 0.14f).At(0, 1);
             Pass("light_pass", "Static Mind").Mod("lightning_dmg", 4f, 2f).Mod("crit", 0.5f, 0.4f).Says("Thought as quick as the flash.");

@@ -31,6 +31,7 @@ namespace Jade
         public bool NeedsTarget;
         public float Power, PowerUp;                    // damage, times the attack, at level 1 and for each level after
         public int Hits = 1;
+        public bool Grasp;                              // an imbue of the weapon hand: what it adds is a share of the blow itself
         public string Rider = "";                       // burn, poison, bleed, slow, stun, weaken, sunder, push, leech, mana
         public float Amt, AmtUp;                        // the rider's size (or the size of a hand-written skill's effect)
         public float Dur, DurUp;                        // how long what is cast on the character lasts
@@ -459,6 +460,7 @@ namespace Jade
         {
             if (!DoesDamage(d)) return "";
             string of = d.Magic ? "magical attack" : "physical attack";
+            if (d.Grasp) return "+" + Pct(d.PowerAt(level)) + " of every blow (50 becomes " + Mathf.RoundToInt(50f * (1f + d.PowerAt(level))) + ")";
             if (d.Act == "imbue") return "+" + Pct(d.PowerAt(level)) + " of the weapon's attack on every blow";
             return Pct(d.PowerAt(level)) + " of " + of + (d.Hits > 1 ? "  x" + d.Hits : "");
         }
@@ -470,7 +472,7 @@ namespace Jade
             var s = CharStats.Of(p);
             if (d.Act == "imbue")
             {
-                float add = Arms.BaseAttack(s) * d.PowerAt(level) * (1f + s.Elem(d.Element) / 100f);
+                float add = (d.Grasp ? Arms.BlowAttack(s) : Arms.BaseAttack(s)) * d.PowerAt(level) * (1f + s.Elem(d.Element) / 100f);
                 return "+" + Mathf.RoundToInt(add * (1f - CharStats.Spread)) + " - " + Mathf.RoundToInt(add * (1f + CharStats.Spread));
             }
             float one = d.Arm != "" && d.Arm == Arms.HeldId ? Arms.BlowAttack(s)
@@ -515,6 +517,12 @@ namespace Jade
             switch (d.Act)
             {
                 case "imbue":
+                    if (d.Grasp)
+                    {
+                        o.Add("For " + Sec(d.DurAt(level)) + " the hand that holds the weapon burns with " + ElementName(d.Element).ToLowerInvariant() + ": every blow and weapon skill does " + Pct(d.PowerAt(level)) +
+                              " more as " + ElementName(d.Element).ToLowerInvariant() + " damage (a blow of 50 becomes " + Mathf.RoundToInt(50f * (1f + d.PowerAt(level))) + ").");
+                        break;
+                    }
                     o.Add("For " + Sec(d.DurAt(level)) + " every blow adds " + Pct(d.PowerAt(level)) + " of your attack as " + ElementName(d.Element).ToLowerInvariant() + " damage.");
                     break;
                 case "ward":

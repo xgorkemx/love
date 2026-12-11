@@ -131,6 +131,16 @@ mastery trees; every name, icon and effect is this game's own.
   gives life back; spirit heals, wards and gives mana; the dragon hits
   hardest. Element skills strike with **magical attack** against the
   monster's magical defence, whatever weapon is in the hand.
+- **The burning hand** (`SkillDef.Grasp`): the first skill of Fire, Cold and
+  Lightning (Ember Grasp, Rime Grasp, Storm Grasp) sets the hand that holds
+  the weapon alight for 10 s (20 s cooldown). While it burns, every blow and
+  weapon skill adds a share of *the blow as it landed* as element damage:
+  +110 % at level 1 up to +200 % at level 10, so a blow of 50 becomes 150
+  (`Player.Blow`). One such hand at a time. What is seen (`Fx.Grasp`,
+  `Fx.GraspFx`): flames, mist or arcs on the fist, shed along the weapon's
+  own long line, the element running over the weapon as a shell of the
+  enhancement shader, and a flickering light. The other six elements keep
+  the plain edge (a flat addition for 30 s).
 - **Five builds, and only five: the weapon in the hand is the build**
   (`Arms.cs`). See "The five weapon builds" below.
 - The eighteen skills of the earlier versions are in these trees with the
@@ -225,9 +235,9 @@ a canvas 900 units high and scaled to the screen.
 | --- | --- |
 | `MMORPGWindowManager.cs` | which windows are open, which give way to which, Esc, the game menu |
 | `KeyboardInputManager.cs` | the keys of the windows and of the bar, in one table (`Press` lets a test press one) |
-| `SkillWindowController.cs` | the S window: fifteen tabs, the detail panel, Upgrade |
+| `SkillWindowController.cs` | the S window: three groups of tabs (Mastery, Weapon, Element) and under them the group's masteries, the detail panel, Upgrade |
 | `MasteryWindowController.cs` | the Mastery tab: every mastery with its Upgrade button, the chosen one, the five builds (STR or INT, and the button that takes up the weapon) |
-| `SkillTreeController.cs` | a mastery's tree: dark when locked, marked when it can be learned, joined to what it needs |
+| `SkillTreeController.cs` | a mastery's skills in rows (`Rows`): one line of the tree to a row, each skill a tile with its level in the corner, its name, and ADD or MAX under it; dim when locked, joined to what it needs. `Draw` is the small tree of the Mastery tab |
 | `SkillTooltipController.cs` | tooltips and the rows of the detail panel (now and at the next level) |
 | `SkillBarController.cs` | the bar of ten: drag and drop, keys 1 to 9 and 0, the mouse, cooldown, mana, level, the flash of use, the cast bar |
 | `CharacterWindowController.cs` | the C window |

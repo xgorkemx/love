@@ -304,9 +304,24 @@ namespace Jade
             yield return W(0.22f);
             Sfx.At(Sound(d), p.Chest, 0.7f);
             Color c = C(d);
+            float dur = d.DurAt(lv);
+            if (d.Grasp)
+            {
+                // the hand that holds the weapon takes the element and keeps it
+                for (int i = p.Buffs.Count - 1; i >= 0; i--)
+                    if (p.Buffs[i].Imbue != null && p.Buffs[i].Id != d.Id) p.RemoveBuff(p.Buffs[i]);
+                var w = Wardrobe.Me;
+                Transform hand = w != null ? w.Bone(Arms.HeldId == "bow" ? "hand_l" : "hand_r") : null;
+                p.AddBuff(new Player.Buff
+                {
+                    Id = d.Id, Name = d.Name, Left = dur, Imbue = d, ImbueLevel = lv, Mods = ModsAt(d, lv),
+                    Fx = Fx.Grasp(hand != null ? hand : p.transform, hand == null ? Vector3.up * 1.2f : Vector3.zero, d.Element, c, dur),
+                });
+                yield return W(0.2f);
+                yield break;
+            }
             Fx.Ring(p.transform.position, 2f, c, 0.6f, 1.4f);
             Fx.Burst(p.Hand, c, 20, 4f, 0.2f, 0.5f, 0f);
-            float dur = d.DurAt(lv);
             // one edge at a time: a new one takes the place of the old
             for (int i = p.Buffs.Count - 1; i >= 0; i--)
                 if (p.Buffs[i].Imbue != null && p.Buffs[i].Id != d.Id) p.RemoveBuff(p.Buffs[i]);
