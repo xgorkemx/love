@@ -10,7 +10,7 @@ extends RefCounted
 ## when the account is created (see Auth) and afterwards proves it knows the
 ## password by signing a random challenge.
 
-const MAX_CHARS := 4
+const MAX_CHARS := 6
 
 var dir := "user://server_data/"
 var accounts := {}             # user -> {user, salt, verifier, created, characters: [...]}
@@ -91,22 +91,33 @@ func roster(u: String) -> Array:
 	return characters(u).duplicate(true)
 
 
+## Why a character cannot be called `char_name` on this server, or "".
+func name_problem(char_name: String) -> String:
+	char_name = char_name.strip_edges()
+	if char_name.length() < 3 or char_name.length() > 14 or not RegEx.create_from_string("^[A-Za-z][A-Za-z'\\-]*$").search(char_name):
+		return "Names are 3–14 letters (apostrophes and hyphens allowed)."
+	if names.has(char_name.to_lower()):
+		return "That name is already taken on this server."
+	return ""
+
+
 func create_character(u: String, app: Dictionary, char_name: String) -> Dictionary:
 	if not accounts.has(u):
 		return {"ok": false, "msg": "Not logged in."}
 	char_name = char_name.strip_edges()
 	if characters(u).size() >= MAX_CHARS:
 		return {"ok": false, "msg": "All character slots are in use."}
-	if char_name.length() < 3 or char_name.length() > 14 or not RegEx.create_from_string("^[A-Za-z][A-Za-z'\\-]*$").search(char_name):
-		return {"ok": false, "msg": "Names are 3–14 letters (apostrophes and hyphens allowed)."}
-	if names.has(char_name.to_lower()):
-		return {"ok": false, "msg": "That name is already taken on this server."}
+	var problem := name_problem(char_name)
+	if problem != "":
+		return {"ok": false, "msg": problem}
 	if not Game.ARCHETYPES.has(String(app.get("archetype", ""))) or not String(app.get("gender", "")) in ["male", "female"]:
 		return {"ok": false, "msg": "Invalid appearance."}
 	var clean := {"archetype": String(app.archetype), "gender": String(app.gender),
 		"hair": clampi(int(app.get("hair", 0)), 0, 3), "hairColor": clampi(int(app.get("hairColor", 0)), 0, 15),
 		"skin": clampi(int(app.get("skin", 0)), 0, 3), "outfit": clampi(int(app.get("outfit", 0)), 0, 2),
-		"hat": bool(app.get("hat", false))}
+		"hat": bool(app.get("hat", false)),
+		# the body: five heights and five weights, 2 is the middle one
+		"height": clampi(int(app.get("height", 2)), 0, 4), "weight": clampi(int(app.get("weight", 2)), 0, 4)}
 	var c := Game.new_character(clean, char_name)
 	c.id = "s%d_%d" % [Time.get_unix_time_from_system(), randi() % 100000]
 	accounts[u].characters.append(c)

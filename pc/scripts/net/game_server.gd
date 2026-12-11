@@ -142,7 +142,7 @@ func _proxy(id: int) -> Player:
 
 func _look(c: Dictionary) -> Dictionary:
 	var d := {}
-	for k in ["gender", "outfit", "hair", "skin", "hairColor", "hat", "archetype", "equip", "equip_plus",
+	for k in ["gender", "outfit", "hair", "skin", "hairColor", "hat", "height", "weight", "archetype", "equip", "equip_plus",
 			"avatar_hat", "avatar", "avatar_att"]:
 		if c.has(k):
 			d[k] = c[k]
@@ -260,6 +260,11 @@ func _handle(from: int, m: Dictionary) -> void:
 	if not players.has(from):
 		match String(m.t):
 			"chars": send(from, {"t": "chars", "list": db.roster(sess.user)})
+			"name_check":
+				# asked from the character screen before creating: the same rules as creating
+				var nm := String(m.get("name", "")).strip_edges().left(32)
+				var why := db.name_problem(nm)
+				send(from, {"t": "name_ok", "name": nm, "ok": why == "", "msg": why})
 			"char_create":
 				var r := db.create_character(sess.user, m.get("app", {}) if m.get("app") is Dictionary else {}, String(m.get("name", "")))
 				send(from, {"t": "char_created", "ok": r.ok, "msg": r.get("msg", ""), "id": String(r.char.id) if r.ok else "", "list": db.roster(sess.user)})

@@ -361,6 +361,16 @@ func apply_appearance() -> void:
 					m = null
 			mi.set_surface_override_material(s, m)
 	JewelryVisual.apply(self)          # earrings and necklace, over the clothes
+	if model:
+		model.scale = body_scale(appearance)
+
+
+## The size of a body: five heights (3 % apart) and five weights (5 % apart in
+## width); 2 is the middle one, and what a character without the fields has.
+static func body_scale(app: Dictionary) -> Vector3:
+	var h := 1.0 + (clampi(int(app.get("height", 2)), 0, 4) - 2) * 0.03
+	var w := h * (1.0 + (clampi(int(app.get("weight", 2)), 0, 4) - 2) * 0.05)
+	return Vector3(w, h, w)
 
 
 ## True for a mesh held in a hand or worn as jewellery (not a body part).

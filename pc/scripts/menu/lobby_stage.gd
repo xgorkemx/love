@@ -160,7 +160,7 @@ func show_roster(chars: Array, selected: int) -> void:
 	var n := chars.size()
 	for i in n:
 		var a := make_avatar(chars[i])
-		var x := (i - (n - 1) / 2.0) * 1.9
+		var x := (i - (n - 1) / 2.0) * minf(1.9, 7.2 / maxf(n - 1, 1.0))      # six stand closer than four
 		a.position = Vector3(x, 1.0, -0.4 if i == selected else -1.2)
 		a.rotation.y = -x * 0.08
 		avatars.append(a)
