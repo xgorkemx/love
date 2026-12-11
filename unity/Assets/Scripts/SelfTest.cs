@@ -3707,8 +3707,27 @@ namespace Jade
                 BagUi.OpenShop(keeper);
                 yield return Frames(10);
                 yield return Shot("icons_03_shop_" + shopName, 6);
+                // the merchant's window: everything inside its frame, the list scrolls and stops at its end
+                Rect sw = BagUi.ShopRect(), sl = BagUi.ShopListRect(sw);
+                var shopTabs = Economy.Tabs(shopName);
+                bool within = Contained(sw, sl) && sl.y >= BagUi.ShopTabRect(sw, 0, shopTabs.Count).yMax;
+                for (int t = 0; t < shopTabs.Count; t++) within &= Contained(sw, BagUi.ShopTabRect(sw, t, shopTabs.Count));
+                for (int b = 0; b < Economy.BuybackSize; b++) within &= Contained(sw, BagUi.ShopBackRect(sw, b)) && BagUi.ShopBackRect(sw, b).y >= sl.yMax;
+                int last = shopTabs.Count - 1;
+                BagUi.ShopTab = last;
+                BagUi.ShopScroll = 100000f;
+                yield return Frames(3);
+                float end = Mathf.Max(0f, shopTabs[last].Items.Count * BagUi.ShopRow - 4f - (sl.height - 12f));
+                bool stops = Mathf.Abs(BagUi.ShopScroll - end) < 0.5f;
+                Note("  " + shopName + ": window " + sw + ", list " + sl + ", inside " + within + "; shown " + UIAnimationController.Shown("shop").ToString("0.00") + "; tab '" + shopTabs[last].Label + "' of " + shopTabs[last].Items.Count + " wares scrolled to " + BagUi.ShopScroll.ToString("0") + " of " + end.ToString("0") + ": " + stops);
+                Check(within, "parts of the shop window stand outside it");
+                Check(UIAnimationController.Shown("shop") > 0.95f, "the shop window has not opened");
+                Check(stops, "the shop's list does not stop at its end");
+                yield return Shot("icons_04_shop_" + shopName + "_end", 4);
                 BagUi.CloseShop();
             }
+            yield return Frames(8);
+            Check(UIAnimationController.Shown("shop") < 0.05f, "the shop window stays after it is shut");
             Hud.I.CloseWindows();
             yield return Frames(4);
             Check(ItemPics.Waiting == 0, "pictures are still waiting to be made");

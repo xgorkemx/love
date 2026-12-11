@@ -52,10 +52,6 @@ namespace Jade
         public const float Eq = 56f;                                      // a slot of what is worn
         const float ShopCell = 50f, ShopStep = 54f;
         const float Pad = 14f, Top = 50f, Bottom = 12f, High = 586f, Figure = 228f;      // the window ends above the skill bar
-        static readonly Color Panel = new Color(0.07f, 0.08f, 0.1f, 0.94f);
-        static readonly Color Bar = new Color(0.16f, 0.13f, 0.08f, 0.96f);
-        static readonly Color SlotBg = new Color(0.02f, 0.02f, 0.03f, 0.75f);
-        static readonly Color Gold = new Color(1f, 0.85f, 0.35f);
         static readonly Color Teal = new Color(0.45f, 0.95f, 0.85f);
 
         public static bool ShopOpen => Shop != "";
@@ -209,7 +205,7 @@ namespace Jade
             var e = Event.current;
             Quick(h, p);
             AlchemyUi.Draw(h, p);               // first, so that what is let go over its slots lands there
-            if (ShopOpen) ShopWindow(h, p);
+            ShopWindow(h, p);                   // also while it closes
             BagWindow(h, p);
             // what is being carried follows the pointer
             string held = dragBag >= 0 && Items.Bag[dragBag] != null ? Items.Bag[dragBag].Key : (dragWorn != "" && Items.Worn.ContainsKey(dragWorn) ? Items.Worn[dragWorn] : "");
@@ -230,27 +226,6 @@ namespace Jade
             return Color.Lerp(c, Color.white, 0.35f);
         }
 
-        static void Slot(Hud h, Rect r, string key, int n, string ghost, int plus = 0)
-        {
-            if (Event.current.type != EventType.Repaint) return;
-            h.Box(r, SlotBg, 5f);
-            if (key != "")
-            {
-                Color rc = Items.RarityColour(key);
-                GUI.DrawTexture(r, h.White, ScaleMode.StretchToFill, true, 0f, new Color(rc.r, rc.g, rc.b, 0.7f), 1.5f, 5f);
-                h.Box(new Rect(r.x + 2f, r.y + 2f, r.width - 4f, r.height - 4f), new Color(1f, 1f, 1f, 0.055f), 4f);      // dark iron is not lost on the dark
-                GUI.DrawTexture(new Rect(r.x + 4f, r.y + 4f, r.width - 8f, r.height - 8f), Icons.For(key), ScaleMode.ScaleToFit, true, 0f, Icons.TintFor(key), 0f, 0f);
-                if (n > 1) h.Text(new Rect(r.x, r.yMax - 19f, r.width - 4f, 18f), n.ToString(), h.Right, Color.white);
-                if (plus > 0) h.Text(new Rect(r.x + 4f, r.y + 1f, r.width, 18f), "+" + plus, h.Small2, PlusColour(plus));
-            }
-            else
-            {
-                GUI.DrawTexture(r, h.White, ScaleMode.StretchToFill, true, 0f, new Color(1f, 1f, 1f, 0.12f), 1f, 5f);
-                if (ghost != "")
-                    GUI.DrawTexture(new Rect(r.x + 8f, r.y + 8f, r.width - 16f, r.height - 16f), Icons.Shape(ghost), ScaleMode.ScaleToFit, true, 0f, new Color(1f, 1f, 1f, 0.13f), 0f, 0f);
-            }
-        }
-
         public static void Tip(string key, int n, int price, string hint, int plus = 0, Dictionary<string, int> opts = null)
         {
             tipPlus = plus;
@@ -259,13 +234,6 @@ namespace Jade
             tipN = n;
             tipPrice = price;
             tipHint = hint;
-        }
-
-        static bool Close(Hud h, Rect win)
-        {
-            if (!GUI.Button(new Rect(win.xMax - 34f, win.y + 5f, 28f, 26f), "×", h.Button)) return false;
-            Sfx.Play("ui_click", 0.6f);
-            return true;
         }
 
         // ------------------------------------------------------------ the inventory window
@@ -621,84 +589,156 @@ namespace Jade
             Say(msg, ok);
         }
 
+        /// <summary>A ware in a row or a buy-back slot: the bag's own slot, without a place in the bag.</summary>
+        static void Ware(Rect r, string key, int n, int plus, float hov)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            UiKit.Box(r, UiKit.Ink, 6f);
+            if (key == "")
+            {
+                UiKit.Frame(r, new Color(UiKit.Gold.r, UiKit.Gold.g, UiKit.Gold.b, 0.16f), 1f, 6f);
+                return;
+            }
+            Color rc = Items.RarityColour(key);
+            UiKit.Box(new Rect(r.x + 2f, r.y + r.height * 0.5f, r.width - 4f, r.height * 0.5f - 2f), new Color(rc.r, rc.g, rc.b, 0.07f + 0.06f * hov), 5f);
+            UiKit.Frame(r, new Color(rc.r, rc.g, rc.b, 0.62f + 0.38f * hov), 1.5f, 6f);
+            UiKit.Box(new Rect(r.x + 2f, r.y + 2f, r.width - 4f, r.height - 4f), new Color(1f, 1f, 1f, 0.04f), 5f);
+            UiKit.Pic(new Rect(r.x + 4f, r.y + 4f, r.width - 8f, r.height - 8f), Icons.For(key), Icons.TintFor(key));
+            if (n > 1) UiKit.Text(new Rect(r.x, r.yMax - 19f, r.width - 4f, 18f), n.ToString(), UiKit.RightSmall, Color.white);
+            if (plus > 0) UiKit.Text(new Rect(r.x + 4f, r.y + 1f, r.width, 18f), "+" + plus, UiKit.Small, PlusColour(plus));
+        }
+
+        /// <summary>An amount of gold ending at `right`, with a coin after it.</summary>
+        static void Coins(float right, float y, int amount, Color c, GUIStyle style)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            Rect coin = new Rect(right - 14f, y + 4f, 14f, 14f);
+            UiKit.Box(coin, UiKit.Gold, 7f);
+            UiKit.Frame(coin, UiKit.GoldLo, 1.2f, 7f);
+            UiKit.Box(new Rect(coin.x + 4f, coin.y + 4f, 6f, 6f), UiKit.GoldHi, 3f);
+            UiKit.Text(new Rect(right - 180f, y, 160f, 22f), Economy.Fmt(amount), style, c);
+        }
+
+        public const float ShopRow = 58f;
+        public static Rect ShopTabRect(Rect win, int i, int of)
+        {
+            float tw = (win.width - 2f * Pad - (of - 1) * 4f) / Mathf.Max(1, of);
+            return new Rect(win.x + Pad + i * (tw + 4f), win.y + Top, tw, 30f);
+        }
+        /// <summary>Where the wares of the open tab are listed.</summary>
+        public static Rect ShopListRect(Rect win) => new Rect(win.x + Pad, win.y + Top + 38f, win.width - 2f * Pad, 6f * ShopRow + 18f);
+        public static Rect ShopBackRect(Rect win, int i) => new Rect(win.x + Pad + 98f + i * ShopStep, ShopListRect(win).yMax + 14f, ShopCell, ShopCell);
+        /// <summary>How far the list of wares is scrolled (the test walk reads it).</summary>
+        public static float ShopScroll { get => scroll.y; set => scroll.y = value; }
+        /// <summary>The tab of the catalogue that is shown.</summary>
+        public static int ShopTab { get => tab; set { tab = Mathf.Max(0, value); scroll = Vector2.zero; } }
+
+        static string shownShop = "";
+
+        /// <summary>
+        /// A merchant's window, in the look of the inventory beside it: the
+        /// tabs of the catalogue, the wares in rows (picture, name in the
+        /// colour of its rarity, what it gives, the price, Buy), and under
+        /// them what was just sold, to buy back.
+        /// </summary>
         static void ShopWindow(Hud h, Player p)
         {
             var e = Event.current;
             Rect win = ShopRect();
-            var tabs = Economy.Tabs(Shop);
-            h.Box(win, Panel, 10f);
-            h.Box(new Rect(win.x, win.y, win.width, 36f), Bar, 10f);
-            h.Text(new Rect(win.x, win.y + 4f, win.width, 28f), Economy.Title(Shop), h.Head, new Color(1f, 0.86f, 0.5f));
-            if (Close(h, win))
-            {
-                CloseShop();
-                return;
-            }
-            float x0 = win.x + 10f;
-            float tw = (win.width - 20f) / Mathf.Max(1, tabs.Count);
+            if (ShopOpen) shownShop = Shop;
+            if (!UIAnimationController.Begin("shop", ShopOpen, win)) return;
+            UiKit.Ready(h);
+            bool live = ShopOpen, blind = UiKit.Blind;
+            if (!live) UiKit.Blind = true;                  // closing: it no longer answers
+            string shop = shownShop;
+            var tabs = Economy.Tabs(shop);
+
+            UiKit.Window(win, Economy.Title(shop));
+            bool shut = UiKit.CloseButton(win, "shop");
             for (int i = 0; i < tabs.Count; i++)
-            {
-                GUI.color = i == tab ? new Color(1f, 0.9f, 0.6f) : Color.white;
-                if (GUI.Button(new Rect(x0 + i * tw, win.y + 42f, tw - 4f, 28f), tabs[i].Label, h.Button))
+                if (UiKit.Tab(ShopTabRect(win, i, tabs.Count), tabs[i].Label, i == tab, "shop.tab" + i, UiKit.Gold))
                 {
                     tab = i;
                     scroll = Vector2.zero;
-                    Sfx.Play("ui_click", 0.5f);
                 }
-            }
-            GUI.color = Color.white;
             if (tab >= tabs.Count) tab = 0;
             var list = tabs.Count > 0 ? tabs[tab].Items : new List<KeyValuePair<string, int>>();
 
-            const float RowH = 56f;
-            var view = new Rect(x0, win.y + 78f, win.width - 20f, 392f);
-            var inner = new Rect(0f, 0f, view.width - 18f, list.Count * RowH);
-            bool overView = view.Contains(e.mousePosition);
-            scroll = GUI.BeginScrollView(view, scroll, inner);
+            Rect well = ShopListRect(win);
+            UiKit.Inset(well);
+            Rect view = new Rect(well.x + 6f, well.y + 6f, well.width - 12f, well.height - 12f);
+            float total = list.Count * ShopRow - 4f, most = Mathf.Max(0f, total - view.height);
+            if (e.type == EventType.ScrollWheel && UiKit.Over(view))
+            {
+                scroll.y += e.delta.y * 36f;
+                e.Use();
+            }
+            scroll.y = Mathf.Clamp(scroll.y, 0f, most);
+            if (most > 0f)
+            {
+                float bar = Mathf.Max(30f, view.height * view.height / total);
+                UiKit.Box(new Rect(view.xMax - 5f, view.y, 5f, view.height), new Color(0f, 0f, 0f, 0.4f), 2f);
+                UiKit.Box(new Rect(view.xMax - 5f, view.y + (view.height - bar) * (scroll.y / most), 5f, bar), new Color(UiKit.Gold.r, UiKit.Gold.g, UiKit.Gold.b, 0.7f), 2f);
+            }
+            bool inside = UiKit.Over(view);
+            float wide = view.width - (most > 0f ? 11f : 0f);
+            GUI.BeginClip(view);
+            if (!inside) UiKit.Blind = true;                // a row cut off by the edge answers nothing outside it
             for (int i = 0; i < list.Count; i++)
             {
                 string key = list[i].Key;
                 int price = list[i].Value;
+                var row = new Rect(0f, i * ShopRow - scroll.y, wide, ShopRow - 4f);
+                if (row.yMax < 0f || row.y > view.height) continue;
                 object it = Items.Item(key);
-                var row = new Rect(0f, i * RowH, inner.width, RowH - 4f);
-                if (row.yMax < scroll.y || row.y > scroll.y + view.height) continue;
-                bool usable = Items.Kind(key) != "equip" || (Items.CanUseClass(it) && p.Level >= J.I(it, "level", 1));
-                h.Box(row, new Color(1f, 1f, 1f, 0.05f), 6f);
-                Slot(h, new Rect(row.x + 3f, row.y + 3f, 46f, 46f), key, 1, "");
+                bool equip = Items.Kind(key) == "equip", mine = Items.CanUseClass(it);
+                bool usable = !equip || (mine && p.Level >= J.I(it, "level", 1));
+                bool many = Items.MaxStack(key) > 1, rich = p.Gold >= price;
+                bool over = UiKit.Over(row);
+                float hov = UIAnimationController.Hover("shop.row" + i, over);
+                UiKit.Box(row, new Color(0.085f + 0.04f * hov, 0.09f + 0.04f * hov, 0.11f + 0.04f * hov, 0.96f), 7f);
+                UiKit.Frame(row, new Color(UiKit.Gold.r, UiKit.Gold.g, UiKit.Gold.b, 0.14f + 0.4f * hov), 1f, 7f);
+                Ware(new Rect(row.x + 4f, row.y + 4f, 46f, 46f), key, 1, 0, hov);
                 Color nc = Items.RarityColour(key);
-                if (!usable) nc = new Color(nc.r * 0.8f, nc.g * 0.8f, nc.b * 0.8f);
-                h.Text(new Rect(row.x + 58f, row.y + 4f, 260f, 22f), Items.Name(key), h.Label, nc);
-                string sub = Items.Kind(key) == "equip" ? "Lv " + J.I(it, "level", 1) + "  " + string.Join(", ", Items.StatLines(it).ToArray()).Replace("Physical Def", "PDef").Replace("Magical Def", "MDef").Replace("Max ", "") : J.S(it, "desc");
-                if (!Items.CanUseClass(it)) sub = "Not for your class";
-                h.Text(new Rect(row.x + 58f, row.y + 26f, inner.width - 160f, 20f), sub, h.Small2, usable ? new Color(0.72f, 0.72f, 0.7f) : new Color(1f, 0.5f, 0.45f));
-                h.Text(new Rect(row.x + inner.width - 200f, row.y + 4f, 100f, 22f), Economy.Fmt(price), h.Right, p.Gold >= price ? Gold : new Color(1f, 0.45f, 0.4f));
-                bool many = Items.MaxStack(key) > 1;
-                if (GUI.Button(new Rect(row.x + inner.width - 94f, row.y + 9f, many ? 42f : 88f, 34f), many ? "×1" : "Buy", h.Button)) BuyItem(p, key, 1);
-                if (many && GUI.Button(new Rect(row.x + inner.width - 48f, row.y + 9f, 42f, 34f), "×10", h.Button)) BuyItem(p, key, 10);
-                if (overView && row.Contains(e.mousePosition) && e.mousePosition.x < row.x + inner.width - 98f) Tip(key, 1, price, "");
+                if (!usable) nc = new Color(nc.r * 0.72f, nc.g * 0.72f, nc.b * 0.72f);
+                UiKit.Text(new Rect(row.x + 60f, row.y + 5f, wide - 250f, 22f), Items.Name(key), UiKit.Label, nc);
+                string sub = equip ? "Lv " + J.I(it, "level", 1) + "  " + string.Join(", ", Items.StatLines(it).ToArray()).Replace("Physical Def", "PDef").Replace("Magical Def", "MDef").Replace("Max ", "") : J.S(it, "desc");
+                if (equip && !mine) sub = "Not for your class";
+                UiKit.Text(new Rect(row.x + 60f, row.y + 28f, wide - 168f, 20f), sub, UiKit.Small, usable ? UiKit.Dim : UiKit.Bad);
+                Coins(row.x + wide - 6f, row.y + 2f, price, rich ? UiKit.GoldHi : UiKit.Bad, UiKit.Right);
+                Rect buy = new Rect(row.x + wide - 96f, row.y + 23f, many ? 43f : 90f, 27f);
+                if (UiKit.Button(buy, many ? "×1" : "Buy", "shop.buy" + i, true, rich ? (Color?)null : UiKit.Bad, UiKit.CentreSmall)) BuyItem(p, key, 1);
+                if (many && UiKit.Button(new Rect(buy.xMax + 4f, buy.y, 43f, 27f), "×10", "shop.ten" + i, true, p.Gold >= price * 10 ? (Color?)null : UiKit.Bad, UiKit.CentreSmall)) BuyItem(p, key, 10);
+                if (over && !UiKit.Over(new Rect(buy.x - 4f, buy.y - 2f, 100f, 31f))) Tip(key, 1, price, "");
             }
-            GUI.EndScrollView();
+            UiKit.Blind = blind || !live;
+            GUI.EndClip();
 
             // buy back what was just sold
-            float by = view.yMax + 8f;
-            h.Text(new Rect(x0, by + 14f, 90f, 22f), "Buy back", h.Label, new Color(0.8f, 0.8f, 0.78f));
+            Rect first = ShopBackRect(win, 0);
+            UiKit.Text(new Rect(win.x + Pad + 2f, first.y + 14f, 94f, 22f), "Buy back", UiKit.Head, UiKit.Gold);
             for (int i = 0; i < Economy.BuybackSize; i++)
             {
-                var r = new Rect(x0 + 94f + i * ShopStep, by, ShopCell, ShopCell);
+                Rect r = ShopBackRect(win, i);
                 var sold = i < Economy.Buyback.Count ? Economy.Buyback[i] : null;
-                Slot(h, r, sold != null ? sold.Key : "", sold != null ? sold.N : 0, "", sold != null ? sold.Plus : 0);
-                if (sold == null || !r.Contains(e.mousePosition)) continue;
+                bool over = sold != null && UiKit.Over(r);
+                Ware(r, sold != null ? sold.Key : "", sold != null ? sold.N : 0, sold != null ? sold.Plus : 0, UIAnimationController.Hover("shop.back" + i, over));
+                if (!over) continue;
                 Tip(sold.Key, sold.N, sold.Price, "Click: buy back", sold.Plus, sold.Opts);
-                if (e.type == EventType.MouseDown)
+                if (UiKit.Click(r))
                 {
                     bool ok = Economy.BuyBack(p, i, out string msg);
                     Say(msg, ok);
-                    e.Use();
                 }
             }
-            h.Text(new Rect(win.xMax - 170f, by + 14f, 160f, 22f), "Gold  " + Economy.Fmt(p.Gold), h.Right, Gold);
-            if (Note != "") h.Text(new Rect(x0, by + 58f, win.width - 20f, 22f), Note, h.Label, NoteGood ? new Color(0.55f, 0.9f, 0.6f) : new Color(1f, 0.5f, 0.45f));
-            h.Text(new Rect(x0, win.yMax - 26f, win.width - 20f, 20f), "Right-click an item in your bag to sell it.", h.Small2, new Color(1f, 1f, 1f, 0.55f));
+            Coins(win.xMax - Pad - 4f, first.y + 14f, p.Gold, UiKit.GoldHi, UiKit.Right);
+            UiKit.Box(new Rect(win.x + Pad, first.yMax + 10f, win.width - 2f * Pad, 1f), new Color(UiKit.Gold.r, UiKit.Gold.g, UiKit.Gold.b, 0.25f));
+            if (Note != "") UiKit.Text(new Rect(win.x + Pad + 2f, first.yMax + 15f, win.width - 2f * Pad, 22f), Note, UiKit.Small, NoteGood ? UiKit.Good : UiKit.Bad);
+            UiKit.Text(new Rect(win.x + Pad + 2f, win.yMax - 30f, win.width - 2f * Pad, 20f), "Right-click an item in your bag to sell it.", UiKit.Small, new Color(UiKit.Dim.r, UiKit.Dim.g, UiKit.Dim.b, 0.8f));
+
+            UiKit.Blind = blind;
+            UIAnimationController.End();
+            if (shut && live) CloseShop();
         }
 
         static void BuyItem(Player p, string key, int n)

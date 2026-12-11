@@ -549,6 +549,22 @@ dragging (`Icons.For` gives it, `Icons.TintFor` leaves it in its own colours).
 may look the same), writes two sheets of them and takes pictures of the bag
 and of two merchants.
 
+## The merchant's window
+
+A merchant's window (`BagUi.ShopWindow`) is drawn in the look of the
+inventory that stands beside it: the same frame and title band, the
+catalogue's tabs, and the wares in rows: the ware's own picture in a slot
+rimmed in the colour of its rarity, its name in that colour, what it gives
+(or "Not for your class"), the price with a coin (red when the gold is
+short) and Buy, or ×1 and ×10 for what stacks. The list scrolls with the
+wheel behind a thin gold bar; a row cut off by the edge answers nothing
+outside it. Under the list stand the five buy-back slots, the gold, and the
+last message. The window fades in and out like the others. Buying, selling
+(right-click in the bag) and buying back are what they were (`Economy`).
+
+`-jadeicons` also checks that every part stands inside the frame, that the
+list stops at its end and that the window is gone once shut.
+
 ## Online play
 
 `Assets/Scripts/Net/` is a client for the game server of the Godot project
