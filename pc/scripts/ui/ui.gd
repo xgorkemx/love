@@ -12,9 +12,18 @@ const RED := Color("c8503c")
 const GREEN := Color("6fc48a")
 const BLUE := Color("6fa8dc")
 
+const MIN_TEXT := 13            # no text of the interface is smaller (at the 1600×900 layout)
+
 static var _theme: Theme
 static var title_font: FontVariation
 static var body_font: FontVariation
+
+
+## A text in the chosen language (assets/i18n/ui.csv; the key is the English
+## text). Labels and buttons look their text up themselves; this is for
+## texts that carry a value: UI.t("Page %d") % n.
+static func t(text: String) -> String:
+	return TranslationServer.translate(text)
 
 
 static func theme() -> Theme:
@@ -83,7 +92,7 @@ static func theme() -> Theme:
 	var pf := StyleBoxFlat.new()
 	pf.bg_color = GOLD
 	t.set_stylebox("fill", "ProgressBar", pf)
-	t.set_font_size("font_size", "ProgressBar", 12)
+	t.set_font_size("font_size", "ProgressBar", MIN_TEXT)
 	var tip := panel_box()
 	tip.content_margin_left = 10
 	tip.content_margin_right = 10
@@ -124,7 +133,7 @@ static func button_box(bg: Color, border: Color, w := 1) -> StyleBoxFlat:
 static func label(text: String, size := 16, color := TEXT, title := false) -> Label:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_font_size_override("font_size", maxi(size, MIN_TEXT))
 	l.add_theme_color_override("font_color", color)
 	if title:
 		l.add_theme_font_override("font", title_font)

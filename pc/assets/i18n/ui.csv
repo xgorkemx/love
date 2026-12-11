@@ -1,0 +1,242 @@
+keys,en,tr
+OK,OK,Tamam
+Close,Close,Kapat
+Cancel,Cancel,İptal
+Confirm,Confirm,Onayla
+Yes,Yes,Evet
+No,No,Hayır
+Back,Back,Geri
+Exit,Exit,Çıkış
+Start,Start,Başlat
+Settings,Settings,Ayarlar
+Empty,Empty,Boş
+Gold,Gold,Altın
+Delete,Delete,Sil
+Create,Create,Oluştur
+Random,Random,Rastgele
+Search,Search,Ara
+Accept,Accept,Kabul et
+Decline,Decline,Reddet
+Language,Language,Dil
+Announcements,Announcements,Duyurular
+ANNOUNCEMENTS,ANNOUNCEMENTS,DUYURULAR
+News,News,Haberler
+Links,Links,Bağlantılar
+"Graphics and window settings apply when the game starts.
+Keys and more options: in the game, Esc → Settings.","Graphics and window settings apply when the game starts.
+Keys and more options: in the game, Esc → Settings.","Grafik ve pencere ayarları oyun açılırken uygulanır.
+Tuşlar ve diğer seçenekler: oyunda Esc → Ayarlar."
+Start the game (Enter),Start the game (Enter),Oyunu başlat (Enter)
+Press any key,Press any key,Bir tuşa bas
+Sign in,Sign in,Giriş yap
+Account ID,Account ID,Hesap adı
+Password,Password,Şifre
+Server,Server,Sunucu
+Remember account ID,Remember account ID,Hesap adını hatırla
+Login,Login,Giriş
+Contacting gateway…,Contacting gateway…,Sunucuya ulaşılıyor…
+Connecting to %s…,Connecting to %s…,%s sunucusuna bağlanılıyor…
+Choose a realm,Choose a realm,Bir diyar seç
+Signed in as %s,Signed in as %s,%s olarak giriş yapıldı
+Connect,Connect,Bağlan
+Multiplayer server,Multiplayer server,Çok oyunculu sunucu
+IP or host (empty = play alone),IP or host (empty = play alone),IP veya adres (boş = tek başına oyna)
+Server account,Server account,Sunucu hesabı
+Account ID on this server,Account ID on this server,Bu sunucudaki hesap adı
+Create account,Create account,Hesap oluştur
+Creating the account…,Creating the account…,Hesap oluşturuluyor…
+No characters yet,No characters yet,Henüz karakter yok
+Create your first traveller to begin the journey along the Silk Road.,Create your first traveller to begin the journey along the Silk Road.,İpek Yolu yolculuğuna başlamak için ilk yolcunu oluştur.
+Level %d %s,Level %d %s,Seviye %d %s
+Location: %s,Location: %s,Konum: %s
++ Create,+ Create,+ Oluştur
+Enter World,Enter World,Dünyaya gir
+Change Realm,Change Realm,Diyar değiştir
+Logout,Logout,Oturumu kapat
+Delete %s?,Delete %s?,%s silinsin mi?
+Type the character's name to confirm. This cannot be undone.,Type the character's name to confirm. This cannot be undone.,Onaylamak için karakterin adını yaz. Bu geri alınamaz.
+Create a traveller,Create a traveller,Yolcu oluştur
+Character name,Character name,Karakter adı
+Drag to turn the character,Drag to turn the character,Karakteri çevirmek için sürükle
+Lost the connection to the server.,Lost the connection to the server.,Sunucu bağlantısı koptu.
+Creating on the server…,Creating on the server…,Sunucuda oluşturuluyor…
+Loading…,Loading…,Yükleniyor…
+Entering the world…,Entering the world…,Dünyaya giriliyor…
+Realm: %s,Realm: %s,Diyar: %s
+Menu,Menu,Menü
+Resume,Resume,Devam et
+Character Select,Character Select,Karakter seçimi
+Quit Game,Quit Game,Oyundan çık
+[%s] Teleport — %s,[%s] Teleport — %s,[%s] Işınlan — %s
+[G] Talk to %s,[G] Talk to %s,[G] %s ile konuş
+Audio,Audio,Ses
+Video,Video,Görüntü
+Controls,Controls,Kontroller
+Master volume,Master volume,Ana ses
+Music,Music,Müzik
+Effects,Effects,Efektler
+Ambience,Ambience,Ortam
+Graphics quality,Graphics quality,Grafik kalitesi
+Low,Low,Düşük
+Medium,Medium,Orta
+High,High,Yüksek
+Ultra,Ultra,Ultra
+"Low: older or laptop PCs.  Medium: balanced.  High: full quality.
+Ultra: strong graphics cards (global illumination, volumetric fog, HDR bloom, TAA).","Low: older or laptop PCs.  Medium: balanced.  High: full quality.
+Ultra: strong graphics cards (global illumination, volumetric fog, HDR bloom, TAA).","Düşük: eski veya dizüstü bilgisayarlar.  Orta: dengeli.  Yüksek: tam kalite.
+Ultra: güçlü ekran kartları (küresel aydınlatma, hacimli sis, HDR parlama, TAA)."
+Depth of field (Ultra),Depth of field (Ultra),Alan derinliği (Ultra)
+Graphics quality: %s.,Graphics quality: %s.,Grafik kalitesi: %s.
+Window,Window,Pencere
+Windowed,Windowed,Pencereli
+Borderless,Borderless,Kenarlıksız
+Fullscreen,Fullscreen,Tam ekran
+Resolution (windowed),Resolution (windowed),Çözünürlük (pencereli)
+Vertical sync,Vertical sync,Dikey eşitleme
+Show FPS counter,Show FPS counter,FPS sayacını göster
+Interface size,Interface size,Arayüz boyutu
+"Size of the text, windows and HUD (the 3D view is not changed).","Size of the text, windows and HUD (the 3D view is not changed).","Yazıların, pencerelerin ve arayüzün boyutu (3B görüntü değişmez)."
+Interface size: %d %%.,Interface size: %d %%.,Arayüz boyutu: %%%d.
+"Language of the menus and windows. Item, skill and quest names stay in English.","Language of the menus and windows. Item, skill and quest names stay in English.","Menülerin ve pencerelerin dili. Eşya, yetenek ve görev adları İngilizce kalır."
+Language: %s. Some texts change when the game is next started.,Language: %s. Some texts change when the game is next started.,Dil: %s. Bazı yazılar oyun yeniden açılınca değişir.
+Window places,Window places,Pencere yerleri
+Reset,Reset,Sıfırla
+Windows open where you left them. Reset: back to their first places.,Windows open where you left them. Reset: back to their first places.,Pencereler bıraktığın yerde açılır. Sıfırla: ilk yerlerine döner.
+Window places forgotten.,Window places forgotten.,Pencere yerleri sıfırlandı.
+"Click a key, then press the new one (Esc cancels). A key used by another action is swapped. Hotbar 1-0, Enter (chat) and Esc stay fixed.","Click a key, then press the new one (Esc cancels). A key used by another action is swapped. Hotbar 1-0, Enter (chat) and Esc stay fixed.","Bir tuşa tıkla, sonra yenisine bas (Esc iptal eder). Başka bir işlemde kullanılan tuş yer değiştirir. Yetenek çubuğu 1-0, Enter (sohbet) ve Esc sabittir."
+Press a key…,Press a key…,Bir tuşa bas…
+"Press the new key for ""%s"".","Press the new key for ""%s"".","""%s"" için yeni tuşa bas."
+Reset to defaults,Reset to defaults,Varsayılanlara dön
+Keys reset to the defaults.,Keys reset to the defaults.,Tuşlar varsayılana döndü.
+Cancelled.,Cancelled.,İptal edildi.
+%s is reserved (chat / hotbar).,%s is reserved (chat / hotbar).,%s ayrılmış bir tuş (sohbet / yetenek çubuğu).
+%s bound.,%s bound.,%s atandı.
+All,All,Tümü
+Local,Local,Yerel
+System,System,Sistem
+Combat,Combat,Savaş
+Skill Points,Skill Points,Yetenek Puanı
+MENU,MENU,MENÜ
+Character (C),Character (C),Karakter (C)
+Skills (S),Skills (S),Yetenekler (S)
+Inventory (I),Inventory (I),Envanter (I)
+World map (M),World map (M),Dünya haritası (M)
+System menu (Esc),System menu (Esc),Sistem menüsü (Esc)
+Enter: type a message   /help: commands,Enter: type a message   /help: commands,Enter: mesaj yaz   /help: komutlar
+Inventory,Inventory,Envanter
+Page %d,Page %d,Sayfa %d
+Sort,Sort,Sırala
+Alchemy,Alchemy,Simya
+Avatar,Avatar,Avatar
+"Sort all bag pages: equipment by slot and level, then
+Avatar items, potions and the rest; merges partial stacks.","Sort all bag pages: equipment by slot and level, then
+Avatar items, potions and the rest; merges partial stacks.","Tüm çanta sayfalarını sıralar: önce yuvaya ve seviyeye göre ekipman,
+sonra Avatar eşyaları, iksirler ve diğerleri; yarım yığınları birleştirir."
+"Open the alchemy window (K): enhance equipment with elixirs
+and add magic or attribute stones.","Open the alchemy window (K): enhance equipment with elixirs
+and add magic or attribute stones.","Simya penceresini açar (K): ekipmanı iksirlerle güçlendir,
+büyü veya nitelik taşları ekle."
+Nothing worn in this slot: every stat is a gain.,Nothing worn in this slot: every stat is a gain.,Bu yuvada bir şey yok: her değer kazançtır.
+Same stats.,Same stats.,Değerler aynı.
+Character,Character,Karakter
+Drag to move. C closes the window.,Drag to move. C closes the window.,Taşımak için sürükle. C pencereyi kapatır.
+Drag to turn the character.,Drag to turn the character.,Karakteri çevirmek için sürükle.
+Equipment changes in the Inventory (I),Equipment changes in the Inventory (I),Ekipman Envanterden (I) değiştirilir
+Distribute now,Distribute now,Şimdi dağıt
+Points stay free: spend them with (+).,Points stay free: spend them with (+).,Puanlar serbest kalır: (+) ile harca.
+Choose an automatic mode first.,Choose an automatic mode first.,Önce bir otomatik mod seç.
+Buy,Buy,Satın al
+Buy back,Buy back,Geri al
+Qty,Qty,Adet
+Buy ×%d,Buy ×%d,Satın al ×%d
+%s gold,%s gold,%s altın
+Double-click to buy. Sell: right-click a bag item or drag it here.,Double-click to buy. Sell: right-click a bag item or drag it here.,Satın almak için çift tıkla. Satmak için çantadaki eşyaya sağ tıkla veya buraya sürükle.
+Buy back for %s gold,Buy back for %s gold,%s altına geri al
+"You can buy it, but not wear it yet.","You can buy it, but not wear it yet.",Satın alabilirsin ama henüz giyemezsin.
+Enter Item Mall,Enter Item Mall,Item Mall'a gir
+"The world does not stop while the Item Mall is open:
+monsters and other players can still attack you.
+It is safest to use it inside a city.","The world does not stop while the Item Mall is open:
+monsters and other players can still attack you.
+It is safest to use it inside a city.","Item Mall açıkken dünya durmaz:
+canavarlar ve diğer oyuncular sana saldırabilir.
+En güvenlisi şehir içinde kullanmaktır."
+Write item name,Write item name,Eşya adını yaz
+Original,Original,Orijinal
+Buying list,Buying list,Alım listesi
+Obtained list,Obtained list,Alınanlar
+No items yet.,No items yet.,Henüz eşya yok.
+You have not bought any item yet.,You have not bought any item yet.,Henüz hiç eşya almadın.
+No purchases yet.,No purchases yet.,Henüz alım yok.
+Take off all,Take off all,Hepsini çıkar
+Take off,Take off,Çıkar
+Wear,Wear,Giy
+Teleporter,Teleporter,Işınlayıcı
+DESTINATION,DESTINATION,VARIŞ YERİ
+Travel fee,Travel fee,Yolculuk ücreti
+Your gold,Your gold,Altının
+Teleporter of %s,Teleporter of %s,%s Işınlayıcısı
+This teleporter has no destination.,This teleporter has no destination.,Bu ışınlayıcının varış yeri yok.
+Stand by the teleporter to travel.,Stand by the teleporter to travel.,Yolculuk için ışınlayıcının yanında dur.
+Not enough gold: you need %s more.,Not enough gold: you need %s more.,Yeterli altın yok: %s daha gerekiyor.
+Gate of the Jade Frontier,Gate of the Jade Frontier,Yeşim Sınırının Kapısı
+City of the Golden Horn,City of the Golden Horn,Altın Boynuz Şehri
+ADD,ADD,EKLE
+SKILLS  ·  MASTERY,SKILLS  ·  MASTERY,YETENEKLER  ·  USTALIK
+S: open / close   ·   drag skills to the bar,S: open / close   ·   drag skills to the bar,S: aç / kapat   ·   yetenekleri çubuğa sürükle
+Change Build,Change Build,Build değiştir
+Weapon,Weapon,Silah
+Raise mastery,Raise mastery,Ustalığı yükselt
+Select a skill,Select a skill,Bir yetenek seç
+Learn Skill,Learn Skill,Yeteneği öğren
+Upgrade Skill,Upgrade Skill,Yeteneği geliştir
+Choose your Build,Choose your Build,Build'ini seç
+Changing the build resets every mastery and skill; all skill points you spent are refunded.,Changing the build resets every mastery and skill; all skill points you spent are refunded.,Build değiştirmek tüm ustalık ve yetenekleri sıfırlar; harcadığın yetenek puanları geri verilir.
+Current build,Current build,Şu anki build
+Change build to %s?,Change build to %s?,Build %s olarak değişsin mi?
+All masteries and skills will be reset and the spent skill points refunded.,All masteries and skills will be reset and the spent skill points refunded.,"Tüm ustalık ve yetenekler sıfırlanır, harcanan yetenek puanları geri verilir."
+"Skill bar page (F1-F5, or ` for the next)","Skill bar page (F1-F5, or ` for the next)","Yetenek çubuğu sayfası (F1-F5, sonraki için `)"
+Experience %d / %d,Experience %d / %d,Deneyim %d / %d
+Quest Log,Quest Log,Görev Günlüğü
+Objectives,Objectives,Hedefler
+Rewards,Rewards,Ödüller
+Complete,Complete,Tamamla
+Abandon,Abandon,Bırak
+Hand in to %s.,Hand in to %s.,%s kişisine teslim et.
+Active (%d/%d),Active (%d/%d),Etkin (%d/%d)
+Completed: %d / %d,Completed: %d / %d,Tamamlanan: %d / %d
+Party,Party,Parti
+Party (%d/%d),Party (%d/%d),Parti (%d/%d)
+Loot,Loot,Ganimet
+Round robin (shared in turn),Round robin (shared in turn),Sırayla (dönüşümlü paylaşım)
+Free for all (killer's drops),Free for all (killer's drops),Serbest (öldüren alır)
+Leave party,Leave party,Partiden ayrıl
+Invite,Invite,Davet et
+Nearby players,Nearby players,Yakındaki oyuncular
+Nobody within 40 m.,Nobody within 40 m.,40 m içinde kimse yok.
+Trade,Trade,Takas
+Your offer,Your offer,Senin teklifin
+Set,Set,Ayarla
+Their offer,Their offer,Karşı teklif
+Your bag (click to offer),Your bag (click to offer),Çantan (teklif için tıkla)
+Lock offer,Lock offer,Teklifi kilitle
+Confirm trade,Confirm trade,Takası onayla
+Trade with %s,Trade with %s,%s ile takas
+"Click your bag items to offer them. Both lock, then both confirm.","Click your bag items to offer them. Both lock, then both confirm.","Teklif etmek için çantandaki eşyalara tıkla. İki taraf kilitler, sonra iki taraf onaylar."
+Confirmed,Confirmed,Onaylandı
+Unlock,Unlock,Kilidi aç
+Pet,Pet,Evcil hayvan
+Send back,Send back,Geri gönder
+Storage,Storage,Depo
+Take All,Take All,Hepsini al
+Auto Sort,Auto Sort,Otomatik sırala
+Pickup,Pickup,Toplama
+Pick up,Pick up,Topla
+Grade,Grade,Kalite
+Kind,Kind,Tür
+Monster materials,Monster materials,Canavar malzemeleri
+Potions and other items,Potions and other items,İksirler ve diğer eşyalar
+Double- or right-click: to your inventory,Double- or right-click: to your inventory,Çift veya sağ tık: envanterine
+Centre on me,Centre on me,Beni ortala
+Monsters,Monsters,Canavarlar
+Close (M),Close (M),Kapat (M)

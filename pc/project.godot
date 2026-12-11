@@ -24,3 +24,8 @@ textures/default_filters/anisotropic_filtering_level=3
 [autoload]
 Game="*res://scripts/autoload/game.gd"
 Autotest="*res://scripts/dev/autotest.gd"
+
+[internationalization]
+
+locale/translations=PackedStringArray("res://assets/i18n/ui.en.translation", "res://assets/i18n/ui.tr.translation")
+locale/fallback="en"

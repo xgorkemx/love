@@ -186,7 +186,7 @@ func _build_bag() -> Control:
 	var tabs := UI.hbox(4)
 	for i in Items.PAGES:
 		var b := Button.new()
-		b.text = "Page %d" % (i + 1)
+		b.text = UI.t("Page %d") % (i + 1)
 		b.toggle_mode = true
 		b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size = Vector2(82, 32)

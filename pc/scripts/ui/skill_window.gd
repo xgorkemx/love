@@ -131,7 +131,7 @@ class _Node:
 		add_child(badge)
 		btn = Button.new()
 		btn.focus_mode = Control.FOCUS_NONE
-		btn.add_theme_font_size_override("font_size", 11)
+		btn.add_theme_font_size_override("font_size", UI.MIN_TEXT)
 		btn.position = Vector2(-4, SkillWindow.NODE + 3)
 		btn.size = Vector2(SkillWindow.NODE + 8, 20)
 		btn.pressed.connect(func(): win.do_learn(id))
@@ -771,7 +771,7 @@ func _ask_build(b: String) -> void:
 	if _confirm:
 		_confirm.queue_free()
 	var v := UI.vbox(10)
-	v.add_child(UI.label("Change build to %s?" % SkillData.build(b).name, 18, UI.GOLD, true))
+	v.add_child(UI.label(UI.t("Change build to %s?") % SkillData.build(b).name, 18, UI.GOLD, true))
 	var warn := UI.wrap("All masteries and skills will be reset and the spent skill points refunded.", 14, UI.TEXT)
 	warn.custom_minimum_size.x = 380
 	v.add_child(warn)

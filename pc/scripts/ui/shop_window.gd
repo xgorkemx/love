@@ -116,7 +116,7 @@ func setup(p: Player) -> void:
 	top.add_child(_title)
 	var x := UI.button("✕", close, 26)
 	x.custom_minimum_size = Vector2(26, 24)
-	x.add_theme_font_size_override("font_size", 12)
+	x.add_theme_font_size_override("font_size", UI.MIN_TEXT)
 	top.add_child(x)
 	v.add_child(top)
 	# tabs
@@ -142,7 +142,7 @@ func setup(p: Player) -> void:
 	var next := UI.button("▶", func(): _turn(1), 28)
 	for b in [prev, next]:
 		b.custom_minimum_size = Vector2(28, 22)
-		b.add_theme_font_size_override("font_size", 11)
+		b.add_theme_font_size_override("font_size", UI.MIN_TEXT)
 	_page_l = UI.label("1", 13, UI.PAPER)
 	pg.add_child(prev)
 	pg.add_child(_page_l)
@@ -180,12 +180,12 @@ func setup(p: Player) -> void:
 	for q in [1, 10, 50]:
 		var qb := UI.button(str(q), func(): _qty.value = minf(q, _qty.max_value), 30)
 		qb.custom_minimum_size = Vector2(30, 26)
-		qb.add_theme_font_size_override("font_size", 11)
+		qb.add_theme_font_size_override("font_size", UI.MIN_TEXT)
 		qb.focus_mode = Control.FOCUS_NONE
 		_qty_box.add_child(qb)
 	_buy = UI.button("Buy", func(): _do_buy(false), 70)
 	_buy.custom_minimum_size = Vector2(70, 26)
-	_buy.add_theme_font_size_override("font_size", 12)
+	_buy.add_theme_font_size_override("font_size", UI.MIN_TEXT)
 	bot.add_child(_buy)
 	v.add_child(bot)
 	_hint = UI.wrap("", 11, UI.MUTED)
@@ -225,7 +225,7 @@ func _build_tabs() -> void:
 		b.toggle_mode = true
 		b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size = Vector2(76 if cats.size() <= 3 else 56, 24)
-		b.add_theme_font_size_override("font_size", 12 if cats.size() <= 3 else 11)
+		b.add_theme_font_size_override("font_size", UI.MIN_TEXT)
 		b.pressed.connect(set_category.bind(c))
 		_tabs.add_child(b)
 		_tab_btns[c] = b
@@ -300,8 +300,8 @@ func refresh() -> void:
 	_qty_box.visible = stacks
 	if stacks:
 		_qty.max_value = Items.max_stack(_st().sel)
-		_buy.text = "Buy ×%d" % _qty_n()
-		_buy.tooltip_text = "%s gold" % Economy.fmt(_price(_st().sel) * _qty_n())
+		_buy.text = UI.t("Buy ×%d") % _qty_n()
+		_buy.tooltip_text = UI.t("%s gold") % Economy.fmt(_price(_st().sel) * _qty_n())
 	else:
 		_buy.text = "Buy"
 		_buy.tooltip_text = ""
@@ -351,7 +351,7 @@ func detail_panel(k: String, bb := -1) -> Control:
 			v.add_child(UI.label(s, 12, UI.TEXT))
 	if bb >= 0:
 		var e: Dictionary = player.c.get("buyback", [])[bb]
-		v.add_child(UI.label("Buy back for %s gold" % Economy.fmt(int(e.price)), 13, UI.GOLD))
+		v.add_child(UI.label(UI.t("Buy back for %s gold") % Economy.fmt(int(e.price)), 13, UI.GOLD))
 	elif not Shops.entry(shop, k).is_empty():
 		v.add_child(UI.label("Price: %s gold%s" % [Economy.fmt(_price(k)), " each" if Items.max_stack(k) > 1 else ""], 13, UI.GOLD))
 		if lvl < int(it.level):
@@ -375,8 +375,8 @@ func _price(k: String) -> int:
 
 func _qty_changed() -> void:
 	if _st().sel != "" and Items.max_stack(_st().sel) > 1:
-		_buy.text = "Buy ×%d" % _qty_n()
-		_buy.tooltip_text = "%s gold" % Economy.fmt(_price(_st().sel) * _qty_n())
+		_buy.text = UI.t("Buy ×%d") % _qty_n()
+		_buy.tooltip_text = UI.t("%s gold") % Economy.fmt(_price(_st().sel) * _qty_n())
 
 
 func _do_buy(wear: bool) -> void:

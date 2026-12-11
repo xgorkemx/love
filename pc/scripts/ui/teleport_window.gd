@@ -44,7 +44,7 @@ func setup(p: Player) -> void:
 	top.add_child(_from_l)
 	var x := UI.button("✕", close, 26)
 	x.custom_minimum_size = Vector2(26, 24)
-	x.add_theme_font_size_override("font_size", 12)
+	x.add_theme_font_size_override("font_size", UI.MIN_TEXT)
 	top.add_child(x)
 	v.add_child(top)
 	v.add_child(UI.divider())
@@ -112,7 +112,7 @@ func setup(p: Player) -> void:
 func open(city: String) -> void:
 	from = city
 	var dests := TeleportDatabase.destinations(city)
-	_from_l.text = "Teleporter of %s" % TeleportDatabase.city_name(city)
+	_from_l.text = UI.t("Teleporter of %s") % TeleportDatabase.city_name(city)
 	for ch in _dests.get_children():
 		ch.queue_free()
 	_dests.visible = dests.size() > 1
@@ -150,16 +150,18 @@ func refresh() -> void:
 		return
 	var fee := TeleportDatabase.fee(from, to)
 	var have := Economy.balance(player.c)
-	_fee_l.text = "%s gold" % Economy.fmt(fee) + ("  (test mode: free)" if Economy.TEST_MODE else "")
-	_gold_l.text = "%s gold" % Economy.fmt(have)
+	_fee_l.text = UI.t("%s gold") % Economy.fmt(fee) + ("  (test mode: free)" if Economy.TEST_MODE else "")
+	_gold_l.text = UI.t("%s gold") % Economy.fmt(have)
 	var why := ""
+	var poor := false
 	if to == "":
 		why = "This teleporter has no destination."
 	elif not Economy.can_afford(player.c, fee):
-		why = "Not enough gold: you need %s more." % Economy.fmt(fee - Economy.wallet(player.c))
+		poor = true
+		why = UI.t("Not enough gold: you need %s more.") % Economy.fmt(fee - Economy.wallet(player.c))
 	elif TeleportDatabase.city_at(player.global_position) != from:
 		why = "Stand by the teleporter to travel."
-	_gold_l.add_theme_color_override("font_color", UI.RED if why.begins_with("Not enough") else UI.TEXT)
+	_gold_l.add_theme_color_override("font_color", UI.RED if poor else UI.TEXT)
 	_warn.text = why
 	_warn.visible = why != ""
 	_ok.disabled = why != ""

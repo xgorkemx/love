@@ -89,6 +89,7 @@ func setup(p: Player, w: Node3D) -> void:
 	root.add_child(pet_window)
 	pet_window.setup(player)
 	pet_bar.setup(player, pet_window)
+	_attach_windows()
 	p.changed.connect(_refresh)
 	p.message.connect(log_msg)
 	p.floating.connect(_spawn_float)
@@ -182,6 +183,26 @@ func _build_log() -> void:
 	chat.command.connect(_chat_command)
 
 
+## Every window gets the shared handling (GameWindow): drag by the title,
+## a remembered place, kept on the screen, brought forward by a click, a
+## fade when it opens. The character and alchemy windows move by their own
+## title bars; alchemy also has its own opening movement.
+func _attach_windows() -> void:
+	GameWindow.attach(_inv, "inventory", {"centre": true})
+	GameWindow.attach(shop, "shop")
+	GameWindow.attach(skill_window, "skills")
+	GameWindow.attach(char_window, "character", {"drag": false})
+	GameWindow.attach(alchemy, "alchemy", {"drag": false, "fade": false})
+	GameWindow.attach(settings, "settings")
+	GameWindow.attach(pet_window, "pet")
+	GameWindow.attach(teleport_window, "teleport")
+	GameWindow.attach(quests.log_win, "quest_log")
+	GameWindow.attach(quests.dialog, "npc_dialog", {"remember": false})
+	GameWindow.attach(mall._mall, "mall")
+	# tooltips stay above whichever window is in front
+	root.move_child(skill_tip, -1)
+
+
 ## System and combat lines from the game go to the chat box. Damage, loot and
 ## EXP lines land in the Combat tab, everything else in System.
 ## Multiplayer: the party window (P), member frames, trade window, popups.
@@ -189,6 +210,8 @@ func setup_online(o: Online) -> void:
 	party = PartyUI.new()
 	root.add_child(party)
 	party.setup(self, o)
+	GameWindow.attach(party.window, "party")
+	GameWindow.attach(party.trade, "trade")
 	chat.send_hook = func(t: String) -> bool:
 		if not o.net.is_online():
 			return false
@@ -356,6 +379,8 @@ func toggle_alchemy() -> void:
 	if vp.x >= aw + iw + 40:
 		alchemy.position.x = floorf((vp.x - (aw + 16 + iw)) / 2.0)
 		_inv.position.x = alchemy.position.x + aw + 16
+		GameWindow.placed(alchemy)          # side by side: not their remembered places
+		GameWindow.placed(_inv)
 	_inv.refresh()
 
 
@@ -369,6 +394,7 @@ func toggle_inventory() -> void:
 		var vp := root.get_viewport_rect().size
 		_inv.position = ((vp - _inv.size) / 2.0).floor()
 		_inv.position.y = maxf(8.0, _inv.position.y - 30.0)
+		GameWindow.placed(_inv)
 
 
 func _input(e: InputEvent) -> void:
@@ -469,7 +495,9 @@ func open_shop(n: Node3D) -> void:
 	# merchant window on the left, the bag next to it (sell by right-click)
 	if not _inv.visible:
 		toggle_inventory()
+		GameWindow.placed(_inv)
 	var vp := root.get_viewport_rect().size
+	GameWindow.placed(shop)
 	shop.position = Vector2(maxf(10.0, _inv.position.x - shop.size.x - 12.0), maxf(60.0, (vp.y - shop.size.y) / 2.0 - 60.0)).floor()
 
 
@@ -742,9 +770,9 @@ func _process(dt: float) -> void:
 	var tp_city := teleport_city_in_range()
 	if tp_city != "" and not busy:
 		var dests := TeleportDatabase.destinations(tp_city)
-		_prompt.text = "[%s] Teleport — %s" % [Keys.name_of(Keys.key("slot_12")), " / ".join(dests.map(func(d): return TeleportDatabase.city_name(d)))]
+		_prompt.text = UI.t("[%s] Teleport — %s") % [Keys.name_of(Keys.key("slot_12")), " / ".join(dests.map(func(d): return TeleportDatabase.city_name(d)))]
 	elif near and not busy:
-		_prompt.text = "[G] Talk to %s" % near.get_meta("npc_name", "")
+		_prompt.text = UI.t("[G] Talk to %s") % near.get_meta("npc_name", "")
 		if near.has_meta("shop"):
 			_prompt.text += " — " + Shops.title(String(near.get_meta("shop")))
 	if player.pending_npc and player.pending_npc == near:

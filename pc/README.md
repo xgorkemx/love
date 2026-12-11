@@ -119,6 +119,23 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
     streets, domes, minarets, roofs) and the ravine road; the area name
     shows "Nightshade Ravine", "Plains of Constantinople" and
     "Constantinople".
+- **City teleport** (`TeleportDatabase`, `TeleportManager`, `TeleportWindow`,
+  `TeleportGate`, `TeleportEffect`): a teleporter and a round platform stand
+  in each city (Teleporter Mei Lan in Dunhuang, Teleporter Selim on the
+  plaza of Constantinople).
+  - Click the teleporter, or press E or G by it or on its platform: the
+    window shows the destination with its picture, the fee (2,500 gold a
+    journey) and your gold, with Confirm and Cancel; Confirm is off and a
+    warning shows when the gold is short.
+  - Online the game server decides: it checks that you stand by that city's
+    teleporter, that the route exists and that you can pay, takes the fee,
+    moves its own copy of the character and saves it. Single player runs
+    the same rules locally. The client only plays the spell (the character
+    stands locked while it gathers), the fade and the arrival on the other
+    platform with the camera behind.
+  - A new city is one more entry in `TeleportDatabase.CITIES` and `LINKS`.
+  - Tests: `teleport_test` (the server over real UDP, 23 checks) and
+    `teleport_ui_test` (the real game window, 18 checks).
 - **The land outside the walls** (`Sites`, `Outskirts`, `Horizon`, `Wilds`,
   `Nature._regional`; models from `tools/pc/build_outskirts.py` and
   `tools/pc/build_wilds.py`).
@@ -1075,9 +1092,41 @@ changed. `tools/pc/tests/testhero_test.gd` checks all of this (34 checks).
   - **Interface size:** 90 %–150 %. It scales every window, the HUD and the
     text (`content_scale_factor`); the 3D view keeps its resolution. It takes
     effect at once and is saved.
+  - **Language:** English or Türkçe. The menus, window titles, buttons,
+    tabs, labels and the common messages change at once; a few texts that
+    are put together when a window is built (the bag's page tabs) change
+    the next time the game starts. Item, skill, quest and monster names and
+    their descriptions are still English only.
+  - **Window places → Reset:** forgets where the windows were dragged to.
 - **Controls:** rebind every key. A key that is already used is swapped.
   Reset to defaults is available.
 - Everything is saved in `user://settings.cfg`.
+
+### Windows (shared handling)
+- Every game window (bag, shop, skills, character, alchemy, settings, pets,
+  teleport, quest log, NPC talk, Item Mall, party, trade) gets the same
+  handling from `GameWindow` (`scripts/ui/game_window.gd`), attached to the
+  window it already was, so no window was rebuilt:
+  - drag it by its title strip (the top 46 px); the body does not drag;
+  - it remembers where it was left (`[windows]` in `settings.cfg`) and
+    opens there again; the bag opens in the middle the first time;
+  - it can never be lost: at least 80 px stay on screen, also after the
+    game window is resized or the interface size changes;
+  - a click brings it in front of the other windows (tooltips stay on top);
+  - it fades in (0.14 s). There is no closing animation.
+- A window that another one places (the merchant beside the bag, alchemy
+  beside the bag) keeps that place for that showing.
+- The character and alchemy windows keep their own title drag; `GameWindow`
+  only adds the remembered place, the screen limit, the raise and the fade.
+- **Text size:** nothing in the interface is smaller than 13 px at the
+  1600×900 base (`UI.MIN_TEXT`; `UI.label` enforces it).
+- **Translations:** `tools/pc/build_i18n.py` holds the table (about 220
+  texts) and writes `assets/i18n/ui.csv`; Godot imports it. The key is the
+  English text, so labels, buttons, tabs and tooltips translate by
+  themselves; texts with a number in them use `UI.t("…") % value`.
+  To add a language, add a column in the script, run it, then
+  `godot --headless --path pc --import`, and add the language to
+  `Settings.LANGUAGES`.
 
 ### Inventory
 - The **Sort** button sorts the bag and merges stacks.
@@ -1187,8 +1236,11 @@ chat lines go to everyone.
   - Other players' pets are not shown (each player sees only their own).
 - **Missing game systems:** guilds and storage (planned in
   [docs/ROADMAP.md](docs/ROADMAP.md), server side first).
-- **Interface:** the windows do not share one window frame yet, the text is
-  English only (no translation tables yet), and there is no gamepad support.
+- **Interface:** the windows share their handling (drag, place, raise,
+  fade) but each still draws its own frame, and none can be resized. The
+  Türkçe translation covers the interface texts (about 220), not the item,
+  skill, quest and monster names or descriptions, and not every message.
+  There is no gamepad support.
 - **Monster AI:** monsters do not keep apart from each other, so several can
   stand in the same place while they attack.
 - **Missing content:** the second (Western) city, Caravanserai of Merv, and
@@ -1328,6 +1380,10 @@ the owner's level). `net_test` checks that an attack pet gains EXP from a
 kill on the server, stays at or below its owner's level, reaches the client
 and is saved with the character. `ai_test` also checks that
 monsters far from every player sleep and wake up again.
+`teleport_test` (headless) and `teleport_ui_test` cover the city teleport
+(rules, fee, the server's checks, the window). `window_test` (16 checks)
+covers the shared window handling, the two languages and the 13 px text
+minimum.
 
 The development plan and the definition of done are in
 [docs/ROADMAP.md](docs/ROADMAP.md).

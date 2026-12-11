@@ -74,7 +74,7 @@ void fragment() {
 		b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size = Vector2(16, 16)
 		b.size = Vector2(16, 16)
-		b.add_theme_font_size_override("font_size", 12)
+		b.add_theme_font_size_override("font_size", UI.MIN_TEXT)
 		for st in ["normal", "hover", "pressed"]:
 			var sb := StyleBoxFlat.new()
 			sb.bg_color = {"normal": Color(0.12, 0.09, 0.06, 0.85), "hover": Color(0.3, 0.22, 0.12, 0.9), "pressed": Color(0.45, 0.33, 0.15, 0.9)}[st]

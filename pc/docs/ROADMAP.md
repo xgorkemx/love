@@ -16,8 +16,8 @@ and recorded in `CREDITS.md`, as today.
 | --- | --- | --- |
 | Characters | Quaternius CC0 bodies, Universal Animation Library (retargeted), six looks per gender, hair / hair colour / skin, Blender-built garments and shop armour that show when equipped (`armor_visual.gd`), weapons with +0..+10 glow, bow draw | Face and body sliders, profession-specific silhouettes beyond the looks, higher-detail heads |
 | World | 1280 m streamed terrain with PBR splat (Poly Haven), Dunhuang Gate city (walls, gate towers, hall, pagodas, market, shops, inn, caravanserai), river and bridges, vegetation with MultiMesh and visibility ranges, day/night, 25 spawn zones Lv 1–25, bosses | Second city (Merv), villages, farms, ruins, canyons, waterfalls, dungeons and boss arenas, weather, occlusion culling |
-| Skills / VFX | 60 skills in 6 masteries with real combat effects, server-side; `SkillFx` (projectiles, bursts, meteor, chains, auras, buffs, bow ribbons and lights, pooled sparks) | Holy and dark element looks, healing / teleport / ground-eruption effects, GPU particle presets, **one preview scene per skill** |
-| UI | Shared theme (`UI`), HUD, inventory with equipment, character, skill window and tree, hotbar, quest log and dialog, party, trade, NPC shops, Item Mall, alchemy, pet window and bar, settings, world map, minimap, target frame, chat | Storage window, guild window (no guild system), a shared window frame (drag / resize / transitions everywhere), localization (no `tr()` yet), small text (11–14 px) |
+| Skills / VFX | 60 skills in 6 masteries with real combat effects, server-side; `SkillFx` (projectiles, bursts, meteor, chains, auras, buffs, bow ribbons and lights, pooled sparks) | Holy and dark element looks, healing / teleport / ground-eruption effects, GPU particle presets, **one preview scene per skill** (1.4, in progress) |
+| UI | Shared theme (`UI`), HUD, inventory with equipment, character, skill window and tree, hotbar, quest log and dialog, party, trade, NPC shops, Item Mall, alchemy, pet window and bar, settings, world map, minimap, target frame, chat | Storage window, guild window (no guild system), one drawn frame for every window, resizing, closing animations, translation of item / skill / quest texts. (Done in 1.3: shared window handling, English / Türkçe interface, 13 px minimum) |
 | Server | ENet game server: accounts, characters, monsters and combat, party, trade, alchemy, all checked server-side | Guilds, storage, instances (dungeons), weather sync |
 | QA | Test scripts for skills, characters, inventory, quests, net, alchemy, bow VFX, launcher, client | A performance budget check |
 
@@ -90,8 +90,8 @@ Each phase is a set of small steps; each step is committed when its tests pass.
 | --- | --- |
 | 1.1 QA runner | Done: `tools/pc/run_tests.sh`; tests exit non-zero on failure |
 | 1.2 Monster AI | Done: 8 Hz perception, line of sight, 0.3 s reaction, stuck guard (`ai_test`, 8 checks). Monsters keeping apart from each other is still open |
-| 1.3 UI foundation | Part done: interface size 90–150 % in Settings → Video. Audio sliders on a squared curve (old values converted), three takes per common sound. Still open: `GameWindow`, localization, 13 px text minimum |
-| 1.4 VFX library and skill previews | Not started |
+| 1.3 UI foundation | Done: interface size 90–150 %; `GameWindow` handling on every window (title drag, remembered place, kept on screen, raise on click, fade in); English / Türkçe through `assets/i18n/ui.csv` with the language choice in Settings; 13 px text minimum (`window_test`, 16 checks). Limits: each window still draws its own frame, no resizing, no closing animation; item, skill, quest and monster texts are not translated yet |
+| 1.4 VFX library and skill previews | In progress, not in the game yet: `scripts/vfx/` (the `Vfx` particle library, its shader, the preview stage and training dummy), `tools/pc/skill_previews.gd` and `tools/pc/tests/vfx_test.gd` are written and parse, but `SkillFx` does not call the library yet, the preview scenes are not generated and none of it has been run |
 | Phases 2–5 | Not started |
 
 ## 4. Definition of done (QA)

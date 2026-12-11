@@ -249,7 +249,7 @@ func enter_realm(s: Dictionary) -> void:
 	cur.color = Color(0, 0, 0, 0.0)
 	cur.set_anchors_preset(Control.PRESET_FULL_RECT)
 	cur.mouse_filter = Control.MOUSE_FILTER_STOP
-	var l := UI.label("Connecting to %s…" % s.name, 26, Color(0.95, 0.85, 0.6), true)
+	var l := UI.label(UI.t("Connecting to %s…") % s.name, 26, Color(0.95, 0.85, 0.6), true)
 	l.set_anchors_preset(Control.PRESET_CENTER)
 	l.offset_left = -300
 	l.offset_right = 300

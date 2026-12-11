@@ -126,7 +126,7 @@ func _video_tab() -> Control:
 		Gfx.set_level(i)
 		dof.disabled = not Gfx.ultra()
 		gfx_changed.emit()
-		_msg.text = "Graphics quality: %s." % Gfx.level_name())
+		_msg.text = UI.t("Graphics quality: %s.") % Gfx.level_name())
 	dof.toggled.connect(func(on: bool):
 		Gfx.set_dof(on)
 		gfx_changed.emit())
@@ -172,8 +172,25 @@ func _video_tab() -> Control:
 	us.item_selected.connect(func(i: int):
 		Settings.set_value("video", "ui_scale", Settings.UI_SCALES[i])
 		Settings.apply_ui_scale()
-		_msg.text = "Interface size: %d %%." % roundi(Settings.UI_SCALES[i] * 100.0))
+		_msg.text = UI.t("Interface size: %d %%.") % roundi(Settings.UI_SCALES[i] * 100.0))
 	v.add_child(_row("Interface size", us))
+	var lang := OptionButton.new()
+	lang.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED      # each language in its own name
+	for i in Settings.LANGUAGES.size():
+		lang.add_item(Settings.LANGUAGES[i][1], i)
+		if Settings.LANGUAGES[i][0] == Settings.language():
+			lang.selected = i
+	lang.tooltip_text = "Language of the menus and windows. Item, skill and quest names stay in English."
+	lang.item_selected.connect(func(i: int):
+		Settings.set_language(Settings.LANGUAGES[i][0])
+		_msg.text = UI.t("Language: %s. Some texts change when the game is next started.") % Settings.LANGUAGES[i][1])
+	v.add_child(_row("Language", lang))
+	var places := UI.button("Reset", func():
+		GameWindow.reset_all()
+		_msg.text = "Window places forgotten.", 110)
+	places.tooltip_text = "Windows open where you left them. Reset: back to their first places."
+	places.size_flags_horizontal = Control.SIZE_SHRINK_END
+	v.add_child(_row("Window places", places))
 	return v
 
 
@@ -196,7 +213,7 @@ func _controls_tab() -> Control:
 		b.pressed.connect(func():
 			_wait_action = a[0]
 			b.text = "Press a key…"
-			_msg.text = "Press the new key for \"%s\"." % a[1])
+			_msg.text = UI.t("Press the new key for \"%s\".") % UI.t(a[1]))
 		_key_buttons[a[0]] = b
 		var r := _row(a[1], b)
 		b.size_flags_horizontal = Control.SIZE_SHRINK_END
@@ -226,7 +243,7 @@ func _input(e: InputEvent) -> void:
 		return
 	var k: int = e.keycode
 	if k in [KEY_ENTER, KEY_KP_ENTER] or (k >= KEY_0 and k <= KEY_9):
-		_msg.text = "%s is reserved (chat / hotbar)." % Keys.name_of(k)
+		_msg.text = UI.t("%s is reserved (chat / hotbar).") % Keys.name_of(k)
 		_refresh_keys()
 		return
 	var swapped := Keys.bind(act, k)
@@ -235,4 +252,4 @@ func _input(e: InputEvent) -> void:
 	for a in Keys.ACTIONS:
 		if a[0] == swapped:
 			label = a[1]
-	_msg.text = "%s bound." % Keys.name_of(k) + (" \"%s\" took the old key." % label if swapped != "" else "")
+	_msg.text = UI.t("%s bound.") % Keys.name_of(k) + (" \"%s\" took the old key." % label if swapped != "" else "")

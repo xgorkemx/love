@@ -53,6 +53,7 @@ var _locked_until := 0.0
 
 
 func _ready() -> void:
+	Settings.apply_language()
 	for n in ["monsters", "items", "quests", "skills", "world", "config"]:
 		var f := FileAccess.open("res://data/%s.json" % n, FileAccess.READ)
 		data[n] = JSON.parse_string(f.get_as_text()) if f else {}

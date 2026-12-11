@@ -219,7 +219,7 @@ func _servers() -> void:
 	var v := UI.vbox(10)
 	v.custom_minimum_size = Vector2(620, 0)
 	v.add_child(UI.label("Choose a realm", 30, UI.GOLD, true))
-	v.add_child(UI.label("Signed in as %s" % Game.account, 13, UI.MUTED))
+	v.add_child(UI.label(UI.t("Signed in as %s") % Game.account, 13, UI.MUTED))
 	v.add_child(UI.divider())
 	var detail := UI.wrap("", 14, UI.TEXT)
 	var chosen := {"s": {}}
@@ -282,7 +282,7 @@ func _connect(s: Dictionary, detail: Label) -> void:
 		return
 	_offline()
 	_busy = true
-	detail.text = "Connecting to %s…" % s.name
+	detail.text = UI.t("Connecting to %s…") % s.name
 	await get_tree().create_timer(0.6).timeout
 	_busy = false
 	Game.select_server(s)
@@ -302,7 +302,7 @@ func _net_login() -> void:
 	var v := UI.vbox(12)
 	v.custom_minimum_size.x = 400
 	v.add_child(UI.label("Server account", 30, UI.GOLD, true))
-	var st := UI.wrap("Connecting to %s…" % addr, 13, UI.MUTED)
+	var st := UI.wrap(UI.t("Connecting to %s…") % addr, 13, UI.MUTED)
 	v.add_child(st)
 	v.add_child(UI.divider())
 	var user := LineEdit.new()
@@ -437,10 +437,10 @@ func _select() -> void:
 		var ch: Dictionary = chars[_sel]
 		var a: Dictionary = Game.ARCHETYPES[ch.archetype]
 		info.add_child(UI.label(ch.name, 30, UI.GOLD, true))
-		info.add_child(UI.label("Level %d %s" % [ch.level, a.name], 17, UI.PAPER))
+		info.add_child(UI.label(UI.t("Level %d %s") % [ch.level, a.name], 17, UI.PAPER))
 		info.add_child(UI.label("%s · %s" % [a.race, a.faction], 14, UI.MUTED))
 		info.add_child(UI.divider())
-		info.add_child(UI.label("Location: %s" % ch.location, 14))
+		info.add_child(UI.label(UI.t("Location: %s") % ch.location, 14))
 		var st := Rules.derive_stats(ch)
 		info.add_child(UI.label("HP %d   MP %d   ATK %d   DEF %d" % [st.maxHP, st.maxMP, st.atk, st.def], 14, UI.MUTED))
 	fill.call()
@@ -487,7 +487,7 @@ func _select() -> void:
 func _confirm_delete(c: Control) -> void:
 	var ch: Dictionary = Game.characters[_sel]
 	var v := UI.vbox(12)
-	v.add_child(UI.label("Delete %s?" % ch.name, 24, UI.RED, true))
+	v.add_child(UI.label(UI.t("Delete %s?") % ch.name, 24, UI.RED, true))
 	v.add_child(UI.wrap("Type the character's name to confirm. This cannot be undone.", 14))
 	var le := LineEdit.new()
 	v.add_child(le)

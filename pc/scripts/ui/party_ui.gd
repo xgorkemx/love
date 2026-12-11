@@ -180,7 +180,7 @@ func refresh() -> void:
 		_body.add_child(_wrap("A friend starts a server with  Launcher.exe --headless --server  (UDP %d must be reachable)." % NetProto.PORT, 12, UI.MUTED))
 		return
 	var members: Array = net.party.members
-	_title.text = "Party (%d/%d)" % [maxi(1, members.size()), NetProto.PARTY_MAX]
+	_title.text = UI.t("Party (%d/%d)") % [maxi(1, members.size()), NetProto.PARTY_MAX]
 	if not net.in_party():
 		_body.add_child(_wrap("You are not in a party. Invite a nearby player below, or by name. Up to %d players; exp is shared among the members within %d m (+%d%% per extra member)." % [NetProto.PARTY_MAX, int(NetProto.SHARE_RANGE), int(NetProto.PARTY_BONUS * 100)], 13, UI.MUTED))
 	else:

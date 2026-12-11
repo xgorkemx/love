@@ -149,7 +149,7 @@ func _tip(e) -> String:
 
 # ------------------------------------------------------------------ events
 func _on_open(_with: int, n: String) -> void:
-	_title.text = "Trade with %s" % n
+	_title.text = UI.t("Trade with %s") % n
 	_state = {}
 	_msg.text = "Click your bag items to offer them. Both lock, then both confirm."
 	visible = true
@@ -184,7 +184,7 @@ func _on_done(m: Dictionary) -> void:
 	for it in got.get("items", []):
 		parts.append("%s ×%d" % [Items.item(String(it.key)).get("name", it.key), int(it.n)])
 	if int(got.get("gold", 0)) > 0:
-		parts.append("%s gold" % Economy.fmt(int(got.gold)))
+		parts.append(UI.t("%s gold") % Economy.fmt(int(got.gold)))
 	hud.chat.post("system", "Trade with %s done. You received: %s." % [m.get("with", "?"), ", ".join(parts) if not parts.is_empty() else "nothing"], UI.GREEN)
 	Sound.play("coin")
 

@@ -60,7 +60,7 @@ func _init() -> void:
 	who.offset_top = -210
 	who.offset_bottom = -170
 	_root.add_child(who)
-	var realm := UI.label("Realm: %s" % String(Game.server.get("name", "")), 16, Color(0.75, 0.66, 0.5))
+	var realm := UI.label(UI.t("Realm: %s") % String(Game.server.get("name", "")), 16, Color(0.75, 0.66, 0.5))
 	realm.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	realm.offset_left = 92
 	realm.offset_right = 800

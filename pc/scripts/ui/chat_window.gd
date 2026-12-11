@@ -44,7 +44,7 @@ func _ready() -> void:
 		b.toggle_mode = true
 		b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size = Vector2(66, 22)
-		b.add_theme_font_size_override("font_size", 12)
+		b.add_theme_font_size_override("font_size", UI.MIN_TEXT)
 		b.pressed.connect(_set_tab.bind(i))
 		tabs.add_child(b)
 		_tab_btns.append(b)

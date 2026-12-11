@@ -236,7 +236,7 @@ func _build_slots() -> void:
 		var b := Button.new()
 		b.text = "▲" if k == 0 else "▼"
 		b.focus_mode = Control.FOCUS_NONE
-		b.add_theme_font_size_override("font_size", 10)
+		b.add_theme_font_size_override("font_size", UI.MIN_TEXT)
 		for st_name in ["normal", "hover", "pressed"]:
 			var sb := StyleBoxFlat.new()
 			sb.bg_color = Color(0.16, 0.12, 0.08) if st_name == "normal" else Color(0.3, 0.22, 0.12)
@@ -321,7 +321,7 @@ func _build_menu() -> void:
 		b.text = defs[i][0]
 		b.tooltip_text = defs[i][1]
 		b.focus_mode = Control.FOCUS_NONE
-		b.add_theme_font_size_override("font_size", 11)
+		b.add_theme_font_size_override("font_size", UI.MIN_TEXT)
 		for st in ["normal", "hover", "pressed"]:
 			var sb := StyleBoxFlat.new()
 			sb.bg_color = {"normal": Color(0.16, 0.14, 0.12), "hover": Color(0.3, 0.24, 0.15), "pressed": Color(0.45, 0.33, 0.15)}[st]
@@ -435,7 +435,7 @@ func refresh() -> void:
 	_gold_l.text = Economy.fmt(int(player.c.get("sp", 0)))
 	_pct_l.text = "EXP %.1f%%" % pct
 	_exp_l.text = "%.2f%%   (%d / %d)" % [pct, ex, nx]
-	_exp_bar.tooltip_text = "Experience %d / %d" % [ex, nx]
+	_exp_bar.tooltip_text = UI.t("Experience %d / %d") % [ex, nx]
 	var f := clampf(float(ex) / nx, 0.0, 1.0)
 	if f < _exp_target:          # level-up wrapped the bar
 		_exp_shown = 0.0

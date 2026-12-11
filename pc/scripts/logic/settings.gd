@@ -3,6 +3,8 @@ class_name Settings
 ##   [audio] master / music / sfx / ambient volumes (0..1 slider positions;
 ##           the bus gain is the square of it, see Sound.apply_volumes),
 ##   [video] window mode, resolution, vsync, FPS counter, UI scale,
+##   [general] language of the interface,
+##   [windows] where each window was left (GameWindow),
 ##   [keys]  the rebindable keys (see Keys).
 
 const CFG := "user://settings.cfg"
@@ -12,6 +14,7 @@ const RESOLUTIONS := [Vector2i(1280, 720), Vector2i(1366, 768), Vector2i(1600, 9
 const AUDIO_DEFAULTS := {"master": 0.9, "music": 0.7, "sfx": 0.9, "ambient": 0.75}
 const AUDIO_CURVE := 2                # 1: slider = gain (old files), 2: gain = slider²
 const UI_SCALES := [0.9, 1.0, 1.1, 1.25, 1.4, 1.5]
+const LANGUAGES := [["en", "English"], ["tr", "Türkçe"]]      # locale, its own name
 
 static var _cf: ConfigFile
 
@@ -49,6 +52,16 @@ static func set_value(section: String, key: String, v: Variant) -> void:
 	cf.load(CFG)
 	cf.set_value(section, key, v)
 	cf.save(CFG)
+	_cf = cf
+
+
+## Remove a whole section (the remembered window places, say).
+static func erase_section(section: String) -> void:
+	var cf := ConfigFile.new()
+	cf.load(CFG)
+	if cf.has_section(section):
+		cf.erase_section(section)
+		cf.save(CFG)
 	_cf = cf
 
 
@@ -93,9 +106,28 @@ static func apply_ui_scale() -> void:
 		tree.root.content_scale_factor = ui_scale()
 
 
+## The interface language: a locale of LANGUAGES ("en" unless chosen).
+static func language() -> String:
+	var l := String(get_value("general", "language", "en"))
+	for e in LANGUAGES:
+		if e[0] == l:
+			return l
+	return "en"
+
+
+static func set_language(locale: String) -> void:
+	set_value("general", "language", locale)
+	apply_language()
+
+
+static func apply_language() -> void:
+	TranslationServer.set_locale(language())
+
+
 ## Apply the window mode / size / vsync (call at start and after a change).
 static func apply_video() -> void:
 	apply_ui_scale()
+	apply_language()
 	if DisplayServer.get_name() == "headless":
 		return
 	match window_mode():

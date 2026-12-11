@@ -221,12 +221,12 @@ func _fill_detail(box: VBoxContainer, id: String, at_npc: bool) -> void:
 		var full := n >= int(objs[i].count)
 		box.add_child(UI.label(("✓ " if full else "• ") + "%s  %d/%d" % [Quests.objective_label(id, i), n, int(objs[i].count)], 13, UI.GREEN if full else UI.TEXT))
 	if Quests.turn_in_npc(id) != q.giver:
-		box.add_child(UI.label("Hand in to %s." % Quests.NPC_NAMES.get(Quests.turn_in_npc(id), "?"), 12, UI.MUTED))
+		box.add_child(UI.label(UI.t("Hand in to %s.") % Quests.NPC_NAMES.get(Quests.turn_in_npc(id), "?"), 12, UI.MUTED))
 	box.add_child(UI.label("Rewards", 14, UI.GOLD))
 	var r: Dictionary = q.get("reward", {})
 	var parts := PackedStringArray()
 	if int(r.get("exp", 0)) > 0: parts.append("%s EXP" % Economy.fmt(int(r.exp)))
-	if int(r.get("gold", 0)) > 0: parts.append("%s gold" % Economy.fmt(int(r.gold)))
+	if int(r.get("gold", 0)) > 0: parts.append(UI.t("%s gold") % Economy.fmt(int(r.gold)))
 	for e in Quests.reward_items(player.c, id):
 		parts.append(String(Items.item(e[0]).get("name", e[0])) + (" ×%d" % e[1] if int(e[1]) > 1 else ""))
 	box.add_child(_wrap(", ".join(parts), 13, UI.GREEN, int(box.custom_minimum_size.x) if box.custom_minimum_size.x > 0 else W - 32))
@@ -298,7 +298,7 @@ func _refresh_log() -> void:
 	for ch in _log_detail.get_children():
 		ch.queue_free()
 	var ids := Quests.active_ids(player.c)
-	_log_list.add_child(UI.label("Active (%d/%d)" % [ids.size(), Quests.MAX_ACTIVE], 13, UI.MUTED))
+	_log_list.add_child(UI.label(UI.t("Active (%d/%d)") % [ids.size(), Quests.MAX_ACTIVE], 13, UI.MUTED))
 	if ids.is_empty():
 		_log_list.add_child(_wrap("No quests. Look for people with a gold \"!\" over their head.", 13, UI.MUTED, 200))
 	if _log_sel == "" or not _log_sel in ids:
@@ -316,7 +316,7 @@ func _refresh_log() -> void:
 	for id in Quests.DATA:
 		if Quests.state(player.c, id) == "done":
 			done += 1
-	_log_list.add_child(UI.label("Completed: %d / %d" % [done, Quests.DATA.size()], 12, UI.MUTED))
+	_log_list.add_child(UI.label(UI.t("Completed: %d / %d") % [done, Quests.DATA.size()], 12, UI.MUTED))
 	if _log_sel != "":
 		_fill_detail(_log_detail, _log_sel, false)
 
