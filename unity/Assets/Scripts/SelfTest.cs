@@ -1332,6 +1332,8 @@ namespace Jade
                 Check(cat.Bites == 0, "the tiger bit a monster its owner is not fighting");
                 int hp0 = prey.Hp;
                 long dealt0 = p.Dealt;
+                // measured before the fight: a strong owner's tiger can end it within the three bites
+                int xp0 = Pets.ExpOf("pet_tiger"), lv0 = Pets.Level("pet_tiger");
                 p.Blow(prey, 0.02f, true);              // the fight is on
                 long mine = p.Dealt - dealt0;
                 float t0 = Time.time;
@@ -1353,7 +1355,6 @@ namespace Jade
                 Check(cat.Bites >= 3 || !prey.Alive, "the tiger did not bite");
                 Check(p.Dealt - dealt0 > mine + 2, "the tiger's bites did no damage");
                 // growing: the owner's kills feed it, it is never above its owner, and it gets larger
-                int xp0 = Pets.ExpOf("pet_tiger"), lv0 = Pets.Level("pet_tiger");
                 if (prey.Alive) p.Raw(prey, prey.Hp + 10, Color.white);
                 yield return Frames(3);
                 Note("  after the kill: tiger level " + lv0 + " exp " + xp0 + " -> level " + Pets.Level("pet_tiger") + " exp " + Pets.ExpOf("pet_tiger") + " (next at " + Pets.ExpToNext(Pets.Level("pet_tiger")) + ")");
