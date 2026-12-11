@@ -8,7 +8,7 @@ namespace Jade
     /// buffer (soft contact shadows under eaves, in doorways, where walls meet
     /// the street), bloom on what is brighter than white (lamps, lit windows,
     /// gilding in the sun), a tone curve with a soft shoulder instead of a hard
-    /// clip, a light grade and a vignette.  "-nopost" on the command line
+    /// clip, a light grade, a vignette and edge smoothing.  "-nopost" on the command line
     /// leaves the picture as the camera drew it.
     /// </summary>
     [RequireComponent(typeof(Camera))]
@@ -19,7 +19,7 @@ namespace Jade
         // tuned on Constantinople at noon and checked on Dunhuang and the plains
         public float aoRadius = 1.1f, aoStrength = 0.8f, aoFadeStart = 70f, aoFadeEnd = 150f;
         public float bloomThreshold = 1.05f, bloomKnee = 0.35f, bloomStrength = 0.55f;
-        public float exposure = 1.06f, contrast = 1.05f, saturation = 1.07f, vignette = 0.2f;
+        public float exposure = 1.1f, contrast = 1.05f, saturation = 1.07f, vignette = 0.2f;
         public float shoulder = 0.6f, white = 5f;
 
         const int Levels = 5;
@@ -102,7 +102,12 @@ namespace Jade
                 glow = up;
             }
             mat.SetTexture("_BloomMap", glow);
-            Graphics.Blit(lit, dst, mat, 6);
+            // the graded picture, then its edges smoothed on the way to the screen
+            var graded = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32);
+            graded.filterMode = FilterMode.Bilinear;
+            Graphics.Blit(lit, graded, mat, 6);
+            Graphics.Blit(graded, dst, mat, 7);
+            RenderTexture.ReleaseTemporary(graded);
 
             if (glow != down[Levels - 1]) RenderTexture.ReleaseTemporary(glow);
             for (int i = 0; i < Levels; i++) RenderTexture.ReleaseTemporary(down[i]);

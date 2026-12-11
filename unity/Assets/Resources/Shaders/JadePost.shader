@@ -179,6 +179,30 @@ Shader "Hidden/Jade/Post"
         c += (Noise(i.uv / _Texel.xy) - 0.5) / 400.0 * (0.2 + lum);
         return half4(saturate(c), src.a);
     }
+
+    // Pass 7: the jagged edges left after the grade, smoothed along the edge
+    // (the short form of FXAA: four diagonal taps find the edge's direction).
+    half Luma (half3 c) { return sqrt(dot(saturate(c), half3(0.299, 0.587, 0.114))); }
+    half4 fragSmooth (v2f i) : SV_Target
+    {
+        float2 t = _MainTex_TexelSize.xy;
+        half4 mid = tex2D(_MainTex, i.uv);
+        half nw = Luma(tex2D(_MainTex, i.uv + float2(-1, -1) * t).rgb);
+        half ne = Luma(tex2D(_MainTex, i.uv + float2(1, -1) * t).rgb);
+        half sw = Luma(tex2D(_MainTex, i.uv + float2(-1, 1) * t).rgb);
+        half se = Luma(tex2D(_MainTex, i.uv + float2(1, 1) * t).rgb);
+        half m = Luma(mid.rgb);
+        half lo = min(m, min(min(nw, ne), min(sw, se)));
+        half hi = max(m, max(max(nw, ne), max(sw, se)));
+        if (hi - lo < max(0.04, hi * 0.11)) return mid;
+        float2 dir = float2(-((nw + ne) - (sw + se)), (nw + sw) - (ne + se));
+        half reduce = max((nw + ne + sw + se) * 0.03125, 0.0078125);
+        dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + reduce), -8.0, 8.0) * t;
+        half3 a = 0.5 * (tex2D(_MainTex, i.uv - dir * 0.16667).rgb + tex2D(_MainTex, i.uv + dir * 0.16667).rgb);
+        half3 b = a * 0.5 + 0.25 * (tex2D(_MainTex, i.uv - dir * 0.5).rgb + tex2D(_MainTex, i.uv + dir * 0.5).rgb);
+        half lb = Luma(b);
+        return half4((lb < lo || lb > hi) ? a : b, mid.a);
+    }
     ENDCG
 
     SubShader
@@ -213,6 +237,11 @@ Shader "Hidden/Jade/Post"
         Pass { CGPROGRAM
             #pragma vertex vert
             #pragma fragment fragFinal
+            #pragma target 3.0
+            ENDCG }
+        Pass { CGPROGRAM
+            #pragma vertex vert
+            #pragma fragment fragSmooth
             #pragma target 3.0
             ENDCG }
     }

@@ -17,6 +17,7 @@ Shader "Jade/Building"
         _Glow ("Emission", Float) = 0
         _Vary ("Large-scale variation", Range(0, 1)) = 0
         _Grime ("Grime in the recesses", Range(0, 1)) = 0.6
+        _Pattern ("Pattern (0 none, 1 glazed tiles, 2 striped cloth)", Float) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
     }
     SubShader
@@ -29,7 +30,7 @@ Shader "Jade/Building"
         #pragma target 3.0
         sampler2D _MainTex, _BumpTex, _ArmTex, _AoTex;
         fixed4 _Color;
-        half _Rough, _Metal, _Bump, _Glow, _Vary, _Grime;
+        half _Rough, _Metal, _Bump, _Glow, _Vary, _Grime, _Pattern;
         struct Input
         {
             float2 uv_MainTex;
@@ -43,6 +44,34 @@ Shader "Jade/Building"
             fixed big = tex2D(_MainTex, uv * 0.131 + 0.37).g;
             c *= 1.0 + _Vary * (big - 0.45) * 0.9;
             c *= _Color.rgb;
+            half sheen = 1.0;
+            float2 fw = fwidth(uv);       // taken outside the branches
+            if (_Pattern > 0.5 && _Pattern < 1.5)
+            {
+                // glazed wall tiles, 24 cm: a lozenge, a boss and quarter rounds in the
+                // other glaze, grout between; drawn here so no texture has to be shipped
+                float2 t = uv / 0.24;
+                float2 f = abs(frac(t) - 0.5);
+                half keep = saturate(1.3 - 2.2 * max(fw.x, fw.y) / 0.24);   // too small to see: plain
+                half lozenge = 1.0 - smoothstep(0.0, 0.035, abs(f.x + f.y - 0.31));
+                half boss = 1.0 - smoothstep(0.07, 0.10, length(f));
+                half rounds = 1.0 - smoothstep(0.13, 0.16, length(f - 0.5));
+                half motif = saturate(lozenge + boss + rounds) * keep;
+                half light = step(0.35, dot(c, half3(0.3, 0.6, 0.1)));
+                c = lerp(c, lerp(half3(0.80, 0.80, 0.74), half3(0.03, 0.10, 0.36), light), motif * 0.9);
+                half grout = smoothstep(0.455, 0.485, max(f.x, f.y)) * keep;
+                c = lerp(c, half3(0.42, 0.40, 0.36), grout);
+                sheen = 1.0 - grout * 0.8;
+            }
+            else if (_Pattern > 1.5)
+            {
+                // awning cloth: broad stripes, a paler or darker band every 60 cm
+                float u = uv.x / 0.6;
+                half w = fw.x / 0.6 * 2.0;
+                half band = smoothstep(0.5 - w, 0.5 + w, abs(frac(u) - 0.5) * 2.0) * saturate(1.5 - 2.0 * w);
+                half light = step(0.25, dot(c, half3(0.3, 0.6, 0.1)));
+                c = lerp(c, lerp(half3(0.72, 0.66, 0.52), c * 0.42, light), band * 0.9);
+            }
             fixed3 arm = tex2D(_ArmTex, uv).rgb;
             fixed ao = tex2D(_AoTex, IN.uv2_AoTex).r;
             // dirt gathers where the walls meet the ground, under eaves, in corners
@@ -53,7 +82,7 @@ Shader "Jade/Building"
             n.xy *= _Bump;
             o.Normal = normalize(n);
             o.Metallic = _Metal;
-            o.Smoothness = 1.0 - saturate(arm.g * _Rough);
+            o.Smoothness = (1.0 - saturate(arm.g * _Rough)) * sheen;
             o.Occlusion = ao * arm.r;
             o.Emission = c * _Glow;
             o.Alpha = 1.0;

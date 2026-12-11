@@ -15,7 +15,7 @@ namespace Jade
     public static class City2
     {
         static object manifest;      // model name -> size, colliders, lights
-        static object surfaces;      // surface name -> [texture set, tint, metres per repeat, roughness, metal, emission]
+        static object surfaces;      // surface name -> [texture set, tint, metres per repeat, roughness, metal, emission, pattern]
         static object plan;          // east_of, replaces, models
         static HashSet<string> replaced;
         static float eastOf;
@@ -85,6 +85,7 @@ namespace Jade
             m.SetFloat("_Rough", set != "" ? Mathf.Lerp(1f, J.F(e[3], 1f), 0.5f) : J.F(e[3], 1f));
             m.SetFloat("_Metal", J.F(e[4]));
             m.SetFloat("_Glow", J.F(e[5]));
+            if (e.Count > 6) m.SetFloat("_Pattern", J.F(e[6]));
             m.SetFloat("_Grime", J.F(e[5]) > 0f ? 0f : 0.6f);
             if (ao != null) m.SetTexture("_AoTex", ao);
             m.enableInstancing = true;       // the same model placed many times draws in one call

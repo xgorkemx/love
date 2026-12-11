@@ -79,7 +79,7 @@ def main():
             print('@@ %s FAILED' % k, flush=True)
             traceback.print_exc()
     os.makedirs(out, exist_ok=True)
-    json.dump({n: list(v) for n, v in L.MATS.items()}, open(os.path.join(out, 'materials.json'), 'w'))
+    json.dump({n: list(v) + [L.PATTERNS.get(n, 0)] for n, v in L.MATS.items()}, open(os.path.join(out, 'materials.json'), 'w'))
     with open(os.path.join(out, 'manifest_%d.json' % part[0]), 'w') as f:
         json.dump(man, f)
 

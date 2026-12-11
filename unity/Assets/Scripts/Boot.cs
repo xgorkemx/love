@@ -107,8 +107,8 @@ namespace Jade
                 sun.type = LightType.Directional;
             }
             sun.transform.rotation = Quaternion.Euler(46f, -38f, 0f);
-            sun.color = new Color(1f, 0.96f, 0.88f);
-            sun.intensity = 1.25f;
+            sun.color = new Color(1f, 0.94f, 0.83f);
+            sun.intensity = 1.35f;
             sun.shadows = LightShadows.Soft;
             sun.shadowStrength = 0.75f;
             sun.shadowBias = 0.03f;
@@ -127,8 +127,8 @@ namespace Jade
             RenderSettings.fogEndDistance = 900f;
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = new Color(0.62f, 0.70f, 0.82f);
-            RenderSettings.ambientEquatorColor = new Color(0.50f, 0.50f, 0.48f);
-            RenderSettings.ambientGroundColor = new Color(0.30f, 0.27f, 0.23f);
+            RenderSettings.ambientEquatorColor = new Color(0.55f, 0.55f, 0.54f);
+            RenderSettings.ambientGroundColor = new Color(0.36f, 0.32f, 0.27f);
             RenderSettings.sun = sun;
         }
 

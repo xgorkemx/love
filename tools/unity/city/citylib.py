@@ -66,12 +66,12 @@ MATS = {
     'wood_green':   ('planks', (0.62, 0.95, 0.66), 2.0, 0.75, 0, 0),
     'wood_blue':    ('planks', (0.6, 0.86, 1.3), 2.0, 0.75, 0, 0),
     # plain colours
-    'white':     ('', (0.80, 0.78, 0.70), 1, 0.6, 0, 0),
-    'lead':      ('', (0.30, 0.33, 0.36), 1, 0.42, 0.6, 0),
-    'leadrib':   ('', (0.38, 0.41, 0.44), 1, 0.4, 0.6, 0),
+    'white':     ('plaster', (1.09, 1.11, 1.09), 3.0, 0.7, 0, 0),
+    'lead':      ('granite', (1.43, 1.50, 1.62), 2.6, 1.25, 0.3, 0),
+    'leadrib':   ('granite', (1.58, 1.65, 1.76), 2.6, 1.2, 0.3, 0),
     'gild':      ('', (1.0, 0.78, 0.34), 1, 0.28, 1, 0),
     'bronze':    ('', (0.62, 0.42, 0.22), 1, 0.4, 1, 0),
-    'verdigris': ('', (0.30, 0.56, 0.48), 1, 0.6, 0.3, 0),
+    'verdigris': ('plaster', (0.42, 0.79, 0.75), 2.0, 0.8, 0.25, 0),
     'iron':      ('', (0.10, 0.10, 0.11), 1, 0.55, 0.8, 0),
     'glass':     ('', (0.05, 0.08, 0.11), 1, 0.08, 0, 0),
     'glass_lit': ('', (0.95, 0.66, 0.30), 1, 0.2, 0, 1.6),
@@ -84,24 +84,30 @@ MATS = {
     'cloth_blue': ('', (0.14, 0.26, 0.52), 1, 0.9, 0, 0),
     'cloth_sand': ('', (0.80, 0.70, 0.48), 1, 0.9, 0, 0),
     'cloth_green':('', (0.20, 0.42, 0.24), 1, 0.9, 0, 0),
-    'terracotta': ('', (0.62, 0.30, 0.18), 1, 0.8, 0, 0),
-    'foliage':    ('', (0.10, 0.26, 0.09), 1, 0.9, 0, 0),
-    'foliage_d':  ('', (0.05, 0.15, 0.07), 1, 0.9, 0, 0),
-    'bark':       ('', (0.20, 0.13, 0.08), 1, 0.9, 0, 0),
-    'straw':      ('', (0.72, 0.60, 0.32), 1, 0.9, 0, 0),
-    'earth':      ('', (0.30, 0.22, 0.15), 1, 0.95, 0, 0),
+    'terracotta': ('rammed', (1.07, 0.60, 0.43), 1.2, 0.85, 0, 0),
+    'foliage':    ('grass', (0.47, 0.79, 0.66), 1.5, 1.0, 0, 0),
+    'foliage_d':  ('grass', (0.34, 0.65, 0.66), 1.5, 1.0, 0, 0),
+    'bark':       ('planks', (1.0, 0.9, 0.8), 1.0, 1.0, 0, 0),
+    'straw':      ('sand', (1.40, 1.33, 0.88), 1.5, 1.0, 0, 0),
+    'earth':      ('mud', (1.0, 1.0, 1.0), 1.5, 1.0, 0, 0),
 }
+# Surfaces Unity draws a pattern on (in metres, from the same coordinates):
+# 1 glazed wall tiles with a motif, 2 striped awning cloth.
+PATTERNS = {'tile_blue': 1, 'tile_turq': 1, 'tile_white': 1,
+            'cloth_red': 2, 'cloth_blue': 2, 'cloth_sand': 2, 'cloth_green': 2}
+
 NAMES = list(MATS)
 IDX = {n: i for i, n in enumerate(NAMES)}
 # approximate colours of the texture sets, for Blender previews alone
 SET_COL = {'sandstone': (0.62, 0.55, 0.42), 'castle': (0.5, 0.47, 0.42), 'wallstone': (0.45, 0.42, 0.37),
            'granite': (0.4, 0.4, 0.4), 'marble': (0.8, 0.8, 0.78), 'paving': (0.42, 0.4, 0.37),
            'brick': (0.5, 0.25, 0.17), 'plaster': (0.75, 0.72, 0.66), 'rooftiles': (0.42, 0.3, 0.24),
-           'roofgrey': (0.4, 0.4, 0.42), 'darkwood': (0.16, 0.1, 0.07), 'planks': (0.36, 0.26, 0.17)}
+           'roofgrey': (0.4, 0.4, 0.42), 'darkwood': (0.16, 0.1, 0.07), 'planks': (0.36, 0.26, 0.17),
+           'grass': (0.3, 0.33, 0.14), 'rammed': (0.58, 0.5, 0.44), 'sand': (0.5, 0.45, 0.35), 'mud': (0.3, 0.22, 0.15)}
 
 
 def preview_colour(name):
-    s, tint, _, _, _, _ = MATS[name]
+    s, tint = MATS[name][:2]
     base = SET_COL.get(s, (1, 1, 1))
     return tuple(min(1.0, base[i] * tint[i]) for i in range(3))
 
