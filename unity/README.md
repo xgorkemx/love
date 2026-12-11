@@ -568,8 +568,8 @@ list stops at its end and that the window is gone once shut.
 ## Constantinople, rebuilt
 
 This client builds Constantinople from its own kit of models
-(`tools/unity/city/`, made in Blender 4.2 from Python): KIT_COUNT models,
-KIT_PLACED placements, KIT_TRIS triangles in the whole city. The design is
+(`tools/unity/city/`, made in Blender 4.2 from Python): 109 models,
+244 placements, about 517,000 triangles in the whole city. The design is
 the project's own, drawn from late-antique and Byzantine building: banded
 walls of limestone and brick, lead-covered domes on windowed drums, timber
 upper floors jettied over stone, courtyards, arcades, spolia.
