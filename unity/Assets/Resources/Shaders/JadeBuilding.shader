@@ -67,7 +67,7 @@ Shader "Jade/Building"
             {
                 // awning cloth: broad stripes, a paler or darker band every 60 cm
                 float u = uv.x / 0.6;
-                half w = fw.x / 0.6 * 2.0;
+                half w = max(fw.x / 0.6 * 2.0, 0.002);
                 half band = smoothstep(0.5 - w, 0.5 + w, abs(frac(u) - 0.5) * 2.0) * saturate(1.5 - 2.0 * w);
                 half light = step(0.25, dot(c, half3(0.3, 0.6, 0.1)));
                 c = lerp(c, lerp(half3(0.72, 0.66, 0.52), c * 0.42, light), band * 0.9);

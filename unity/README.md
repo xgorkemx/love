@@ -619,8 +619,12 @@ tools/unity/sync_assets.sh
 * **Surfaces** (`Jade/Building`): albedo, normal and AO/roughness/metal maps
   of the texture sets, tiled in metres; the baked occlusion; grime where the
   occlusion is deep; a far larger copy of the texture laid over long walls
-  so the repeat does not show; lit windows and lamps that glow.
-* **Reflections:** glass, lead, gilding and polished marble mirror the sky,
+  so the repeat does not show; lit windows and lamps that glow. Lead roofs,
+  foliage, bark, terracotta and trim take a texture set under a tint; glazed
+  wall tiles (a lozenge, a boss, grout) and striped awning cloth are drawn
+  by the shader from the same metre coordinates and fade out where they
+  would be smaller than a pixel.
+* **Reflections:** glass, gilding and polished marble mirror the sky,
   drawn once into a cube map at start-up.
 * **Shadows:** four cascades to 150 m at the highest resolution, the first
   cascades close to the player.
@@ -628,8 +632,9 @@ tools/unity/sync_assets.sh
   occlusion from the depth buffer (half size, blurred along depth edges,
   faded out by 150 m), bloom on what is brighter than white, a tone curve
   that leaves the picture as it was up to a knee and rolls the highlights
-  off instead of clipping them, a light grade (cool shade, warm light) and a
-  vignette. `-nopost` on the command line switches them off.
+  off instead of clipping them, a light grade (cool shade, warm light), a
+  vignette, and a last pass that smooths jagged edges along their
+  direction. `-nopost` on the command line switches them off.
 
 ## Online play
 
