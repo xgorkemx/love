@@ -84,10 +84,11 @@ first; a `shots.txt` in the folder replaces the built-in shot list), then
   gear the Godot client makes at start-up), baked into `items.json`.
 - Loot: a kill leaves what `Rules.roll_loot` and `DropGear.roll` give, lying
   on the ground for a minute; walk over it or click it.
-- The bag (I or B): three pages of 32, drag to move, right-click or
-  double-click to wear or use, sorting, tooltips that compare with what is
-  worn. Thirteen equipment slots; what is worn adds to attack, defence, life,
-  mana, critical chance and speed, by the game's own sums.
+- The inventory (I or B): three pages of 32 beside the character's own
+  figure and what it wears (see "The inventory window" below), drag to move,
+  right-click or double-click to wear or use, sorting, tooltips that compare
+  with what is worn. Thirteen equipment slots; what is worn adds to attack,
+  defence, life, mana, critical chance and speed, by the game's own sums.
 - Potions on keys Q and W, with the game's 1.5 s wait.
 - Merchants: the armorers, weaponsmiths, jewellers and apothecaries of both
   cities, with the Godot catalogues and prices. Buying costs real gold here
@@ -471,6 +472,43 @@ this client: `StatusUi.cs` and `Resources/Shaders/JadeHud.shader`.
 
 The metal, the bars and the clock hands are painted by the shader into small
 textures the HUD shows, so they look the same at every resolution.
+
+## The inventory window (I or B)
+
+The Godot client's inventory (`pc/scripts/ui/inventory_window.gd`) in this
+client's own drawing: `BagUi.cs`, in the frame, tabs and buttons of `UiKit`.
+
+- **Left, the bag.** Three page tabs, a page of four slots across and eight
+  down (as `items.json` lays a page out), and under it Sort, Alchemy and the
+  gold. A slot's rim is the colour of the piece's rarity; a stack shows its
+  count, an enhanced piece its "+n".
+- **Right, the figure.** The character's own living picture (the same camera
+  as the Character window's: what is worn or taken off shows at once), turned
+  by dragging on it or with the buttons under it, the wheel looks closer.
+  Round it stand the slots of what is worn: weapon and shield above; head,
+  chest, legs, earring and ring down the left; shoulders, hands, feet, the
+  second earring and ring facing the first, and the necklace down the right.
+  Between weapon and shield: level, build, attack, the two defences, life and
+  mana. A piece is dragged from the bag onto its slot (or let go on the
+  figure, which puts it where it belongs); right-click or double-click takes
+  it off; dragging it onto a bag slot puts it there.
+- **Under the figure, the Avatar slots**: headpiece, outfit, companion. They
+  show the costume pieces worn (`Looks`). A click opens that slot's wardrobe,
+  the list of the pieces owned (from the Item Mall or the look window) that
+  the body now can wear; right-click takes the piece off. Nothing is bought
+  here and a piece that is not owned cannot be put on.
+
+The window stands at the right edge, under the map and above the skill bar.
+Where another window needs the room its right side folds away and the pages
+stay: beside the Character window (which has the figure and the slots
+itself), the look window, the pets, a quest giver's words, and when a
+merchant and alchemy are both open. Alchemy alone stands to its left, a
+merchant alone at the left edge, with the whole inventory open.
+
+`-jadebag` walks through it (the places of every slot, wearing each piece
+from the bag, taking off into a named slot, the pages, sorting, the Avatar
+slots and their wardrobe, folding and unfolding, alchemy and a merchant
+beside it) and takes ten pictures.
 
 ## Online play
 

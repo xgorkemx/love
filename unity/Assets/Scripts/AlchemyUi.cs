@@ -30,7 +30,13 @@ namespace Jade
         static readonly Color SlotBg = new Color(0.02f, 0.02f, 0.03f, 0.75f);
         static readonly Color Good = new Color(0.55f, 0.9f, 0.6f), Bad = new Color(1f, 0.5f, 0.45f), Warn = new Color(1f, 0.78f, 0.4f), Dim = new Color(0.75f, 0.75f, 0.72f);
 
-        public static Rect WinRect(float w) => new Rect(Mathf.Max(552f, w * 0.5f - 235f), 150f, 470f, 548f);
+        public static Rect WinRect(float w)
+        {
+            float x = Mathf.Max(552f, w * 0.5f - 235f);
+            // left of the inventory when its figure's side is out
+            if (BagUi.BagOpen && !BagUi.Folded) x = Mathf.Max(10f, Mathf.Min(x, BagUi.BagRect(w).x - 478f));
+            return new Rect(x, 150f, 470f, 548f);
+        }
         static Rect PieceRect(Rect win) => new Rect(win.x + 34f, win.y + 92f, 64f, 64f);
         static Rect MainRect(Rect win) => new Rect(win.x + 148f, win.y + 92f, 64f, 64f);
         static Rect ExtraRect(Rect win, int i) => new Rect(win.x + 262f + i * 60f, win.y + 104f, 52f, 52f);

@@ -32,7 +32,7 @@ namespace Jade
     public static class Items
     {
         public static object Data;
-        public static int Cols = 8, Rows = 4, Pages = 3;
+        public static int Cols = 4, Rows = 8, Pages = 3;
         public static int PageSize => Cols * Rows;
         public static Stack[] Bag = new Stack[96];
         public static readonly Dictionary<string, string> Worn = new Dictionary<string, string>();
@@ -70,7 +70,8 @@ namespace Jade
             object bag = J.Get(Data, "bag");
             int size = J.I(bag, "cols", 4) * J.I(bag, "rows", 8) * J.I(bag, "pages", 3);
             Pages = Mathf.Max(1, J.I(bag, "pages", 3));
-            Cols = 8;
+            // a page is as the data lays it out: four across, eight down (the bag stands beside the figure)
+            Cols = Mathf.Max(1, J.I(bag, "cols", 4));
             Rows = Mathf.Max(1, size / Pages / Cols);
             Bag = new Stack[Cols * Rows * Pages];
             Slots.Clear();

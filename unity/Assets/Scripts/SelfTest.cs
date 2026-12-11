@@ -53,7 +53,7 @@ namespace Jade
             int netArg = Array.IndexOf(cmd, "-jadenet");
             string netWhere = netArg >= 0 && netArg + 1 < cmd.Length ? cmd[netArg + 1] : "";
             // -jadeall: every walk, and the online one too when a server is named
-            if (Array.IndexOf(cmd, "-jadeall") < 0 && (Array.IndexOf(cmd, "-jadeskills") >= 0 || Array.IndexOf(cmd, "-jadearms") >= 0 || Array.IndexOf(cmd, "-jadelook") >= 0 || Array.IndexOf(cmd, "-jadequest") >= 0 || Array.IndexOf(cmd, "-jadepets") >= 0 || Array.IndexOf(cmd, "-jademall") >= 0 || Array.IndexOf(cmd, "-jadestatus") >= 0 || netWhere != ""))
+            if (Array.IndexOf(cmd, "-jadeall") < 0 && (Array.IndexOf(cmd, "-jadeskills") >= 0 || Array.IndexOf(cmd, "-jadearms") >= 0 || Array.IndexOf(cmd, "-jadelook") >= 0 || Array.IndexOf(cmd, "-jadequest") >= 0 || Array.IndexOf(cmd, "-jadepets") >= 0 || Array.IndexOf(cmd, "-jademall") >= 0 || Array.IndexOf(cmd, "-jadestatus") >= 0 || Array.IndexOf(cmd, "-jadebag") >= 0 || netWhere != ""))
             {
                 // only some of the walks (a short run, for working on them)
                 if (Array.IndexOf(cmd, "-jadeskills") >= 0)
@@ -67,6 +67,7 @@ namespace Jade
                 if (Array.IndexOf(cmd, "-jadepets") >= 0) yield return PetsWalk(p);
                 if (Array.IndexOf(cmd, "-jademall") >= 0) yield return MallWalk(p);
                 if (Array.IndexOf(cmd, "-jadestatus") >= 0) yield return StatusWalk(p);
+                if (Array.IndexOf(cmd, "-jadebag") >= 0) yield return BagWalk(p);
                 if (netWhere != "") yield return NetWalk(p, netWhere);
                 Note("errors " + errors + "  fps " + (1f / Mathf.Max(Time.smoothDeltaTime, 0.0001f)).ToString("0.0"));
                 File.WriteAllLines(Path.Combine(dir, "report.txt"), report.ToArray());
@@ -3313,6 +3314,270 @@ namespace Jade
             Save.Enabled = save0;
             yield return Frames(3);
         }
+
+        /// <summary>
+        /// The inventory window: the pages down the left and the figure with
+        /// what it wears round it, the Avatar slots and their wardrobe, wearing
+        /// and taking off, sorting, and how it folds or makes room for the
+        /// Character window, alchemy and a merchant.
+        /// </summary>
+        IEnumerator BagWalk(Player p)
+        {
+            Note("INVENTORY");
+            Hud.I.CloseWindows();
+            bool save0 = Save.Enabled;
+            Save.Enabled = false;
+            p.ClearBuffs();
+            p.Target = null;
+            int level0 = p.Level, gold0 = p.Gold;
+            var bag0 = (Stack[])Items.Bag.Clone();
+            var slots = new List<string>(Items.Slots) { "earring2" };
+            var worn0 = new Dictionary<string, Stack>();
+            foreach (string s in slots) worn0[s] = Items.WornPiece(s);
+            var owned0 = new HashSet<string>(Looks.Owned);
+            string dress0 = Looks.Dress, hat0 = Looks.Hat, extra0 = Looks.Extra;
+            float turn0 = CharacterModelPreview.Turn, zoom0 = CharacterModelPreview.Zoom;
+            p.Level = 30;
+            p.Gold = 1234567;
+            for (int i = 0; i < Items.Bag.Length; i++) Items.Bag[i] = null;
+            Looks.Wear(0, "");
+            Looks.Wear(1, "");
+            Looks.Wear(2, "");
+            p.Place(G.OnGround(G.P(0f, 0f, 60f)), Quaternion.identity);
+            CharacterModelPreview.Turn = 200f;
+            CharacterModelPreview.Zoom = 0f;
+
+            // what goes into the bag: a piece for every slot the character can wear at this level, and things that stack
+            var pieces = new List<string>();
+            foreach (string want in new[] { "weapon", "shield", "head", "shoulders", "chest", "hands", "legs", "feet", "earring", "earring", "necklace", "ring", "ring" })
+            {
+                string best = "";
+                int bestLevel = -1;
+                foreach (var kv in J.D(J.Get(Items.Data, "items")))
+                {
+                    if (J.S(kv.Value, "kind") != "equip" || J.S(kv.Value, "slot") != want || pieces.Contains(kv.Key)) continue;
+                    int lv = J.I(kv.Value, "level", 1);
+                    if (lv > p.Level || lv <= bestLevel || !Items.CanUseClass(kv.Value)) continue;
+                    if (want == "weapon" && Arms.Of(kv.Key)?.Shape != "dao") continue;      // a dao leaves a hand for the shield
+                    best = kv.Key;
+                    bestLevel = lv;
+                }
+                if (best != "") pieces.Add(best);
+            }
+            foreach (string k in pieces) Items.Add(k, 1);
+            Items.Add("hpPotion", 37);
+            Items.Add("mpPotion", 12);
+            foreach (string k in new[] { "foxTail", "jackalPelt", "boarHide", "attr_fire", "astral_stone", "protector_elixir", "oldTusk" })
+                if (Items.Has(k)) Items.Add(k, k.Length % 7 + 2);
+            p.EquipmentChanged();
+            yield return Frames(3);
+
+            // ---- I opens it: the pages on the left, the figure and its slots on the right
+            yield return Key(KeyCode.I);
+            yield return Frames(8);
+            float W = Hud.I.W;
+            Rect win = BagUi.BagRect(W), well = BagUi.WellRect(win), doll = BagUi.DollRect(win), fig = BagUi.FigureRect(win);
+            int filled = CharacterModelPreview.Filled();
+            Note("  open " + BagUi.BagOpen + ", folded " + BagUi.Folded + ", window " + win + "; page " + Items.Cols + " x " + Items.Rows + " of " + Items.Pages + "; figure shown " + CharacterModelPreview.Shown + " filling " + filled + " px");
+            Check(BagUi.BagOpen && !BagUi.Folded && BagUi.ShowsFigure, "I does not open the whole inventory");
+            Check(Items.Cols == 4 && Items.Rows == 8 && Items.Pages == 3 && Items.Bag.Length == 96, "a page is not four across and eight down");
+            Check(CharacterModelPreview.Shown && filled > 15000, "the figure is not in the inventory's picture");
+            bool inside = win.x >= 0f && win.xMax <= W && win.y >= 204f && win.yMax <= Hud.RefH - 44f;
+            bool clearOfBar = !win.Overlaps(SkillBarController.BarArea(W));
+            bool pagesLeft = well.xMax < doll.x && Contained(win, well) && Contained(win, doll) && Contained(well, BagUi.CellRect(win, 0)) && Contained(well, BagUi.CellRect(win, Items.PageSize - 1)) && Contained(win, BagUi.FootRect(win));
+            Check(inside && clearOfBar, "the inventory is not clear of the map, the skill bar and the screen's edge: " + win);
+            Check(pagesLeft, "the pages are not on the left with the figure's panel on their right");
+
+            // every slot has its place: weapon and shield above, a column either side, nothing over the figure or each other
+            var rects = new List<Rect>();
+            string places = "";
+            bool placed = true;
+            foreach (string s in slots)
+            {
+                Rect r = BagUi.DollSlot(win, s);
+                if (r.width <= 0f || !Contained(doll, r) || r.Overlaps(fig)) placed = false;
+                foreach (Rect o in rects) if (o.Overlaps(r)) placed = false;
+                rects.Add(r);
+                places += s + " " + Mathf.RoundToInt(r.x - doll.x) + "," + Mathf.RoundToInt(r.y - doll.y) + "  ";
+            }
+            for (int n = 0; n < 3; n++)
+            {
+                Rect r = BagUi.AvatarRect(win, n);
+                if (!Contained(doll, r) || r.y < fig.yMax || r.Overlaps(BagUi.TurnRect(win))) placed = false;
+                foreach (Rect o in rects) if (o.Overlaps(r)) placed = false;
+                rects.Add(r);
+            }
+            Rect rw = BagUi.DollSlot(win, "weapon"), rs = BagUi.DollSlot(win, "shield"), rh = BagUi.DollSlot(win, "head"), rc = BagUi.DollSlot(win, "chest"), rl = BagUi.DollSlot(win, "legs");
+            Rect re = BagUi.DollSlot(win, "earring"), rr = BagUi.DollSlot(win, "ring"), rsh = BagUi.DollSlot(win, "shoulders"), rha = BagUi.DollSlot(win, "hands"), rf = BagUi.DollSlot(win, "feet"), rn = BagUi.DollSlot(win, "necklace"), rr2 = BagUi.DollSlot(win, "ring2");
+            bool layout = rw.xMax <= fig.x && rs.x >= fig.xMax && rw.y < rh.y && Mathf.Approximately(rw.y, rs.y)
+                && rh.x == rw.x && rh.y < rc.y && rc.y < rl.y && rl.y < re.y && re.y < rr.y && rr.x == rh.x
+                && rsh.x == rs.x && rsh.y < rha.y && rha.y < rf.y && rf.y < rr2.y && rr2.y < rn.y && Mathf.Approximately(rr.y, rr2.y) && Mathf.Approximately(re.y, BagUi.DollSlot(win, "earring2").y);
+            Note("  places (from the panel's corner): " + places);
+            Check(placed, "a slot of the inventory has no place of its own");
+            Check(layout, "the slots do not stand round the figure as laid out");
+            yield return Shot("bag_01_open", 3);
+
+            // ---- wearing: every piece goes from the bag to its slot, and the figure changes with it
+            var before = CharacterModelPreview.Pixels();
+            int put = 0;
+            string refused = "";
+            foreach (string k in pieces)
+            {
+                int idx = Items.FirstOf(k);
+                string slot = Items.TargetSlot(k);
+                string why = idx >= 0 ? BagUi.WearFromBag(p, idx, slot) : "not in the bag";
+                if (why == "" && Items.Worn.TryGetValue(slot, out string on) && on == k) put++;
+                else refused += k + " (" + why + ") ";
+            }
+            yield return Frames(4);
+            int wornNow = 0;
+            foreach (string s in slots) if (Items.Worn.ContainsKey(s)) wornNow++;
+            int changed = CharacterModelPreview.Differ(before, CharacterModelPreview.Pixels());
+            Note("  worn from the bag " + put + " of " + pieces.Count + (refused != "" ? "; refused: " + refused : "") + "; slots filled " + wornNow + " of " + slots.Count + "; the figure changed in " + changed + " px");
+            Check(put == pieces.Count && pieces.Count >= 12, "not every piece could be worn from the bag");
+            Check(changed > 400, "the figure does not change with what is worn");
+            yield return Shot("bag_02_worn", 3);
+
+            // ---- taking off into a named slot of the bag, and back on from there
+            string headKey = Items.Worn.TryGetValue("head", out string hk) ? hk : "";
+            int last = Items.PageSize - 1;
+            string off = Items.Bag[last] == null ? BagUi.TakeOffSlot(p, "head", last) : "the last slot is taken";
+            bool lies = Items.Bag[last] != null && Items.Bag[last].Key == headKey && !Items.Worn.ContainsKey("head");
+            string on2 = lies ? BagUi.WearFromBag(p, last, "head") : "nothing to wear";
+            bool back = Items.Worn.TryGetValue("head", out string hk2) && hk2 == headKey;
+            string wrong = Items.FirstOf("hpPotion") >= 0 ? BagUi.WearFromBag(p, Items.FirstOf("hpPotion"), "") : "";
+            Note("  head piece off into slot " + last + ": " + (off == "" ? "done" : off) + ", lies there " + lies + "; on again: " + (on2 == "" ? "done" : on2) + "; a potion on the body: \"" + wrong + "\"");
+            Check(off == "" && lies && on2 == "" && back, "a piece does not come off into the bag slot it is dropped on, or back");
+            Check(wrong != "" && Items.Count("hpPotion") == 37, "a potion can be worn");
+
+            // ---- the pages, and sorting
+            int filledSlots = 0;
+            foreach (var st in Items.Bag) if (st != null) filledSlots++;
+            int from = Items.FirstOf("mpPotion");
+            Items.Move(from, Items.PageSize + 5);
+            Items.Move(Items.FirstOf("hpPotion"), 2 * Items.PageSize + 9);
+            BagUi.Page = 1;
+            yield return Shot("bag_03_page2", 3);
+            bool onTwo = BagUi.Page == 1 && Items.Bag[Items.PageSize + 5] != null && Items.Bag[Items.PageSize + 5].Key == "mpPotion";
+            BagUi.Page = 9;
+            bool clamps = BagUi.Page == Items.Pages - 1;
+            Items.Sort();
+            BagUi.Page = 0;
+            int firstGap = System.Array.FindIndex(Items.Bag, st => st == null), after = 0;
+            foreach (var st in Items.Bag) if (st != null) after++;
+            Note("  page 2 holds what was moved there " + onTwo + ", the page number stays within the pages " + clamps + "; sorted: " + after + " stacks, the first empty slot is " + firstGap);
+            Check(onTwo && clamps, "the pages of the bag do not turn");
+            Check(after == filledSlots && firstGap == after && Items.Count("hpPotion") == 37 && Items.Count("mpPotion") == 12, "sorting does not gather the bag from its first slot");
+            yield return Shot("bag_04_sorted", 3);
+
+            // ---- the Avatar slots: owned pieces only, chosen from the slot's wardrobe, taken off again
+            Looks.Owned.Clear();
+            foreach (string own in new[] { "ninja/hat", "wizard/hat", "royal/dress", "desert/dress", "winter/att" }) Looks.Owned.Add(own);
+            before = CharacterModelPreview.Pixels();
+            string w1 = BagUi.WearPiece(1, "ninja"), w0 = BagUi.WearPiece(0, "royal"), w2 = BagUi.WearPiece(2, "winter");
+            string notMine = BagUi.WearPiece(0, "pirate");
+            yield return Frames(6);
+            int dressed = CharacterModelPreview.Differ(before, CharacterModelPreview.Pixels());
+            Note("  Avatar: hats owned " + BagUi.OwnedPieces(1).Count + ", outfits " + BagUi.OwnedPieces(0).Count + ", companions " + BagUi.OwnedPieces(2).Count + "; wearing " + Looks.Hat + " / " + Looks.Dress + " / " + Looks.Extra
+                + " (" + BagUi.PieceName(Looks.Hat, 1) + ", " + BagUi.PieceName(Looks.Dress, 0) + ", " + BagUi.PieceName(Looks.Extra, 2) + "); a piece not owned: \"" + notMine + "\"; the figure changed in " + dressed + " px");
+            Check(BagUi.OwnedPieces(1).Count == 2 && BagUi.OwnedPieces(0).Count == 2 && BagUi.OwnedPieces(2).Count == 1, "the Avatar slots do not list the owned pieces");
+            Check(w1 == "" && w0 == "" && w2 == "" && Looks.Hat == "ninja" && Looks.Dress == "royal" && Looks.Extra == "winter", "an owned piece is not put on from its Avatar slot");
+            Check(notMine != "" && Looks.Dress == "royal", "a piece that is not owned can be worn");
+            Check(dressed > 400, "the figure does not show the costume");
+            BagUi.Pick(0);
+            yield return Frames(2);
+            Rect fly = BagUi.FlyRect(win, 0);
+            bool flyOk = BagUi.Picking == 0 && Contained(doll, fly) && fly.yMax <= BagUi.AvatarRect(win, 0).y;
+            yield return Shot("bag_05_wardrobe", 3);
+            BagUi.Pick(0);
+            bool shut = BagUi.Picking < 0;
+            string offHat = BagUi.WearPiece(1, "");
+            Note("  the outfit's wardrobe: open " + flyOk + " at " + fly + ", shut again " + shut + "; headpiece off: " + (offHat == "" ? "done" : offHat) + " -> \"" + Looks.Hat + "\"");
+            Check(flyOk && shut, "the wardrobe of an Avatar slot does not open over the figure and shut");
+            Check(offHat == "" && Looks.Hat == "" && Looks.Has("ninja", "hat"), "a piece taken off is not kept");
+            yield return Shot("bag_06_avatar", 3);
+
+            // ---- beside the Character window the figure's side folds away; it comes back when that shuts
+            yield return Key(KeyCode.C);
+            yield return Frames(8);
+            Rect folded = BagUi.BagRect(W), cw = CharacterWindowController.WinRect(W);
+            bool foldOk = CharacterWindowController.Open && BagUi.BagOpen && BagUi.Folded && !BagUi.ShowsFigure && folded.width < win.width - 300f && Mathf.Approximately(folded.xMax, win.xMax);
+            bool apart = W < 1500f || !folded.Overlaps(cw);
+            Note("  with the Character window: folded " + BagUi.Folded + ", inventory " + folded + ", Character " + cw + ", apart " + apart);
+            Check(foldOk, "the inventory does not fold beside the Character window");
+            Check(apart, "the folded inventory lies over the Character window");
+            yield return Shot("bag_07_with_character", 3);
+            yield return Key(KeyCode.Escape);
+            yield return Frames(8);
+            Check(!CharacterWindowController.Open && BagUi.BagOpen && !BagUi.Folded && BagUi.ShowsFigure, "the inventory does not unfold when the Character window shuts");
+
+            // ---- alchemy stands to its left
+            yield return Key(KeyCode.A);
+            yield return Frames(8);
+            Rect al = AlchemyUi.WinRect(W);
+            bool alOk = AlchemyUi.Open && BagUi.BagOpen && !BagUi.Folded && (W < 1500f || !al.Overlaps(BagUi.BagRect(W)));
+            Note("  with alchemy: " + al + " beside " + BagUi.BagRect(W) + ": " + alOk);
+            Check(alOk, "alchemy does not stand beside the inventory");
+            yield return Shot("bag_08_with_alchemy", 3);
+
+            // ---- a merchant as well: three windows side by side, the figure's side folded
+            Person keeper = null;
+            foreach (var who in FindObjectsByType<Person>(FindObjectsSortMode.None))
+                if (who.Shop != "" && Economy.Open(who.Shop) && (keeper == null || (who.transform.position - p.transform.position).sqrMagnitude < (keeper.transform.position - p.transform.position).sqrMagnitude)) keeper = who;
+            if (keeper != null)
+            {
+                p.Place(G.OnGround(keeper.transform.position + keeper.transform.forward * 2.6f), Quaternion.LookRotation(-keeper.transform.forward));
+                BagUi.OpenShop(keeper);
+                yield return Frames(6);
+                Rect shop = BagUi.ShopRect(), bagNow = BagUi.BagRect(W);
+                al = AlchemyUi.WinRect(W);
+                bool three = BagUi.ShopOpen && AlchemyUi.Open && BagUi.BagOpen && BagUi.Folded;
+                bool room = W < 1500f || (!shop.Overlaps(al) && !al.Overlaps(bagNow) && !shop.Overlaps(bagNow));
+                Note("  with " + keeper.name + "'s shop and alchemy: shop " + shop + ", alchemy " + al + ", inventory " + bagNow + "; folded " + BagUi.Folded + ", room for all " + room);
+                Check(three && room, "the shop, alchemy and the inventory do not stand side by side");
+                yield return Shot("bag_09_shop_alchemy", 3);
+                AlchemyUi.Show(false);
+                yield return Frames(6);
+                bagNow = BagUi.BagRect(W);
+                int potions = Items.Count("hpPotion"), gold = p.Gold;
+                bool sold = Economy.Sell(p, Items.FirstOf("hpPotion"), out string sellMsg);
+                Note("  with the shop alone: inventory " + bagNow + " unfolded " + !BagUi.Folded + ", apart " + !shop.Overlaps(bagNow) + "; " + sellMsg + " (gold " + gold + " -> " + p.Gold + ")");
+                Check(BagUi.ShopOpen && !BagUi.Folded && (W < 1500f || !shop.Overlaps(bagNow)), "the whole inventory does not stand beside the shop");
+                Check(sold && p.Gold > gold && Items.Count("hpPotion") < potions, "a stack cannot be sold from the bag");
+                yield return Shot("bag_10_shop", 3);
+                BagUi.CloseShop();
+            }
+            else
+            {
+                Note("  no merchant found for the shop's picture");
+                errors++;
+            }
+
+            // ---- Esc shuts what is open, one by one
+            Hud.I.CloseWindows();
+            yield return Frames(8);
+            Check(!BagUi.BagOpen && !BagUi.ShopOpen && !AlchemyUi.Open && !BagUi.ShowsFigure && !CharacterModelPreview.Shown, "the inventory does not shut, or its picture stays on");
+
+            // as it was
+            for (int i = 0; i < Items.Bag.Length; i++) Items.Bag[i] = bag0[i];
+            foreach (string s in slots) Items.SetWorn(s, worn0[s]);
+            Looks.Owned.Clear();
+            foreach (string o in owned0) Looks.Owned.Add(o);
+            Looks.Wear(0, dress0);
+            Looks.Wear(1, hat0);
+            Looks.Wear(2, extra0);
+            CharacterModelPreview.Turn = turn0;
+            CharacterModelPreview.Zoom = zoom0;
+            p.Level = level0;
+            p.Gold = gold0;
+            p.EquipmentChanged();
+            p.Hp = p.Stat("maxHP");
+            p.Mp = p.Stat("maxMP");
+            Save.Enabled = save0;
+            yield return Frames(3);
+        }
+
+        static bool Contained(Rect outer, Rect inner) => inner.x >= outer.x - 0.01f && inner.y >= outer.y - 0.01f && inner.xMax <= outer.xMax + 0.01f && inner.yMax <= outer.yMax + 0.01f;
 
         static int Pictures(List<MallItem> page)
         {

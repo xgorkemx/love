@@ -16,7 +16,7 @@ namespace Jade
         {
             float wide = Mathf.Min(960f, w - 20f);
             // beside the bag when the screen is wide enough for both
-            float x = Mathf.Clamp(w * 0.5f - 640f, 10f, Mathf.Max(10f, w - 472f - wide));
+            float x = Mathf.Clamp(w * 0.5f - 640f, 10f, Mathf.Max(10f, w - 300f - wide));
             return new Rect(x, 74f, wide, 712f);
         }
 
@@ -35,7 +35,7 @@ namespace Jade
         public static void Tick(Player p)
         {
             if (Open && (!p.Alive || p.Travelling)) Show(false);
-            CharacterModelPreview.Tick(p, Open || UIAnimationController.Shown("character") > 0.01f || MallUi.ShowsFigure);
+            CharacterModelPreview.Tick(p, Open || UIAnimationController.Shown("character") > 0.01f || MallUi.ShowsFigure || BagUi.ShowsFigure);
         }
 
         /// <summary>The rectangles of the window's parts (the test walk reads them too).</summary>
