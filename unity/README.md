@@ -451,6 +451,27 @@ The same materials are on the player, on the figures of the mall's pictures
 and on anyone else who wears a costume. Everything is drawn by this
 project's own code; there are no bought or copied textures in it.
 
+## The status frame (top left)
+
+The Godot client's status frame (`pc/scripts/ui/character_status.gd`) in
+this client: `StatusUi.cs` and `Resources/Shaders/JadeHud.shader`.
+
+- A round, live picture of the character's face (the character's own body,
+  seen by a camera of its own with two lamps that shine for it alone) in a
+  forged ring with a gold inlay and rivets, beside an iron plate with the
+  name and the level.
+- Life and spirit as glossy bars: they ease to the real value, a pale trail
+  shows for a moment what was just lost, a sheen moves across them, the life
+  pulses under a quarter. The target's bar is drawn the same way.
+- A new level flashes the ring and makes the level leap.
+- What strengthens the character stands beside the frame (below it on a
+  narrow screen): the skill's sign in its colour, a clock hand darkening
+  what has run out, the time left under it, a leap when it arrives and a
+  pulse in its last three seconds. The pointer over one names it.
+
+The metal, the bars and the clock hands are painted by the shader into small
+textures the HUD shows, so they look the same at every resolution.
+
 ## Online play
 
 `Assets/Scripts/Net/` is a client for the game server of the Godot project

@@ -30,7 +30,7 @@ namespace Jade
         public static void Draw(Hud h, Player p)
         {
             UiKit.Ready(h);
-            SkillBarController.Buffs(h, p);
+            StatusUi.Buffs(h, p);
             SkillBarController.Draw(h, p);
         }
 

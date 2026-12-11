@@ -207,29 +207,5 @@ namespace Jade
                 dragFrom = -1;
             }
         }
-
-        // ------------------------------------------------------------ what strengthens the player
-
-        public static void Buffs(Hud h, Player p)
-        {
-            var e = Event.current;
-            for (int i = 0; i < p.Buffs.Count; i++)
-            {
-                var b = p.Buffs[i];
-                var r = new Rect(20f + i * 42f, 138f, 36f, 36f);
-                var d = Skills.Get(b.Id);
-                if (e.type == EventType.Repaint)
-                {
-                    h.Box(r, SlotBg, 5f);
-                    Color c = d != null ? Skills.Colour(d) : UiKit.Gold;
-                    if (d != null) GUI.DrawTexture(new Rect(r.x + 3f, r.y + 3f, 30f, 30f), Icons.Skill(d.Id), ScaleMode.ScaleToFit, true, 0f, c, 0f, 0f);
-                    float part = b.Span > 0f ? Mathf.Clamp01(b.Left / b.Span) : 0f;
-                    h.Box(new Rect(r.x + 2f, r.yMax - 5f, (r.width - 4f) * part, 3f), c, 1f);
-                    GUI.DrawTexture(r, h.White, ScaleMode.StretchToFill, true, 0f, new Color(c.r, c.g, c.b, 0.7f), 1.2f, 5f);
-                    h.Text(new Rect(r.x - 4f, r.yMax + 1f, r.width + 8f, 16f), Mathf.CeilToInt(b.Left) + " s", h.Small2, Color.white);
-                }
-                if (r.Contains(e.mousePosition)) SkillTooltipController.AskText(b.Name + (b.Absorb > 0 ? "   (ward " + b.Absorb + ")" : ""));
-            }
-        }
     }
 }

@@ -136,6 +136,7 @@ namespace Jade
             }
             // close the window when the player walks away from the teleporter
             if (TeleportOpen && Player.Me != null && Player.Me.NearTeleporter() == null) CloseTeleport();
+            if (Player.Me != null && Loading == "" && !LoginUi.Open) StatusUi.Tick(Player.Me);
             Rect win = TeleportRect();
             Vector2 m = new Vector2(Input.mousePosition.x / k, (Screen.height - Input.mousePosition.y) / k);
             MouseOverUi = (TeleportOpen && win.Contains(m)) || MapOpen || MapRect().Contains(m) || BagUi.Contains(m, w) || SkillUi.Contains(m, w) || CharacterWindowController.Contains(m, w) || MMORPGWindowManager.MenuOpen || LookUi.Contains(m, w) || QuestUi.Contains(m, w) || PetUi.Contains(m, w) || MallUi.Contains(m, w) || LoginUi.Open || Typing;
@@ -279,11 +280,8 @@ namespace Jade
             if (Event.current.type == EventType.Repaint) Labels(p, cam);
 
             // player
-            Box(new Rect(14f, 14f, 300f, 92f), new Color(0.06f, 0.07f, 0.09f, 0.72f), 8f);
-            Text(new Rect(26f, 18f, 280f, 24f), "<b>" + p.Title + "</b>   Lv " + p.Level, label, new Color(1f, 0.9f, 0.65f));
-            Bar(new Rect(24f, 44f, 280f, 22f), p.Hp / (float)p.Stat("maxHP"), new Color(0.78f, 0.16f, 0.14f), p.Hp + " / " + p.Stat("maxHP"));
-            Bar(new Rect(24f, 70f, 280f, 20f), p.Mp / (float)p.Stat("maxMP"), new Color(0.18f, 0.38f, 0.85f), p.Mp + " / " + p.Stat("maxMP"));
-            Text(new Rect(14f, 110f, 300f, 22f), "  Gold: " + p.Gold.ToString("N0"), label, new Color(1f, 0.85f, 0.35f));
+            StatusUi.Draw(this, p);
+            Text(new Rect(StatusUi.X0 + 62f, StatusUi.Y0 + StatusUi.High + 2f, 280f, 22f), "Gold: " + p.Gold.ToString("N0"), label, new Color(1f, 0.85f, 0.35f));
 
             // target
             if (p.Target != null && p.Target.Alive)
@@ -292,7 +290,7 @@ namespace Jade
                 float x = w * 0.5f - 170f;
                 Box(new Rect(x, 14f, 340f, 62f), new Color(0.06f, 0.07f, 0.09f, 0.72f), 8f);
                 Text(new Rect(x, 16f, 340f, 24f), t.Title + "   Lv " + t.Level, centre, LevelColour(t.Level - p.Level));
-                Bar(new Rect(x + 12f, 44f, 316f, 22f), t.Hp / (float)t.MaxHp, new Color(0.78f, 0.16f, 0.14f), t.Hp + " / " + t.MaxHp);
+                StatusUi.FoeBar(this, new Rect(x + 12f, 44f, 316f, 22f), t);
                 string ails = t.StatusText;
                 if (ails != "") Text(new Rect(x, 78f, 340f, 20f), ails, small, new Color(1f, 0.8f, 0.5f));
             }

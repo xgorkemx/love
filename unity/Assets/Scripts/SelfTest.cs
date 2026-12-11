@@ -53,7 +53,7 @@ namespace Jade
             int netArg = Array.IndexOf(cmd, "-jadenet");
             string netWhere = netArg >= 0 && netArg + 1 < cmd.Length ? cmd[netArg + 1] : "";
             // -jadeall: every walk, and the online one too when a server is named
-            if (Array.IndexOf(cmd, "-jadeall") < 0 && (Array.IndexOf(cmd, "-jadeskills") >= 0 || Array.IndexOf(cmd, "-jadearms") >= 0 || Array.IndexOf(cmd, "-jadelook") >= 0 || Array.IndexOf(cmd, "-jadequest") >= 0 || Array.IndexOf(cmd, "-jadepets") >= 0 || Array.IndexOf(cmd, "-jademall") >= 0 || netWhere != ""))
+            if (Array.IndexOf(cmd, "-jadeall") < 0 && (Array.IndexOf(cmd, "-jadeskills") >= 0 || Array.IndexOf(cmd, "-jadearms") >= 0 || Array.IndexOf(cmd, "-jadelook") >= 0 || Array.IndexOf(cmd, "-jadequest") >= 0 || Array.IndexOf(cmd, "-jadepets") >= 0 || Array.IndexOf(cmd, "-jademall") >= 0 || Array.IndexOf(cmd, "-jadestatus") >= 0 || netWhere != ""))
             {
                 // only some of the walks (a short run, for working on them)
                 if (Array.IndexOf(cmd, "-jadeskills") >= 0)
@@ -66,6 +66,7 @@ namespace Jade
                 if (Array.IndexOf(cmd, "-jadelook") >= 0) yield return LookWalk(p);
                 if (Array.IndexOf(cmd, "-jadepets") >= 0) yield return PetsWalk(p);
                 if (Array.IndexOf(cmd, "-jademall") >= 0) yield return MallWalk(p);
+                if (Array.IndexOf(cmd, "-jadestatus") >= 0) yield return StatusWalk(p);
                 if (netWhere != "") yield return NetWalk(p, netWhere);
                 Note("errors " + errors + "  fps " + (1f / Mathf.Max(Time.smoothDeltaTime, 0.0001f)).ToString("0.0"));
                 File.WriteAllLines(Path.Combine(dir, "report.txt"), report.ToArray());
@@ -3195,6 +3196,120 @@ namespace Jade
             Pets.Tick(p);
             Mall.Reset();
             p.EquipmentChanged();
+            Save.Enabled = save0;
+            yield return Frames(3);
+        }
+
+        /// <summary>
+        /// The status frame in the corner: the painted plate, ring and bars, the
+        /// live face, a blow's trail, the pulse of a low life, the signs of what
+        /// strengthens the character with their clock hands, the flash of a new
+        /// level, and the target's bar.
+        /// </summary>
+        IEnumerator StatusWalk(Player p)
+        {
+            Note("STATUS FRAME");
+            Hud.I.CloseWindows();
+            bool save0 = Save.Enabled, deathless0 = p.Deathless;
+            Save.Enabled = false;
+            p.Deathless = true;
+            p.ClearBuffs();
+            p.Target = null;
+            int level0 = p.Level, exp0 = p.Exp;
+            p.Place(G.OnGround(G.P(0f, 0f, 60f)), Quaternion.identity);
+            p.Hp = p.Stat("maxHP");
+            p.Mp = p.Stat("maxMP");
+            yield return Frames(6);
+            StatusUi.Snap();
+            yield return Frames(4);
+
+            // painted, and a face in the ring that is not one flat colour
+            int tones = 0;
+            if (StatusUi.Face != null)
+            {
+                var old = RenderTexture.active;
+                RenderTexture.active = StatusUi.Face;
+                var tex = new Texture2D(StatusUi.Face.width, StatusUi.Face.height, TextureFormat.RGB24, false);
+                tex.ReadPixels(new Rect(0f, 0f, tex.width, tex.height), 0, 0);
+                tex.Apply();
+                RenderTexture.active = old;
+                var seenTones = new HashSet<int>();
+                foreach (var c in tex.GetPixels32()) seenTones.Add((c.r >> 4) << 8 | (c.g >> 4) << 4 | (c.b >> 4));
+                tones = seenTones.Count;
+                File.WriteAllBytes(Path.Combine(dir, "status_face.png"), tex.EncodeToPNG());
+                Destroy(tex);
+            }
+            Note("  painted " + StatusUi.Painted + ", face " + (StatusUi.Face != null) + " with " + tones + " tones; life shown " + StatusUi.Hp.Shown.ToString("0.00") + ", spirit " + StatusUi.Mp.Shown.ToString("0.00"));
+            Check(StatusUi.Painted && StatusUi.Face != null && tones > 24, "the status frame is not painted, or the face is empty");
+            Check(Mathf.Abs(StatusUi.Hp.Shown - 1f) < 0.01f && Mathf.Abs(StatusUi.Mp.Shown - 1f) < 0.01f, "the bars are not full at full life");
+            yield return Shot("status_01_full", 4);
+
+            // a blow: the bar eases down and the pale trail stays behind it for a moment
+            int max = p.Stat("maxHP");
+            p.Hp = Mathf.RoundToInt(max * 0.55f);
+            p.Mp = Mathf.RoundToInt(p.Stat("maxMP") * 0.4f);
+            yield return Frames(2);
+            float shownSoon = StatusUi.Hp.Shown, trailSoon = StatusUi.Hp.Trail;
+            yield return Shot("status_02_blow", 1);
+            yield return WaitFor(() => Mathf.Abs(StatusUi.Hp.Shown - StatusUi.Hp.Frac) < 0.01f && StatusUi.Hp.Trail - StatusUi.Hp.Shown < 0.01f, 8f);
+            Note("  blow to 55 %: just after shown " + shownSoon.ToString("0.00") + " trail " + trailSoon.ToString("0.00") + "; settled shown " + StatusUi.Hp.Shown.ToString("0.00") + " trail " + StatusUi.Hp.Trail.ToString("0.00"));
+            Check(shownSoon > 0.56f && shownSoon < 1f && trailSoon > shownSoon + 0.05f, "the life does not ease down with a trail behind it");
+            Check(Mathf.Abs(StatusUi.Hp.Shown - StatusUi.Hp.Frac) < 0.03f && StatusUi.Hp.Trail - StatusUi.Hp.Shown < 0.03f && StatusUi.Hp.Frac < 0.9f, "the life bar does not settle on the real life");
+
+            // what strengthens the character: signs beside the frame, each with its clock hand
+            var signs = new List<SkillDef>();
+            foreach (var d in Skills.All)
+                if ((d.Act == "imbue" || d.Act == "ward" || d.Act == "body") && signs.Count < 4 && !signs.Exists(o => o.Act == d.Act && o.Element == d.Element)) signs.Add(d);
+            float[] spans = { 10f, 30f, 120f, 8f };
+            float[] lefts = { 7f, 12f, 95f, 2.4f };
+            for (int i = 0; i < signs.Count; i++)
+                p.AddBuff(new Player.Buff { Id = signs[i].Id, Name = signs[i].Name, Span = spans[i], Left = lefts[i] });
+            yield return Frames(2);
+            Rect b0 = StatusUi.BuffRect(Hud.I.W, 0), b1 = StatusUi.BuffRect(Hud.I.W, 1);
+            bool beside = b0.x > StatusUi.FrameRect.xMax && b0.y < StatusUi.FrameRect.yMax && b1.x > b0.xMax;
+            Note("  strengthenings " + p.Buffs.Count + " (" + string.Join(", ", signs.ConvertAll(d => d.Name).ToArray()) + "): first at " + b0 + ", beside the frame " + beside);
+            Check(p.Buffs.Count == signs.Count && signs.Count >= 3 && beside, "the signs of the strengthenings are not beside the frame");
+            yield return Shot("status_03_buffs_in", 1);
+            yield return Shot("status_04_buffs", 3);
+            int before = p.Buffs.Count;
+            yield return WaitFor(() => p.Buffs.Count < before, 6f);
+            Note("  the shortest one ran out: " + before + " -> " + p.Buffs.Count);
+            Check(p.Buffs.Count == before - 1, "a strengthening did not run out");
+
+            // low life pulses
+            p.Hp = Mathf.Max(1, Mathf.RoundToInt(max * 0.15f));
+            yield return WaitFor(() => StatusUi.Hp.Shown < 0.2f, 6f);
+            yield return Shot("status_05_low", 2);
+
+            // a new level: the ring flashes
+            p.Hp = max;
+            p.Level = Mathf.Min(p.MaxLevel, p.Level + 1);
+            yield return Frames(2);
+            float flash = StatusUi.Glow;
+            yield return Shot("status_06_level", 1);
+            yield return WaitFor(() => StatusUi.Glow <= 0f, 6f);
+            Note("  new level: flash " + flash.ToString("0.00") + ", gone " + (StatusUi.Glow <= 0f));
+            Check(flash > 0.3f && StatusUi.Glow <= 0f, "the ring does not flash on a new level");
+
+            // the target's bar
+            Monster near = null;
+            foreach (var m in Monster.All)
+                if (m != null && m.Alive && (near == null || (m.transform.position - p.transform.position).sqrMagnitude < (near.transform.position - p.transform.position).sqrMagnitude)) near = m;
+            if (near != null)
+            {
+                p.Target = near;
+                yield return Frames(3);
+                Note("  target " + near.Title + ": bar shown " + StatusUi.Foe.Shown.ToString("0.00"));
+                Check(Mathf.Abs(StatusUi.Foe.Shown - near.Hp / (float)Mathf.Max(1, near.MaxHp)) < 0.02f, "the target's bar does not show its life");
+                yield return Shot("status_07_target", 3);
+                p.Target = null;
+            }
+            p.ClearBuffs();
+            p.Level = level0;
+            p.Exp = exp0;
+            p.Hp = p.Stat("maxHP");
+            p.Mp = p.Stat("maxMP");
+            p.Deathless = deathless0;
             Save.Enabled = save0;
             yield return Frames(3);
         }
