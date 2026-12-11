@@ -12,7 +12,7 @@ namespace Jade
     public static class MMORPGWindowManager
     {
         /// <summary>The windows, in the order Esc closes them.</summary>
-        public static readonly string[] Ids = { "menu", "map", "teleport", "skills", "character", "alchemy", "look", "pets", "quests", "shop", "bag" };
+        public static readonly string[] Ids = { "menu", "mall", "map", "teleport", "skills", "character", "alchemy", "look", "pets", "quests", "shop", "bag" };
         public static bool MenuOpen;
         static string menuNote = "";
 
@@ -21,6 +21,7 @@ namespace Jade
             switch (id)
             {
                 case "menu": return MenuOpen;
+                case "mall": return MallUi.Busy;
                 case "map": return Hud.I != null && Hud.I.MapOpen;
                 case "teleport": return Hud.I != null && Hud.I.TeleportOpen;
                 case "skills": return SkillWindowController.Open;
@@ -50,13 +51,14 @@ namespace Jade
         /// window, the Character window or the game menu: no blow is struck by
         /// accident while a tree is read or points are placed.
         /// </summary>
-        public static bool Blocking => SkillWindowController.Open || CharacterWindowController.Open || MenuOpen;
+        public static bool Blocking => SkillWindowController.Open || CharacterWindowController.Open || MenuOpen || MallUi.Busy;
 
         static void Shut(string id)
         {
             switch (id)
             {
                 case "menu": MenuOpen = false; break;
+                case "mall": MallUi.Show(false); break;
                 case "map": if (Hud.I != null) Hud.I.MapOpen = false; break;
                 case "teleport": if (Hud.I != null) Hud.I.CloseTeleport(); break;
                 case "skills": SkillWindowController.Show(false); break;
@@ -75,6 +77,7 @@ namespace Jade
         {
             switch (id)
             {
+                case "mall": return new[] { "map", "teleport", "skills", "character", "alchemy", "look", "pets", "quests", "shop", "bag" };
                 case "skills": return new[] { "character", "look", "pets", "quests", "alchemy", "shop", "bag", "teleport" };
                 case "character": return new[] { "skills", "look", "pets", "quests", "alchemy", "shop", "teleport" };
                 case "look": return new[] { "skills", "character", "pets", "quests", "alchemy", "shop" };
@@ -100,13 +103,14 @@ namespace Jade
             if (!open)
             {
                 Shut(id);
-                if (id != "skills" && id != "character" && id != "alchemy" && id != "look" && id != "pets") Sfx.Play("ui_click", 0.5f);
+                if (id != "skills" && id != "character" && id != "alchemy" && id != "look" && id != "pets" && id != "mall") Sfx.Play("ui_click", 0.5f);
                 return;
             }
             Opening(id);
             switch (id)
             {
                 case "menu": MenuOpen = true; menuNote = ""; Sfx.Play("ui_click", 0.5f); break;
+                case "mall": MallUi.Show(true); break;
                 case "map": Hud.I.MapOpen = true; break;
                 case "skills": SkillWindowController.Show(true); break;
                 case "character": CharacterWindowController.Show(true); break;
@@ -138,7 +142,7 @@ namespace Jade
                 if (id == "alchemy" && AlchemyUi.Busy) continue;        // the work in hand is finished first
                 if (id == "quests") QuestUi.CloseOne();
                 else Shut(id);
-                if (id != "skills" && id != "character" && id != "alchemy" && id != "look" && id != "pets") Sfx.Play("ui_click", 0.5f);
+                if (id != "skills" && id != "character" && id != "alchemy" && id != "look" && id != "pets" && id != "mall") Sfx.Play("ui_click", 0.5f);
                 return true;
             }
             if (Player.Me != null && Player.Me.Target != null) return false;
@@ -160,6 +164,7 @@ namespace Jade
             var h = Hud.I;
             if (h == null || h.Loading != "" || h.Typing || LoginUi.Open) return;
             if (MenuOpen) return;                                       // only Esc speaks to the menu
+            if (MallUi.Busy) return;                                    // the mall takes the whole screen (and its search line the keys)
             if (KeyboardInputManager.Action("map")) Toggle("map");
             if (p == null || Online.Active) return;                     // a server's world has no bag, skills or sheet yet
             if (h.MapOpen) return;

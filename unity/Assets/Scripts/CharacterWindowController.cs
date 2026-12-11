@@ -35,7 +35,7 @@ namespace Jade
         public static void Tick(Player p)
         {
             if (Open && (!p.Alive || p.Travelling)) Show(false);
-            CharacterModelPreview.Tick(p, Open || UIAnimationController.Shown("character") > 0.01f);
+            CharacterModelPreview.Tick(p, Open || UIAnimationController.Shown("character") > 0.01f || MallUi.ShowsFigure);
         }
 
         /// <summary>The rectangles of the window's parts (the test walk reads them too).</summary>

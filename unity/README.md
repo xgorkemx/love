@@ -390,6 +390,67 @@ fighters and ten mounts. They are bought with gold in the Companions window
 Not ported: the pet storage window of the Godot client (collectors bring
 things straight to the bag), and four older pets without a walking rig.
 
+## The Item Mall (F10)
+
+The Godot client's Item Mall (`pc/scripts/logic/item_mall.gd`, its F10) in
+this client: `Mall.cs` is the catalogue and the rules, `MallUi.cs` the
+window.
+
+- F10 asks first ("The world does not stop while the Item Mall is open. It
+  is safest to use it inside a city."). Yes opens the window, F10 or Esc
+  closes it. While it is open the world's keys and clicks are held back.
+- Categories as in the Godot client: Avatar (Hat, Dress, Attachment: the ten
+  costume themes for each body, sixty pieces) and Pet (Growth Pet: the five
+  fighters, Ability Pet: the five collectors, Vehicle: the ten mounts). The
+  main page shows the new pieces for each body and the animals.
+- A search line ("Write item name"), cards with a picture taken of the thing
+  itself (a figure in the piece from a small studio out of sight, or the
+  animal), a NEW or HOT mark, the price in Silk and the state (1 Unit, Owned,
+  Worn, Out, or the body it is cut for).
+- A click chooses: a costume piece is tried on by the character's own figure
+  in the picture on the right (drag to turn, wheel to come closer,
+  "Original" shows the character as it is), an animal is shown large. A
+  double click, or the button, buys; the same button then wears, takes off,
+  calls, sends back, mounts or dismounts. "Take off all" takes every costume
+  piece off. Under it the buying list (the last thirty purchases) and the
+  obtained list.
+- Silk follows the Godot client's rule: `Mall.TestMode` (on in this build)
+  shows 999,999 Silk and makes every purchase free; with it off Silk is paid
+  from the saved balance. There is no way to buy Silk in this build, and
+  nothing is sold for real money.
+- What is bought is owned exactly as what is bought with gold: the look
+  window (O) and the Companions window (P) show it, and their gold shops
+  stay as they were. The buying list is in the saved file.
+- The mall is single-player only for now: on a game server F10 says so and
+  opens nothing (the server keeps no Silk for this client yet).
+
+The connection screen moved from F10 to **F9** (F9 also leaves a server).
+
+### The dresses: woven, not painted
+
+The twenty outfits of the Dress page (ten for each body) were designed again
+for this client's renderer. `Resources/Shaders/JadeFabric.shader`
+(`Jade/Fabric`) and `Fabrics.cs` make cloth out of a design, not a flat
+colour:
+
+- a pattern woven across the garment (scales, plumes, damask, trellis,
+  stripes, coins, harlequin diamonds, stars, twill, roundels, ermine,
+  snowflakes, pleats, bands, basket weave), painted by code at first use into
+  a small texture (motif, metal thread, sequins and relief in its four
+  channels) and laid over the cloth in the garment's resting shape, so it
+  does not swim when the body moves and needs no texture coordinates;
+- metal thread that catches the sky, sequins that flash as the wearer turns,
+  and a relief that takes the light;
+- a colour that changes from the shoulders to the hem, and a border band
+  (key, vine, scallop, northern stars, wave, dagger points) woven a set
+  height above the lowest edge of each piece;
+- five new cloth kinds (satin, brocade, velvet, linen, knit) beside the
+  character shader's own.
+
+The same materials are on the player, on the figures of the mall's pictures
+and on anyone else who wears a costume. Everything is drawn by this
+project's own code; there are no bought or copied textures in it.
+
 ## Online play
 
 `Assets/Scripts/Net/` is a client for the game server of the Godot project

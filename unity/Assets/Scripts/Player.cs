@@ -64,6 +64,7 @@ namespace Jade
             CharStats.Str = CharStats.Int = 0;
             Quests.Reset();
             Pets.Reset();
+            Mall.Reset();
             // dressed in what is worn; the baked look only where the world file has no wardrobe
             if (Wardrobe.Build(go.transform, out p.anim) == null) AvatarView.Build(J.I(d, "look", 0), go.transform, out p.anim);
             p.Hp = p.Stat("maxHP");
@@ -572,7 +573,7 @@ namespace Jade
             if (Time.unscaledTime - onlineNoteAt > 2.5f)
             {
                 onlineNoteAt = Time.unscaledTime;
-                Hud.Log(what + " not connected to the server in this build; leave the server (F10) to use them.");
+                Hud.Log(what + " not connected to the server in this build; leave the server (F9) to use them.");
             }
             return true;
         }

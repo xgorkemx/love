@@ -118,17 +118,27 @@ namespace Jade
             if (Input.GetKeyDown(KeyCode.F3)) showDebug = !showDebug;
             if (Input.GetKeyDown(KeyCode.F4)) errors.Clear();
             MMORPGWindowManager.Tick(Player.Me);
-            if (Input.GetKeyDown(KeyCode.F10) && Loading == "" && !SelfTest.Asked)
+            if (Input.GetKeyDown(KeyCode.F9) && Loading == "" && !SelfTest.Asked)
             {
                 // the way in and out of a game server
                 if (Online.Active) Online.LeaveWorld();
-                else LoginUi.Open = !LoginUi.Open;
+                else
+                {
+                    MallUi.Show(false);
+                    LoginUi.Open = !LoginUi.Open;
+                }
+            }
+            if (KeyboardInputManager.Down(KeyCode.F10) && Loading == "" && !LoginUi.Open && !Typing && Player.Me != null)
+            {
+                // the Item Mall (it asks before it opens)
+                if (Online.Active) Log("The Item Mall is not open on a server in this build. Leave the server (F9) to use it.");
+                else if (!MMORPGWindowManager.MenuOpen && !MapOpen) MallUi.Ask();
             }
             // close the window when the player walks away from the teleporter
             if (TeleportOpen && Player.Me != null && Player.Me.NearTeleporter() == null) CloseTeleport();
             Rect win = TeleportRect();
             Vector2 m = new Vector2(Input.mousePosition.x / k, (Screen.height - Input.mousePosition.y) / k);
-            MouseOverUi = (TeleportOpen && win.Contains(m)) || MapOpen || MapRect().Contains(m) || BagUi.Contains(m, w) || SkillUi.Contains(m, w) || CharacterWindowController.Contains(m, w) || MMORPGWindowManager.MenuOpen || LookUi.Contains(m, w) || QuestUi.Contains(m, w) || PetUi.Contains(m, w) || LoginUi.Open || Typing;
+            MouseOverUi = (TeleportOpen && win.Contains(m)) || MapOpen || MapRect().Contains(m) || BagUi.Contains(m, w) || SkillUi.Contains(m, w) || CharacterWindowController.Contains(m, w) || MMORPGWindowManager.MenuOpen || LookUi.Contains(m, w) || QuestUi.Contains(m, w) || PetUi.Contains(m, w) || MallUi.Contains(m, w) || LoginUi.Open || Typing;
             if (Player.Me != null && Loading == "" && !Online.Active && !LoginUi.Open)
             {
                 BagUi.Tick(Player.Me);
@@ -138,6 +148,7 @@ namespace Jade
                 LookUi.Tick(Player.Me);
                 QuestUi.Tick(Player.Me);
                 PetUi.Tick(Player.Me);
+                MallUi.Tick(Player.Me);
             }
         }
 
@@ -344,6 +355,7 @@ namespace Jade
                 SkillUi.Last(this, p);
             }
             if (TeleportOpen) TeleportWindow(p);
+            if (p != null && !Online.Active) MallUi.Draw(this, p);
             MMORPGWindowManager.DrawMenu(this, p);
 
             if (showDebug)
@@ -354,7 +366,7 @@ namespace Jade
             }
             if (Online.Active)
             {
-                Text(new Rect(w - 730f, RefH - 26f, 720f, 20f), "Enter: chat    M: map    Tab: target    Esc: menu    F10: leave the server    F6: sound", right, new Color(1f, 1f, 1f, 0.55f));
+                Text(new Rect(w - 730f, RefH - 26f, 720f, 20f), "Enter: chat    M: map    Tab: target    Esc: menu    F9: leave the server    F6: sound", right, new Color(1f, 1f, 1f, 0.55f));
                 Text(new Rect(14f, 132f, 420f, 20f), "  Online: " + Online.Host + "   players near: " + RemotePlayer.All.Count + "   " + Online.RoundTripMs + " ms", left, new Color(0.6f, 0.85f, 1f));
                 ChatLine();
             }
@@ -362,7 +374,7 @@ namespace Jade
             {
                 // two short lines in the corner: one long one would run under the experience bar
                 Text(new Rect(w - 490f, RefH - 44f, 480f, 20f), "S: skills    C: character    I: bag    K: quests    M: map    P: pets", right, new Color(1f, 1f, 1f, 0.55f));
-                Text(new Rect(w - 490f, RefH - 26f, 480f, 20f), "A: alchemy    O: look    Esc: menu    F10: online    Tab: target    F6: sound", right, new Color(1f, 1f, 1f, 0.55f));
+                Text(new Rect(w - 590f, RefH - 26f, 580f, 20f), "A: alchemy    O: look    F10: mall    Esc: menu    F9: online    Tab: target    F6: sound", right, new Color(1f, 1f, 1f, 0.55f));
             }
             if (Fade > 0f) Box(new Rect(0f, 0f, w, RefH), new Color(0f, 0f, 0f, Mathf.Clamp01(Fade)));
             Errors();

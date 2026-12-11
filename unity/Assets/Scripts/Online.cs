@@ -419,7 +419,7 @@ namespace Jade
                 if (r.Count >= 4 && r[3] is V3 dp) AddDrop(Id(r[0]), J.S(r[1]), J.I(r[2]), dp);
             }
             LoginUi.Open = false;
-            Hud.Log("You are in the server's world as " + p.Title + ". Enter: chat. F10: leave.");
+            Hud.Log("You are in the server's world as " + p.Title + ". Enter: chat. F9: leave.");
         }
 
         /// <summary>The character as the server has it: name, level, gold, face and what is worn.</summary>
@@ -449,6 +449,7 @@ namespace Jade
             Looks.Weight = J.I(c, "weight", 2);
             Looks.Beard = Looks.Tattoo = false;
             Looks.Dress = Looks.Hat = Looks.Extra = Looks.Trying = "";
+            Looks.ClearTry();
             Items.Worn.Clear();
             Items.WornPlus.Clear();
             Items.WornOpts.Clear();

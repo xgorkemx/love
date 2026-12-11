@@ -162,9 +162,7 @@ namespace Jade
             }
             bool gloves = worn.ContainsKey("hands");
             // a costume: the outfit piece goes over the armour, the headpiece over the helmet
-            bool trying = Looks.Trying != "";
-            string dress = Looks.Part(trying ? Looks.Trying : Looks.Dress, "dress"), hat = Looks.Part(trying ? Looks.Trying : Looks.Hat, "hat"),
-                extra = Looks.Part(trying ? Looks.Trying : Looks.Extra, "att");
+            string dress = Looks.Part(Looks.ShownIn(0), "dress"), hat = Looks.Part(Looks.ShownIn(1), "hat"), extra = Looks.Part(Looks.ShownIn(2), "att");
             if (!parts.ContainsKey(dress)) dress = "";
             if (!parts.ContainsKey(hat)) hat = "";
             if (!parts.ContainsKey(extra)) extra = "";
@@ -258,7 +256,7 @@ namespace Jade
                         Color c = Looks.Design(name == "AM_trim" ? armour.Trim : name == "AM_accent" ? armour.Accent : armour.Main, out over);
                         made = CharMat.Make(kind = over != "" ? over : kind, c);
                     }
-                    else if (costume != null) made = CharMat.Make(kind, costume.TryGetValue(name, out Color cc) ? cc : Color.white, tex);
+                    else if (costume != null) made = Looks.CostumeMaterial(n, name, costume.TryGetValue(name, out Color cc) ? cc : Color.white, tex, r, slot, ref kind);
                     else made = null;
                     if (made != null) m[slot] = made;
                     used.Add(kind);

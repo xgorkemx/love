@@ -49,7 +49,7 @@ namespace Jade
         }
 
         /// <summary>A picture of the animal as it stands, taken once.</summary>
-        public static RenderTexture Picture(PetDef d)
+        public static RenderTexture Picture(PetDef d, int size = 176)
         {
             var prefab = G.Prefab(d.Model);
             if (prefab == null) return null;
@@ -80,7 +80,7 @@ namespace Jade
             Vector3 from = new Vector3(-0.75f, 0.32f, 1f).normalized;
             go.transform.position = box.center + from * 20f;
             go.transform.rotation = Quaternion.LookRotation(-from);
-            var rt = new RenderTexture(176, 176, 16) { name = "Pet_" + d.Id };
+            var rt = new RenderTexture(size, size, 16) { name = "Pet_" + d.Id, antiAliasing = size > 176 ? 4 : 1 };
             cam.targetTexture = rt;
             bool fog = RenderSettings.fog;
             RenderSettings.fog = false;

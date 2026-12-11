@@ -18,6 +18,7 @@ namespace Jade
         public string Armour = "";       // "armor/1": pieces of this set over the outfit
         public string Slots = "";        // the slots it is worn in: "head,chest,shoulders,hands,legs,feet"
         public string Costume = "";      // a costume theme, outfit and headpiece
+        public string Pieces = "dress,hat";   // the pieces of it that are worn ("att" is the companion piece)
         public string Role = "crowd";
 
         const string All = "head,chest,shoulders,hands,legs,feet";
@@ -278,16 +279,50 @@ namespace Jade
             armature.name = "Armature";              // the clips address bones as "Armature/root/..."
             armature.transform.localPosition = Vector3.zero;
             armature.transform.localRotation = Quaternion.identity;
+            surfaces = Dress(body, f);
+            // the long hair is one mesh for both bodies, made for the woman's head: the man's skull stands higher
+            if (f.Gender == 0 && Looks.HairsOf(0)[f.Hair].Hex == "Hair_Long") Lift(body.transform, "Hair_Long", new Vector3(0f, 0.043f, 0.004f));
 
+            foreach (object h in HeldOf(person))
+            {
+                Transform bone = AvatarView.Find(body.transform, J.S(h, "bone"));
+                var item = G.Prefab(J.S(h, "m"));
+                if (bone == null || item == null) continue;
+                var go = Object.Instantiate(item, bone, false);
+                go.transform.localPosition = G.P(J.Get(h, "p"));
+                go.transform.localRotation = G.Q(J.Get(h, "q"));
+                go.transform.localScale = G.Scale(J.Get(h, "s"));
+            }
+            anim = body.AddComponent<AnimPlayer>();
+            anim.Setup(AvatarView.HumanClips());
+            return body;
+        }
+
+        /// <summary>
+        /// Show and colour the parts of a built body for a design (again, when
+        /// the design has changed: the Item Mall's figures change their costume
+        /// piece by piece). Returns the number of surfaces made.
+        /// </summary>
+        public static int Dress(GameObject body, Folk f)
+        {
+            int surfaces = 0;
+            var plain = body.GetComponent<FolkPlain>();
+            if (plain == null)
+            {
+                plain = body.AddComponent<FolkPlain>();
+                foreach (var r in body.GetComponentsInChildren<Renderer>(true)) plain.Of[r] = r.sharedMaterials;
+            }
             object data = Wardrobe.Data;
             bool male = f.Gender == 0;
             var worn = new Dictionary<string, string>();            // slot -> set
             if (f.Armour != "" && Looks.Armours.ContainsKey(f.Armour))
                 foreach (string slot in f.Slots.Split(',')) if (slot != "") worn[slot] = f.Armour;
-            string dress = f.Costume != "" ? "X_" + (male ? "m" : "f") + "_dress_" + f.Costume : "";
-            string hat = f.Costume != "" ? "X_" + (male ? "m" : "f") + "_hat_" + f.Costume : "";
+            string dress = f.Costume != "" && f.Pieces.Contains("dress") ? "X_" + (male ? "m" : "f") + "_dress_" + f.Costume : "";
+            string hat = f.Costume != "" && f.Pieces.Contains("hat") ? "X_" + (male ? "m" : "f") + "_hat_" + f.Costume : "";
+            string extra = f.Costume != "" && f.Pieces.Contains("att") ? "X_" + (male ? "m" : "f") + "_att_" + f.Costume : "";
             if (dress != "" && !Looks.CostumeExists(dress)) dress = "";
             if (hat != "" && !Looks.CostumeExists(hat)) hat = "";
+            if (extra != "" && !Looks.CostumeExists(extra)) extra = "";
             if (dress != "") worn.Clear();
             bool helmet = worn.ContainsKey("head") || hat != "";
             bool hideHair = worn.ContainsKey("head") || (hat != "" && !Looks.CostumeFlag(hat, 'h'));
@@ -320,8 +355,10 @@ namespace Jade
             var eye = Looks.EyeColours[Mathf.Clamp(f.Eyes, 0, Looks.EyeColours.Length - 1)];
 
             var count = new Dictionary<string, int>();              // part -> surfaces seen so far
-            foreach (var r in body.GetComponentsInChildren<Renderer>(true))
+            foreach (var pr in plain.Of)
             {
+                Renderer r = pr.Key;
+                if (r == null) continue;
                 Transform t = r.transform;
                 string n = t.parent != null && t.parent.GetComponent<Renderer>() != null ? t.parent.name : t.name;
                 bool show;
@@ -341,14 +378,14 @@ namespace Jade
                 }
                 else if (n.StartsWith("X_"))
                 {
-                    show = n == dress || n == hat;
+                    show = n == dress || n == hat || n == extra;
                     if (show) costume = Looks.CostumeColours(n);
                 }
                 else show = false;
                 r.enabled = show;
                 if (!show) continue;
-                if (r is SkinnedMeshRenderer smr) smr.updateWhenOffscreen = false;
-                var mats = r.sharedMaterials;
+                if (r is SkinnedMeshRenderer smr) smr.updateWhenOffscreen = f.Role == "figure";
+                var mats = (Material[])pr.Value.Clone();
                 count.TryGetValue(n, out int at);
                 for (int slot = 0; slot < mats.Length; slot++, at++)
                 {
@@ -371,7 +408,8 @@ namespace Jade
                         Color c = Looks.Design(name == "AM_trim" ? armour.Trim : name == "AM_accent" ? armour.Accent : armour.Main, out over, f.Dye, hairCol);
                         made = CharMat.Make(over != "" ? over : kind, c);
                     }
-                    else made = CharMat.Make(kind, costume != null && costume.TryGetValue(name, out Color cc) ? cc : Color.white, tex);
+                    else if (costume != null) made = Looks.CostumeMaterial(n, name, costume.TryGetValue(name, out Color cc) ? cc : Color.white, tex, r, slot, ref kind);
+                    else made = CharMat.Make(kind, Color.white, tex);
                     if (made != null)
                     {
                         mats[slot] = made;
@@ -381,22 +419,7 @@ namespace Jade
                 count[n] = at;
                 r.sharedMaterials = mats;
             }
-            // the long hair is one mesh for both bodies, made for the woman's head: the man's skull stands higher
-            if (male && hair == "Hair_Long" && !hideHair && !strawHat) Lift(body.transform, "Hair_Long", new Vector3(0f, 0.043f, 0.004f));
-
-            foreach (object h in HeldOf(person))
-            {
-                Transform bone = AvatarView.Find(body.transform, J.S(h, "bone"));
-                var item = G.Prefab(J.S(h, "m"));
-                if (bone == null || item == null) continue;
-                var go = Object.Instantiate(item, bone, false);
-                go.transform.localPosition = G.P(J.Get(h, "p"));
-                go.transform.localRotation = G.Q(J.Get(h, "q"));
-                go.transform.localScale = G.Scale(J.Get(h, "s"));
-            }
-            anim = body.AddComponent<AnimPlayer>();
-            anim.Setup(AvatarView.HumanClips());
-            return body;
+            return surfaces;
         }
 
         /// <summary>Move a part that hangs on the head by `by` (body space, at rest): its head bone is replaced by a shifted stand-in.</summary>
@@ -428,5 +451,11 @@ namespace Jade
                 if (r.rootBone == head && stand != null) r.rootBone = stand;
             }
         }
+    }
+
+    /// <summary>The materials a built body's surfaces came with: what Folk.Dress reads when it dresses the body again.</summary>
+    public class FolkPlain : MonoBehaviour
+    {
+        public readonly Dictionary<Renderer, Material[]> Of = new Dictionary<Renderer, Material[]>();
     }
 }

@@ -30,6 +30,12 @@ namespace Jade
             {"wraps", new Kind { Wrap = 0.38f, Spec = 0.02f, Gloss = 8f, Rim = 0.2f, RimPower = 2.2f, Texture = Tex + "T_Grain_Wraps.png" }},
             {"straw", new Kind { Wrap = 0.35f, Spec = 0.08f, Gloss = 14f, Rim = 0.15f }},
             {"silk", new Kind { Wrap = 0.28f, Spec = 0.5f, Gloss = 26f, Rim = 0.55f, RimPower = 2.4f, RimTint = 0.75f, Texture = Tex + "T_Grain_Silk.png" }},
+            // the worked cloth of the costumes (Fabrics lays a design over these)
+            {"satin", new Kind { Wrap = 0.25f, Spec = 0.6f, Gloss = 46f, Rim = 0.4f, RimPower = 2.2f, RimTint = 0.8f, Env = 0.05f, Texture = Tex + "T_Grain_Silk.png" }},
+            {"brocade", new Kind { Wrap = 0.3f, Spec = 0.3f, Gloss = 22f, Rim = 0.45f, RimPower = 2.4f, RimTint = 0.7f, Texture = Tex + "T_Grain_Silk.png" }},
+            {"velvet", new Kind { Wrap = 0.55f, Spec = 0.04f, Gloss = 10f, Rim = 0.75f, RimPower = 1.9f, RimTint = 0.9f, Grain = 0.6f, Texture = Tex + "T_Grain_Cloth.png" }},
+            {"linen", new Kind { Wrap = 0.42f, Spec = 0.02f, Gloss = 8f, Rim = 0.25f, RimPower = 2.2f, Texture = Tex + "T_Grain_Cloth.png" }},
+            {"knit", new Kind { Wrap = 0.5f, Spec = 0f, Gloss = 8f, Rim = 0.5f, RimPower = 1.8f, RimTint = 0.4f, Texture = Tex + "T_Grain_Cloth.png" }},
             {"pattern", new Kind { Wrap = 0.3f, Spec = 0.35f, Gloss = 26f, Rim = 0.4f, RimPower = 2.4f, RimTint = 0.75f }},
             {"leather", new Kind { Wrap = 0.22f, Spec = 0.22f, Gloss = 20f, Rim = 0.12f, Texture = Tex + "T_Grain_Leather.png" }},
             {"polished", new Kind { Wrap = 0.18f, Spec = 0.5f, Gloss = 44f, Rim = 0.18f, Env = 0.08f, Texture = Tex + "T_Grain_Leather.png" }},
@@ -121,27 +127,42 @@ namespace Jade
             var shader = G.Shader(k.Fade ? "JadeCharacterFade" : "JadeCharacter");
             if (shader == null) return null;
             m = new Material(shader) { name = kind + " " + ColorUtility.ToHtmlStringRGB(c) };
-            m.SetColor("_Color", c);
             if (tex != null) m.SetTexture("_MainTex", tex);
             m.SetFloat("_Grain", tex != null ? k.Grain : 0f);
+            Numbers(m, k, kind, c);
+            m.SetFloat("_Aniso", k.Aniso);
+            m.SetColor("_Scatter", k.Scatter);
+            m.SetFloat("_Iris", iris ? 1f : 0f);
+            if (iris) m.SetColor("_IrisColor", irisColour);
+            cache[key] = m;
+            return m;
+        }
+
+        /// <summary>A kind's numbers and grain on a material of another shader of the family (Jade/Fabric).</summary>
+        public static void Numbers(Material m, string kind, Color c)
+        {
+            if (!kinds.TryGetValue(kind, out var k)) k = kinds[kind = "cloth"];
+            Texture tex = k.Texture != "" ? G.Tex(k.Texture) : null;
+            if (tex != null) m.SetTexture("_MainTex", tex);
+            m.SetFloat("_Grain", tex != null ? k.Grain : 0f);
+            Numbers(m, k, kind, c);
+        }
+
+        static void Numbers(Material m, Kind k, string kind, Color c)
+        {
+            m.SetColor("_Color", c);
             m.SetFloat("_Wrap", k.Wrap);
             m.SetFloat("_Spec", k.Spec);
             m.SetFloat("_Gloss", k.Gloss);
-            m.SetFloat("_Aniso", k.Aniso);
             m.SetFloat("_Rim", k.Rim);
             m.SetFloat("_RimPower", k.RimPower);
             m.SetFloat("_Env", k.Env);
             m.SetFloat("_Glow", k.Glow);
-            m.SetColor("_Scatter", k.Scatter);
             var soft = new Color(Mathf.Min(1f, c.r), Mathf.Min(1f, c.g), Mathf.Min(1f, c.b));
             m.SetColor("_RimColor", Color.Lerp(Color.white, soft, k.RimTint));
             m.SetColor("_SpecTint", k.TintSpec ? Color.Lerp(Color.white, soft, 0.7f) : (kind == "hair" ? Color.Lerp(Color.white, soft, 0.5f) * 1.2f : Color.white));
-            m.SetFloat("_Iris", iris ? 1f : 0f);
-            if (iris) m.SetColor("_IrisColor", irisColour);
             m.SetFloat("_Cull", 0f);              // the models' surfaces are two-sided
             m.SetFloat("_Flip", k.Solid ? 0f : 1f);
-            cache[key] = m;
-            return m;
         }
 
         public static Color Hex(string hex)

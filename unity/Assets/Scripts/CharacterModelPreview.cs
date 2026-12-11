@@ -12,6 +12,7 @@ namespace Jade
     {
         public static float Turn = 200f;        // degrees round the character
         public static float Zoom;               // 0: head to foot, 1: head and shoulders
+        public static float Back = 1f;          // how far back the camera stands (the mall's square picture: further)
         static Camera cam;
         static Light key;
         static RenderTexture picture;
@@ -61,7 +62,7 @@ namespace Jade
             cam.fieldOfView = Mathf.Lerp(36f, 24f, z);
             Vector3 at = p.transform.position + Vector3.up * height;
             Vector3 dir = Quaternion.Euler(0f, p.transform.eulerAngles.y + Turn, 0f) * Vector3.forward;
-            cam.transform.position = at - dir * dist + Vector3.up * Mathf.Lerp(0.12f, 0.04f, z);
+            cam.transform.position = at - dir * dist * Back + Vector3.up * Mathf.Lerp(0.12f, 0.04f, z);
             cam.transform.rotation = Quaternion.LookRotation(at - cam.transform.position);
         }
 
@@ -69,12 +70,12 @@ namespace Jade
         public static void Rotate(float degrees) => Turn = Mathf.Repeat(Turn + degrees, 360f);
 
         /// <summary>Draw the picture into a rectangle and let the mouse turn it.</summary>
-        public static void Draw(Rect r)
+        public static void Draw(Rect r, bool fit = false)
         {
             var e = Event.current;
             UiKit.Box(r, new Color(0.05f, 0.06f, 0.08f, 1f), 8f);
             if (picture != null && e.type == EventType.Repaint)
-                GUI.DrawTexture(new Rect(r.x + 2f, r.y + 2f, r.width - 4f, r.height - 4f), picture, ScaleMode.ScaleAndCrop, false, 0f, UiKit.A(Color.white), 0f, 7f);
+                GUI.DrawTexture(new Rect(r.x + 2f, r.y + 2f, r.width - 4f, r.height - 4f), picture, fit ? ScaleMode.ScaleToFit : ScaleMode.ScaleAndCrop, false, 0f, UiKit.A(Color.white), 0f, fit ? 0f : 7f);
             UiKit.Frame(r, new Color(UiKit.Gold.r, UiKit.Gold.g, UiKit.Gold.b, 0.5f), 1.2f, 8f);
             if (e.type == EventType.MouseDown && e.button == 0 && UiKit.Over(r) && BagUi.DragBag < 0)
             {

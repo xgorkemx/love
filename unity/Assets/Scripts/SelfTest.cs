@@ -53,7 +53,7 @@ namespace Jade
             int netArg = Array.IndexOf(cmd, "-jadenet");
             string netWhere = netArg >= 0 && netArg + 1 < cmd.Length ? cmd[netArg + 1] : "";
             // -jadeall: every walk, and the online one too when a server is named
-            if (Array.IndexOf(cmd, "-jadeall") < 0 && (Array.IndexOf(cmd, "-jadeskills") >= 0 || Array.IndexOf(cmd, "-jadearms") >= 0 || Array.IndexOf(cmd, "-jadelook") >= 0 || Array.IndexOf(cmd, "-jadequest") >= 0 || Array.IndexOf(cmd, "-jadepets") >= 0 || netWhere != ""))
+            if (Array.IndexOf(cmd, "-jadeall") < 0 && (Array.IndexOf(cmd, "-jadeskills") >= 0 || Array.IndexOf(cmd, "-jadearms") >= 0 || Array.IndexOf(cmd, "-jadelook") >= 0 || Array.IndexOf(cmd, "-jadequest") >= 0 || Array.IndexOf(cmd, "-jadepets") >= 0 || Array.IndexOf(cmd, "-jademall") >= 0 || netWhere != ""))
             {
                 // only some of the walks (a short run, for working on them)
                 if (Array.IndexOf(cmd, "-jadeskills") >= 0)
@@ -65,6 +65,7 @@ namespace Jade
                 if (Array.IndexOf(cmd, "-jadequest") >= 0) yield return QuestWalk(p);
                 if (Array.IndexOf(cmd, "-jadelook") >= 0) yield return LookWalk(p);
                 if (Array.IndexOf(cmd, "-jadepets") >= 0) yield return PetsWalk(p);
+                if (Array.IndexOf(cmd, "-jademall") >= 0) yield return MallWalk(p);
                 if (netWhere != "") yield return NetWalk(p, netWhere);
                 Note("errors " + errors + "  fps " + (1f / Mathf.Max(Time.smoothDeltaTime, 0.0001f)).ToString("0.0"));
                 File.WriteAllLines(Path.Combine(dir, "report.txt"), report.ToArray());
@@ -2955,6 +2956,256 @@ namespace Jade
             yield return Frames(6);
         }
 
+        /// <summary>
+        /// The Item Mall: F10 asks, Yes opens; the pages and their cards with
+        /// their pictures; the search; a piece tried on, bought, worn and taken
+        /// off; a piece of the other body refused; the animals; the lists; the
+        /// file; the keys held back while it is open; and a portrait of every
+        /// dress, from the front and from behind.
+        /// </summary>
+        IEnumerator MallWalk(Player p)
+        {
+            Note("ITEM MALL");
+            Hud.I.CloseWindows();
+            bool save0 = Save.Enabled;
+            Save.Enabled = false;
+            p.ClearBuffs();
+            p.Target = null;
+            Looks.Reset();
+            Pets.Reset();
+            Pets.Tick(p);
+            Mall.Reset();
+            p.Place(G.OnGround(G.P(0f, 0f, 60f)), Quaternion.identity);
+            p.EquipmentChanged();
+            yield return Frames(3);
+            var wd = Wardrobe.Me;
+            Check(wd != null, "no wardrobe");
+            if (wd == null) yield break;
+
+            // the catalogue
+            int hats = Mall.Of("avatar", "hat").Count, dresses = Mall.Of("avatar", "dress").Count, atts = Mall.Of("avatar", "att").Count;
+            int growth = Mall.Of("pet", "growth").Count, ability = Mall.Of("pet", "ability").Count, vehicles = Mall.Of("pet", "vehicle").Count;
+            Note("  catalogue " + Mall.Items.Count + ": hats " + hats + ", dresses " + dresses + ", attachments " + atts + ", growth pets " + growth + ", ability pets " + ability + ", vehicles " + vehicles
+                + "; Silk " + Mall.Silk + (Mall.TestMode ? " (test mode)" : ""));
+            Check(hats == 20 && dresses == 20 && atts == 20 && growth == 5 && ability == 5 && vehicles == 10, "the mall's catalogue is not whole");
+            foreach (var it in Mall.Items) Check(it.Name != "" && it.Price > 0, it.Id + " has no name or price");
+
+            // F10 asks first; No leaves the world as it was
+            KeyboardInputManager.Press(KeyCode.F10);
+            yield return Frames(3);
+            bool asked = MallUi.Asking && !MallUi.Open;
+            yield return Frames(14);
+            yield return Shot("mall_01_ask", 2);
+            MallUi.Answer(false);
+            yield return Frames(2);
+            bool refused = !MallUi.Busy && p.Controls;
+            KeyboardInputManager.Press(KeyCode.F10);
+            yield return Frames(3);
+            bool asked2 = MallUi.Asking;
+            MallUi.Answer(true);
+            yield return Frames(3);
+            Note("  F10 asks " + asked + ", No closes " + refused + ", asks again " + asked2 + ", Yes opens " + MallUi.Open + ", the world's keys held back " + !p.Controls);
+            Check(asked && refused && asked2 && MallUi.Open && !p.Controls && MMORPGWindowManager.IsOpen("mall"), "F10 does not open the mall as it should");
+
+            // the keys of the other windows do nothing while it is open
+            KeyboardInputManager.Press(KeyCode.S);
+            yield return Frames(3);
+            Check(!SkillWindowController.Open && MallUi.Open, "the Skill window opened over the mall");
+
+            // the main page and its pictures
+            MallUi.Go(-1);
+            var page = MallUi.Shown();
+            yield return WaitFor(() => Pictures(page) == page.Count, 60f);
+            Note("  main page: " + page.Count + " cards, pictures " + Pictures(page) + ", studio at work " + MallUi.Shooting);
+            Check(page.Count >= 12 && Pictures(page) == page.Count, "the main page lacks cards or pictures");
+            yield return Shot("mall_02_main", 6);
+
+            // the dresses: twenty cards, the pieces of this body first
+            MallUi.Go(0, 1);
+            page = MallUi.Shown();
+            yield return WaitFor(() => Pictures(page) == page.Count, 90f);
+            bool mineFirst = page.Count == 20 && page[0].Gender == Looks.Gender && page[10].Gender != Looks.Gender;
+            Note("  dress page: " + page.Count + " cards, pictures " + Pictures(page) + ", this body's first " + mineFirst + "; " + MallUi.PageName);
+            Check(page.Count == 20 && Pictures(page) == 20 && mineFirst, "the dress page is not whole");
+            yield return Shot("mall_03_dress", 6);
+
+            // a click tries a dress on: the figure wears it, nothing is owned
+            var dress = page[0];
+            string part = Looks.Part(dress.Theme, "dress");
+            MallUi.Click(dress, false, p);
+            yield return Frames(4);
+            bool tried = wd.Shown(part), ownedYet = Mall.Owned(dress);
+            Note("  " + dress.Name + " tried on: shown " + tried + ", owned " + ownedYet + ", state " + Mall.State(dress) + ", button " + Mall.ButtonText(dress) + ", shaders " + wd.Shaders());
+            Note("  fabric: " + Fabrics.LastSpan + "; garments prepared " + Fabrics.Garments + ", fabrics made " + Fabrics.Count + ", patterns painted " + Fabrics.Tiles + "; kinds " + wd.Kinds(part));
+            Check(tried && !ownedYet && Mall.State(dress) == "1 Unit" && Mall.ButtonText(dress) == "Buy", "trying a dress on in the mall went wrong");
+            Check(wd.Shaders().Contains("Jade/Fabric") && Fabrics.Garments > 0 && wd.Kinds(part).Contains("fabric:"), "the dress is not made of the new fabrics: " + wd.Kinds(part));
+            yield return Shot("mall_04_try", 8);
+
+            // Original: the character as it is
+            MallUi.Original();
+            yield return Frames(3);
+            Check(!wd.Shown(part) && !Looks.TryingAny, "Original did not take the tried dress off");
+
+            // a double click buys it and puts it on; the button then takes it off and puts it on again
+            int silk0 = Mall.Silk;
+            MallUi.Click(dress, true, p);
+            yield return Frames(4);
+            bool bought = Mall.Owned(dress) && Mall.Active(dress) && wd.Shown(part) && Mall.Log.Count == 1 && Mall.State(dress) == "Worn";
+            string note1 = MallUi.Note;
+            MallUi.Press(p);
+            yield return Frames(3);
+            bool off = !Mall.Active(dress) && !wd.Shown(part) && Mall.State(dress) == "Owned" && Mall.ButtonText(dress) == "Wear";
+            MallUi.Press(p);
+            yield return Frames(3);
+            bool on = Mall.Active(dress) && wd.Shown(part) && Mall.Log.Count == 1;
+            Note("  double click: \"" + note1 + "\" bought and worn " + bought + ", taken off " + off + ", worn again without buying twice " + on + ", Silk " + silk0 + " -> " + Mall.Silk
+                + ", in the look window's wardrobe " + Looks.Has(dress.Theme, "dress"));
+            Check(bought && off && on && Looks.Has(dress.Theme, "dress"), "buying and wearing a dress went wrong");
+            MallUi.ListTab = 0;
+            yield return Shot("mall_05_bought", 6);
+
+            // a piece cut for the other body is shown but cannot be bought
+            var other = page[10];
+            MallUi.Click(other, true, p);
+            yield return Frames(3);
+            Note("  " + other.Name + " (the other body): state " + Mall.State(other) + ", button " + Mall.ButtonText(other) + ", note \"" + MallUi.Note + "\"");
+            Check(!MallUi.NoteGood && Mall.Log.Count == 1 && Mall.State(other).EndsWith("only") && Looks.Dress == dress.Theme, "a piece for the other body was bought");
+
+            // a hat and an attachment over the dress
+            MallUi.Go(0, 0);
+            page = MallUi.Shown();
+            yield return WaitFor(() => Pictures(page) == page.Count, 90f);
+            MallUi.Click(page[1], true, p);
+            yield return Frames(4);
+            Check(Mall.Active(page[1]) && wd.Shown(Looks.Part(page[1].Theme, "hat")), "the hat was not put on");
+            yield return Shot("mall_06_hat", 6);
+            MallUi.Go(0, 2);
+            page = MallUi.Shown();
+            yield return WaitFor(() => Pictures(page) == page.Count, 90f);
+            MallUi.Click(page[2], true, p);
+            yield return Frames(4);
+            Check(Mall.Active(page[2]) && wd.Shown(Looks.Part(page[2].Theme, "att")), "the attachment was not put on");
+            MallUi.ListTab = 1;
+            yield return Shot("mall_07_attachment", 6);
+            Note("  worn now: dress " + Looks.Dress + ", hat " + Looks.Hat + ", attachment " + Looks.Extra + "; bought " + Mall.Log.Count + ", obtained " + Mall.Obtained().Count);
+            Check(Mall.Log.Count == 3 && Mall.Obtained().Count == 3, "the lists do not hold the three pieces");
+
+            // the animals: a growth pet called and sent back, an ability pet, a vehicle
+            for (int s = 0; s < 3; s++)
+            {
+                MallUi.Go(1, s);
+                page = MallUi.Shown();
+                yield return WaitFor(() => Pictures(page) == page.Count, 60f);
+                var pet = page[0];
+                MallUi.Click(pet, false, p);
+                yield return Frames(4);
+                string b0 = Mall.ButtonText(pet);
+                MallUi.Press(p);                                   // buys
+                yield return Frames(3);
+                bool ownedNow = Mall.Owned(pet) && !Pets.IsOut(pet.Id) && Mall.State(pet) == "Owned";
+                MallUi.Press(p);                                   // calls (or mounts)
+                yield return Frames(6);
+                bool outNow = ownedNow && Pets.IsOut(pet.Id);
+                string b1 = Mall.ButtonText(pet), st = Mall.State(pet);
+                Note("  " + MallUi.PageName + ": " + page.Count + " cards; " + pet.Name + " " + b0 + " -> out " + outNow + ", state " + st + ", button " + b1 + (s == 2 ? ", riding " + (MountActor.Me != null) : ""));
+                Check(page.Count == (s == 2 ? 10 : 5) && b0 == "Buy" && outNow && st == "Out", "an animal of the mall could not be bought and called: " + pet.Name);
+                if (s == 2) Check(MountActor.Me != null && b1 == "Dismount", "the vehicle is not ridden");
+                yield return Shot("mall_" + (8 + s).ToString("00") + "_" + Mall.Subs[1][s], 6);
+                MallUi.Press(p);
+                yield return Frames(6);
+                Check(!Pets.IsOut(pet.Id) && Mall.State(pet) == "Owned", pet.Name + " did not go back");
+            }
+            Check(MountActor.Me == null, "still mounted after Dismount");
+
+            // the search
+            int moon = MallUi.Search("moon"), none = MallUi.Search("zzzz");
+            int all = MallUi.Search("a");
+            Note("  search: \"moon\" " + moon + ", \"zzzz\" " + none + " (\"" + MallUi.Note + "\"), \"a\" " + all);
+            Check(moon >= 2 && none == 0 && all > moon, "the search does not find by name");
+            MallUi.Search("wolf");
+            page = MallUi.Shown();
+            yield return WaitFor(() => Pictures(page) == page.Count, 60f);
+            yield return Shot("mall_11_search", 6);
+
+            // the file: what was bought comes back
+            string json = Mall.ToJson(), look = Looks.ToJson();
+            int log0 = Mall.Log.Count;
+            string first = Mall.Log[0].Name;
+            Mall.Reset();
+            bool emptied = Mall.Log.Count == 0;
+            Mall.FromSave(MiniJson.Parse(json));
+            Note("  file: " + json.Length + " characters, list emptied " + emptied + ", back " + Mall.Log.Count + " of " + log0 + ", newest \"" + Mall.Log[0].Name + "\"");
+            Check(emptied && Mall.Log.Count == log0 && Mall.Log[0].Name == first && look.Contains(dress.Theme), "the mall's list does not survive the file");
+
+            // Take off all, then Esc closes the mall and what was only tried goes with it
+            MallUi.Go(0, 1);
+            page = MallUi.Shown();
+            Mall.TakeOffAll();
+            MallUi.Click(page[3], false, p);
+            yield return Frames(3);
+            bool triedAgain = wd.Shown(Looks.Part(page[3].Theme, "dress"));
+            bool used = MMORPGWindowManager.Escape();
+            yield return Frames(3);
+            Note("  Esc: used " + used + ", mall open " + MallUi.Busy + ", tried piece shown before " + triedAgain + " and after " + wd.Shown(Looks.Part(page[3].Theme, "dress")) + ", keys back " + p.Controls);
+            Check(used && !MallUi.Busy && triedAgain && !wd.Shown(Looks.Part(page[3].Theme, "dress")) && p.Controls && !MMORPGWindowManager.MenuOpen, "Esc does not close the mall cleanly");
+            yield return Frames(20);
+
+            // every dress on its figure, from the front and from behind
+            int shots = 0;
+            foreach (var it in Mall.Of("avatar", "dress"))
+            {
+                for (int side = 0; side < 2; side++)
+                {
+                    var tex = MallUi.Portrait(it, 360, 600, side == 0 ? 14f : 194f);
+                    if (tex == null) continue;
+                    File.WriteAllBytes(Path.Combine(dir, "dress_" + it.Id + (side == 0 ? "_front" : "_back") + ".png"), tex.EncodeToPNG());
+                    Destroy(tex);
+                    shots++;
+                    yield return null;
+                }
+            }
+            Note("  dress portraits " + shots + "; garments prepared " + Fabrics.Garments + ", fabrics made " + Fabrics.Count + ", patterns painted " + Fabrics.Tiles);
+            Check(shots == 40, "not every dress has its portraits");
+
+            // three dresses in the world's own light
+            Hud.I.Hidden = true;
+            float yaw = p.transform.eulerAngles.y + 200f;
+            foreach (int i in new[] { 1, 5, 8 })
+            {
+                Looks.Wear(0, Looks.Themes[i].Key);
+                Looks.Touch();
+                yield return Frames(3);
+                CameraRig.I.SetView(yaw, 8f, 3.1f);
+                yield return Shot("mall_world_" + Looks.Themes[i].Key, 6);
+            }
+            Looks.SetGender(1 - Looks.Gender);
+            yield return Frames(3);
+            foreach (int i in new[] { 1, 4, 9 })
+            {
+                Looks.Wear(0, Looks.Themes[i].Key);
+                Looks.Touch();
+                yield return Frames(3);
+                CameraRig.I.SetView(yaw, 8f, 3.1f);
+                yield return Shot("mall_world_f_" + Looks.Themes[i].Key, 6);
+            }
+            Looks.SetGender(1 - Looks.Gender);
+            Hud.I.Hidden = false;
+            Looks.Reset();
+            Pets.Reset();
+            Pets.Tick(p);
+            Mall.Reset();
+            p.EquipmentChanged();
+            Save.Enabled = save0;
+            yield return Frames(3);
+        }
+
+        static int Pictures(List<MallItem> page)
+        {
+            int n = 0;
+            foreach (var it in page) if (MallUi.PicOf(it.Id) != null) n++;
+            return n;
+        }
+
         IEnumerator Frames(int n)
         {
             for (int i = 0; i < n; i++) yield return null;
@@ -3402,7 +3653,7 @@ namespace Jade
                         {
                             if (m == null) continue;
                             surfaces++;
-                            if (m.shader.name.StartsWith("Jade/Character")) jade++; else other++;
+                            if ((m.shader.name.StartsWith("Jade/Character") || m.shader.name == "Jade/Fabric")) jade++; else other++;
                         }
                     }
                     if (jade > 0) people++;

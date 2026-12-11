@@ -47,7 +47,7 @@ namespace Jade
             Try(() => WorldBuilder.Gates(transform));
             Try(() => WorldBuilder.People(transform));
             Try(() => WorldBuilder.Monsters(transform));
-            if (!Try(() => { Items.Load(); Economy.Load(); Quests.Load(); Pets.Load(); })) yield break;
+            if (!Try(() => { Items.Load(); Economy.Load(); Quests.Load(); Pets.Load(); Mall.Load(); })) yield break;
             if (!Try(() => Player.Create(transform))) yield break;
             Try(() => CameraRig.Create().Snap());
             Try(() => Sfx.Create(transform));

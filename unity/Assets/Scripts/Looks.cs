@@ -46,6 +46,7 @@ namespace Jade
         public static int Height = 2, Weight = 2;                   // the build of a server character: five steps each, 2 the middle
         public static string Dress = "", Hat = "", Extra = "";      // the costume pieces worn (theme keys)
         public static string Trying = "";                           // a costume tried on in the look window (all three pieces, not kept)
+        public static readonly string[] TrySlot = new string[3];    // a piece tried on in the Item Mall, slot by slot (null: what is worn)
         public static readonly HashSet<string> Owned = new HashSet<string>();   // "moonshadow/dress", ...
 
         public static readonly string[] Genders = { "male", "female" };
@@ -60,6 +61,7 @@ namespace Jade
             Beard = Tattoo = false;
             Height = Weight = 2;
             Dress = Hat = Extra = Trying = "";
+            TrySlot[0] = TrySlot[1] = TrySlot[2] = null;
             Owned.Clear();
             Version++;
         }
@@ -258,6 +260,8 @@ namespace Jade
         public static readonly string[] SlotNames = { "Outfit", "Headpiece", "Companion" };
 
         // part -> { colours per material, skin it hides, flags: "h" the hair stays, "f" the beard is hidden }
+        // a colour may name another kind of cloth ("hex@satin") or a worked design of Fabrics ("hex~jade_gown"):
+        // the twenty outfits are this client's own designs, woven and embroidered
         static readonly Dictionary<string, string[]> costumes = new Dictionary<string, string[]>
         {
             {"X_m_hat_ninja", new[] {"M_Cloth:1c2440,M_Cloth2:1fa3a0,M_Metal:e4e8f0", "", "f"}},
@@ -280,26 +284,26 @@ namespace Jade
             {"X_f_hat_royal", new[] {"M_Metal:f4cc50,M_Gem:2fc890,M_Cloth2:f6f2e6", "", "h"}},
             {"X_f_hat_winter", new[] {"M_Metal:e6dcf2,M_Ice:e0b8ffb0,M_Glow:f0d8ff", "", "h"}},
             {"X_f_hat_pharaoh", new[] {"M_Metal:f0c048,M_Wraps:1fa89a,M_Gem:e86a4a", "", ""}},
-            {"X_m_dress_ninja", new[] {"M_Cloth:1c2440,M_Wraps:8e96a8,M_Silk2:1fa3a0,M_Cloth2:2b3558", "Torso,UpperArms,LowerArms,Hips,Thighs,Calves,Feet", ""}},
-            {"X_m_dress_wedding", new[] {"M_Cloth:12493c,M_Silk:0d3a30,M_Cloth2:f3ecd6,M_Leather2:2a1c12,M_Metal:f0cf70", "Torso,UpperArms,LowerArms,Hips,Thighs,Calves,Feet", ""}},
-            {"X_m_dress_desert", new[] {"M_Cloth2:e9b04a,M_Trim:f4ead0,M_Silk:24327a,M_Silk2:1fa0a8", "Torso,UpperArms,LowerArms,Hips,Thighs,Calves,Feet", ""}},
-            {"X_m_dress_carnival", new[] {"M_Diamond:1f8f8a,M_Silk2:f2efe0,M_Trim:f2c87a,M_Cloth2:f6f4ef,M_Silk:2c2440,M_Metal:f0c64a", "Torso,UpperArms,LowerArms,Hips,Thighs,Calves,Feet", ""}},
-            {"X_m_dress_vampire", new[] {"M_Silk:2a1638,M_Silk2:6fb8e8,M_Cloth2:e8ecf4,M_Cloth:1e1230,M_Leather2:1a1226,M_Trim:c8d0e0", "Torso,UpperArms,LowerArms,Hips,Thighs,Calves,Feet", ""}},
-            {"X_m_dress_wizard", new[] {"M_Stars:0f4a55,M_Trim:d0824a,M_Wraps:d0824a,M_Leather:4a3020", "Torso,UpperArms,LowerArms,Hips,Thighs,Calves,Feet", ""}},
-            {"X_m_dress_pirate", new[] {"M_Silk:16305a,M_Trim:c89a4a,M_Cloth2:f2ead8,M_Cloth:22303a,M_Leather2:2a1e16,M_Silk2:b8c4d0", "UpperArms,LowerArms,Hips,Thighs,Calves,Feet", ""}},
-            {"X_m_dress_royal", new[] {"M_Silk:c8321e,M_Trim:f4cc50,M_Cloth:f6f2e6,M_Leather:3a2218,M_Metal:f4cc50,M_Gem:2fc890", "Torso,UpperArms,LowerArms,Hips,Thighs,Calves,Feet", ""}},
-            {"X_m_dress_winter", new[] {"M_Cloth:2a7f9a,M_Fur:f4f6f8,M_Leather2:3a2c22,M_Metal:d8dde6", "Torso,UpperArms,LowerArms,Hips,Thighs,Calves,Feet", ""}},
-            {"X_m_dress_pharaoh", new[] {"M_Cloth2:f4ecd8,M_Trim:f0c048,M_Wraps:1fa89a,M_Metal:f0c048,M_Leather:8a5a2a", "Hips", ""}},
-            {"X_f_dress_ninja", new[] {"M_Cloth:1c2440,M_Cloth2:2f6fb0,M_Silk2:1fa3a0,M_Wraps:8e96a8,M_Leather:1a1c26", "Torso,Hips,Calves,Feet", ""}},
-            {"X_f_dress_wedding", new[] {"M_Silk2:eef6ea,M_Trim:d9b65a,M_Veil:e6ffee70,M_Cloth2:eef6ea", "Hips,Thighs,Calves,Hands,Feet", ""}},
-            {"X_f_dress_desert", new[] {"M_Silk2:c8401c,M_Trim:f0c048,M_Veil:f0a03a80,M_Silk:f08a3a,M_Metal:f0c048", "Hips,Thighs,Calves,Feet", ""}},
-            {"X_f_dress_carnival", new[] {"M_Silk:2fb0a0,M_Trim:f6e6b0,M_Silk2:e8643c,M_Leather:f4f2ee", "Torso,Hips,Hands,Calves,Feet", ""}},
-            {"X_f_dress_vampire", new[] {"M_Leather2:2a1638,M_Silk2:6fb8e8,M_Veil:2a1638a0,M_Silk:2a1638,M_Trim:b8c4d8", "Hips,Thighs,Calves,Feet", ""}},
-            {"X_f_dress_wizard", new[] {"M_Stars:0f4a55,M_Trim:e0b090,M_Silk:7fc8c0,M_Metal:e0b090,M_Glow:7ff0e0", "UpperArms,LowerArms,Hips,Thighs,Calves,Feet", ""}},
-            {"X_f_dress_pirate", new[] {"M_Cloth2:f2ead8,M_Leather:5a3a22,M_Trim:c89a4a,M_Silk:1c3a6e,M_Cloth:22303a,M_Leather2:2a1e16,M_Silk2:16305a", "UpperArms,LowerArms,Hips,Thighs,Calves,Feet", ""}},
-            {"X_f_dress_royal", new[] {"M_Silk:5a2a8a,M_Trim:f4cc50,M_Silk2:f4cc50,M_Gem:2fc890,M_Cloth2:f6f2e6", "UpperArms,LowerArms,Hips,Thighs,Calves,Feet", ""}},
-            {"X_f_dress_winter", new[] {"M_Silk:b48ad8,M_Trim:f0e6f6,M_Fur:f4f6f8", "Torso,UpperArms,LowerArms,Hips,Thighs,Calves,Feet", ""}},
-            {"X_f_dress_pharaoh", new[] {"M_Cloth2:f4ecd8,M_Trim:f0c048,M_Wraps:1fa89a,M_Metal:f0c048", "Hips,Thighs,Calves", ""}},
+            {"X_m_dress_ninja", new[] {"M_Cloth:151b33~moon_suit,M_Wraps:6f7890,M_Silk2:1fa3a0~moon_sash,M_Cloth2:232c4d~moon_panel", "Torso,UpperArms,LowerArms,Hips,Thighs,Calves,Feet", ""}},
+            {"X_m_dress_wedding", new[] {"M_Cloth:0f4538~jade_coat,M_Silk:0b3128@satin,M_Cloth2:f3ecd6~weave,M_Leather2:2a1c12,M_Metal:f0cf70", "Torso,UpperArms,LowerArms,Hips,Thighs,Calves,Feet", ""}},
+            {"X_m_dress_desert", new[] {"M_Cloth2:e2a53c~dune_robe,M_Trim:f4ead0,M_Silk:24327a~dune_sash,M_Silk2:1fa0a8@satin", "Torso,UpperArms,LowerArms,Hips,Thighs,Calves,Feet", ""}},
+            {"X_m_dress_carnival", new[] {"M_Diamond:1f8f8a~fair_motley,M_Silk2:f2efe0@satin,M_Trim:f2c87a,M_Cloth2:f6f4ef~weave,M_Silk:2c2440~fair_dark,M_Metal:f0c64a", "Torso,UpperArms,LowerArms,Hips,Thighs,Calves,Feet", ""}},
+            {"X_m_dress_vampire", new[] {"M_Silk:2a1638~court_velvet,M_Silk2:6fb8e8@satin,M_Cloth2:e8ecf4~weave,M_Cloth:1e1230~court_weave,M_Leather2:1a1226,M_Trim:c8d0e0", "Torso,UpperArms,LowerArms,Hips,Thighs,Calves,Feet", ""}},
+            {"X_m_dress_wizard", new[] {"M_Stars:0f4a55~star_robe,M_Trim:d0824a,M_Wraps:d0824a,M_Leather:4a3020", "Torso,UpperArms,LowerArms,Hips,Thighs,Calves,Feet", ""}},
+            {"X_m_dress_pirate", new[] {"M_Silk:16305a~corsair_coat,M_Trim:c89a4a,M_Cloth2:f2ead8~weave,M_Cloth:22303a~corsair_stripe,M_Leather2:2a1e16,M_Silk2:b8c4d0@satin", "UpperArms,LowerArms,Hips,Thighs,Calves,Feet", ""}},
+            {"X_m_dress_royal", new[] {"M_Silk:c02a1a~dawn_regalia,M_Trim:f4cc50,M_Cloth:f6f2e6~ermine,M_Leather:3a2218,M_Metal:f4cc50,M_Gem:2fc890", "Torso,UpperArms,LowerArms,Hips,Thighs,Calves,Feet", ""}},
+            {"X_m_dress_winter", new[] {"M_Cloth:2a7f9a~snow_knit,M_Fur:f4f6f8,M_Leather2:3a2c22,M_Metal:d8dde6", "Torso,UpperArms,LowerArms,Hips,Thighs,Calves,Feet", ""}},
+            {"X_m_dress_pharaoh", new[] {"M_Cloth2:f4ecd8~oracle_linen,M_Trim:f0c048,M_Wraps:1fa89a~oracle_bands,M_Metal:f0c048,M_Leather:8a5a2a", "Hips", ""}},
+            {"X_f_dress_ninja", new[] {"M_Cloth:151b33~moon_suit,M_Cloth2:2a5f9e~moon_panel_f,M_Silk2:1fa3a0~moon_sash,M_Wraps:6f7890,M_Leather:1a1c26", "Torso,Hips,Calves,Feet", ""}},
+            {"X_f_dress_wedding", new[] {"M_Silk2:f4f8f0~jade_gown,M_Trim:d9b65a,M_Veil:e6ffee70,M_Cloth2:f4f8f0~pearl_lace", "Hips,Thighs,Calves,Hands,Feet", ""}},
+            {"X_f_dress_desert", new[] {"M_Silk2:d2451e~dune_silks,M_Trim:f0c048,M_Veil:f0a03a80,M_Silk:f08a3a~dune_flame,M_Metal:f0c048", "Hips,Thighs,Calves,Feet", ""}},
+            {"X_f_dress_carnival", new[] {"M_Silk:25a898~fair_plume,M_Trim:f6e6b0,M_Silk2:e8643c~fair_ruffle,M_Leather:f4f2ee", "Torso,Hips,Hands,Calves,Feet", ""}},
+            {"X_f_dress_vampire", new[] {"M_Leather2:2a1638~court_bodice,M_Silk2:6fb8e8@satin,M_Veil:2a1638a0,M_Silk:2a1638~court_gown,M_Trim:b8c4d8", "Hips,Thighs,Calves,Feet", ""}},
+            {"X_f_dress_wizard", new[] {"M_Stars:0f4a55~star_gown,M_Trim:e0b090,M_Silk:7fc8c0@satin,M_Metal:e0b090,M_Glow:7ff0e0", "UpperArms,LowerArms,Hips,Thighs,Calves,Feet", ""}},
+            {"X_f_dress_pirate", new[] {"M_Cloth2:f2ead8~weave,M_Leather:5a3a22,M_Trim:c89a4a,M_Silk:1c3a6e~corsair_sash,M_Cloth:22303a~corsair_stripe,M_Leather2:2a1e16,M_Silk2:16305a~corsair_coat", "UpperArms,LowerArms,Hips,Thighs,Calves,Feet", ""}},
+            {"X_f_dress_royal", new[] {"M_Silk:55278a~dawn_gown,M_Trim:f4cc50,M_Silk2:f0c44a~dawn_gold,M_Gem:2fc890,M_Cloth2:f6f2e6~ermine", "UpperArms,LowerArms,Hips,Thighs,Calves,Feet", ""}},
+            {"X_f_dress_winter", new[] {"M_Silk:b48ad8~snow_coat,M_Trim:f0e6f6,M_Fur:f4f6f8", "Torso,UpperArms,LowerArms,Hips,Thighs,Calves,Feet", ""}},
+            {"X_f_dress_pharaoh", new[] {"M_Cloth2:f4ecd8~oracle_linen,M_Trim:f0c048,M_Wraps:1fa89a~oracle_bands,M_Metal:f0c048", "Hips,Thighs,Calves", ""}},
             {"X_m_att_ninja", new[] {"M_Leather2:14182a,M_Metal:e4e8f0,M_Wraps:1fa3a0,M_Leather:1a1c26", "", ""}},
             {"X_m_att_wedding", new[] {"M_Gem:e86a8a,M_Jade:2a8a5a,M_Cloth2:f3ecd6,M_Silk:f08aa0", "", ""}},
             {"X_m_att_desert", new[] {"M_Leather:4a2e1a,M_Metal:f0c048,M_Silk:1fa0a8", "", ""}},
@@ -342,15 +346,90 @@ namespace Jade
             foreach (string kv in c[0].Split(','))
             {
                 int i = kv.IndexOf(':');
-                if (i > 0) d[kv.Substring(0, i)] = CharMat.Hex(kv.Substring(i + 1));
+                if (i <= 0) continue;
+                string hex = kv.Substring(i + 1);
+                int cut = hex.IndexOfAny(new[] { '~', '@' });
+                d[kv.Substring(0, i)] = CharMat.Hex(cut >= 0 ? hex.Substring(0, cut) : hex);
             }
             return d;
         }
+
+        /// <summary>What a material of a costume part is made as: a design of Fabrics ("~name"), another kind ("@kind"), or "".</summary>
+        public static string CostumeMake(string part, string material)
+        {
+            if (!costumes.TryGetValue(part, out var c)) return "";
+            foreach (string kv in c[0].Split(','))
+            {
+                int i = kv.IndexOf(':');
+                if (i <= 0 || kv.Substring(0, i) != material) continue;
+                int cut = kv.IndexOfAny(new[] { '~', '@' }, i);
+                return cut >= 0 ? kv.Substring(cut) : "";
+            }
+            return "";
+        }
+
+        /// <summary>The names of the designs a costume part is made in ("jade_gown, pearl_lace"), for the window and the test.</summary>
+        public static string CostumeDesigns(string part)
+        {
+            var a = new List<string>();
+            if (costumes.TryGetValue(part, out var c))
+                foreach (string kv in c[0].Split(','))
+                {
+                    int cut = kv.IndexOf('~');
+                    if (cut >= 0 && !a.Contains(kv.Substring(cut + 1))) a.Add(kv.Substring(cut + 1));
+                }
+            return string.Join(", ", a.ToArray());
+        }
+
+        /// <summary>
+        /// The material of one surface of a costume part: the worked cloth of
+        /// its design where it has one, else its kind in its colour.
+        /// `kind` comes back as what was made ("fabric:jade_gown", "satin", ...).
+        /// </summary>
+        public static Material CostumeMaterial(string part, string material, Color c, Texture tex, Renderer r, int slot, ref string kind)
+        {
+            string how = CostumeMake(part, material);
+            if (how.StartsWith("~"))
+            {
+                var made = Fabrics.Make(how.Substring(1), c, r, slot);
+                if (made != null)
+                {
+                    kind = "fabric:" + how.Substring(1);
+                    return made;
+                }
+                var d = Fabrics.Get(how.Substring(1));
+                if (d != null) { kind = d.Kind; tex = null; }
+            }
+            else if (how.StartsWith("@")) { kind = how.Substring(1); tex = null; }
+            return CharMat.Make(kind, c, tex);
+        }
+
         public static string[] CostumeCovers(string part) => costumes.TryGetValue(part, out var c) && c[1] != "" ? c[1].Split(',') : new string[0];
         public static bool CostumeFlag(string part, char flag) => costumes.TryGetValue(part, out var c) && c[2].IndexOf(flag) >= 0;
         public static bool CostumeExists(string part) => costumes.ContainsKey(part);
 
         public static string WornIn(int slot) => slot == 0 ? Dress : slot == 1 ? Hat : Extra;
+
+        /// <summary>What shows in a slot now: the piece tried on in the mall, the theme tried in the look window, or what is worn.</summary>
+        public static string ShownIn(int slot) => TrySlot[slot] != null ? TrySlot[slot] : Trying != "" ? Trying : WornIn(slot);
+
+        /// <summary>Try a piece on in one slot (null: back to what is worn there).</summary>
+        public static void TryOn(int slot, string theme)
+        {
+            if (TrySlot[slot] == theme) return;
+            TrySlot[slot] = theme;
+            Version++;
+        }
+
+        public static bool TryingAny => TrySlot[0] != null || TrySlot[1] != null || TrySlot[2] != null;
+
+        /// <summary>Nothing tried on in the mall any more.</summary>
+        public static void ClearTry()
+        {
+            if (!TryingAny) return;
+            TrySlot[0] = TrySlot[1] = TrySlot[2] = null;
+            Version++;
+        }
         public static void Wear(int slot, string theme)
         {
             if (slot == 0) Dress = theme; else if (slot == 1) Hat = theme; else Extra = theme;
