@@ -41,6 +41,7 @@ namespace Jade
         {
             if (Open == on) return;
             if (!on && busy) return;                // the work in hand is finished first
+            if (on) MMORPGWindowManager.Opening("alchemy");
             Open = on;
             Sfx.Play(on ? "alch_open" : "alch_close", 0.6f);
             if (on) BagUi.BagOpen = true;
@@ -161,7 +162,6 @@ namespace Jade
 
         public static void Tick(Player p)
         {
-            if (Input.GetKeyDown(KeyCode.A)) Show(!Open);
             if (!Open) return;
             if (!p.Alive || p.Travelling)
             {

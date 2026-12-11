@@ -28,11 +28,7 @@ namespace Jade
             if (open == Open) return;
             if (open)
             {
-                LookUi.Show(false);
-                AlchemyUi.Show(false);
-                SkillUi.Open = false;
-                QuestUi.Close();
-                QuestUi.LogOpen = false;
+                MMORPGWindowManager.Opening("pets");
             }
             Open = open;
             Note = "";
@@ -41,8 +37,7 @@ namespace Jade
 
         public static void Tick(Player p)
         {
-            if (Input.GetKeyDown(KeyCode.P)) Show(!Open);
-            if (Open && (p.Travelling || AlchemyUi.Open || SkillUi.Open || LookUi.Open || QuestUi.DialogOpen)) Open = false;
+            if (Open && (p.Travelling || AlchemyUi.Open || SkillUi.Open || LookUi.Open || QuestUi.DialogOpen || CharacterWindowController.Open)) Open = false;
             if (!Open) return;
             // the pictures of this tab, one a frame
             foreach (var d in Pets.Of(Pets.Kinds[Tab]))

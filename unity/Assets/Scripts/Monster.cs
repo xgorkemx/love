@@ -71,6 +71,22 @@ namespace Jade
         public float DefMul => DefDownFor > 0f ? 1f - DefDownPct : 1f;
         public float Def => stats.Def * DefMul;
         public float Parry => stats.Parry;
+        /// <summary>Against spells a monster's hide counts for four fifths.</summary>
+        public float MDef => Def * 0.8f;
+        /// <summary>The element in a monster's blows ("" for most): a third of their damage is of it.</summary>
+        public string Element = "";
+        public const float ElementShare = 0.35f;
+
+        /// <summary>Which monsters strike with an element: venom, the cold of old bones, the fire in red stone, the wyrm's lightning.</summary>
+        public static string ElementOf(string key)
+        {
+            string k = key.ToLowerInvariant();
+            if (k.Contains("spider") || k.Contains("scorpion") || k.Contains("crawler")) return "poison";
+            if (k.Contains("bone")) return "cold";
+            if (k.Contains("redgolem")) return "fire";
+            if (k.Contains("wyrm")) return "lightning";
+            return "";
+        }
 
         public void Stun(float seconds)
         {
@@ -191,6 +207,7 @@ namespace Jade
             go.transform.SetParent(parent, false);
             var m = go.AddComponent<Monster>();
             m.Key = key;
+            m.Element = ElementOf(key);
             m.def = d;
             m.Level = Mathf.Max(1, J.I(spawn, "lv", 1));
             m.Title = go.name;
@@ -613,7 +630,22 @@ namespace Jade
                 Hud.Float(player.transform.position + Vector3.up * 2f, "Miss", new Color(0.8f, 0.8f, 0.8f));
                 return;
             }
-            player.TakeHit(Rules.Mitigate(blow.Raw, player.Stat("def"), Level - player.Level), blow.Crit, this);
+            player.TakeHit(DamageTo(player, blow.Raw), blow.Crit, this);
+        }
+
+        /// <summary>
+        /// What a blow of `raw` does to the player: physical defence against the
+        /// blow itself; of an elemental monster's blow a third is its element,
+        /// met by magical defence and lessened by that resistance.
+        /// </summary>
+        public int DamageTo(Player player, float raw)
+        {
+            int diff = Level - player.Level;
+            if (Element == "") return Rules.Mitigate(raw, player.Stat("def"), diff);
+            float res = Mathf.Clamp(CharStats.Of(player).Resist(Element), 0f, CharStats.ResCap) / 100f;
+            int phys = Rules.Mitigate(raw * (1f - ElementShare), player.Stat("def"), diff);
+            int elem = Mathf.RoundToInt(Rules.Mitigate(raw * ElementShare, player.Stat("mdef"), diff) * (1f - res));
+            return Mathf.Max(1, phys + elem);
         }
 
         /// <summary>The player's blow lands. Returns true when it kills.</summary>

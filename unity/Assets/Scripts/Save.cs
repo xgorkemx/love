@@ -54,7 +54,7 @@ namespace Jade
         public static string ToJson(Player p)
         {
             var sb = new StringBuilder();
-            sb.Append("{\"v\":4,\"level\":").Append(p.Level).Append(",\"exp\":").Append(p.Exp).Append(",\"gold\":").Append(p.Gold);
+            sb.Append("{\"v\":5,\"level\":").Append(p.Level).Append(",\"exp\":").Append(p.Exp).Append(",\"gold\":").Append(p.Gold);
             sb.Append(",\"worn\":{");
             bool first = true;
             foreach (var kv in Items.Worn)
@@ -106,7 +106,18 @@ namespace Jade
                 sb.Append(first ? "" : ",").Append('"').Append(d.Id).Append("\":").Append(r);
                 first = false;
             }
-            sb.Append("},\"bar\":[");
+            // the mastery levels, the points in hand, the build, and the STR and INT points placed
+            sb.Append("},\"mastery\":{");
+            first = true;
+            foreach (var m in Skills.Masteries)
+            {
+                int ml = Skills.MasteryLevel(m.Id);
+                if (ml <= 0) continue;
+                sb.Append(first ? "" : ",").Append('"').Append(m.Id).Append("\":").Append(ml);
+                first = false;
+            }
+            sb.Append("},\"sp\":").Append(Skills.Sp).Append(",\"build\":\"").Append(Skills.Build).Append("\",\"str\":").Append(CharStats.Str).Append(",\"int\":").Append(CharStats.Int);
+            sb.Append(",\"bar\":[");
             for (int i = 0; i < Skills.BarSize; i++)
                 sb.Append(i > 0 ? "," : "").Append(Skills.Bar[i] == null ? "null" : "\"" + Skills.Bar[i] + "\"");
             sb.Append("],\"look\":").Append(Looks.ToJson()).Append(",\"quests\":").Append(Quests.ToJson()).Append(",\"pets\":").Append(Pets.ToJson()).Append('}');
@@ -148,16 +159,30 @@ namespace Jade
                     Economy.Buyback.Add(new Economy.Sold { Key = st.Key, N = st.N, Price = Mathf.Max(0, J.I(e[2])), Plus = st.Plus, Opts = st.Opts });
                 }
             }
-            // skills (a file from before there were any simply has none: every point is free)
-            Skills.Rank.Clear();
+            // skills. A file from before the masteries (v4 and older) has only ranks: they are kept at the same
+            // strength and their masteries raised to carry them; the rest of the level's points are free.
             for (int i = 0; i < Skills.BarSize; i++) Skills.Bar[i] = null;
+            var ranks = new Dictionary<string, int>();
             foreach (var kv in J.D(J.Get(d, "skills")))
+                if (Skills.Get(kv.Key) != null && J.I(kv.Value) > 0) ranks[kv.Key] = Mathf.Clamp(J.I(kv.Value), 1, Skills.MaxRank);
+            if (J.I(d, "v", 1) < 5)
             {
-                var def = Skills.Get(kv.Key);
-                int r = Mathf.Clamp(J.I(kv.Value), 0, Skills.MaxRank);
-                if (def != null && r > 0 && p.Level >= def.Req + r - 1) Skills.Rank[kv.Key] = r;
+                Skills.FromOldSave(ranks, p.Level);
+                CharStats.Str = CharStats.Int = 0;
             }
-            if (Skills.Spent > Skills.Earned(p.Level)) Skills.Rank.Clear();
+            else
+            {
+                Skills.Fresh(p.Level);
+                foreach (var kv in J.D(J.Get(d, "mastery")))
+                    if (Skills.MasteryOf(kv.Key) != null && J.I(kv.Value) > 0) Skills.Mastery[kv.Key] = J.I(kv.Value);
+                foreach (var kv in ranks) Skills.Rank[kv.Key] = kv.Value;
+                Skills.Sp = Mathf.Max(0, J.I(d, "sp"));
+                Skills.Build = J.S(d, "build");
+                CharStats.Str = J.I(d, "str");
+                CharStats.Int = J.I(d, "int");
+                Skills.Clamp(p.Level);
+            }
+            CharStats.Clamp(p.Level);
             var bar = J.L(J.Get(d, "bar"));
             for (int i = 0; i < bar.Count && i < Skills.BarSize; i++)
             {

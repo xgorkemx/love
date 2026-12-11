@@ -53,9 +53,14 @@ namespace Jade
             int netArg = Array.IndexOf(cmd, "-jadenet");
             string netWhere = netArg >= 0 && netArg + 1 < cmd.Length ? cmd[netArg + 1] : "";
             // -jadeall: every walk, and the online one too when a server is named
-            if (Array.IndexOf(cmd, "-jadeall") < 0 && (Array.IndexOf(cmd, "-jadelook") >= 0 || Array.IndexOf(cmd, "-jadequest") >= 0 || Array.IndexOf(cmd, "-jadepets") >= 0 || netWhere != ""))
+            if (Array.IndexOf(cmd, "-jadeall") < 0 && (Array.IndexOf(cmd, "-jadeskills") >= 0 || Array.IndexOf(cmd, "-jadelook") >= 0 || Array.IndexOf(cmd, "-jadequest") >= 0 || Array.IndexOf(cmd, "-jadepets") >= 0 || netWhere != ""))
             {
                 // only some of the walks (a short run, for working on them)
+                if (Array.IndexOf(cmd, "-jadeskills") >= 0)
+                {
+                    yield return SkillsWalk(p);
+                    yield return Part17Walk(p);
+                }
                 if (Array.IndexOf(cmd, "-jadequest") >= 0) yield return QuestWalk(p);
                 if (Array.IndexOf(cmd, "-jadelook") >= 0) yield return LookWalk(p);
                 if (Array.IndexOf(cmd, "-jadepets") >= 0) yield return PetsWalk(p);
@@ -182,6 +187,7 @@ namespace Jade
                 }
             }
             yield return SkillsWalk(p);
+            yield return Part17Walk(p);
             yield return AlchemyWalk(p);
             yield return LookWalk(p);
             yield return QuestWalk(p);
@@ -298,47 +304,149 @@ namespace Jade
             Note("save: " + json.Length + " characters, the same after reading back: " + (Save.ToJson(p) == json) + ", gold " + goldNow + " = " + p.Gold);
         }
 
-        /// <summary>The skills: points, learning, every one of the eighteen cast on living monsters, the window, the file.</summary>
+        Monster skillHeart;      // where the skills are tried (found once)
+
+        /// <summary>A living monster near the place the skills are tried, its life made whole (and its neighbours').</summary>
+        Monster Foe()
+        {
+            Monster t = null;
+            if (skillHeart == null) return null;
+            foreach (var x in Monster.All)
+            {
+                if (!x.Alive || x.Boss || (x.Home - skillHeart.Home).magnitude > 16f) continue;
+                x.Hp = x.MaxHp;
+                if (t == null || (x.transform.position - skillHeart.Home).sqrMagnitude < (t.transform.position - skillHeart.Home).sqrMagnitude) t = x;
+            }
+            return t;
+        }
+
+        static string SkillState()
+        {
+            var m = new List<string>();
+            foreach (var x in Skills.Masteries) if (Skills.MasteryLevel(x.Id) > 0) m.Add(x.Id + " " + Skills.MasteryLevel(x.Id));
+            var r = new List<string>();
+            foreach (var d in Skills.All) if (Skills.RankOf(d.Id) > 0) r.Add(d.Id + " " + Skills.RankOf(d.Id));
+            return "[" + string.Join(", ", m.ToArray()) + "] [" + string.Join(", ", r.ToArray()) + "] sp " + Skills.Sp + " build '" + Skills.Build + "' str " + CharStats.Str + " int " + CharStats.Int +
+                   " bar " + string.Join(",", Skills.Bar);
+        }
+
+        /// <summary>
+        /// The masteries and skills: the book itself (every tree whole), the
+        /// rules of points and levels, every skill cast on living monsters, the
+        /// refusals, the file (and files from before the masteries).
+        /// </summary>
         IEnumerator SkillsWalk(Player p)
         {
+            Note("SKILLS");
             Hud.I.CloseTeleport();
-            BagUi.BagOpen = false;
-            Skills.Rank.Clear();
-            for (int i = 0; i < Skills.BarSize; i++) Skills.Bar[i] = null;
+            MMORPGWindowManager.CloseAll();
+            Skills.Fresh(1);
+            CharStats.Str = CharStats.Int = 0;
+            StatAllocationController.Clear();
+            p.ClearBuffs();
             p.Level = 1;
-            Note("skills: " + Skills.All.Count + " in " + Skills.Paths.Length + " paths; points at level 1/5/10/18/24: " + Skills.Earned(1) + "/" + Skills.Earned(5) + "/" +
-                 Skills.Earned(10) + "/" + Skills.Earned(18) + "/" + Skills.Earned(24) + " (all ranks would take " + Skills.All.Count * Skills.MaxRank + ")");
-            Note("level 1: lunge -> '" + Skills.CanLearn(Skills.Get("lunge"), 1) + "', twin learned " + Skills.Learn(Skills.Get("twin"), p) + ", bar[0] " + Skills.Bar[0] +
-                 ", then spark -> '" + Skills.CanLearn(Skills.Get("spark"), 1) + "'");
+
+            // ---- the book
+            int act = 0, buff = 0, pass = 0;
+            foreach (var d in Skills.All)
+                if (d.Kind == "passive") pass++;
+                else if (d.Kind == "buff") buff++;
+                else act++;
+            var per = new List<string>();
+            string broken = "";
+            foreach (var m in Skills.Masteries)
+            {
+                var list = Skills.Of(m.Id);
+                per.Add(m.Tab + " " + list.Count);
+                var cells = new HashSet<int>();
+                foreach (var d in list)
+                {
+                    if (!cells.Add(d.Row * 100 + d.Col)) broken += " " + d.Id + " shares a cell;";
+                    if (d.Run == null) broken += " " + d.Id + " has no move;";
+                    if (Icons.Skill(d.Id) == null) broken += " " + d.Id + " has no icon;";
+                    foreach (string pre in d.Pre)
+                    {
+                        var q = Skills.Get(pre);
+                        if (q == null || q.Path != d.Path) broken += " " + d.Id + " needs " + pre + " which is not in its tree;";
+                        else if (q.Row >= d.Row || q.Req > d.Req) broken += " " + d.Id + " stands above what it needs (" + pre + ");";
+                    }
+                    if (Skills.Lines(d, 1).Count == 0) broken += " " + d.Id + " has no words;";
+                }
+            }
+            Note("book: " + Skills.All.Count + " skills (" + act + " active, " + buff + " strengthenings, " + pass + " passive) in " + Skills.Masteries.Count + " masteries: " +
+                 string.Join(", ", per.ToArray()) + "; " + Skills.Builds.Count + " builds");
+            Check(Skills.Masteries.Count == 11 && Skills.Builds.Count == 18 && Skills.All.Count >= 100, "the book is short: " + Skills.Masteries.Count + " masteries, " + Skills.Builds.Count + " builds, " + Skills.All.Count + " skills");
+            Check(broken == "", "trees:" + broken);
+            int allM = 0, allS = 0;
+            for (int i = 0; i < Skills.MasteryCap; i++) allM += Skills.MasteryCost(i);
+            foreach (var d in Skills.All)
+                for (int r = 1; r <= Skills.TopRank(d); r++) allS += Skills.SpCost(d, r);
+            Note("points: " + Skills.StartSp + " to begin, 30+15xlevel at each level, 1+ for a kill; from levels alone at 1/5/10/18/24: " + Skills.SpFromLevels(1) + "/" + Skills.SpFromLevels(5) + "/" +
+                 Skills.SpFromLevels(10) + "/" + Skills.SpFromLevels(18) + "/" + Skills.SpFromLevels(24) + "; one mastery to 24 costs " + allM + ", every skill to its top " + allS);
+
+            // ---- the rules, on a new character
+            var twin = Skills.Get("twin");
+            var weapon = Skills.MasteryOf("weapon");
+            string locked = Skills.CanLearn(twin, 1);
+            bool raised = Skills.Raise(weapon, p);
+            string past = Skills.CanRaise(weapon, 1);
+            bool learned = Skills.Learn(twin, p);
+            Note("level 1: Twin Cut before its mastery '" + locked + "'; Blade Arts raised " + raised + ", again '" + past + "'; Twin Cut learned " + learned + ", bar[0] " + Skills.Bar[0] + ", points left " + Skills.Sp);
+            Check(locked != "" && raised && past != "" && learned && Skills.Bar[0] == "twin" && Skills.Sp == Skills.StartSp - Skills.MasteryCost(0) - Skills.SpCost(twin, 1),
+                  "the rules at level 1 (points " + Skills.Sp + ")");
+            p.Level = 2;
+            Skills.Sp = 5000;
+            foreach (string id in new[] { "weapon", "fire", "fire", "cold", "cold" }) Skills.Raise(Skills.MasteryOf(id), p);
+            string full = Skills.CanRaise(Skills.MasteryOf("lightning"), 2);
+            Note("level 2: masteries " + Skills.MasteryTotal + " of " + 2 * Skills.MasteryTotalPerLevel + "; one more '" + full + "'");
+            Check(Skills.MasteryTotal == 6 && full != "", "all masteries together passed three times the level");
+            var bolt = Skills.Get("fire_bolt");
+            var cap = Skills.Get("fire_cap");
+            var wave = Skills.Get("fire_wave");
+            Skills.Sp = 3;
+            string poor = Skills.CanLearn(bolt, 2);
+            Skills.Sp = 5000;
+            string early = Skills.CanLearn(cap, 2), chain = Skills.CanLearn(wave, 2);
+            float fire0 = CharStats.Of(p).Elem("fire");
+            var ember = Skills.Get("fire_pass");
+            bool gotPassive = Skills.Learn(ember, p);
+            float fire1 = CharStats.Of(p).Elem("fire");
+            Note("  with 3 points: '" + poor + "'; the master skill: '" + early + "'; the wave: '" + chain + "'; passive " + ember.Name + " learned " + gotPassive + ": fire damage +" +
+                 fire0.ToString("0.##") + "% -> +" + fire1.ToString("0.##") + "%, on the bar: " + (Array.IndexOf(Skills.Bar, ember.Id) >= 0));
+            Check(poor.Contains("skill points") && early != "" && chain != "" && gotPassive && Mathf.Abs(fire1 - fire0 - ember.Mods[0].At(1)) < 0.001f && Array.IndexOf(Skills.Bar, ember.Id) < 0,
+                  "refusals or the passive at level 2");
 
             // mana: what a bar of it buys at different levels
+            Skills.Fresh(1);
             foreach (int lv in new[] { 1, 6, 12, 18, 24 })
             {
                 p.Level = lv;
-                int top = p.Stat("maxMP"), dear = 0, all = 0;
+                int top = p.Stat("maxMP"), dear = 0;
                 string dearest = "";
                 foreach (var d in Skills.All)
                 {
-                    if (d.Req > lv) continue;
-                    int r = Mathf.Clamp(lv - d.Req + 1, 1, Skills.MaxRank), c = Skills.Cost(d, r, lv);
-                    all += c;
-                    if (c > dear) { dear = c; dearest = d.Name + " r" + r; }
+                    if (d.Req > lv || d.Kind == "passive") continue;
+                    int r = Mathf.Clamp(lv - d.Req + 1, 1, Skills.TopRank(d)), c = Skills.Cost(d, r, lv);
+                    if (c > dear) { dear = c; dearest = d.Name + " " + r; }
                 }
-                var sp = Skills.Get("spark");
-                Note("  mana at level " + lv + ": " + top + ", comes back " + (top * 0.008f * 10f).ToString("0") + " in 10 s; Spark Bolt costs " +
-                     Skills.Cost(sp, Mathf.Clamp(lv, 1, Skills.MaxRank), lv) + "; dearest " + dearest + " " + dear + "; one of everything learnable " + all);
+                var spark = Skills.Get("spark");
+                Note("  mana at level " + lv + ": " + top + ", " + CharStats.MpPerSecond(CharStats.Of(p), false).ToString("0.#") + " a second in a fight, " +
+                     CharStats.MpPerSecond(CharStats.Of(p), true).ToString("0.#") + " at rest; Spark Bolt " + Mathf.Clamp(lv, 1, Skills.TopRank(spark)) + " costs " +
+                     Skills.Cost(spark, Mathf.Clamp(lv, 1, Skills.TopRank(spark)), lv) + "; dearest " + dearest + " " + dear);
             }
 
-            // a seasoned character: one rank of everything, the rest into the first skills of each path
+            // ---- every skill cast. (Beyond the rules, for the trial alone: every mastery at 20 and every skill known.)
             p.Level = 20;
-            foreach (var d in Skills.All) Skills.Learn(d, p);
-            foreach (string id in new[] { "twin", "spark", "bash", "crescent", "frost", "stance" })
-                while (Skills.Learn(Skills.Get(id), p)) { }
+            Skills.Fresh(20);
+            foreach (var m in Skills.Masteries) Skills.Mastery[m.Id] = 20;
+            foreach (var d in Skills.All) Skills.Rank[d.Id] = Mathf.Clamp(20 - d.Req + 1, 1, Mathf.Min(3, Skills.TopRank(d)));
+            CharStats.Version++;
+            p.EquipmentChanged();
             p.Hp = p.Stat("maxHP");
             p.Mp = p.Stat("maxMP");
-            Note("level 20: spent " + Skills.Spent + " of " + Skills.Earned(20) + ", free " + Skills.Free(20) + "; blade/storm/guard points " + Skills.PathPoints("blade") + "/" +
-                 Skills.PathPoints("storm") + "/" + Skills.PathPoints("guard") + "; attack " + p.Stat("atk") + " mana " + p.Stat("maxMP") + " life " + p.Stat("maxHP") +
-                 "; bar " + string.Join(",", Skills.Bar));
+            var sheet = CharStats.Of(p);
+            Note("for the trial (level 20, every skill known, so every passive at work): attack " + sheet.Atk + ", magical attack " + sheet.MAtk + ", life " + sheet.MaxHp + ", mana " + sheet.MaxMp +
+                 ", fire +" + sheet.Elem("fire").ToString("0.#") + "%");
 
             // the busiest spot of monsters near that level
             // (in the open: trees between the camera and the fight hide what is to be seen)
@@ -357,56 +465,58 @@ namespace Jade
                 int score = Mathf.Min(n, 5) * 3 - trees * 4;
                 if (score > best) { best = score; most = n; heart = x; }
             }
-            p.HoldBlows = true;
+            skillHeart = heart;
             if (heart == null)
             {
-                Note("no monsters of level 15-21 to try the skills on");
+                Check(false, "no monsters of level 13-21 to try the skills on");
                 yield break;
             }
             Note("skills tried at " + heart.Title + " (level " + heart.Level + "), " + most + " monsters within 14 m");
+            p.HoldBlows = true;
+            Rules.Steady = true;        // no misses and no luck: a skill that does nothing is a fault, not a bad roll
 
             var shots = new Dictionary<string, float>
             {
                 { "crescent", 0.36f }, { "lunge", 0.36f }, { "petals", 0.42f }, { "thousand", 0.55f }, { "frost", 0.38f }, { "chain", 0.3f },
                 { "pillar", 0.7f }, { "thunder", 0.48f }, { "tempest", 1.3f }, { "charge", 0.42f }, { "thorns", 0.5f }, { "cry", 0.5f },
             };
-            int shotNo = 0;
+            // of each element: its wave, its rain and its master skill
+            foreach (var d in Skills.All)
+                if (d.Element != "" && !shots.ContainsKey(d.Id) && (d.Act == "nova" || d.Act == "rain" || (d.Act == "blast" && d.Row >= 4)))
+                    shots[d.Id] = d.Cast + (d.Act == "rain" ? 0.9f : 0.42f);
+            int shotNo = 0, tried = 0, failed = 0;
             foreach (var d in Skills.All)
             {
+                if (d.Kind == "passive") continue;
                 // someone to use it on
                 Monster t = null;
                 float wait0 = Time.time;
-                while (t == null && Time.time - wait0 < 12f)
-                {
-                    foreach (var x in Monster.All)
-                    {
-                        if (!x.Alive || x.Boss || (x.Home - heart.Home).magnitude > 16f) continue;
-                        if (t == null || (x.transform.position - heart.Home).sqrMagnitude < (t.transform.position - heart.Home).sqrMagnitude) t = x;
-                    }
-                    if (t == null) yield return null;
-                }
+                while ((t = Foe()) == null && Time.time - wait0 < 14f) yield return null;
                 if (t == null)
                 {
-                    Note("  " + d.Name + ": nothing alive to use it on");
+                    Check(false, d.Name + ": nothing alive to use it on");
                     continue;
                 }
                 float away = d.Range >= 10f ? 9f : (d.NeedsTarget ? 2.2f : 2.6f);
                 Vector3 side = new Vector3(0.6f, 0f, -0.8f) * (away + t.Radius);
                 p.Place(G.OnGround(t.transform.position + side), Quaternion.LookRotation(-side));
-                CameraRig.I.SetView(Quaternion.LookRotation(-side).eulerAngles.y + 55f, 30f, d.Range >= 10f || d.Radius >= 6f ? 15f : 10f);
-                p.Hp = p.Stat("maxHP");
-                p.Mp = p.Stat("maxMP");
+                bool shot = !shots.ContainsKey(d.Id);
+                if (!shot) CameraRig.I.SetView(Quaternion.LookRotation(-side).eulerAngles.y + 55f, 30f, d.Range >= 10f || d.Radius >= 5f ? 15f : 10f);
+                bool heals = (d.Act == "heal" && d.Power > 0f) || d.Id == "breath", givesMana = d.Act == "heal" && d.Rider == "mana";
+                p.Hp = heals ? p.Stat("maxHP") / 2 : p.Stat("maxHP");
+                p.Mp = givesMana ? p.Stat("maxMP") / 2 : p.Stat("maxMP");
                 Skills.ClearWaits();
+                Skills.GlobalReady = 0f;
                 p.Target = t;
                 yield return null;
                 long dealt0 = p.Dealt;
-                int mp0 = p.Mp, hp0 = p.Hp, thp = t.Hp, level0 = p.Level;
+                int mp0 = p.Mp, hp0 = p.Hp, thp = t.Hp, level0 = p.Level, rank = Skills.RankOf(d.Id);
                 bool began = p.TryCast(d.Id);
                 float c0 = Time.time;
-                bool shot = !shots.ContainsKey(d.Id);
-                Time.timeScale = 0.3f;
+                if (!shot) Time.timeScale = 0.3f;
                 string during = "";
-                while (Time.time - c0 < 6f && (p.Busy || Time.time - c0 < 0.2f))
+                int hpTop = p.Hp, mpTop = 0, buffsTop = 0, wardTop = 0, edgeTop = 0;
+                void Watch()
                 {
                     if (!shot && Time.time - c0 >= shots[d.Id])
                     {
@@ -414,30 +524,52 @@ namespace Jade
                         ScreenCapture.CaptureScreenshot(Path.Combine(dir, "s" + (shotNo++).ToString("00") + "_skill_" + d.Id + ".png"));
                     }
                     if (t.StatusText != "") during = t.StatusText;
+                    hpTop = Mathf.Max(hpTop, p.Hp);
+                    mpTop = Mathf.Max(mpTop, p.Mp);
+                    buffsTop = Mathf.Max(buffsTop, p.Buffs.Count);
+                    foreach (var b in p.Buffs)
+                    {
+                        wardTop = Mathf.Max(wardTop, b.Absorb);
+                        if (b.Imbue == d) edgeTop = 1;
+                    }
+                }
+                while (Time.time - c0 < 7f && (p.Busy || Time.time - c0 < 0.2f))
+                {
+                    Watch();
                     yield return null;
                 }
                 // what follows the cast: the bolt in flight, the bleeding, the storm
-                float after = d.Id == "tempest" ? 8.5f : (d.Id == "thorns" ? 4f : 1.6f);
+                float after = d.Id == "tempest" ? 8.5f : (d.Id == "thorns" ? 4f : (d.Act == "bolt" || d.Act == "chain" || d.Id == "spark" ? 1.1f : 0.7f));
                 if (d.Id != "thorns" && d.Id != "tempest") p.Target = null;
                 float a0 = Time.time;
                 while (Time.time - a0 < after)
                 {
-                    if (!shot && Time.time - c0 >= shots[d.Id])
-                    {
-                        shot = true;
-                        ScreenCapture.CaptureScreenshot(Path.Combine(dir, "s" + (shotNo++).ToString("00") + "_skill_" + d.Id + ".png"));
-                    }
-                    if (t.StatusText != "") during = t.StatusText;
-                    if (Time.time - a0 > 0.5f) Time.timeScale = 1f;
+                    Watch();
+                    if (Time.time - a0 > 0.45f) Time.timeScale = 1f;
                     yield return null;
                 }
                 Time.timeScale = 1f;
                 var buffs = new List<string>();
                 foreach (var b in p.Buffs) buffs.Add(b.Name + " " + b.Left.ToString("0") + "s" + (b.Absorb > 0 ? " ward " + b.Absorb : ""));
-                Note("  " + d.Name + " r" + Skills.RankOf(d.Id) + ": began " + began + ", mana " + mp0 + " -> " + p.Mp + " (cost " + Skills.Cost(d, Skills.RankOf(d.Id), level0) + "), damage " +
-                     (p.Dealt - dealt0) + ", target " + t.Title + " " + thp + " -> " + (t.Alive ? t.Hp.ToString() : "dead") + (during != "" ? " [" + during + "]" : "") +
-                     ", wait left " + Skills.WaitLeft(d.Id).ToString("0.0") + " s" + (buffs.Count > 0 ? ", on me: " + string.Join("; ", buffs) : "") +
-                     (p.Hp != hp0 ? ", my life " + hp0 + " -> " + p.Hp : ""));
+                long dealt = p.Dealt - dealt0;
+                Note("  " + d.Name + " " + rank + " [" + d.Path + "/" + d.Act + "]: began " + began + ", mana " + mp0 + " -> " + p.Mp + " (cost " + Skills.Cost(d, rank, level0) + "), damage " +
+                     dealt + ", " + t.Title + " " + thp + " -> " + (t.Alive ? t.Hp.ToString() : "dead") + (during != "" ? " [" + during + "]" : "") +
+                     (buffs.Count > 0 ? ", on me: " + string.Join("; ", buffs.ToArray()) : "") + (hpTop != hp0 ? ", my life " + hp0 + " -> " + hpTop : "") + (givesMana ? ", mana up to " + mpTop : ""));
+                tried++;
+                string wrong = "";
+                if (!began) wrong = "could not be begun";
+                else if (d.Act != "imbue" && Skills.DoesDamage(d) && dealt <= 0) wrong = "did no damage";
+                else if (d.Kind == "buff" && buffsTop == 0) wrong = "left nothing on the character";
+                else if (d.Kind == "buff" && buffs.Count == 0 && d.DurAt(rank) > 3f) wrong = "what it leaves on the character does not last";
+                else if (heals && hpTop <= hp0) wrong = "healed nothing";
+                else if (givesMana && mpTop <= mp0) wrong = "gave no mana";
+                else if (d.Act == "ward" && wardTop <= 0) wrong = "its ward takes nothing";
+                else if (d.Act == "imbue" && edgeTop == 0) wrong = "put no edge on the weapon";
+                if (wrong != "")
+                {
+                    failed++;
+                    Check(false, d.Name + " (" + d.Id + ") " + wrong);
+                }
                 p.ClearBuffs();
                 p.Target = null;
                 if (!p.Alive)
@@ -446,13 +578,43 @@ namespace Jade
                     Note("  (fell during the trial and woke again)");
                 }
             }
+            Note("skills tried: " + tried + ", at fault: " + failed);
+
+            // an edge on the weapon: every plain blow carries its element
+            {
+                var t = Foe();
+                var edge = Skills.Get("fire_edge");
+                if (t != null && edge != null)
+                {
+                    Vector3 side = new Vector3(0.6f, 0f, -0.8f) * (2.2f + t.Radius);
+                    p.Place(G.OnGround(t.transform.position + side), Quaternion.LookRotation(-side));
+                    p.Target = t;
+                    Skills.ClearWaits();
+                    Skills.GlobalReady = 0f;
+                    long d0 = p.Dealt;
+                    p.Blow(t, 1f);
+                    long plain = p.Dealt - d0;
+                    t.Hp = t.MaxHp;
+                    p.TryCast(edge.Id);
+                    yield return WaitFor(() => !p.Busy && p.Buffs.Count > 0, 4f);
+                    d0 = p.Dealt;
+                    p.Blow(t, 1f);
+                    long edged = p.Dealt - d0;
+                    Note("a plain blow " + plain + "; with " + edge.Name + " on the weapon " + edged + " [" + t.StatusText + "]");
+                    Check(edged > plain, "an edge on the weapon added nothing to the blow");
+                    p.ClearBuffs();
+                    p.Target = null;
+                }
+            }
+            Rules.Steady = false;
 
             // refusals
             p.HoldBlows = false;
             p.Hp = p.Stat("maxHP");
             p.Mp = 0;
             Skills.ClearWaits();
-            Note("without mana: frost cast " + p.TryCast("frost") + "; life steady");
+            Skills.GlobalReady = 0f;
+            bool dry = p.TryCast("frost");
             p.Mp = p.Stat("maxMP");
             p.Target = null;
             p.Place(G.OnGround(G.P(0f, 0f, 60f)), Quaternion.identity);
@@ -463,31 +625,622 @@ namespace Jade
             while (p.Busy && Time.time - w0 < 4f) yield return null;
             Skills.GlobalReady = 0f;
             bool again = p.TryCast("stance");
-            Note("in town: twin without an enemy " + noTarget + ", stance " + self + ", stance again at once " + again + " (wait " + Skills.WaitLeft("stance").ToString("0") + " s)");
-
-            // the window and the bar
-            CameraRig.I.SetView(20f, 22f, 9f);
-            SkillUi.Open = true;
-            yield return Shot("30_skill_window", 8);
-            SkillUi.Open = false;
-
-            // the file keeps them; unlearning gives every point back for gold
-            string json = Save.ToJson(p);
-            int spent = Skills.Spent, gold = p.Gold;
-            Skills.Rank.Clear();
-            Skills.Bar[0] = null;
-            Save.Apply(p, json);
-            Note("save with skills: " + json.Length + " characters, the same after reading back: " + (Save.ToJson(p) == json) + ", spent " + spent + " = " + Skills.Spent);
-            Save.Apply(p, "{\"v\":1,\"level\":7,\"exp\":10,\"gold\":" + gold + ",\"worn\":{},\"bag\":[]}");
-            Note("an old file without skills: level " + p.Level + ", spent " + Skills.Spent + ", free " + Skills.Free(p.Level));
-            Save.Apply(p, json);
+            Note("without mana: frost cast " + dry + "; in town: twin without an enemy " + noTarget + ", stance " + self + ", stance again at once " + again +
+                 " (wait " + Skills.WaitLeft("stance").ToString("0") + " s)");
+            Check(!dry && !noTarget && self && !again, "a skill was cast that should have been refused (or the other way round)");
             p.ClearBuffs();
+
+            // ---- the file: a character made by the rules
+            Skills.Fresh(20);
+            CharStats.Str = CharStats.Int = 0;
+            foreach (var kv in new Dictionary<string, int> { { "weapon", 10 }, { "fire", 8 }, { "special", 6 } })
+                for (int i = 0; i < kv.Value; i++) Skills.Raise(Skills.MasteryOf(kv.Key), p);
+            foreach (string id in new[] { "twin", "twin", "twin", "crescent", "lunge", "petals", "fire_edge", "fire_bolt", "fire_bolt", "fire_pass", "fire_body", "fire_wave", "bash", "stance", "breath" })
+                Skills.Learn(Skills.Get(id), p);
+            Skills.SetBuild(p, "fire_blade");
+            SkillBarController.Put(9, "breath");
+            CharStats.Allocate(p, 20, 10);
+            string state = SkillState();
+            string json = Save.ToJson(p);
+            int spent = Skills.Spent, gold = p.Gold, sp = Skills.Sp;
+            Skills.Fresh(1);
+            CharStats.Str = CharStats.Int = 0;
+            Save.Apply(p, json);
+            Note("character by the rules: " + state);
+            Note("save: " + json.Length + " characters, version 5: " + json.Contains("\"v\":5") + ", the same after reading back: " + (Save.ToJson(p) == json) + ", state the same: " + (SkillState() == state) +
+                 ", spent " + spent + " + free " + sp + " = " + (spent + sp) + " (the level's " + Skills.SpFromLevels(20) + ")");
+            Check(Save.ToJson(p) == json && SkillState() == state && json.Contains("\"v\":5") && spent + sp == Skills.SpFromLevels(20), "the saved file does not bring the skills back as they were");
+
+            // a file from before the masteries: what was learned is kept, the rest is free
+            Save.Apply(p, "{\"v\":4,\"level\":12,\"exp\":10,\"gold\":" + gold + ",\"worn\":{},\"bag\":[],\"skills\":{\"twin\":5,\"spark\":3,\"frost\":2,\"stance\":1},\"bar\":[\"twin\",\"spark\",null,\"stance\"]}");
+            Note("a file of version 4 (level 12; twin 5, spark 3, frost 2, stance 1): " + SkillState() + "; spent " + Skills.Spent + " of " + Skills.SpFromLevels(12));
+            Check(Skills.RankOf("twin") == 5 && Skills.RankOf("spark") == 3 && Skills.RankOf("frost") == 2 && Skills.RankOf("stance") == 1 && Skills.MasteryLevel("weapon") == 5 &&
+                  Skills.MasteryLevel("lightning") == 3 && Skills.MasteryLevel("cold") == 4 && Skills.MasteryLevel("special") == 3 && Skills.Sp == Skills.SpFromLevels(12) - Skills.Spent &&
+                  Skills.Bar[0] == "twin" && Skills.Bar[1] == "spark" && Skills.Bar[3] == "stance" && CharStats.Spent == 0, "an old file's skills were not carried over");
+            Save.Apply(p, "{\"v\":1,\"level\":7,\"exp\":10,\"gold\":" + gold + ",\"worn\":{},\"bag\":[]}");
+            Note("an old file without skills: level " + p.Level + ", spent " + Skills.Spent + ", free " + Skills.Sp + ", stat points free " + CharStats.Free(p.Level));
+            Check(Skills.Spent == 0 && Skills.Sp == Skills.SpFromLevels(7) && CharStats.Free(7) == 18, "an old file without skills");
+
+            // unlearning gives every point back for gold; so does taking the stat points back
+            Save.Apply(p, json);
             p.Gold = 100;
-            string poor = Skills.Reset(p);
+            string noGold = Skills.Reset(p);
             p.Gold = gold = 9000;
             string ok = Skills.Reset(p);
-            Note("unlearn with 100 gold: '" + poor + "'; with " + gold + ": '" + ok + "' -> spent " + Skills.Spent + ", free " + Skills.Free(p.Level) + ", gold " + p.Gold +
-                 " (price " + Skills.ResetPrice(p.Level) + ")");
+            string statsBack = CharStats.Reset(p);
+            Note("unlearn with 100 gold: '" + noGold + "'; with " + gold + ": '" + ok + "' -> spent " + Skills.Spent + ", free " + Skills.Sp + " (price " + Skills.ResetPrice(p.Level) +
+                 "); stat points back '" + statsBack + "' (price " + CharStats.ResetPrice(p.Level) + "): free " + CharStats.Free(p.Level) + ", gold " + p.Gold);
+            Check(noGold != "" && ok == "" && statsBack == "" && Skills.Spent == 0 && Skills.Sp == spent + sp && CharStats.Free(20) == 57 && p.Gold == 9000 - Skills.ResetPrice(20) - CharStats.ResetPrice(20),
+                  "unlearning did not give everything back");
+        }
+
+        static bool Has(List<CharacterStatUI.Row> rows, params string[] labels)
+        {
+            foreach (string l in labels)
+                if (!rows.Exists(r => r.Label == l)) return false;
+            return true;
+        }
+
+        static string Rows(List<CharacterStatUI.Row> rows)
+        {
+            var o = new List<string>();
+            foreach (var r in rows) o.Add(r.Label + " " + r.Value);
+            return string.Join("; ", o.ToArray());
+        }
+
+        IEnumerator Key(KeyCode k)
+        {
+            KeyboardInputManager.Press(k);
+            yield return null;
+            yield return null;
+            yield return null;
+        }
+
+        /// <summary>
+        /// Part 17, test by test: the Skill window (S) and the Character window
+        /// (C), their keys, the tabs, the tree, upgrading and what it does to a
+        /// real blow, STR and INT, the equipment on the figure, the controls
+        /// coming back, and Esc among the other windows.
+        /// </summary>
+        IEnumerator Part17Walk(Player p)
+        {
+            Note("PART 17: the Skill window (S) and the Character window (C)");
+            string keep = Save.ToJson(p);
+            MMORPGWindowManager.CloseAll();
+            foreach (string slot in new List<string>(Items.Worn.Keys)) Items.SetWorn(slot, null);
+            for (int i = 0; i < Items.Bag.Length; i++) Items.Bag[i] = null;
+            Items.Version++;
+            Skills.Fresh(20);
+            CharStats.Str = CharStats.Int = 0;
+            StatAllocationController.Clear();
+            p.ClearBuffs();
+            p.Level = 20;
+            p.Gold = 60000;
+            p.Target = null;
+            p.HoldBlows = true;
+            Vector3 town = G.OnGround(G.P(0f, 0f, 60f));
+            p.Place(town, Quaternion.identity);
+            CameraRig.I.SetView(20f, 22f, 9f);
+            yield return Frames(4);
+
+            // ---- one source: with nothing worn, placed or learned the sheet is the level table
+            string off = "";
+            for (int lv = 1; lv <= p.MaxLevel; lv++)
+            {
+                p.Level = lv;
+                var s = CharStats.Of(p);
+                void Same(string name, int mine)
+                {
+                    int theirs = Mathf.RoundToInt(p.TableValue(lv, name));
+                    if (mine != theirs) off += " L" + lv + " " + name + " " + mine + "/" + theirs;
+                }
+                Same("maxHP", s.MaxHp);
+                Same("maxMP", s.MaxMp);
+                Same("atk", s.Atk);
+                Same("def", s.Def);
+                Same("hit", s.Hit);
+                Same("parry", s.Parry);
+            }
+            p.Level = 20;
+            p.Hp = p.Stat("maxHP");
+            p.Mp = p.Stat("maxMP");
+            var bare = CharStats.Of(p);
+            Note("one source (" + Items.Arch + "): the sheet with nothing worn, placed or learned equals the level table at every level 1-" + p.MaxLevel + ": " + (off == "" ? "yes" : "NO") +
+                 "; at 20: life " + bare.MaxHp + ", mana " + bare.MaxMp + ", attack " + bare.Atk + ", magical attack " + bare.MAtk + ", defence " + bare.Def + "/" + bare.MDef);
+            Check(off == "", "the sheet and the level table differ:" + off);
+            Check(p.Stat("maxHP") == bare.MaxHp && p.Stat("atk") == bare.Atk && p.Stat("maxMP") == bare.MaxMp, "the bars and the sheet read different numbers");
+
+            // ---- 1 and 2: S opens, S closes
+            bool controls0 = p.Controls;
+            yield return Key(KeyCode.S);
+            bool opened = SkillWindowController.Open;
+            yield return WaitFor(() => UIAnimationController.Shown("skills") > 0.99f, 4f);
+            float shown = UIAnimationController.Shown("skills");
+            Note("1  S opens the Skill window: open " + opened + ", drawn " + shown.ToString("0.00") + ", masteries listed " + MasteryWindowController.LastRows + ", builds listed " + MasteryWindowController.LastBuilds);
+            Check(opened && shown > 0.99f, "1: S did not open the Skill window");
+            Check(MasteryWindowController.LastRows == 11 && MasteryWindowController.LastBuilds == 18, "the Mastery tab does not list 11 masteries and 18 builds");
+            yield return Shot("p17_01_s_mastery_new", 3);
+            yield return Key(KeyCode.S);
+            bool closed = !SkillWindowController.Open;
+            yield return WaitFor(() => UIAnimationController.Shown("skills") < 0.01f, 4f);
+            Note("2  S again closes it: closed " + closed + ", drawn " + UIAnimationController.Shown("skills").ToString("0.00") + ", controls back " + p.Controls);
+            Check(closed && UIAnimationController.Shown("skills") < 0.01f && p.Controls && controls0, "2: S did not close the Skill window");
+
+            // ---- 3: the tabs
+            yield return Key(KeyCode.S);
+            string tabs = "";
+            bool tabsOk = SkillWindowController.TabCount == 12;
+            for (int i = 0; i < SkillWindowController.TabCount; i++)
+            {
+                SkillTreeController.LastDrawn = "";
+                SkillWindowController.SelectTab(i);
+                yield return Frames(3);
+                bool ok = SkillWindowController.Tab == i;
+                if (i > 0)
+                {
+                    string id = Skills.Masteries[i - 1].Id;
+                    ok &= SkillTreeController.LastDrawn == id && SkillTreeController.LastNodes == Skills.Of(id).Count && SkillTreeController.LastLinks == SkillTreeController.Links(id) &&
+                          Skills.Get(SkillWindowController.Selected)?.Path == id;
+                    tabs += (i + 1) + " " + SkillWindowController.TabName(i) + " (" + SkillTreeController.LastNodes + " skills, " + SkillTreeController.LastLinks + " joins)  ";
+                }
+                else tabs += "1 " + SkillWindowController.TabName(0) + "  ";
+                if (!ok) tabsOk = false;
+            }
+            Note("3  tabs: " + tabs);
+            Check(tabsOk, "3: a tab did not show its own tree");
+
+            // the build: chosen in the Mastery tab, and at work in the numbers
+            SkillWindowController.SelectTab(0);
+            float f0 = CharStats.Of(p).Elem("fire"), ph0 = CharStats.Of(p).PhysDmg;
+            int goldB = p.Gold;
+            string took = MasteryWindowController.PressBuild(p, "fire_blade");
+            float f1 = CharStats.Of(p).Elem("fire"), ph1 = CharStats.Of(p).PhysDmg;
+            string same = MasteryWindowController.PressBuild(p, "fire_blade");
+            string changed = MasteryWindowController.PressBuild(p, "cold_sage");
+            int paid = goldB - p.Gold;
+            MasteryWindowController.PressBuild(p, "fire_blade");
+            Note("   build " + Skills.BuildOf("fire_blade").Name + ": '" + took + "' free, fire +" + f0.ToString("0.#") + "% -> +" + f1.ToString("0.#") + "%, physical +" + ph0.ToString("0.#") + "% -> +" + ph1.ToString("0.#") +
+                 "%; the same again '" + same + "'; changing costs " + paid + " gold ('" + changed + "'); " + Skills.BuildGift(Skills.BuildOf("cold_sage")));
+            Check(took == "" && f1 > f0 && ph1 > ph0 && same != "" && changed == "" && paid == 100 * 20 && Skills.Build == "fire_blade", "the build is not chosen, or changes nothing");
+
+            // ---- 4: the tree: dark where locked, marked where it can be learned
+            SkillWindowController.SelectTab(Skills.Masteries.FindIndex(m => m.Id == "fire") + 1);
+            yield return Frames(3);
+            int dark0 = SkillTreeController.LastDark, ready0 = SkillTreeController.LastReady, known0 = SkillTreeController.LastKnown, nodes = SkillTreeController.LastNodes;
+            string raise = "";
+            for (int i = 0; i < 8; i++) raise = MasteryWindowController.PressRaise(p, "fire");
+            for (int i = 0; i < 4; i++) MasteryWindowController.PressRaise(p, "weapon");
+            yield return Frames(3);
+            int dark1 = SkillTreeController.LastDark, ready1 = SkillTreeController.LastReady;
+            Note("4  the Fire tree: " + nodes + " skills, " + SkillTreeController.LastLinks + " joins; mastery 0: dark " + dark0 + ", can be learned " + ready0 + ", known " + known0 +
+                 "; mastery " + Skills.MasteryLevel("fire") + ": dark " + dark1 + ", can be learned " + ready1 + " ('" + raise + "')");
+            Check(nodes == Skills.Of("fire").Count && dark0 == nodes && ready0 == 0 && ready1 > 0 && dark1 < dark0 && dark1 + ready1 + SkillTreeController.LastKnown == nodes && Skills.MasteryLevel("fire") == 8,
+                  "4: the tree does not show what is locked and what can be learned");
+
+            // ---- 5: upgrading
+            var bolt = Skills.Get("fire_bolt");
+            SkillWindowController.Select("fire_bolt");
+            int sp0 = Skills.Sp;
+            string up1 = SkillWindowController.PressUpgrade(p);
+            int costs1 = sp0 - Skills.Sp;
+            var facts = SkillTooltipController.Facts(bolt, p);
+            var fl = new List<string>();
+            foreach (var f in facts) fl.Add(f.Label + " " + f.Now + " > " + f.Next + (f.Short ? " (short)" : ""));
+            Note("5  " + bolt.Name + ": Upgrade '" + up1 + "' -> level " + Skills.RankOf("fire_bolt") + " for " + costs1 + " points, on the bar at " + (Array.IndexOf(Skills.Bar, "fire_bolt") + 1) + "; \"" + SkillWindowController.Note + "\"");
+            Note("   the detail panel: " + string.Join("; ", fl.ToArray()));
+            Check(up1 == "" && Skills.RankOf("fire_bolt") == 1 && costs1 == Skills.SpCost(bolt, 1) && Array.IndexOf(Skills.Bar, "fire_bolt") >= 0, "5: the skill could not be upgraded");
+            Check(facts.Count == 9 && facts[0].Label == "MP cost" && facts[1].Label == "Cooldown" && facts[2].Label == "Cast time" && facts[3].Label == "Range" && facts[4].Label == "Damage" &&
+                  facts[5].Label == "Area" && facts[6].Label == "Character level" && facts[7].Label.EndsWith("level") && facts[8].Label == "Skill points", "the detail panel lacks a row");
+            yield return Shot("p17_02_s_fire_tree", 3);
+            // a skill whose mastery is too low, and one whose points are short
+            SkillWindowController.Select("fire_cap");
+            string capWhy = SkillWindowController.PressUpgrade(p);
+            SkillWindowController.Select("fire_wave");
+            int spKeep = Skills.Sp;
+            Skills.Sp = 4;
+            string shortWhy = SkillWindowController.PressUpgrade(p);
+            var shortFacts = SkillTooltipController.Facts(Skills.Get("fire_wave"), p);
+            Note("   the master skill at mastery 8: '" + capWhy + "'; with 4 points: '" + shortWhy + "' (the row marked: " + shortFacts[8].Short + ")");
+            Check(capWhy.Contains("level 18") && Skills.RankOf("fire_cap") == 0 && shortWhy.Contains("skill points") && Skills.RankOf("fire_wave") == 0 && shortFacts[8].Short, "5: an upgrade went through that should not have");
+            yield return Shot("p17_03_s_points_short", 3);
+            Skills.Sp = spKeep;
+            SkillWindowController.Select("twin");
+            string upTwin = SkillWindowController.PressUpgrade(p);
+            SkillWindowController.Select("fire_bolt");
+
+            // ---- 11 (first half): nothing in the world answers under the window
+            var cam = Camera.main;
+            Ray ground = cam.ScreenPointToRay(new Vector3(Screen.width * 0.5f, Screen.height * 0.34f, 0f));
+            bool barUnder = p.PressBar(Array.IndexOf(Skills.Bar, "fire_bolt")), clickUnder = p.ClickWorld(ground, true);
+            bool controlsUnder = p.Controls;
+            yield return Key(KeyCode.S);
+            Check(!SkillWindowController.Open, "S did not close the window before the fight");
+
+            // ---- 6: a level of a skill is a harder blow
+            Rules.Steady = true;
+            Monster foe = null;
+            float waitFoe = Time.time;
+            while ((foe = Foe()) == null && Time.time - waitFoe < 14f) yield return null;
+            if (foe == null) Check(false, "6: no monster to strike");
+            else
+            {
+                long[] got = new long[2], want = new long[2];
+                long[] twinGot = new long[2], twinWant = new long[2];
+                for (int round = 0; round < 2; round++)
+                {
+                    // the bolt: its first hit alone (the burning comes after)
+                    foe = Foe() ?? foe;
+                    Vector3 side = new Vector3(0.6f, 0f, -0.8f) * (8f + foe.Radius);
+                    p.Place(G.OnGround(foe.transform.position + side), Quaternion.LookRotation(-side));
+                    CameraRig.I.SetView(Quaternion.LookRotation(-side).eulerAngles.y + 55f, 30f, 14f);
+                    p.Hp = p.Stat("maxHP");
+                    p.Mp = p.Stat("maxMP");
+                    Skills.ClearWaits();
+                    Skills.GlobalReady = 0f;
+                    p.Target = foe;
+                    yield return null;
+                    var s = CharStats.Of(p);
+                    int lv = Skills.RankOf("fire_bolt");
+                    want[round] = Rules.Mitigate(s.MAtk * (1f + (s.MagDmg + s.Elem("fire")) / 100f) * bolt.PowerAt(lv), foe.MDef * (1f - s.MagPen / 100f), p.Level - foe.Level);
+                    long d0 = p.Rolled;
+                    bool cast = p.PressBar(Array.IndexOf(Skills.Bar, "fire_bolt"));
+                    yield return WaitFor(() => p.Rolled != d0, 6f);
+                    got[round] = p.Rolled - d0;
+                    Note("6  " + bolt.Name + " level " + lv + " from key " + (Array.IndexOf(Skills.Bar, "fire_bolt") + 1) + " (began " + cast + ") on " + foe.Title + ": " + got[round] + " (by the sheet " + want[round] + ")");
+                    yield return WaitFor(() => !p.Busy, 4f);
+                    // two cuts of the sword
+                    foe = Foe() ?? foe;
+                    side = new Vector3(0.6f, 0f, -0.8f) * (2.2f + foe.Radius);
+                    p.Place(G.OnGround(foe.transform.position + side), Quaternion.LookRotation(-side));
+                    Skills.ClearWaits();
+                    Skills.GlobalReady = 0f;
+                    p.Target = foe;
+                    yield return null;
+                    s = CharStats.Of(p);
+                    int tl = Skills.RankOf("twin");
+                    float def = foe.Def;
+                    twinWant[round] = 2 * Rules.Mitigate(s.Atk * (1f + s.PhysDmg / 100f) * Skills.Get("twin").PowerAt(tl), def * (1f - s.PhysPen / 100f), p.Level - foe.Level);
+                    d0 = p.Rolled;
+                    bool cut = p.TryCast("twin");
+                    yield return WaitFor(() => !p.Busy && p.Rolled != d0, 5f);
+                    twinGot[round] = p.Rolled - d0;
+                    Note("   Twin Cut level " + tl + " (began " + cut + "): " + twinGot[round] + " (by the sheet " + twinWant[round] + ")");
+                    p.Target = null;
+                    if (round == 0)
+                    {
+                        // back to the window: one more level of each
+                        p.Place(town, Quaternion.identity);
+                        yield return Key(KeyCode.S);
+                        SkillWindowController.Select("fire_bolt");
+                        string a = SkillWindowController.PressUpgrade(p);
+                        SkillWindowController.Select("twin");
+                        string b = SkillWindowController.PressUpgrade(p);
+                        yield return Key(KeyCode.S);
+                        Note("   upgraded in the window: " + bolt.Name + " '" + a + "' -> " + Skills.RankOf("fire_bolt") + ", Twin Cut '" + b + "' -> " + Skills.RankOf("twin"));
+                    }
+                }
+                Check(upTwin == "" && got[0] > 0 && got[1] > got[0] && got[0] == want[0] && got[1] == want[1], "6: a level of " + bolt.Name + " did not change the blow as the sheet says");
+                Check(twinGot[1] > twinGot[0] && twinGot[0] == twinWant[0] && twinGot[1] == twinWant[1], "6: a level of Twin Cut did not change the blow as the sheet says");
+            }
+
+            // the bar: what lies on a key is what the key does
+            {
+                foe = Foe() ?? foe;
+                Vector3 side = new Vector3(0.6f, 0f, -0.8f) * (2.2f + (foe != null ? foe.Radius : 0.5f));
+                if (foe != null) p.Place(G.OnGround(foe.transform.position + side), Quaternion.LookRotation(-side));
+                int at = Array.IndexOf(Skills.Bar, "fire_bolt"), tw = Array.IndexOf(Skills.Bar, "twin");
+                bool put = SkillBarController.Put(4, "twin");
+                bool swapped = SkillBarController.Put(tw < 0 ? 0 : tw, "fire_bolt");
+                bool passiveOnBar = SkillBarController.Put(6, "fire_pass");
+                Skills.ClearWaits();
+                Skills.GlobalReady = 0f;
+                p.Target = foe;
+                p.Mp = p.Stat("maxMP");
+                yield return null;
+                bool key5 = p.PressBar(4);
+                float used = Skills.SinceUsed("twin");
+                yield return WaitFor(() => !p.Busy, 4f);
+                Skills.GlobalReady = 0f;
+                bool empty = p.PressBar(7);
+                bool waits = p.PressBar(4);
+                p.Mp = 0;
+                Skills.ClearWaits();
+                Skills.GlobalReady = 0f;
+                bool dry = p.PressBar(4);
+                p.Mp = p.Stat("maxMP");
+                Note("   the bar: Twin Cut put on key 5 " + put + ", " + bolt.Name + " moved to key " + ((tw < 0 ? 0 : tw) + 1) + " " + swapped + " (it lay on " + (at + 1) + "), a passive on the bar " + passiveOnBar +
+                     "; key 5 casts Twin Cut " + key5 + " (" + used.ToString("0.00") + " s ago), an empty key " + empty + ", while it waits " + waits + ", without mana " + dry + "; bar " + string.Join(",", Skills.Bar));
+                Check(put && swapped && !passiveOnBar && key5 && used < 0.5f && !empty && !waits && !dry && Skills.Bar[4] == "twin", "the skill bar does not do what lies on it");
+                p.Target = null;
+            }
+            Rules.Steady = false;
+            p.Place(town, Quaternion.identity);
+            CameraRig.I.SetView(20f, 22f, 9f);
+            p.Hp = p.Stat("maxHP");
+            p.Mp = p.Stat("maxMP");
+            yield return Frames(3);
+
+            // the window with a character that has learned something, and the bar under it
+            yield return Key(KeyCode.S);
+            SkillWindowController.SelectTab(0);
+            yield return Shot("p17_04_s_mastery", 4);
+            SkillWindowController.SelectTab(Skills.Masteries.FindIndex(m => m.Id == "weapon") + 1);
+            SkillWindowController.Select("twin");
+            yield return Shot("p17_05_s_weapon_tree", 3);
+            SkillWindowController.SelectTab(Skills.Masteries.FindIndex(m => m.Id == "dragon") + 1);
+            yield return Shot("p17_06_s_dragon_tree", 3);
+            yield return Key(KeyCode.S);
+
+            // ---- 7: C opens the Character window
+            yield return Key(KeyCode.C);
+            bool cOpen = CharacterWindowController.Open;
+            yield return WaitFor(() => UIAnimationController.Shown("character") > 0.99f, 4f);
+            yield return Frames(2);
+            int filled = CharacterModelPreview.Filled();
+            var atk = CharacterStatUI.Attack(p);
+            var dfn = CharacterStatUI.Defense(p);
+            var vit = CharacterStatUI.Vitality(p);
+            var mov = CharacterStatUI.Movement(p);
+            Note("7  C opens the Character window: open " + cOpen + ", drawn " + UIAnimationController.Shown("character").ToString("0.00") + ", the figure fills " + filled + " of " + 520 * 940 + " pixels, slots " +
+                 EquipmentSlotController.Slots.Length);
+            Note("   " + p.Title + ", level " + p.Level + ", exp " + p.Exp + "/" + p.Stat("expNext") + ", build " + (Skills.BuildOf(Skills.Build)?.Name ?? "none") + ", mastery " + (Skills.Main?.Name ?? "none") +
+                 ", stat points " + CharStats.Free(p.Level) + ", skill points " + Skills.Sp);
+            Note("   ATTACK: " + Rows(atk));
+            Note("   DEFENSE: " + Rows(dfn));
+            Note("   VITALITY: " + Rows(vit));
+            Note("   MOVEMENT: " + Rows(mov));
+            Check(cOpen && UIAnimationController.Shown("character") > 0.99f && CharacterModelPreview.Shown && filled > 20000, "7: C did not open the Character window with its figure");
+            Check(EquipmentSlotController.Slots.Length == 13, "the Character window does not have 13 slots");
+            Check(Has(atk, "Physical Attack", "Magical Attack", "Critical Rate", "Attack Speed", "Hit Rate", "Physical Penetration", "Magical Penetration") &&
+                  Has(dfn, "Physical Defense", "Magical Defense", "Block Rate", "Parry Rate", "Evasion", "Fire Resistance", "Cold Resistance", "Lightning Resistance", "Poison Resistance") &&
+                  Has(vit, "Max HP", "Current HP", "Max MP", "Current MP", "HP Regeneration", "MP Regeneration") && Has(mov, "Movement Speed", "Attack Range", "Cast Speed"), "a number is missing from the Character window");
+            yield return Shot("p17_07_c_window", 3);
+
+            // ---- 8: STR
+            Rules.Steady = true;
+            foe = Foe() ?? foe;
+            long Strike(bool spell)
+            {
+                if (foe == null) return 0;
+                foe.Hp = foe.MaxHp;
+                long d0 = p.Rolled;
+                if (spell) p.Spell(foe, 1f, "fire");
+                else p.Blow(foe, 1f);
+                long d = p.Rolled - d0;
+                foe.Hp = foe.MaxHp;
+                return d;
+            }
+            var s0 = CharStats.Of(p);
+            int hp0 = s0.MaxHp, mp0 = s0.MaxMp, at0 = s0.Atk, ma0 = s0.MAtk, de0 = s0.Def, md0 = s0.MDef, free0 = CharStats.Free(p.Level);
+            float pd0 = s0.PhysDmg, el0 = s0.Elem("fire");
+            long blow0 = Strike(false), spell0 = Strike(true);
+            p.Hp = p.Stat("maxHP") / 2;
+            bool marked = StatAllocationController.Add(p, "str", 10);
+            bool before = CharStats.Of(p).MaxHp == hp0 && CharStats.Str == 0;
+            var pv = CharStats.Preview(p, StatAllocationController.PendStr, StatAllocationController.PendInt);
+            var pl = new List<string>();
+            foreach (var row in pv) pl.Add(row[0] + " " + row[1] + " > " + row[2]);
+            yield return Shot("p17_08_c_str_marked", 3);
+            string conf = StatAllocationController.Confirm(p);
+            var s1 = CharStats.Of(p);
+            long blow1 = Strike(false), spellSame = Strike(true);
+            Note("8  STR +10: marked " + marked + " (nothing changes before Confirm: " + before + "); the preview: " + string.Join("; ", pl.ToArray()));
+            Note("   Confirm '" + conf + "': life " + hp0 + " -> " + s1.MaxHp + " (now " + p.Hp + "), physical attack " + at0 + " -> " + s1.Atk + ", physical damage +" + pd0.ToString("0.0") + "% -> +" + s1.PhysDmg.ToString("0.0") +
+                 "%, physical defence " + de0 + " -> " + s1.Def + "; a blow on " + (foe != null ? foe.Title : "?") + " " + blow0 + " -> " + blow1 + "; a spell " + spell0 + " -> " + spellSame + "; points left " + CharStats.Free(p.Level));
+            Check(marked && before && conf == "" && s1.MaxHp == hp0 + 50 && s1.Atk == at0 + 22 && s1.Def == de0 + 5 && s1.MaxMp == mp0 && s1.MAtk == ma0 && blow1 > blow0 && spellSame == spell0 &&
+                  CharStats.Free(p.Level) == free0 - 10 && p.Stat("maxHP") == s1.MaxHp && p.Stat("atk") == s1.Atk, "8: STR did not change life and physical attack");
+            Check(Mathf.Abs(p.Hp - Mathf.RoundToInt(s1.MaxHp * 0.5f)) <= 1, "placing STR healed or hurt the character (" + p.Hp + " of " + s1.MaxHp + ")");
+
+            // ---- 9: INT
+            StatAllocationController.Add(p, "int", 10);
+            string conf2 = StatAllocationController.Confirm(p);
+            var s2 = CharStats.Of(p);
+            long spell1 = Strike(true), blowSame = Strike(false);
+            Note("9  INT +10 '" + conf2 + "': mana " + mp0 + " -> " + s2.MaxMp + ", magical attack " + ma0 + " -> " + s2.MAtk + ", fire damage +" + el0.ToString("0.0") + "% -> +" + s2.Elem("fire").ToString("0.0") +
+                 "%, magical defence " + md0 + " -> " + s2.MDef + "; a spell " + spell0 + " -> " + spell1 + "; a blow " + blow1 + " -> " + blowSame + "; points left " + CharStats.Free(p.Level));
+            Check(conf2 == "" && s2.MaxMp == mp0 + 100 && s2.MAtk == ma0 + 23 && s2.MDef == md0 + 12 && s2.Elem("fire") > el0 && s2.MaxHp == s1.MaxHp && s2.Atk == s1.Atk && spell1 > spell0 && blowSame == blow1 &&
+                  CharStats.Free(p.Level) == free0 - 20 && p.Stat("maxMP") == s2.MaxMp && p.Stat("matk") == s2.MAtk, "9: INT did not change mana and magical attack");
+            // more than there are cannot be marked; Reset is paid in gold and gives everything back exactly
+            while (StatAllocationController.Add(p, "str", 5)) { }
+            int many = StatAllocationController.PendStr, leftAll = StatAllocationController.Left(p);
+            StatAllocationController.Clear();
+            p.Gold = 100;
+            string resetPoor = StatAllocationController.Reset(p);
+            p.Gold = 60000;
+            string reset = StatAllocationController.Reset(p);
+            var s3 = CharStats.Of(p);
+            Note("   every point marked: " + many + " (left " + leftAll + "); Reset with 100 gold '" + resetPoor + "'; with gold '" + reset + "' for " + (60000 - p.Gold) + ": life " + s3.MaxHp + ", mana " + s3.MaxMp +
+                 ", attack " + s3.Atk + "/" + s3.MAtk + ", points " + CharStats.Free(p.Level));
+            Check(many == free0 - 20 && leftAll == 0 && resetPoor != "" && reset == "" && 60000 - p.Gold == CharStats.ResetPrice(20) && s3.MaxHp == hp0 && s3.MaxMp == mp0 && s3.Atk == at0 && s3.MAtk == ma0 &&
+                  s3.Def == de0 && s3.MDef == md0 && CharStats.Free(p.Level) == free0, "Reset did not bring the sheet back exactly");
+            StatAllocationController.Add(p, "str", 30);
+            StatAllocationController.Add(p, "int", 12);
+            StatAllocationController.Confirm(p);
+            Rules.Steady = false;
+            p.Hp = p.Stat("maxHP");
+            p.Mp = p.Stat("maxMP");
+
+            // ---- 10: what is worn shows on the figure
+            Time.timeScale = 0f;        // the figure holds still: only what is worn changes the picture
+            yield return Frames(3);
+            var pic0 = CharacterModelPreview.Pixels();
+            yield return Frames(3);
+            var pic0b = CharacterModelPreview.Pixels();
+            SaveFigure(pic0b, "p17_fig_0_bare");
+            int still = CharacterModelPreview.Differ(pic0, pic0b);
+            string body0 = Wardrobe.Me != null ? Wardrobe.Me.Describe() : "";
+            int atkBare = CharStats.Of(p).Atk, defBare = CharStats.Of(p).Def;
+            int chest = Put(Gear("chest", "armor", 1)), blade = Put(Gear("weapon", "", 0, "shop/blade_2")), ear1 = Put(FirstFor("earring")), ear2 = Put(FirstFor("earring"));
+            string w1 = EquipmentSlotController.Wear(p, chest);
+            yield return Frames(4);
+            var pic1 = CharacterModelPreview.Pixels();
+            SaveFigure(pic1, "p17_fig_1_chest");
+            string body1 = Wardrobe.Me != null ? Wardrobe.Me.Describe() : "";
+            string w2 = EquipmentSlotController.Wear(p, blade);
+            yield return Frames(4);
+            var pic2 = CharacterModelPreview.Pixels();
+            SaveFigure(pic2, "p17_fig_2_weapon");
+            string body2 = Wardrobe.Me != null ? Wardrobe.Me.Describe() : "";
+            string w3 = EquipmentSlotController.Wear(p, ear1), w4 = EquipmentSlotController.Wear(p, ear2);
+            int atkWorn = CharStats.Of(p).Atk, defWorn = CharStats.Of(p).Def;
+            int dChest = CharacterModelPreview.Differ(pic0b, pic1), dBlade = CharacterModelPreview.Differ(pic1, pic2);
+            Time.timeScale = 1f;
+            yield return Shot("p17_09_c_dressed", 4);
+            Time.timeScale = 0f;
+            Note("10 the figure standing still differs by " + still + " pixels from itself; with " + Items.Name(Items.Worn.TryGetValue("chest", out string ck) ? ck : "") + " on ('" + w1 + "') by " + dChest +
+                 "; then with " + Items.Name(Items.Worn.TryGetValue("weapon", out string wk) ? wk : "") + " in hand ('" + w2 + "') by " + dBlade + "; two earrings '" + w3 + "' '" + w4 + "' in " +
+                 (Items.Worn.ContainsKey("earring") ? "Accessory 1" : "-") + " and " + (Items.Worn.ContainsKey("earring2") ? "Accessory 2" : "-"));
+            Note("   the body: " + body0 + "  ->  " + body1 + "  ->  " + body2 + "; attack " + atkBare + " -> " + atkWorn + ", defence " + defBare + " -> " + defWorn);
+            Check(w1 == "" && w2 == "" && dChest > 1500 && dChest > still * 10 && dBlade > 300 && dBlade > still * 10 && body1 != body0 && body2 != body1 && atkWorn > atkBare && defWorn > defBare,
+                  "10: what is worn does not show on the figure of the Character window");
+            Check(w3 == "" && w4 == "" && Items.Worn.ContainsKey("earring") && Items.Worn.ContainsKey("earring2"), "the two accessory slots do not take two earrings");
+            // taken off again: the figure and the numbers go back
+            string t1 = EquipmentSlotController.TakeOff(p, "chest"), t2 = EquipmentSlotController.TakeOff(p, "weapon");
+            EquipmentSlotController.TakeOff(p, "earring");
+            EquipmentSlotController.TakeOff(p, "earring2");
+            yield return Frames(4);
+            var pic3 = CharacterModelPreview.Pixels();
+            SaveFigure(pic3, "p17_fig_3_off_again");
+            int back = CharacterModelPreview.Differ(pic0b, pic3);
+            Note("   taken off ('" + t1 + "' '" + t2 + "'): the figure differs from the first by " + back + " pixels; attack " + CharStats.Of(p).Atk + ", defence " + CharStats.Of(p).Def + "; the bag holds " +
+                 (Items.Bag.Length - Items.FreeSlots()) + " pieces");
+            string body3 = Wardrobe.Me != null ? Wardrobe.Me.Describe() : "";
+            Check(t1 == "" && t2 == "" && body3 == body0 && back < dChest / 4 && CharStats.Of(p).Atk == atkBare && CharStats.Of(p).Def == defBare && Items.Bag.Length - Items.FreeSlots() == 4,
+                  "taking the pieces off did not bring the figure and the numbers back");
+            // the figure turns
+            CharacterModelPreview.Rotate(90f);
+            yield return Frames(3);
+            int turned = CharacterModelPreview.Differ(pic3, CharacterModelPreview.Pixels());
+            CharacterModelPreview.Rotate(-90f);
+            Time.timeScale = 1f;
+            Note("   turned by a quarter: " + turned + " pixels differ");
+            Check(turned > 1500, "the figure does not turn");
+            EquipmentSlotController.Wear(p, Array.FindIndex(Items.Bag, b => b != null && Items.TargetSlot(b.Key) == "chest"));
+            EquipmentSlotController.Wear(p, Array.FindIndex(Items.Bag, b => b != null && Items.TargetSlot(b.Key) == "weapon"));
+            yield return Frames(3);
+
+            // ---- 11: the controls come back when the windows close
+            bool cUnder = p.Controls, cBar = p.PressBar(4), cClick = p.ClickWorld(ground, true);
+            yield return Key(KeyCode.C);
+            bool cClosed = !CharacterWindowController.Open;
+            yield return WaitFor(() => UIAnimationController.Shown("character") < 0.01f, 4f);
+            bool previewOff = !CharacterModelPreview.Shown;
+            ground = Camera.main.ScreenPointToRay(new Vector3(Screen.width * 0.5f, Screen.height * 0.34f, 0f));
+            Vector3 from = p.transform.position;
+            bool click = p.ClickWorld(ground, true);
+            yield return Seconds(0.8f);
+            float walked = Flat(p.transform.position - from);
+            Skills.ClearWaits();
+            Skills.GlobalReady = 0f;
+            p.Mp = p.Stat("maxMP");
+            bool barBack = p.PressBar(Array.IndexOf(Skills.Bar, "fire_body") >= 0 ? Array.IndexOf(Skills.Bar, "fire_body") : 4);
+            Note("11 under the Skill window: controls " + controlsUnder + ", a key of the bar " + barUnder + ", a click on the world " + clickUnder + "; under the Character window: " + cUnder + ", " + cBar + ", " + cClick +
+                 "; both closed (C closed " + cClosed + ", its camera off " + previewOff + "): controls " + p.Controls + ", a click walks " + click + " (" + walked.ToString("0.0") + " m), any window open " + MMORPGWindowManager.AnyOpen);
+            Check(!controlsUnder && !barUnder && !clickUnder && !cUnder && !cBar && !cClick, "11: the world answered under a window");
+            Check(cClosed && previewOff && p.Controls && click && walked > 0.3f && !MMORPGWindowManager.AnyOpen, "11: the controls did not come back");
+            p.Place(town, Quaternion.identity);
+            p.ClearBuffs();
+            yield return Frames(2);
+
+            // ---- 12: Esc among the windows
+            string esc = "";
+            bool escOk = true;
+            void Step(string what, bool ok)
+            {
+                esc += what + (ok ? "" : " (WRONG)") + "; ";
+                if (!ok) escOk = false;
+            }
+            yield return Key(KeyCode.S);
+            yield return Key(KeyCode.C);
+            Step("S then C: the Character window takes the Skill window's place", CharacterWindowController.Open && !SkillWindowController.Open);
+            yield return Key(KeyCode.I);
+            Step("I beside C: both open", CharacterWindowController.Open && BagUi.BagOpen);
+            yield return Shot("p17_10_c_with_bag", 3);
+            yield return Key(KeyCode.Escape);
+            Step("Esc closes the Character window first", !CharacterWindowController.Open && BagUi.BagOpen && !MMORPGWindowManager.MenuOpen);
+            yield return Key(KeyCode.Escape);
+            Step("Esc closes the bag", !BagUi.BagOpen && !MMORPGWindowManager.AnyOpen);
+            yield return Key(KeyCode.S);
+            yield return Key(KeyCode.M);
+            Step("M over S: the map above the Skill window", Hud.I.MapOpen && SkillWindowController.Open);
+            yield return Key(KeyCode.Escape);
+            Step("Esc closes the map, the Skill window stays", !Hud.I.MapOpen && SkillWindowController.Open);
+            yield return Key(KeyCode.K);
+            Step("K: the quest log takes the Skill window's place", QuestUi.LogOpen && !SkillWindowController.Open);
+            yield return Key(KeyCode.P);
+            Step("P: the pets take the quest log's place", PetUi.Open && !QuestUi.LogOpen);
+            yield return Key(KeyCode.O);
+            Step("O: the look window", LookUi.Open && !PetUi.Open);
+            yield return Key(KeyCode.A);
+            Step("A: alchemy, with the bag beside it", AlchemyUi.Open && BagUi.BagOpen && !LookUi.Open);
+            yield return Key(KeyCode.Escape);
+            Step("Esc closes alchemy", !AlchemyUi.Open && BagUi.BagOpen);
+            yield return Key(KeyCode.Escape);
+            Step("Esc closes the bag it opened", !MMORPGWindowManager.AnyOpen);
+            p.Target = foe;
+            yield return Key(KeyCode.Escape);
+            Step("Esc with an enemy targeted lets go of it, no menu", p.Target == null && !MMORPGWindowManager.MenuOpen);
+            yield return Key(KeyCode.Escape);
+            Step("Esc with nothing open: the game menu", MMORPGWindowManager.MenuOpen && !p.Controls);
+            yield return Shot("p17_11_menu", 3);
+            yield return Key(KeyCode.S);
+            Step("S under the menu does nothing", MMORPGWindowManager.MenuOpen && !SkillWindowController.Open);
+            yield return Key(KeyCode.Escape);
+            Step("Esc closes the menu", !MMORPGWindowManager.MenuOpen && p.Controls);
+            Note("12 " + esc);
+            Check(escOk, "12: Esc or a window key clashed with another window");
+            MMORPGWindowManager.CloseAll();
+
+            // the file keeps all of it
+            string json = Save.ToJson(p);
+            string state = SkillState();
+            Skills.Fresh(1);
+            CharStats.Str = CharStats.Int = 0;
+            Save.Apply(p, json);
+            Note("the file: " + state + "; the same after reading back: " + (SkillState() == state && Save.ToJson(p) == json));
+            Check(SkillState() == state && Save.ToJson(p) == json, "the file did not keep the windows' work");
+
+            // as the walk found things
+            Save.Apply(p, keep);
+            Skills.Fresh(20);
+            CharStats.Str = CharStats.Int = 0;
+            StatAllocationController.Clear();
+            p.Level = 20;
+            p.Gold = 5000;
+            p.HoldBlows = false;
+            p.Hp = p.Stat("maxHP");
+            p.Mp = p.Stat("maxMP");
+        }
+
+        /// <summary>The Character window's figure, as its camera drew it, saved as a picture.</summary>
+        void SaveFigure(Color32[] px, string name)
+        {
+            var rt = CharacterModelPreview.Picture;
+            if (rt == null || px == null || px.Length != rt.width * rt.height) return;
+            var t = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+            t.SetPixels32(px);
+            t.Apply();
+            File.WriteAllBytes(Path.Combine(dir, name + ".png"), t.EncodeToPNG());
+            Destroy(t);
+        }
+
+        /// <summary>The lowest piece that goes into a slot (whatever its kind).</summary>
+        static string FirstFor(string slot)
+        {
+            string best = "";
+            int low = int.MaxValue;
+            foreach (var kv in J.D(J.Get(Items.Data, "items")))
+            {
+                object it = kv.Value;
+                if (J.S(it, "kind") != "equip" || J.S(it, "slot") != slot || !Items.CanUseClass(it)) continue;
+                int level = J.I(it, "level", 1);
+                if (level < low || (level == low && string.CompareOrdinal(kv.Key, best) < 0))
+                {
+                    low = level;
+                    best = kv.Key;
+                }
+            }
+            return best;
         }
 
         /// <summary>The first (lowest) piece of equipment that fits: a slot, and an armour set or a held model.</summary>
@@ -2188,10 +2941,13 @@ namespace Jade
 
         IEnumerator Shot(string shot, int frames)
         {
+            // the pointer rests mid-screen in a test run: the window pictures are taken without it, one keeps its tooltip
+            UiKit.Blind = shot.StartsWith("p17_") && shot != "p17_02_s_fire_tree";
             for (int i = 0; i < frames; i++) yield return null;
             ScreenCapture.CaptureScreenshot(Path.Combine(dir, shot + ".png"));
             yield return null;
             yield return null;
+            UiKit.Blind = false;
             Note("shot " + shot);
         }
     }

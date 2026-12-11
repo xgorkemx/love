@@ -82,6 +82,9 @@ namespace Jade
                 slotLabel[J.S(l[0])] = J.S(l[1]);
                 slotAccepts[J.S(l[0])] = J.S(l[2]);
             }
+            // the Character window's second accessory: a second earring (this client only; the bag's own panel keeps its twelve)
+            slotLabel["earring2"] = "Earring";
+            slotAccepts["earring2"] = "earring";
             foreach (var kv in J.D(J.Get(Data, "rarity")))
                 if (ColorUtility.TryParseHtmlString(J.S(kv.Value), out Color c)) rarity[kv.Key] = c;
             Arch = J.S(J.Get(G.World, "player"), "archetype", "eastern");
@@ -205,6 +208,7 @@ namespace Jade
         {
             string s = J.S(Item(k), "slot");
             if (s == "ring" && Worn.ContainsKey("ring") && !Worn.ContainsKey("ring2")) return "ring2";
+            if (s == "earring" && Worn.ContainsKey("earring") && !Worn.ContainsKey("earring2")) return "earring2";
             return s;
         }
 

@@ -76,8 +76,30 @@ namespace Jade
 
         public static Texture2D For(string k) => Shape(ShapeFor(k));
 
-        /// <summary>The picture of a skill (coloured by its path when shown).</summary>
-        public static Texture2D Skill(string id) => Shape("sk_" + id);
+        static readonly HashSet<string> OwnPictures = new HashSet<string>
+        {
+            "twin", "crescent", "lunge", "petals", "sunder", "thousand", "spark", "frost", "chain", "pillar", "thunder", "tempest",
+            "bash", "stance", "breath", "charge", "thorns", "cry",
+        };
+
+        /// <summary>
+        /// The picture of a skill (coloured by its element when shown). The
+        /// first eighteen have drawings of their own; the others are the sign
+        /// of what they do (a bolt, a wave, a ward...) with the emblem of their
+        /// mastery in the corner.
+        /// </summary>
+        public static Texture2D Skill(string id)
+        {
+            if (OwnPictures.Contains(id)) return Shape("sk_" + id);
+            var d = Skills.Get(id);
+            if (d == null) return Shape("sk_" + id);
+            string act = d.Act;
+            if (act == "blast" && d.Row >= 4) act = "cap";
+            return Shape("sk2_" + act + "_" + d.Path);
+        }
+
+        /// <summary>The emblem of a mastery (an element, the weapon, the guard).</summary>
+        public static Texture2D Mastery(string id) => Shape("el_" + id);
 
         public static Texture2D Shape(string shape)
         {
@@ -88,7 +110,26 @@ namespace Jade
                 grey = new float[Big * Big];
             }
             System.Array.Clear(cover, 0, cover.Length);
-            Draw(shape);
+            ox = oy = 0f;
+            sc = 1f;
+            if (shape.StartsWith("sk2_"))
+            {
+                // the sign of the act, a little smaller, and the mastery's emblem in the lower right corner
+                string rest = shape.Substring(4);
+                int cut = rest.IndexOf('_');
+                string act = rest.Substring(0, cut), mastery = rest.Substring(cut + 1);
+                sc = 0.86f;
+                Draw("act_" + act);
+                sc = 1f;
+                Disc(-1f, 0.79f, 0.79f, 0.25f);
+                ox = 0.6f;
+                oy = 0.6f;
+                sc = 0.38f;
+                Draw("el_" + mastery);
+                ox = oy = 0f;
+                sc = 1f;
+            }
+            else Draw(shape);
             var px = new Color32[Size * Size];
             for (int y = 0; y < Size; y++)
                 for (int x = 0; x < Size; x++)
@@ -126,13 +167,16 @@ namespace Jade
             grey[o] = g;
         }
 
+        // a drawing can be put down smaller and moved: (x, y) of the drawing lands at (ox + x * sc, oy + y * sc)
+        static float ox, oy, sc = 1f;
+
         static void Each(float x0, float y0, float x1, float y1, float g, System.Func<float, float, bool> inside)
         {
-            int ax = Mathf.Clamp(Mathf.FloorToInt(x0 * Big), 0, Big - 1), bx = Mathf.Clamp(Mathf.CeilToInt(x1 * Big), 0, Big - 1);
-            int ay = Mathf.Clamp(Mathf.FloorToInt(y0 * Big), 0, Big - 1), by = Mathf.Clamp(Mathf.CeilToInt(y1 * Big), 0, Big - 1);
+            int ax = Mathf.Clamp(Mathf.FloorToInt((ox + x0 * sc) * Big), 0, Big - 1), bx = Mathf.Clamp(Mathf.CeilToInt((ox + x1 * sc) * Big), 0, Big - 1);
+            int ay = Mathf.Clamp(Mathf.FloorToInt((oy + y0 * sc) * Big), 0, Big - 1), by = Mathf.Clamp(Mathf.CeilToInt((oy + y1 * sc) * Big), 0, Big - 1);
             for (int y = ay; y <= by; y++)
                 for (int x = ax; x <= bx; x++)
-                    if (inside((x + 0.5f) / Big, (y + 0.5f) / Big)) Put(x, y, g);
+                    if (inside(((x + 0.5f) / Big - ox) / sc, ((y + 0.5f) / Big - oy) / sc)) Put(x, y, g);
         }
 
         /// <summary>A filled outline; `g` is its brightness, below zero rubs out.</summary>
@@ -308,6 +352,156 @@ namespace Jade
                     Arc(0.85f, 0.46f, 0.5f, 0.2f, 0.05f, -50f, 50f);
                     Arc(0.85f, 0.46f, 0.5f, 0.33f, 0.05f, -50f, 50f);
                     Arc(0.85f, 0.46f, 0.5f, 0.46f, 0.05f, -50f, 50f);
+                    break;
+                // ---- what a skill does, for those without a drawing of their own
+                case "act_imbue":       // an edge on the weapon: a blade with a glow along it
+                    Poly(1f, 0.2f, 0.86f, 0.12f, 0.78f, 0.7f, 0.12f, 0.9f, 0.08f, 0.86f, 0.28f);
+                    Line(0.7f, 0.1f, 0.62f, 0.36f, 0.88f, 0.06f);
+                    Arc(0.75f, 0.52f, 0.46f, 0.4f, 0.05f, 200f, 300f);
+                    Arc(0.75f, 0.52f, 0.46f, 0.4f, 0.05f, 20f, 100f);
+                    break;
+                case "act_bolt":        // a dart flying up to the right
+                    Poly(1f, 0.92f, 0.08f, 0.54f, 0.2f, 0.8f, 0.46f);
+                    Line(1f, 0.66f, 0.34f, 0.3f, 0.7f, 0.1f);
+                    Line(0.7f, 0.36f, 0.84f, 0.12f, 0.9f, 0.05f);
+                    Line(0.7f, 0.2f, 0.62f, 0.08f, 0.74f, 0.05f);
+                    break;
+                case "act_strike":      // a blow coming down
+                    Poly(1f, 0.5f, 0.94f, 0.3f, 0.56f, 0.44f, 0.56f, 0.44f, 0.08f, 0.56f, 0.08f, 0.56f, 0.56f, 0.7f, 0.56f);
+                    Line(0.7f, 0.16f, 0.86f, 0.3f, 0.8f, 0.05f);
+                    Line(0.7f, 0.84f, 0.86f, 0.7f, 0.8f, 0.05f);
+                    break;
+                case "act_nova":        // a wave going out all round
+                    Disc(1f, 0.5f, 0.5f, 0.13f);
+                    Arc(0.9f, 0.5f, 0.5f, 0.27f, 0.06f);
+                    for (int i = 0; i < 4; i++) Arc(0.75f, 0.5f, 0.5f, 0.42f, 0.06f, i * 90f + 12f, i * 90f + 78f);
+                    break;
+                case "act_blast":       // a burst where it lands
+                    for (int i = 0; i < 8; i++)
+                    {
+                        float a = i * Mathf.PI / 4f, c = Mathf.Cos(a), n = Mathf.Sin(a), far = i % 2 == 0 ? 0.46f : 0.34f;
+                        Poly(i % 2 == 0 ? 1f : 0.8f, 0.5f + c * far, 0.5f + n * far, 0.5f - n * 0.1f, 0.5f + c * 0.1f, 0.5f + n * 0.1f, 0.5f - c * 0.1f);
+                    }
+                    Disc(1f, 0.5f, 0.5f, 0.15f);
+                    break;
+                case "act_cap":         // the master skill: a crown over a burst
+                    Poly(1f, 0.16f, 0.5f, 0.16f, 0.14f, 0.33f, 0.32f, 0.5f, 0.08f, 0.67f, 0.32f, 0.84f, 0.14f, 0.84f, 0.5f);
+                    Box(0.75f, 0.16f, 0.54f, 0.84f, 0.62f);
+                    for (int i = 0; i < 5; i++) Line(0.85f, 0.5f, 0.72f, 0.5f + (i - 2) * 0.17f, 0.94f, 0.05f);
+                    break;
+                case "act_rain":        // falling from the sky
+                    for (int i = 0; i < 4; i++)
+                    {
+                        float x = 0.2f + i * 0.2f, y = i % 2 == 0 ? 0.1f : 0.26f;
+                        Line(i % 2 == 0 ? 1f : 0.8f, x + 0.08f, y, x - 0.06f, y + 0.46f, 0.07f);
+                        Disc(i % 2 == 0 ? 1f : 0.8f, x - 0.07f, y + 0.5f, 0.06f);
+                    }
+                    Box(0.6f, 0.08f, 0.88f, 0.92f, 0.94f);
+                    break;
+                case "act_chain":       // leaping from one to the next
+                    Zig(1f, 0.06f, 0.14f, 0.24f, 0.4f, 0.4f, 0.3f, 0.52f, 0.62f, 0.56f, 0.54f, 0.7f, 0.86f, 0.8f);
+                    Disc(0.8f, 0.14f, 0.24f, 0.1f);
+                    Disc(0.8f, 0.5f, 0.53f, 0.09f);
+                    Disc(0.8f, 0.86f, 0.8f, 0.1f);
+                    break;
+                case "act_ward":        // a shield of the element
+                    Poly(0.75f, 0.5f, 0.06f, 0.86f, 0.2f, 0.84f, 0.56f, 0.5f, 0.94f, 0.16f, 0.56f, 0.14f, 0.2f);
+                    Poly(-1f, 0.5f, 0.2f, 0.72f, 0.29f, 0.7f, 0.52f, 0.5f, 0.76f, 0.3f, 0.52f, 0.28f, 0.29f);
+                    Disc(1f, 0.5f, 0.45f, 0.11f);
+                    break;
+                case "act_body":        // strength gathered in the body
+                    Disc(1f, 0.5f, 0.22f, 0.12f);
+                    Poly(1f, 0.3f, 0.4f, 0.7f, 0.4f, 0.64f, 0.72f, 0.56f, 0.72f, 0.56f, 0.94f, 0.44f, 0.94f, 0.44f, 0.72f, 0.36f, 0.72f);
+                    Arc(0.75f, 0.5f, 0.52f, 0.44f, 0.05f, 150f, 210f);
+                    Arc(0.75f, 0.5f, 0.52f, 0.44f, 0.05f, -30f, 30f);
+                    break;
+                case "act_heal":        // mending
+                    Arc(0.7f, 0.5f, 0.5f, 0.42f, 0.05f);
+                    Box(1f, 0.42f, 0.22f, 0.58f, 0.78f);
+                    Box(1f, 0.22f, 0.42f, 0.78f, 0.58f);
+                    break;
+                case "act_curse":       // a mark laid on an enemy: an eye
+                    Poly(0.8f, 0.06f, 0.5f, 0.3f, 0.26f, 0.7f, 0.26f, 0.94f, 0.5f, 0.7f, 0.74f, 0.3f, 0.74f);
+                    Disc(-1f, 0.5f, 0.5f, 0.2f);
+                    Disc(1f, 0.5f, 0.5f, 0.12f);
+                    break;
+                case "act_step":        // gone from here to there
+                    Poly(1f, 0.94f, 0.5f, 0.6f, 0.26f, 0.6f, 0.42f, 0.4f, 0.42f, 0.4f, 0.58f, 0.6f, 0.58f, 0.6f, 0.74f);
+                    Box(0.75f, 0.24f, 0.42f, 0.34f, 0.58f);
+                    Box(0.55f, 0.08f, 0.42f, 0.18f, 0.58f);
+                    break;
+                case "act_passive":     // always at work: a ring with a star in it
+                    Arc(0.8f, 0.5f, 0.5f, 0.42f, 0.06f);
+                    for (int i = 0; i < 4; i++)
+                    {
+                        float a = i * Mathf.PI / 2f - Mathf.PI / 2f, c = Mathf.Cos(a), n = Mathf.Sin(a);
+                        Poly(1f, 0.5f + c * 0.3f, 0.5f + n * 0.3f, 0.5f - n * 0.09f, 0.5f + c * 0.09f, 0.5f + n * 0.09f, 0.5f - c * 0.09f);
+                    }
+                    break;
+                // ---- the emblems of the masteries
+                case "el_fire":
+                    Poly(0.8f, 0.5f, 0.04f, 0.68f, 0.3f, 0.8f, 0.24f, 0.84f, 0.6f, 0.7f, 0.9f, 0.3f, 0.9f, 0.16f, 0.6f, 0.26f, 0.36f, 0.38f, 0.44f);
+                    Poly(1f, 0.5f, 0.42f, 0.62f, 0.6f, 0.62f, 0.78f, 0.5f, 0.9f, 0.38f, 0.78f, 0.4f, 0.6f);
+                    break;
+                case "el_cold":
+                    for (int i = 0; i < 3; i++)
+                    {
+                        float a = i * Mathf.PI / 3f + Mathf.PI / 2f, c = Mathf.Cos(a), n = Mathf.Sin(a);
+                        Line(1f, 0.5f - c * 0.44f, 0.5f - n * 0.44f, 0.5f + c * 0.44f, 0.5f + n * 0.44f, 0.07f);
+                        for (int side = -1; side <= 1; side += 2)
+                        {
+                            float bx = 0.5f + c * 0.3f * side, by = 0.5f + n * 0.3f * side;
+                            Line(0.85f, bx, by, bx + (c * 0.12f - n * 0.12f) * side, by + (n * 0.12f + c * 0.12f) * side, 0.05f);
+                            Line(0.85f, bx, by, bx + (c * 0.12f + n * 0.12f) * side, by + (n * 0.12f - c * 0.12f) * side, 0.05f);
+                        }
+                    }
+                    break;
+                case "el_lightning":
+                    Poly(1f, 0.62f, 0.04f, 0.2f, 0.56f, 0.46f, 0.56f, 0.36f, 0.96f, 0.82f, 0.4f, 0.56f, 0.4f, 0.74f, 0.04f);
+                    break;
+                case "el_force":        // a fist of stone: a block breaking the ground
+                    Poly(1f, 0.26f, 0.16f, 0.74f, 0.16f, 0.82f, 0.5f, 0.66f, 0.66f, 0.34f, 0.66f, 0.18f, 0.5f);
+                    Zig(0.8f, 0.05f, 0.06f, 0.8f, 0.3f, 0.86f, 0.44f, 0.76f, 0.58f, 0.9f, 0.76f, 0.8f, 0.94f, 0.86f);
+                    break;
+                case "el_poison":       // a drop, with a bubble
+                    Poly(1f, 0.5f, 0.06f, 0.72f, 0.48f, 0.74f, 0.66f, 0.64f, 0.84f, 0.5f, 0.9f, 0.36f, 0.84f, 0.26f, 0.66f, 0.28f, 0.48f);
+                    Disc(-1f, 0.42f, 0.66f, 0.07f);
+                    Disc(0.8f, 0.84f, 0.26f, 0.08f);
+                    break;
+                case "el_shadow":       // a waning moon
+                    Disc(1f, 0.46f, 0.5f, 0.42f);
+                    Disc(-1f, 0.64f, 0.42f, 0.36f);
+                    Disc(0.8f, 0.78f, 0.8f, 0.06f);
+                    break;
+                case "el_blood":        // three drops
+                    Poly(1f, 0.5f, 0.06f, 0.66f, 0.36f, 0.62f, 0.52f, 0.5f, 0.58f, 0.38f, 0.52f, 0.34f, 0.36f);
+                    Poly(0.85f, 0.26f, 0.46f, 0.4f, 0.72f, 0.36f, 0.86f, 0.26f, 0.92f, 0.16f, 0.86f, 0.12f, 0.72f);
+                    Poly(0.85f, 0.74f, 0.46f, 0.88f, 0.72f, 0.84f, 0.86f, 0.74f, 0.92f, 0.64f, 0.86f, 0.6f, 0.72f);
+                    break;
+                case "el_spirit":       // a light with rays
+                    Disc(1f, 0.5f, 0.5f, 0.17f);
+                    for (int i = 0; i < 8; i++)
+                    {
+                        float a = i * Mathf.PI / 4f, c = Mathf.Cos(a), n = Mathf.Sin(a);
+                        Line(i % 2 == 0 ? 1f : 0.75f, 0.5f + c * 0.26f, 0.5f + n * 0.26f, 0.5f + c * (i % 2 == 0 ? 0.46f : 0.38f), 0.5f + n * (i % 2 == 0 ? 0.46f : 0.38f), 0.06f);
+                    }
+                    break;
+                case "el_dragon":       // a coiled serpent with a horned head
+                    Arc(1f, 0.5f, 0.54f, 0.34f, 0.1f, 40f, 330f);
+                    Arc(0.8f, 0.5f, 0.54f, 0.14f, 0.08f, 180f, 420f);
+                    Poly(1f, 0.74f, 0.2f, 0.96f, 0.3f, 0.8f, 0.44f, 0.66f, 0.36f);
+                    Line(0.85f, 0.76f, 0.2f, 0.7f, 0.04f, 0.05f);
+                    Line(0.85f, 0.86f, 0.24f, 0.94f, 0.08f, 0.05f);
+                    break;
+                case "el_weapon":       // two blades crossed
+                    Poly(1f, 0.14f, 0.2f, 0.24f, 0.14f, 0.86f, 0.74f, 0.8f, 0.84f);
+                    Poly(0.8f, 0.86f, 0.2f, 0.76f, 0.14f, 0.14f, 0.74f, 0.2f, 0.84f);
+                    Disc(1f, 0.5f, 0.49f, 0.08f);
+                    break;
+                case "el_special":      // the guard: a shield with a boss
+                    Poly(0.8f, 0.5f, 0.06f, 0.86f, 0.2f, 0.84f, 0.56f, 0.5f, 0.94f, 0.16f, 0.56f, 0.14f, 0.2f);
+                    Poly(1f, 0.5f, 0.2f, 0.72f, 0.29f, 0.7f, 0.52f, 0.5f, 0.76f, 0.3f, 0.52f, 0.28f, 0.29f);
+                    Disc(0.6f, 0.5f, 0.45f, 0.09f);
                     break;
                 case "sword":
                     Poly(1f, 0.86f, 0.08f, 0.9f, 0.2f, 0.46f, 0.64f, 0.36f, 0.54f);

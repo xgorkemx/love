@@ -393,8 +393,10 @@ namespace Jade
             Quests.Reset();
             Pets.Reset();
             Pets.Tick(p);
-            Skills.Rank.Clear();
-            for (int i = 0; i < Skills.Bar.Length; i++) Skills.Bar[i] = null;
+            // a server's character has no skills, masteries or placed points in this client yet
+            Skills.Fresh(1);
+            CharStats.Str = CharStats.Int = 0;
+            StatAllocationController.Clear();
             p.ClearBuffs();
 
             At = Step.World;

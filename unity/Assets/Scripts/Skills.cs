@@ -5,122 +5,384 @@ using UnityEngine;
 
 namespace Jade
 {
-    /// <summary>One skill: what it costs, when it can be learned, what it says and what it does.</summary>
+    /// <summary>A percent modifier a passive skill or a buff gives: so much at level 1, so much more for each level after.</summary>
+    public struct SkillMod
+    {
+        public string Stat;
+        public float Amt, Up;
+        public float At(int level) => Amt + Up * (Mathf.Max(1, level) - 1);
+    }
+
+    /// <summary>One skill: where it stands in its tree, what it costs, what it says and what it does.</summary>
     public class SkillDef
     {
-        public string Id = "", Name = "", Path = "";
-        public int Req = 1;                 // level for the first rank; each further rank asks one level more
-        public float Mp, Cd, Range, Radius;
+        public string Id = "", Name = "", Path = "";    // Path: the mastery it belongs to
+        public string Kind = "active";                  // active, buff, passive
+        public string Act = "custom";                   // which of SkillActs' ways it works
+        public string Element = "";                     // "" for a plain physical skill
+        public bool Magic;                              // damage from magical attack (else physical)
+        public int Req = 1;                             // mastery level for its first level; each further level asks one more
+        public int Row, Col;                            // its place in the tree
+        public string[] Pre = new string[0];            // skills that must be known first
+        public float Mp, Cd, Cast, Range, Radius;
         public bool NeedsTarget;
-        public Func<int, string> Text;      // what it does at a rank
+        public float Power, PowerUp;                    // damage, times the attack, at level 1 and for each level after
+        public int Hits = 1;
+        public string Rider = "";                       // burn, poison, bleed, slow, stun, weaken, sunder, push, leech, mana
+        public float Amt, AmtUp;                        // the rider's size (or the size of a hand-written skill's effect)
+        public float Dur, DurUp;                        // how long what is cast on the character lasts
+        public float RDur, RDurUp;                      // how long the rider lasts on an enemy
+        public readonly List<SkillMod> Mods = new List<SkillMod>();
+        public string Blurb = "";                       // what it is, in a sentence without numbers
+        public Func<int, string> Text;                  // hand-written skills: the whole description at a level
         public Func<Player, Monster, int, IEnumerator> Run;
+
+        public float PowerAt(int level) => Power + PowerUp * (Mathf.Max(1, level) - 1);
+        public float AmtAt(int level) => Amt + AmtUp * (Mathf.Max(1, level) - 1);
+        public float DurAt(int level) => Dur + DurUp * (Mathf.Max(1, level) - 1);
+        public float RDurAt(int level) => RDur + RDurUp * (Mathf.Max(1, level) - 1);
+
+        // ---- the builder's small words
+        public SkillDef At(int row, int col, params string[] pre) { Row = row; Col = col; Pre = pre; return this; }
+        public SkillDef Dmg(float power, float up, int hits = 1) { Power = power; PowerUp = up; Hits = hits; return this; }
+        public SkillDef Rid(string rider, float amt, float up, float dur = 0f, float durUp = 0f) { Rider = rider; Amt = amt; AmtUp = up; RDur = dur; RDurUp = durUp; return this; }
+        public SkillDef Lasts(float dur, float durUp = 0f) { Dur = dur; DurUp = durUp; return this; }
+        public SkillDef Mod(string stat, float amt, float up) { Mods.Add(new SkillMod { Stat = stat, Amt = amt, Up = up }); return this; }
+        public SkillDef Says(string blurb) { Blurb = blurb; return this; }
+    }
+
+    /// <summary>A mastery: a school of skills with its own level.</summary>
+    public class MasteryDef
+    {
+        public string Id = "", Name = "", Tab = "", Kind = "element", Text = "";
+        public Color Colour = Color.white;
+    }
+
+    /// <summary>A build: a named way to play, one of the eighteen the player may choose.</summary>
+    public class BuildDef
+    {
+        public string Id = "", Name = "", Element = "", Focus = "weapon", Text = "";
+        public float StrShare = 0.5f;       // the share of stat points it would put into STR (a suggestion, never enforced)
+        public string Second => Focus == "weapon" ? "weapon" : "special";
     }
 
     /// <summary>
-    /// The skills of the Unity client, designed for it: three paths of six
-    /// skills, five ranks each. The Blade cuts, the Storm strikes from afar and
-    /// over ground, the Guard holds the line. Every point spent in a path also
-    /// strengthens the character a little (attack, mana or life), so a path is
-    /// a choice of what kind of fighter to be.
+    /// Masteries and skills, in the manner of the Godot client's SkillBook:
+    /// eleven masteries (the weapon, nine elements, the guardian's special
+    /// arts), each with a level and a tree of skills. Skill points come with
+    /// levels and kills; they raise masteries and skills. A mastery cannot
+    /// pass the character's level, and all masteries together cannot pass
+    /// three times it, so a character chooses what to be. Eighteen builds name
+    /// the common choices.
     /// </summary>
     public static class Skills
     {
-        public const int MaxRank = 5, BarSize = 8;
+        public const int MaxRank = 10, BarSize = 10, MasteryCap = 24, StartSp = 60, MasteryTotalPerLevel = 3;
         public const float GlobalWait = 0.5f;
+        public static readonly string[] Elements = { "fire", "cold", "lightning", "force", "poison", "shadow", "blood", "spirit", "dragon" };
         public static readonly List<SkillDef> All = new List<SkillDef>();
-        public static readonly string[] Paths = { "blade", "storm", "guard" };
+        public static readonly List<MasteryDef> Masteries = new List<MasteryDef>();
+        public static readonly List<BuildDef> Builds = new List<BuildDef>();
+        /// <summary>Skill levels and mastery levels (saved with the character).</summary>
         public static readonly Dictionary<string, int> Rank = new Dictionary<string, int>();
+        public static readonly Dictionary<string, int> Mastery = new Dictionary<string, int>();
         public static readonly string[] Bar = new string[BarSize];
+        public static int Sp = StartSp;
+        public static string Build = "";
         public static float GlobalReady;
         static readonly Dictionary<string, SkillDef> byId = new Dictionary<string, SkillDef>();
+        static readonly Dictionary<string, MasteryDef> masteryById = new Dictionary<string, MasteryDef>();
         static readonly Dictionary<string, float> readyAt = new Dictionary<string, float>();
+        static readonly Dictionary<string, float> usedAt = new Dictionary<string, float>();
 
         public static readonly Color Steel = new Color(1f, 0.93f, 0.8f), Blood = new Color(1f, 0.25f, 0.2f), Petal = new Color(1f, 0.6f, 0.75f);
         public static readonly Color Spark = new Color(0.55f, 0.75f, 1f), Frost = new Color(0.6f, 0.95f, 1f), Flame = new Color(1f, 0.55f, 0.18f);
         public static readonly Color Gold = new Color(1f, 0.85f, 0.4f), Leaf = new Color(0.5f, 1f, 0.6f), Thorn = new Color(0.75f, 1f, 0.45f);
-
-        public static string PathName(string path) => path == "blade" ? "Way of the Blade" : path == "storm" ? "Way of the Storm" : "Way of the Guard";
-        public static string PathGift(string path) => path == "blade" ? "+1% attack per point" : path == "storm" ? "+1.5% mana per point" : "+1% life per point";
-        public static Color PathColour(string path) => path == "blade" ? new Color(1f, 0.62f, 0.5f) : path == "storm" ? new Color(0.6f, 0.78f, 1f) : new Color(1f, 0.86f, 0.45f);
+        public static readonly Color Venom = new Color(0.55f, 0.95f, 0.3f), Dusk = new Color(0.72f, 0.52f, 1f), Stone = new Color(0.95f, 0.9f, 0.72f);
+        public static readonly Color Soul = new Color(0.7f, 1f, 0.95f), Wyrm = new Color(1f, 0.72f, 0.28f), Crimson = new Color(0.95f, 0.22f, 0.3f);
 
         public static SkillDef Get(string id) => id != null && byId.TryGetValue(id, out var d) ? d : null;
+        public static MasteryDef MasteryOf(string id) => id != null && masteryById.TryGetValue(id, out var m) ? m : null;
+        public static BuildDef BuildOf(string id) => Builds.Find(b => b.Id == id);
         public static int RankOf(string id) => id != null && Rank.TryGetValue(id, out int r) ? r : 0;
+        public static int MasteryLevel(string id) => id != null && Mastery.TryGetValue(id, out int r) ? r : 0;
+        public static Color Colour(SkillDef d) => d == null ? Gold : (d.Element != "" ? ElementColour(d.Element) : (MasteryOf(d.Path)?.Colour ?? Gold));
 
-        // ------------------------------------------------------------ points
+        public static Color ElementColour(string el)
+        {
+            switch (el)
+            {
+                case "fire": return Flame;
+                case "cold": return Frost;
+                case "lightning": return Spark;
+                case "force": return Stone;
+                case "poison": return Venom;
+                case "shadow": return Dusk;
+                case "blood": return Crimson;
+                case "spirit": return Soul;
+                case "dragon": return Wyrm;
+            }
+            return Steel;
+        }
 
-        /// <summary>Points a character of a level has had in all: one to begin with, two for each level after.</summary>
-        public static int Earned(int level) => 1 + 2 * (Mathf.Max(1, level) - 1);
+        public static string ElementName(string el) => el == "" ? "Physical" : char.ToUpperInvariant(el[0]) + el.Substring(1);
 
+        public static List<SkillDef> Of(string mastery)
+        {
+            var o = new List<SkillDef>();
+            foreach (var d in All)
+                if (d.Path == mastery) o.Add(d);
+            return o;
+        }
+
+        // ------------------------------------------------------------ skill points
+
+        public static int SpForLevel(int level) => 30 + 15 * level;
+        public static int SpForKill(int exp) => Mathf.Max(1, Mathf.RoundToInt(exp / 30f));
+
+        /// <summary>The points a character has had from its levels alone (kills add to them).</summary>
+        public static int SpFromLevels(int level)
+        {
+            int n = StartSp;
+            for (int l = 2; l <= level; l++) n += SpForLevel(l);
+            return n;
+        }
+
+        public static int MasteryCost(int from) => 20 + 8 * from;
+
+        /// <summary>The price of a level of a skill (`level` is the one being bought).</summary>
+        public static int SpCost(SkillDef d, int level) => Mathf.CeilToInt((5 + 2 * d.Req) * (1f + 0.35f * (level - 1)) - 0.0001f);
+
+        /// <summary>Every point spent so far, on masteries and on skills.</summary>
         public static int Spent
         {
             get
             {
                 int n = 0;
-                foreach (var kv in Rank) n += kv.Value;
+                foreach (var kv in Mastery)
+                    for (int i = 0; i < kv.Value; i++) n += MasteryCost(i);
+                foreach (var kv in Rank)
+                {
+                    var d = Get(kv.Key);
+                    if (d == null) continue;
+                    for (int i = 1; i <= kv.Value; i++) n += SpCost(d, i);
+                }
                 return n;
             }
         }
 
-        public static int Free(int level) => Mathf.Max(0, Earned(level) - Spent);
-
-        public static int PathPoints(string path)
+        public static void GainSp(int n)
         {
-            int n = 0;
-            foreach (var d in All)
-                if (d.Path == path) n += RankOf(d.Id);
-            return n;
+            if (n > 0) Sp += n;
         }
 
-        /// <summary>Why the next rank of a skill cannot be learned now, or "".</summary>
-        public static string CanLearn(SkillDef d, int level)
+        // ------------------------------------------------------------ masteries
+
+        public static int MasteryTotal
         {
-            int r = RankOf(d.Id);
-            if (r >= MaxRank) return "Already at the highest rank.";
-            if (level < d.Req + r) return "Requires level " + (d.Req + r) + ".";
-            if (Free(level) <= 0) return "No skill points left.";
+            get
+            {
+                int n = 0;
+                foreach (var kv in Mastery) n += kv.Value;
+                return n;
+            }
+        }
+
+        public static int MasteryRoom(int level) => Mathf.Max(0, level * MasteryTotalPerLevel - MasteryTotal);
+
+        /// <summary>Why a mastery cannot be raised now, or "".</summary>
+        public static string CanRaise(MasteryDef m, int level)
+        {
+            int ml = MasteryLevel(m.Id);
+            if (ml >= MasteryCap) return "Already at the highest level.";
+            if (ml >= level) return "A mastery cannot pass your level (" + level + ").";
+            if (MasteryRoom(level) <= 0) return "All masteries together cannot pass " + level * MasteryTotalPerLevel + " at level " + level + ".";
+            if (Sp < MasteryCost(ml)) return "Not enough skill points (need " + MasteryCost(ml) + ", have " + Sp + ").";
             return "";
         }
 
+        public static bool Raise(MasteryDef m, Player p)
+        {
+            if (m == null || CanRaise(m, p.Level) != "") return false;
+            int ml = MasteryLevel(m.Id);
+            Sp -= MasteryCost(ml);
+            Mastery[m.Id] = ml + 1;
+            CharStats.Version++;
+            return true;
+        }
+
+        /// <summary>The highest mastery (what the Character window calls the current one), or null.</summary>
+        public static MasteryDef Main
+        {
+            get
+            {
+                MasteryDef best = null;
+                int top = 0;
+                foreach (var m in Masteries)
+                    if (MasteryLevel(m.Id) > top)
+                    {
+                        top = MasteryLevel(m.Id);
+                        best = m;
+                    }
+                return best;
+            }
+        }
+
+        /// <summary>Skills of a mastery the character knows, and those its level would allow.</summary>
+        public static void Counts(string mastery, out int known, out int open, out int all)
+        {
+            known = open = all = 0;
+            int ml = MasteryLevel(mastery);
+            foreach (var d in All)
+            {
+                if (d.Path != mastery) continue;
+                all++;
+                if (RankOf(d.Id) > 0) known++;
+                if (ml >= d.Req) open++;
+            }
+        }
+
+        // ------------------------------------------------------------ skills
+
+        /// <summary>The mastery level a level of a skill asks for.</summary>
+        public static int ReqMastery(SkillDef d, int level) => d.Req + Mathf.Max(1, level) - 1;
+
+        /// <summary>The highest level a skill can ever reach (the mastery stops at 24).</summary>
+        public static int TopRank(SkillDef d) => Mathf.Clamp(MasteryCap - d.Req + 1, 1, MaxRank);
+
+        /// <summary>Why the next level of a skill cannot be learned now, or "".</summary>
+        public static string CanLearn(SkillDef d, int level)
+        {
+            int r = RankOf(d.Id);
+            if (r >= TopRank(d)) return "Already at the highest level.";
+            var m = MasteryOf(d.Path);
+            int need = ReqMastery(d, r + 1);
+            if (MasteryLevel(d.Path) < need) return "Requires " + (m != null ? m.Name : d.Path) + " level " + need + ".";
+            foreach (string pre in d.Pre)
+                if (RankOf(pre) <= 0) return "Requires " + (Get(pre)?.Name ?? pre) + " first.";
+            int cost = SpCost(d, r + 1);
+            if (Sp < cost) return "Not enough skill points (need " + cost + ", have " + Sp + ").";
+            return "";
+        }
+
+        /// <summary>0: locked, 1: can be learned now, 2: known.</summary>
+        public static int State(SkillDef d, int level) => RankOf(d.Id) > 0 ? 2 : (CanLearn(d, level) == "" ? 1 : 0);
+
         public static bool Learn(SkillDef d, Player p)
         {
-            if (CanLearn(d, p.Level) != "") return false;
-            Rank[d.Id] = RankOf(d.Id) + 1;
-            if (Rank[d.Id] == 1 && Array.IndexOf(Bar, d.Id) < 0)
+            if (d == null || CanLearn(d, p.Level) != "") return false;
+            int r = RankOf(d.Id) + 1;
+            Sp -= SpCost(d, r);
+            Rank[d.Id] = r;
+            if (r == 1 && d.Kind != "passive" && Array.IndexOf(Bar, d.Id) < 0)
             {
                 int free = Array.IndexOf(Bar, null);
                 if (free >= 0) Bar[free] = d.Id;
             }
+            CharStats.Version++;
             p.EquipmentChanged();
             return true;
         }
 
         public static int ResetPrice(int level) => 200 * level;
 
-        /// <summary>Give every point back, for gold.</summary>
+        /// <summary>Give every point back, masteries and skills, for gold.</summary>
         public static string Reset(Player p)
         {
-            if (Spent == 0) return "No points are spent.";
+            int spent = Spent;
+            if (spent == 0) return "No points are spent.";
             if (p.Busy) return "Not now.";
             int price = ResetPrice(p.Level);
             if (p.Gold < price) return "Not enough gold (need " + Economy.Fmt(price) + ").";
             p.Gold -= price;
+            Sp += spent;
             Rank.Clear();
+            Mastery.Clear();
             for (int i = 0; i < BarSize; i++) Bar[i] = null;
             p.ClearBuffs();
+            CharStats.Version++;
             p.EquipmentChanged();
             return "";
         }
 
+        /// <summary>A character that has never spent anything: the starting points of its level.</summary>
+        public static void Fresh(int level)
+        {
+            Rank.Clear();
+            Mastery.Clear();
+            for (int i = 0; i < BarSize; i++) Bar[i] = null;
+            Sp = SpFromLevels(level);
+            Build = "";
+            CharStats.Version++;
+        }
+
+        // ------------------------------------------------------------ builds
+
+        public static int BuildPrice(int level) => Build == "" ? 0 : 100 * level;
+
+        /// <summary>Choose a build: free the first time, gold to change one's mind.</summary>
+        public static string SetBuild(Player p, string id)
+        {
+            var b = BuildOf(id);
+            if (b == null) return "No such build.";
+            if (Build == id) return "That is already your build.";
+            int price = BuildPrice(p.Level);
+            if (p.Gold < price) return "Not enough gold (need " + Economy.Fmt(price) + ").";
+            p.Gold -= price;
+            Build = id;
+            CharStats.Version++;
+            p.EquipmentChanged();
+            return "";
+        }
+
+        /// <summary>What a build gives, as modifier lines for its card.</summary>
+        public static string BuildGift(BuildDef b) => b.Focus == "weapon"
+            ? "+6% physical damage, +8% " + ElementName(b.Element) + " damage"
+            : "+12% " + ElementName(b.Element) + " damage, " + ElementName(b.Element) + " skills cost 10% less mana";
+
+        /// <summary>The percent modifiers of every passive skill known and of the build, added into `into`.</summary>
+        public static void PassiveMods(Dictionary<string, float> into)
+        {
+            void Add(string k, float v) => into[k] = (into.TryGetValue(k, out float old) ? old : 0f) + v;
+            foreach (var kv in Rank)
+            {
+                var d = Get(kv.Key);
+                if (d == null || d.Kind != "passive" || kv.Value <= 0) continue;
+                foreach (var m in d.Mods) Add(m.Stat, m.At(kv.Value));
+            }
+            var b = BuildOf(Build);
+            if (b == null) return;
+            if (b.Focus == "weapon")
+            {
+                Add("phys_dmg", 6f);
+                Add(b.Element + "_dmg", 8f);
+            }
+            else Add(b.Element + "_dmg", 12f);
+        }
+
         // ------------------------------------------------------------ casting
 
-        public static int Cost(SkillDef d, int rank, int level) =>
-            Mathf.RoundToInt(d.Mp * (1f + 0.12f * (Mathf.Max(1, rank) - 1)) * (1f + 0.035f * (level - 1)));
+        public static int Cost(SkillDef d, int rank, int level)
+        {
+            float c = d.Mp * (1f + 0.12f * (Mathf.Max(1, rank) - 1)) * (1f + 0.035f * (level - 1));
+            var b = BuildOf(Build);
+            if (b != null && b.Focus == "spell" && d.Element == b.Element) c *= 0.9f;
+            return Mathf.RoundToInt(c);
+        }
 
         public static float WaitLeft(string id) => readyAt.TryGetValue(id, out float t) ? Mathf.Max(0f, t - Time.time) : 0f;
-        public static void StartWait(SkillDef d) => readyAt[d.Id] = Time.time + d.Cd;
+        /// <summary>Seconds since a skill was last used (the bar lights its slot for a moment).</summary>
+        public static float SinceUsed(string id) => id != null && usedAt.TryGetValue(id, out float t) ? Time.time - t : 999f;
+        public static void StartWait(SkillDef d)
+        {
+            readyAt[d.Id] = Time.time + d.Cd;
+            usedAt[d.Id] = Time.time;
+        }
+
         public static void ClearWaits()
         {
             readyAt.Clear();
+            usedAt.Clear();
             GlobalReady = 0f;
         }
 
@@ -138,7 +400,7 @@ namespace Jade
             return o;
         }
 
-        static List<Monster> Cone(Player p, float radius, float degrees)
+        public static List<Monster> Cone(Player p, float radius, float degrees)
         {
             var o = new List<Monster>();
             foreach (var m in Near(p.transform.position, radius))
@@ -150,370 +412,211 @@ namespace Jade
             return o;
         }
 
-        static float V(float first, float perRank, int rank) => first + perRank * (rank - 1);
+        // ------------------------------------------------------------ what a skill says
+
         static string Pct(float x) => Mathf.RoundToInt(x * 100f) + "%";
         static string Sec(float x) => x.ToString("0.#") + " s";
-        static WaitForSeconds W(float s) => new WaitForSeconds(s);
 
-        static void Add(string path, string id, string name, int req, float mp, float cd, float range, float radius, bool target,
-            Func<int, string> text, Func<Player, Monster, int, IEnumerator> run)
+        static readonly Dictionary<string, string> ModLabel = new Dictionary<string, string>
         {
-            var d = new SkillDef { Id = id, Name = name, Path = path, Req = req, Mp = mp, Cd = cd, Range = range, Radius = radius, NeedsTarget = target, Text = text, Run = run };
+            { "atk", "physical attack" }, { "matk", "magical attack" }, { "def", "physical defence" }, { "mdef", "magical defence" },
+            { "hp", "life" }, { "mp", "mana" }, { "crit", "critical rate" }, { "speed", "movement speed" }, { "aspd", "attack speed" },
+            { "cspd", "cast speed" }, { "phys_dmg", "physical damage" }, { "mag_dmg", "magical damage" }, { "hit", "hit rate" }, { "parry", "parry" },
+            { "evade", "evasion" }, { "block", "block rate" }, { "ppen", "physical penetration" }, { "mpen", "magical penetration" },
+            { "hpregen", "life regeneration" }, { "mpregen", "mana regeneration" }, { "range", "attack range" },
+            { "res_fire", "fire resistance" }, { "res_cold", "cold resistance" }, { "res_lightning", "lightning resistance" },
+            { "res_poison", "poison resistance" }, { "res_all", "all resistances" },
+        };
+
+        public static string ModText(string stat)
+        {
+            if (ModLabel.TryGetValue(stat, out string s)) return s;
+            return stat.EndsWith("_dmg") ? ElementName(stat.Substring(0, stat.Length - 4)).ToLowerInvariant() + " damage" : stat;
+        }
+
+        static string ModLine(SkillMod m, int level)
+        {
+            float v = m.At(level);
+            return (v >= 0f ? "+" : "") + v.ToString("0.#") + "% " + ModText(m.Stat);
+        }
+
+        /// <summary>Whether a skill's power is damage (a ward's is what it takes, a healing's what it gives back).</summary>
+        public static bool DoesDamage(SkillDef d) => d.Power > 0f && d.Act != "ward" && d.Act != "heal" && d.Kind != "passive";
+
+        /// <summary>The damage of a skill at a level, as it is said: "150% of magical attack" (or "" for one that does none).</summary>
+        public static string DamageText(SkillDef d, int level)
+        {
+            if (!DoesDamage(d)) return "";
+            string of = d.Magic ? "magical attack" : "physical attack";
+            if (d.Act == "imbue") return "+" + Pct(d.PowerAt(level)) + " of physical attack on every blow";
+            return Pct(d.PowerAt(level)) + " of " + of + (d.Hits > 1 ? "  x" + d.Hits : "");
+        }
+
+        /// <summary>The same in numbers, with the character's attack and bonuses as they are now.</summary>
+        public static string DamageNumbers(SkillDef d, int level, Player p)
+        {
+            if (!DoesDamage(d)) return "";
+            var s = CharStats.Of(p);
+            if (d.Act == "imbue")
+            {
+                float add = s.Atk * d.PowerAt(level) * (1f + s.Elem(d.Element) / 100f);
+                return "+" + Mathf.RoundToInt(add * (1f - CharStats.Spread)) + " - " + Mathf.RoundToInt(add * (1f + CharStats.Spread));
+            }
+            float one = d.Magic ? s.MAtk * (1f + (s.MagDmg + s.Elem(d.Element)) / 100f) : s.Atk * (1f + s.PhysDmg / 100f);
+            one *= d.PowerAt(level);
+            return Mathf.RoundToInt(one * (1f - CharStats.Spread)) + " - " + Mathf.RoundToInt(one * (1f + CharStats.Spread)) + (d.Hits > 1 ? "  x" + d.Hits : "");
+        }
+
+        static string RiderLine(SkillDef d, int level)
+        {
+            float a = d.AmtAt(level), t = d.RDurAt(level);
+            string of = d.Magic ? "magical attack" : "physical attack";
+            switch (d.Rider)
+            {
+                case "burn": return "Burns for " + Pct(a) + " of " + of + " four times.";
+                case "poison": return "Poisons for " + Pct(a) + " of " + of + " six times.";
+                case "bleed": return "Bleeds for " + Pct(a) + " of " + of + " five times.";
+                case "slow": return "Slows by " + Pct(a) + " for " + Sec(t) + ".";
+                case "stun": return "Stuns for " + Sec(t) + ".";
+                case "weaken": return "The enemy hits " + Pct(a) + " weaker for " + Sec(t) + ".";
+                case "sunder": return "The enemy's defence falls by " + Pct(a) + " for " + Sec(t) + ".";
+                case "push": return "Throws the enemy back " + a.ToString("0.#") + " m.";
+                case "leech": return "Returns " + Pct(a) + " of the damage as life.";
+                case "mana": return "Returns " + Pct(a) + " of the damage as mana.";
+                case "reflect": return "Returns " + Pct(a) + " of every blow to the one who struck.";
+                case "sure": return "Always a critical hit.";
+            }
+            return "";
+        }
+
+        /// <summary>What a skill does at a level, line by line.</summary>
+        public static List<string> Lines(SkillDef d, int level)
+        {
+            var o = new List<string>();
+            level = Mathf.Max(1, level);
+            if (d.Text != null)
+            {
+                o.Add(d.Text(level));
+                return o;
+            }
+            if (d.Blurb != "") o.Add(d.Blurb);
+            switch (d.Act)
+            {
+                case "imbue":
+                    o.Add("For " + Sec(d.DurAt(level)) + " every blow adds " + Pct(d.PowerAt(level)) + " of your attack as " + ElementName(d.Element).ToLowerInvariant() + " damage.");
+                    break;
+                case "ward":
+                    o.Add("For " + Sec(d.DurAt(level)) + " a ward takes blows worth up to " + Pct(d.PowerAt(level)) + " of your life.");
+                    break;
+                case "heal":
+                    if (d.Power > 0f) o.Add("Restores " + Pct(d.PowerAt(level)) + " of your life at once.");
+                    if (d.Amt > 0f) o.Add((d.Rider == "mana" ? "Restores " + Pct(d.AmtAt(level)) + " of your mana." : "Then " + Pct(d.AmtAt(level)) + " more each second for " + Sec(d.RDurAt(level)) + "."));
+                    break;
+                case "rain":
+                    o.Add(d.Hits + " falls, each " + Pct(d.PowerAt(level)) + " of " + (d.Magic ? "magical" : "physical") + " attack to all within " + d.Radius.ToString("0.#") + " m.");
+                    break;
+                case "chain":
+                    o.Add(Pct(d.PowerAt(level)) + " of " + (d.Magic ? "magical" : "physical") + " attack, leaping on to " + SkillActs.Jumps(level) + " more enemies, a fifth weaker each time.");
+                    break;
+                case "step":
+                    if (d.Power > 0f) o.Add("Arrive with a blow for " + DamageText(d, level) + ".");
+                    break;
+                case "passive":
+                case "body":
+                    break;
+                default:
+                    if (d.Power > 0f) o.Add("Damage: " + DamageText(d, level) + (d.Radius > 0f && !d.NeedsTarget ? " to all within " + d.Radius.ToString("0.#") + " m." : "."));
+                    break;
+            }
+            if (d.Act != "heal")
+            {
+                string r = RiderLine(d, level);
+                if (r != "" && d.Act == "imbue" && d.Rider != "leech" && d.Rider != "mana") r = "One blow in three: " + char.ToLowerInvariant(r[0]) + r.Substring(1);
+                if (r != "") o.Add(r);
+            }
+            if (d.Act == "curse")
+            {
+                // a curse's second marks are kept in its list of modifiers
+                foreach (var m in d.Mods)
+                {
+                    float v = m.At(level);
+                    if (m.Stat == "sunder") o.Add("Its defence falls by " + v.ToString("0.#") + "% for " + Sec(SkillActs.MarkSeconds) + ".");
+                    else if (m.Stat == "slow") o.Add("It moves " + v.ToString("0.#") + "% slower for " + Sec(SkillActs.MarkSeconds) + ".");
+                    else if (m.Stat == "weaken") o.Add("It hits " + v.ToString("0.#") + "% weaker for " + Sec(SkillActs.MarkSeconds) + ".");
+                }
+            }
+            else if (d.Mods.Count > 0)
+            {
+                var parts = new List<string>();
+                foreach (var m in d.Mods) parts.Add(ModLine(m, level));
+                o.Add((d.Kind == "passive" ? "Always: " : "For " + Sec(d.DurAt(level)) + ": ") + string.Join(", ", parts.ToArray()) + ".");
+            }
+            return o;
+        }
+
+        // ------------------------------------------------------------ the book
+
+        public static MasteryDef AddMastery(string id, string name, string tab, string kind, Color colour, string text)
+        {
+            var m = new MasteryDef { Id = id, Name = name, Tab = tab, Kind = kind, Colour = colour, Text = text };
+            Masteries.Add(m);
+            masteryById[id] = m;
+            return m;
+        }
+
+        public static SkillDef Add(SkillDef d)
+        {
             All.Add(d);
-            byId[id] = d;
+            byId[d.Id] = d;
+            return d;
         }
 
         static Skills()
         {
-            const float Melee = 2.7f;
-            // ---- the Blade
-            Add("blade", "twin", "Twin Cut", 1, 12f, 4f, Melee, 0f, true,
-                r => "Two quick cuts, each for " + Pct(V(0.8f, 0.08f, r)) + " of your attack.", Twin);
-            Add("blade", "crescent", "Crescent Sweep", 3, 18f, 8f, 0f, 4.2f, false,
-                r => "A wide sweep: " + Pct(V(1.25f, 0.12f, r)) + " to every enemy in front of you.", Crescent);
-            Add("blade", "lunge", "Piercing Lunge", 6, 22f, 10f, 13f, 0f, true,
-                r => "Leap to the enemy and run it through for " + Pct(V(1.7f, 0.15f, r)) + ". It bleeds for " + Pct(V(0.12f, 0.02f, r)) + " five times.", Lunge);
-            Add("blade", "petals", "Whirling Petals", 10, 30f, 14f, 0f, 4.5f, false,
-                r => "Spin three times; each turn cuts everything around you for " + Pct(V(0.6f, 0.06f, r)) + ".", Petals);
-            Add("blade", "sunder", "Sunder", 14, 34f, 16f, Melee, 0f, true,
-                r => "One heavy blow for " + Pct(V(2.5f, 0.25f, r)) + " that breaks armour: the enemy's defence falls by " + Pct(V(0.2f, 0.03f, r)) + " for 8 s.", Sunder);
-            Add("blade", "thousand", "Thousand Cuts", 18, 50f, 28f, Melee, 0f, true,
-                r => "Six cuts faster than the eye, " + Pct(V(0.6f, 0.06f, r)) + " each; the last, for " + Pct(V(1.2f, 0.1f, r)) + ", is always critical.", Thousand);
-            // ---- the Storm
-            Add("storm", "spark", "Spark Bolt", 1, 14f, 3f, 16f, 0f, true,
-                r => "Throw a bolt of lightning for " + Pct(V(1.4f, 0.14f, r)) + ".", SparkBolt);
-            Add("storm", "frost", "Frost Ring", 3, 22f, 12f, 0f, 6f, false,
-                r => "A ring of cold bursts from you: " + Pct(V(0.9f, 0.08f, r)) + " to everything near, which then moves at half speed for " + Sec(V(4f, 0.5f, r)) + ".", FrostRing);
-            Add("storm", "chain", "Chain Lightning", 6, 28f, 10f, 14f, 7f, true,
-                r => "Lightning for " + Pct(V(1.3f, 0.12f, r)) + " that leaps on to " + Jumps(r) + " more enemies, a fifth weaker each time.", Chain);
-            Add("storm", "pillar", "Flame Pillar", 10, 34f, 15f, 14f, 3.5f, true,
-                r => "Fire rises under the enemy: " + Pct(V(0.9f, 0.1f, r)) + " to all who stand there, and they burn for " + Pct(V(0.15f, 0.02f, r)) + " four times.", Pillar);
-            Add("storm", "thunder", "Thunderclap", 14, 40f, 20f, 14f, 4f, true,
-                r => "Call a thunderbolt down: " + Pct(V(1.9f, 0.2f, r)) + " to all it reaches, stunned for " + Sec(V(1.5f, 0.15f, r)) + ".", Thunder);
-            Add("storm", "tempest", "Tempest", 18, 60f, 45f, 0f, 9f, false,
-                r => "For 8 s a storm follows you; ten times lightning strikes an enemy near you for " + Pct(V(1f, 0.1f, r)) + ".", Tempest);
-            // ---- the Guard
-            Add("guard", "bash", "Shield Bash", 1, 12f, 8f, Melee, 0f, true,
-                r => "Strike with the shield for " + Pct(V(1.1f, 0.1f, r)) + " and stun for " + Sec(V(1.2f, 0.2f, r)) + ".", Bash);
-            Add("guard", "stance", "Iron Stance", 3, 20f, 30f, 0f, 0f, false,
-                r => "Set your feet: " + Pct(V(0.2f, 0.04f, r)) + " more defence for 20 s.", Stance);
-            Add("guard", "breath", "Mending Breath", 6, 30f, 20f, 0f, 0f, false,
-                r => "Heal " + Pct(V(0.1f, 0.02f, r)) + " of your life at once and 2% more each second for 5 s.", Breath);
-            Add("guard", "charge", "Bulwark Charge", 10, 26f, 14f, 13f, 2.8f, true,
-                r => "Rush shield first into the enemy: " + Pct(V(1.2f, 0.12f, r)) + " to all at the landing, thrown back and stunned for 1 s.", Charge);
-            Add("guard", "thorns", "Thorn Guard", 14, 36f, 40f, 0f, 0f, false,
-                r => "For 10 s a ward takes up to " + Pct(V(0.12f, 0.03f, r)) + " of your life in blows, and " + Pct(V(0.25f, 0.05f, r)) + " of every blow is returned.", Thorns);
-            Add("guard", "cry", "War Cry", 18, 45f, 60f, 0f, 8f, false,
-                r => "For 15 s: " + Pct(V(0.15f, 0.03f, r)) + " more attack and " + Pct(V(0.06f, 0.01f, r)) + " more critical chance. Enemies who hear it hit 15% weaker for 8 s.", Cry);
+            SkillBook.Fill();
         }
 
-        static int Jumps(int r) => 2 + (r >= 3 ? 1 : 0) + (r >= 5 ? 1 : 0);
-
-        // ------------------------------------------------------------ the Blade
-
-        static IEnumerator Twin(Player p, Monster t, int r)
+        /// <summary>
+        /// A file from before masteries (three paths, five ranks, points by
+        /// level): what was learned is kept at the same strength, its mastery is
+        /// raised as far as it needs, and the rest of the points the level has
+        /// earned are free to spend.
+        /// </summary>
+        public static void FromOldSave(Dictionary<string, int> oldRanks, int level)
         {
-            p.Act("Sword_Regular_A", 1.5f);
-            yield return W(0.2f);
-            Sfx.At("swing", p.Chest, 0.7f);
-            Fx.Slash(p.Chest, p.transform.forward, 2.6f, 130f, Steel, 28f);
-            p.Blow(t, V(0.8f, 0.08f, r));
-            p.Act("Sword_Regular_B", 1.5f);
-            yield return W(0.28f);
-            Sfx.At("swing", p.Chest, 0.7f);
-            Fx.Slash(p.Chest, p.transform.forward, 2.6f, 130f, Steel, -28f);
-            p.Blow(t, V(0.8f, 0.08f, r));
-            yield return W(0.2f);
-        }
-
-        static IEnumerator Crescent(Player p, Monster t, int r)
-        {
-            p.Act("Sword_Regular_C", 1.3f);
-            yield return W(0.3f);
-            Sfx.At("swing", p.Chest, 0.9f);
-            Fx.Slash(p.Chest, p.transform.forward, 4.4f, 170f, Steel, 0f, 0.35f);
-            Fx.Slash(p.Chest + Vector3.up * 0.15f, p.transform.forward, 3.6f, 170f, PathColour("blade"), 0f, 0.3f);
-            foreach (var m in Cone(p, 4.2f, 150f)) p.Blow(m, V(1.25f, 0.12f, r));
-            Fx.Shake(0.05f, 0.15f);
-            yield return W(0.3f);
-        }
-
-        static IEnumerator Lunge(Player p, Monster t, int r)
-        {
-            Vector3 from = p.transform.position;
-            Vector3 dir = t.transform.position - from;
-            dir.y = 0f;
-            p.Act("Sword_Dash", 1.4f);
-            yield return W(0.12f);
-            Sfx.At("swing", p.Chest, 1f);
-            yield return p.Dash(t.transform.position - dir.normalized * (1.6f + t.Radius), 0.2f);
-            Fx.Streak(from, p.transform.position, Steel, 0.7f);
-            Fx.Burst(t.transform.position + Vector3.up * t.Height * 0.6f, Blood, 16, 4f, 0.18f, 0.4f, 1.5f);
-            if (p.Blow(t, V(1.7f, 0.15f, r)) && t.Alive)
-                t.Burn("Bleeding", Mathf.RoundToInt(p.Stat("atk") * V(0.12f, 0.02f, r)), 5, 1f, Blood);
-            yield return W(0.3f);
-        }
-
-        static IEnumerator Petals(Player p, Monster t, int r)
-        {
-            p.Act("Sword_Heavy_Combo", 1.6f);
-            for (int i = 0; i < 3; i++)
+            Fresh(level);
+            foreach (var kv in oldRanks)
             {
-                yield return p.Turn(360f, 0.26f);
-                Sfx.At("swing", p.Chest, 0.8f);
-                Fx.Ring(p.transform.position, 4.5f, Petal, 0.4f, 0.3f);
-                Fx.Slash(p.Chest, p.transform.forward, 4.5f, 180f, Petal, 0f, 0.3f);
-                Fx.Slash(p.Chest, -p.transform.forward, 4.5f, 180f, Petal, 0f, 0.3f);
-                Fx.Burst(p.Chest, Petal, 14, 6f, 0.3f, 0.7f, 0.5f, true);
-                foreach (var m in Near(p.transform.position, 4.5f)) p.Blow(m, V(0.6f, 0.06f, r));
+                var d = Get(kv.Key);
+                if (d == null || kv.Value <= 0) continue;
+                int r = Mathf.Clamp(kv.Value, 1, TopRank(d));
+                while (r > 1 && ReqMastery(d, r) > Mathf.Min(level, MasteryCap)) r--;
+                if (ReqMastery(d, r) > Mathf.Min(level, MasteryCap)) continue;
+                Rank[d.Id] = r;
+                Mastery[d.Path] = Mathf.Max(MasteryLevel(d.Path), ReqMastery(d, r));
             }
-            yield return W(0.15f);
+            // (masteries raised this way may stand above three times the level: nothing learned is taken away)
+            Sp = Mathf.Max(0, SpFromLevels(level) - Spent);
+            CharStats.Version++;
         }
 
-        static IEnumerator Sunder(Player p, Monster t, int r)
+        /// <summary>After reading a file: nothing the rules would not have allowed stays.</summary>
+        public static void Clamp(int level)
         {
-            p.Act("Sword_Attack", 0.8f);
-            yield return W(0.45f);
-            Sfx.At("swing", p.Chest, 1f);
-            Vector3 at = t.transform.position;
-            Fx.Slash(p.Chest + Vector3.up * 0.5f, p.transform.forward, 3.2f, 110f, Gold, 82f, 0.35f);
-            Fx.Ring(at, 2.6f, Gold, 0.5f);
-            Fx.Burst(at + Vector3.up * 0.4f, Gold, 22, 6f, 0.2f, 0.5f, 1.4f);
-            Fx.Shake(0.12f, 0.25f);
-            if (p.Blow(t, V(2.5f, 0.25f, r)) && t.Alive) t.Sunder(V(0.2f, 0.03f, r), 8f);
-            yield return W(0.35f);
-        }
-
-        static IEnumerator Thousand(Player p, Monster t, int r)
-        {
-            for (int i = 0; i < 6; i++)
+            foreach (var m in Masteries)
+                if (MasteryLevel(m.Id) > Mathf.Min(level, MasteryCap)) Mastery[m.Id] = Mathf.Min(level, MasteryCap);
+            foreach (var d in All)
             {
-                if (!t.Alive) break;
-                p.FaceTo(t.transform.position);
-                p.Act(i % 2 == 0 ? "Sword_Regular_A" : "Sword_Regular_B", 2.4f);
-                yield return W(0.15f);
-                bool last = i == 5;
-                Sfx.At("swing", p.Chest, 0.6f);
-                Fx.Slash(t.transform.position + Vector3.up * t.Height * 0.55f, p.transform.forward, last ? 3f : 1.9f, 150f, last ? Gold : Steel, UnityEngine.Random.Range(-80f, 80f), 0.2f);
-                p.Blow(t, last ? V(1.2f, 0.1f, r) : V(0.6f, 0.06f, r), last);
-                if (last) Fx.Shake(0.1f, 0.2f);
+                int r = RankOf(d.Id);
+                if (r <= 0) continue;
+                r = Mathf.Min(r, TopRank(d));
+                while (r > 0 && ReqMastery(d, r) > MasteryLevel(d.Path)) r--;
+                if (r > 0) Rank[d.Id] = r;
+                else Rank.Remove(d.Id);
             }
-            yield return W(0.25f);
-        }
-
-        // ------------------------------------------------------------ the Storm
-
-        static IEnumerator SparkBolt(Player p, Monster t, int r)
-        {
-            p.Act("Spell_Simple_Shoot", 1.3f);
-            yield return W(0.22f);
-            Sfx.At("cast", p.Chest, 0.6f);
-            Fx.Flash(p.Hand, Spark, 5f, 2f, 0.2f);
-            Fx.Missile(p.Hand, t, 28f, Spark, 0.45f, at => p.Blow(t, V(1.4f, 0.14f, r)));
-            yield return W(0.25f);
-        }
-
-        static IEnumerator FrostRing(Player p, Monster t, int r)
-        {
-            p.Act("Spell_Simple_Enter", 1.4f);
-            yield return W(0.3f);
-            Sfx.At("cast_2", p.Chest, 0.7f);
-            Fx.Ring(p.transform.position, 6f, Frost, 0.6f, 0.1f);
-            Fx.Ring(p.transform.position, 4.5f, Color.white, 0.45f, 0.1f);
-            Fx.Burst(p.Chest, Frost, 40, 12f, 0.25f, 0.5f, 0f);
-            Fx.Flash(p.Chest, Frost, 9f, 2.5f, 0.4f);
-            foreach (var m in Near(p.transform.position, 6f))
-                if (p.Blow(m, V(0.9f, 0.08f, r)) && m.Alive) m.Slow(0.5f, V(4f, 0.5f, r));
-            yield return W(0.3f);
-        }
-
-        static IEnumerator Chain(Player p, Monster t, int r)
-        {
-            p.Act("Spell_Simple_Shoot", 1.3f);
-            yield return W(0.22f);
-            Sfx.At("cast", p.Chest, 0.8f);
-            var struck = new List<Monster>();
-            Vector3 from = p.Hand;
-            Monster now = t;
-            float mult = V(1.3f, 0.12f, r);
-            for (int i = 0; i <= Jumps(r) && now != null; i++)
-            {
-                Vector3 at = now.transform.position + Vector3.up * now.Height * 0.6f;
-                Fx.Bolt(from, at, Spark);
-                p.Blow(now, mult);
-                struck.Add(now);
-                mult *= 0.8f;
-                from = at;
-                Monster next = null;
-                float best = 7f;
-                foreach (var m in Near(now.transform.position, 7f))
-                {
-                    float d = (m.transform.position - now.transform.position).magnitude;
-                    if (struck.Contains(m) || d >= best) continue;
-                    best = d;
-                    next = m;
-                }
-                now = next;
-                yield return W(0.1f);
-            }
-            yield return W(0.15f);
-        }
-
-        static IEnumerator Pillar(Player p, Monster t, int r)
-        {
-            p.Act("Spell_Simple_Shoot", 1.1f);
-            yield return W(0.3f);
-            Vector3 at = t.transform.position;
-            Sfx.At("cast_3", at, 0.9f);
-            Fx.Ring(at, 3.5f, Flame, 0.6f);
-            Fx.Column(at, 3f, 6f, Flame, 2.6f, null, 110f, 0.55f);
-            Fx.Column(at, 1.2f, 8f, new Color(1f, 0.85f, 0.4f), 1.2f, null, 60f, 0.4f);
-            Fx.Flash(at + Vector3.up * 1.5f, Flame, 11f, 3.5f, 1.6f);
-            foreach (var m in Near(at, 3.5f))
-                if (p.Blow(m, V(0.9f, 0.1f, r)) && m.Alive)
-                    m.Burn("Burning", Mathf.RoundToInt(p.Stat("atk") * V(0.15f, 0.02f, r)), 4, 0.8f, Flame);
-            yield return W(0.3f);
-        }
-
-        static IEnumerator Thunder(Player p, Monster t, int r)
-        {
-            p.Act("Spell_Simple_Enter", 1.2f);
-            Vector3 at = t.transform.position;
-            Fx.Ring(at, 4f, Spark, 0.45f, 1f);
-            yield return W(0.4f);
-            if (t.Alive) at = t.transform.position;
-            Sfx.At("hit", at, 1f);
-            Sfx.At("cast_2", at, 1f);
-            Fx.SkyBolt(at, Color.white, 0.7f);
-            Fx.SkyBolt(at, Spark, 0.45f);
-            Fx.Ring(at, 4f, Color.white, 0.5f);
-            Fx.Burst(at + Vector3.up * 0.3f, Spark, 36, 9f, 0.22f, 0.5f, 1f);
-            Fx.Shake(0.2f, 0.35f);
-            foreach (var m in Near(at, 4f))
-                if (p.Blow(m, V(1.9f, 0.2f, r)) && m.Alive) m.Stun(V(1.5f, 0.15f, r));
-            yield return W(0.3f);
-        }
-
-        static IEnumerator Tempest(Player p, Monster t, int r)
-        {
-            p.Act("Spell_Simple_Enter", 1f);
-            yield return W(0.35f);
-            Sfx.At("cast_2", p.Chest, 0.9f);
-            Fx.Ring(p.transform.position, 9f, Spark, 0.7f, 0.1f);
-            float mult = V(1f, 0.1f, r);
-            var b = new Player.Buff { Id = "tempest", Name = "Tempest", Left = 8f, TickEvery = 0.8f };
-            b.Fx = Fx.Column(p.transform.position, 1.2f, 3f, Spark, 8f, p.transform, 24f, 0.22f);
-            b.OnTick = () =>
-            {
-                var near = Near(p.transform.position, 9f);
-                Fx.Ring(p.transform.position, 2.2f, Spark, 0.5f, 0.4f, p.transform, 90f);
-                if (near.Count == 0) return;
-                var m = near[UnityEngine.Random.Range(0, near.Count)];
-                Fx.SkyBolt(m.transform.position, Spark, 0.4f);
-                Sfx.At("hit", m.transform.position, 0.6f);
-                p.Blow(m, mult);
-            };
-            p.AddBuff(b);
-            yield return W(0.25f);
-        }
-
-        // ------------------------------------------------------------ the Guard
-
-        static IEnumerator Bash(Player p, Monster t, int r)
-        {
-            p.Act("Shield_OneShot", 1.4f);
-            yield return W(0.25f);
-            Sfx.At("hit", p.Chest, 1f);
-            Vector3 at = t.transform.position + Vector3.up * t.Height * 0.6f;
-            Fx.Burst(at, Gold, 20, 6f, 0.22f, 0.35f, 0.8f);
-            Fx.Ring(t.transform.position, 1.8f, Gold, 0.35f);
-            Fx.Shake(0.08f, 0.18f);
-            if (p.Blow(t, V(1.1f, 0.1f, r)) && t.Alive) t.Stun(V(1.2f, 0.2f, r));
-            yield return W(0.3f);
-        }
-
-        static IEnumerator Stance(Player p, Monster t, int r)
-        {
-            p.Act("Sword_Block", 1f);
-            yield return W(0.25f);
-            Sfx.At("cast_3", p.Chest, 0.7f);
-            Fx.Ring(p.transform.position, 2.4f, Gold, 0.6f, 1.6f);
-            p.AddBuff(new Player.Buff
-            {
-                Id = "stance", Name = "Iron Stance", Left = 20f, Def = V(0.2f, 0.04f, r),
-                Fx = Fx.Column(p.transform.position, 0.7f, 1.4f, Gold, 20f, p.transform, 9f, 0.16f),
-            });
-            yield return W(0.3f);
-        }
-
-        static IEnumerator Breath(Player p, Monster t, int r)
-        {
-            p.Act("Spell_Simple_Enter", 1.2f);
-            yield return W(0.3f);
-            Sfx.At("cast_3", p.Chest, 0.8f);
-            Fx.Ring(p.transform.position, 2.2f, Leaf, 0.7f, 0.2f);
-            Fx.Burst(p.Chest, Leaf, 20, 2.5f, 0.25f, 0.9f, -0.6f);
-            p.Heal(Mathf.RoundToInt(p.Stat("maxHP") * V(0.1f, 0.02f, r)));
-            p.AddBuff(new Player.Buff
-            {
-                Id = "breath", Name = "Mending Breath", Left = 5f, Regen = 0.02f,
-                Fx = Fx.Column(p.transform.position, 0.8f, 2.2f, Leaf, 5f, p.transform, 16f, 0.2f),
-            });
-            yield return W(0.25f);
-        }
-
-        static IEnumerator Charge(Player p, Monster t, int r)
-        {
-            Vector3 from = p.transform.position;
-            Vector3 dir = t.transform.position - from;
-            dir.y = 0f;
-            p.Act("Shield_Dash", 1.3f);
-            yield return W(0.12f);
-            yield return p.Dash(t.transform.position - dir.normalized * (1.3f + t.Radius), 0.25f);
-            Sfx.At("hit", p.Chest, 1f);
-            Fx.Streak(from, p.transform.position, Gold, 1f);
-            Fx.Ring(p.transform.position, 2.8f, Gold, 0.45f);
-            Fx.Burst(p.Chest + p.transform.forward, Gold, 26, 7f, 0.24f, 0.45f, 1f);
-            Fx.Shake(0.15f, 0.25f);
-            foreach (var m in Near(p.transform.position, 2.8f))
-            {
-                if (!p.Blow(m, V(1.2f, 0.12f, r)) || !m.Alive) continue;
-                m.Stun(1f);
-                m.Push(m.transform.position - p.transform.position, 2.5f);
-            }
-            yield return W(0.3f);
-        }
-
-        static IEnumerator Thorns(Player p, Monster t, int r)
-        {
-            p.Act("Sword_Block", 1f);
-            yield return W(0.25f);
-            Sfx.At("cast", p.Chest, 0.7f);
-            Fx.Ring(p.transform.position, 2f, Thorn, 0.6f, 1.5f);
-            Fx.Burst(p.Chest, Thorn, 24, 5f, 0.2f, 0.5f, 0f);
-            p.AddBuff(new Player.Buff
-            {
-                Id = "thorns", Name = "Thorn Guard", Left = 10f, Reflect = V(0.25f, 0.05f, r), Absorb = Mathf.RoundToInt(p.Stat("maxHP") * V(0.12f, 0.03f, r)),
-                Fx = Fx.Column(p.transform.position, 0.9f, 1.2f, Thorn, 10f, p.transform, 14f, 0.15f),
-            });
-            yield return W(0.3f);
-        }
-
-        static IEnumerator Cry(Player p, Monster t, int r)
-        {
-            p.Act("Idle_Rail_Call", 1.2f);
-            yield return W(0.35f);
-            Sfx.At("levelup", p.Chest, 0.6f);
-            Fx.Ring(p.transform.position, 8f, Blood, 0.7f, 0.1f);
-            Fx.Ring(p.transform.position, 6f, Gold, 0.55f, 0.1f);
-            Fx.Shake(0.1f, 0.3f);
-            p.AddBuff(new Player.Buff
-            {
-                Id = "cry", Name = "War Cry", Left = 15f, Atk = V(0.15f, 0.03f, r), Crit = V(0.06f, 0.01f, r),
-                Fx = Fx.Column(p.transform.position, 0.7f, 1.8f, Blood, 15f, p.transform, 10f, 0.16f),
-            });
-            foreach (var m in Near(p.transform.position, 8f)) m.Weaken(0.15f, 8f);
-            yield return W(0.3f);
+            Sp = Mathf.Max(0, Sp);
+            if (BuildOf(Build) == null) Build = "";
+            CharStats.Version++;
         }
     }
 }

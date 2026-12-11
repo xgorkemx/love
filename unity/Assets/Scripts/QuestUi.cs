@@ -30,8 +30,7 @@ namespace Jade
             Npc = n;
             Note = "";
             LogOpen = false;
-            LookUi.Show(false);
-            SkillUi.Open = false;
+            MMORPGWindowManager.Opening("quests");
             List<Quests.Def> offer = new List<Quests.Def>(), turnIn = new List<Quests.Def>(), active = new List<Quests.Def>(), later = new List<Quests.Def>();
             Quests.ForNpc(n.NpcId, p.Level, offer, turnIn, active, later);
             sel = turnIn.Count > 0 ? turnIn[0].Id : offer.Count > 0 ? offer[0].Id : active.Count > 0 ? active[0].Id : later.Count > 0 ? later[0].Id : "";
@@ -54,12 +53,6 @@ namespace Jade
 
         public static void Tick(Player p)
         {
-            if (Input.GetKeyDown(KeyCode.L))
-            {
-                LogOpen = !LogOpen;
-                if (LogOpen) Close();
-                Sfx.Play("ui_click", 0.5f);
-            }
             if (DialogOpen && (!p.Alive || p.Travelling || (Npc.transform.position - p.transform.position).magnitude > 9f)) Close();
         }
 
@@ -85,7 +78,7 @@ namespace Jade
             var lines = new List<KeyValuePair<string, Color>>();
             var active = Quests.Active();
             if (active.Count == 0) return lines;
-            lines.Add(new KeyValuePair<string, Color>("<b>Quests</b>  (L)", Gold));
+            lines.Add(new KeyValuePair<string, Color>("<b>Quests</b>  (K)", Gold));
             for (int n = 0; n < active.Count && n < 5; n++)
             {
                 var q = active[n];

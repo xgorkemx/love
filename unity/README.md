@@ -4,12 +4,13 @@ A Unity 6.3 LTS (6000.3) port of the Godot client in `pc/`. The Godot project
 stays the reference; this project reads the same assets and a baked copy of the
 same world.
 
-**State: milestone 8, built and run.** Unity 6000.3.30f1 builds the Windows
+**State: milestone 9, built and run.** Unity 6000.3.30f1 builds the Windows
 and Linux players with no errors. The Linux player was run here (software
 renderer) with the built-in self test: the world loads, people and monsters
 are animated, walking, a fight, loot, the bag, wearing, potions, two
-merchants, the saved file, falling and waking, the teleport, all
-eighteen skills, alchemy, the dressing of the character, the look window,
+merchants, the saved file, falling and waking, the teleport, the
+masteries and every castable skill, the Skill and Character windows (the
+twelve checks of their specification), alchemy, the dressing of the character, the look window,
 every outfit and costume on both bodies, the worn jewellery, the quests, the
 pets and mounts, the start screens (connect, character selection, character
 design) and play on a real game server (the Godot server of `pc/`, started
@@ -83,7 +84,7 @@ first; a `shots.txt` in the folder replaces the built-in shot list), then
   on the ground for a minute; walk over it or click it.
 - The bag (I or B): three pages of 32, drag to move, right-click or
   double-click to wear or use, sorting, tooltips that compare with what is
-  worn. Twelve equipment slots; what is worn adds to attack, defence, life,
+  worn. Thirteen equipment slots; what is worn adds to attack, defence, life,
   mana, critical chance and speed, by the game's own sums.
 - Potions on keys Q and W, with the game's 1.5 s wait.
 - Merchants: the armorers, weaponsmiths, jewellers and apothecaries of both
@@ -95,33 +96,113 @@ first; a `shots.txt` in the folder replaces the built-in shot list), then
   equipment, skills, the look and the costumes owned. Delete the file to
   start anew.
 
-- Skills, designed anew for this client (they are not the Godot client's
-  skills): see below.
+- Masteries, skills, builds, the character sheet and the Skill and
+  Character windows, designed anew for this client (they are not the Godot
+  client's): see below.
 - The character, the clothes and the jewellery, designed anew for this
   client: see "The character" below.
 
-## Skills
+## Masteries, skills and builds
 
-Three paths of six skills, five ranks each (`Skills.cs`). A character has one
-point at level 1 and two more for every level after (47 at the level cap of
-24; all ranks of everything would take 90, so a character chooses). Rank
-*r* of a skill asks for level `Req + r − 1`. Every point spent in a path
-also gives +1% attack (Blade), +1.5% mana (Storm) or +1% life (Guard).
-Mana cost grows 12% a rank and 3.5% a level; 0.8% of the mana comes back
-each second. All points can be taken back for 200 gold a level.
+Designed anew for this client (`Skills.cs` the rules, `SkillBook.cs` the
+data, `SkillActs.cs` what each skill does). The layout is the familiar one of
+mastery trees; every name, icon and effect is this game's own.
 
-| Path | Skills (level of the first rank) |
+- **Eleven masteries**, each with a level (0 to 24) and a tree of skills:
+  Blade Arts (the weapon), nine elements (Fire, Cold, Lightning, Force,
+  Poison, Shadow, Blood, Spirit, Dragon) and the Guardian Arts (special).
+  110 skills in all: active skills, strengthenings cast on oneself and
+  passives that are always at work.
+- **The rules.** A mastery cannot pass the character's level, and all
+  masteries together cannot pass three times the level, so a character
+  chooses. A level of a mastery costs `20 + 8 × level` skill points. Level
+  *r* of a skill asks for its mastery at `Req + r − 1` and for the skills it
+  is joined to above it, and costs `(5 + 2 × Req) × (1 + 0.35 × (r − 1))`
+  points; a skill has up to ten levels. Skill points: 60 to begin with,
+  `30 + 15 × level` at every level, and one or more for every kill.
+  Everything can be unlearned for 200 gold a level.
+- **Each element has the same bones and its own mark**: an edge on the
+  weapon, a bolt, a passive, a strengthening, a wave, a ward, a blast, an
+  art of its own, a rain and a master skill. Fire burns; cold slows and
+  freezes; lightning stuns and leaps; force breaks armour and throws;
+  poison lingers and weakens; shadow strikes critically and curses; blood
+  gives life back; spirit heals, wards and gives mana; the dragon hits
+  hardest. Element skills strike with **magical attack** against the
+  monster's magical defence; Blade Arts strike with physical attack.
+- **Eighteen builds**: each of the nine elements with the sword (most points
+  into STR; +6% physical and +8% elemental damage) or as a sage (most points
+  into INT; +12% elemental damage and the element's skills cost 10% less
+  mana). The first choice is free, changing it costs 100 gold a level.
+- The eighteen skills of the earlier versions are in these trees with the
+  same ids and strength. A saved file from before the masteries is carried
+  over (`Skills.FromOldSave`): what was learned stays, its masteries are
+  raised to carry it, the rest of the level's points are free.
+
+Monsters can be stunned, slowed, weakened, have their defence broken, bleed,
+burn and be poisoned (`Monster.cs`; bosses shake a stun off in half the time
+and cannot be pushed). Some monsters deal a third of their blow as an
+element, met by magical defence and that resistance. Effects are made in
+code (`Fx.cs`).
+
+## The character sheet: one source
+
+`CharStats.cs` computes one sheet from the level, STR and INT, what is worn
+(with its enhancement and stones), the passives, the build and what is cast
+on the character. The bars, both windows, the bag and every blow read that
+sheet (`Player.Stat`, `Player.Blow`, `Player.Spell`), so a number shown is
+the number used. With nothing worn, placed or learned it equals the Godot
+client's level table at every level (the self test checks it).
+
+- Three stat points a level. **STR**: +5 life, +2.2 physical attack, +0.08%
+  physical damage, +0.5 physical defence, a little critical damage.
+  **INT**: +10 mana, +2.3 magical attack, +0.08% magical and +0.05%
+  elemental damage, +1.2 magical defence. Placing points keeps the share of
+  life and mana (it is not a free potion). All points come back for 150 gold
+  a level.
+- Also on the sheet: critical rate, attack and cast speed, hit and parry,
+  physical and magical penetration, block (only with a shield), evasion,
+  resistances to fire, cold, lightning and poison (at most 75%), life and
+  mana regeneration at rest and in a fight, movement speed, attack range.
+
+## The Skill window (S) and the Character window (C)
+
+Both are drawn with one kit (`UiKit.cs`: brushed dark metal, gold rims, blue
+and orange accents, the same tabs, buttons and tooltips) and open and close
+with one movement (`UIAnimationController.cs`). The interface is laid out on
+a canvas 900 units high and scaled to the screen.
+
+| Script | What it does |
 | --- | --- |
-| Way of the Blade | Twin Cut (1), Crescent Sweep (3, cone), Piercing Lunge (6, leap and bleed), Whirling Petals (10, around), Sunder (14, breaks defence), Thousand Cuts (18) |
-| Way of the Storm | Spark Bolt (1, thrown), Frost Ring (3, slows), Chain Lightning (6, leaps on), Flame Pillar (10, burns), Thunderclap (14, stuns), Tempest (18, a storm that follows) |
-| Way of the Guard | Shield Bash (1, stuns), Iron Stance (3, defence), Mending Breath (6, heals), Bulwark Charge (10, rush and throw back), Thorn Guard (14, ward and reflect), War Cry (18, attack and critical chance) |
+| `MMORPGWindowManager.cs` | which windows are open, which give way to which, Esc, the game menu |
+| `KeyboardInputManager.cs` | the keys of the windows and of the bar, in one table (`Press` lets a test press one) |
+| `SkillWindowController.cs` | the S window: twelve tabs, the detail panel, Upgrade |
+| `MasteryWindowController.cs` | the Mastery tab: every mastery with its Upgrade button, the chosen one, the eighteen builds |
+| `SkillTreeController.cs` | a mastery's tree: dark when locked, marked when it can be learned, joined to what it needs |
+| `SkillTooltipController.cs` | tooltips and the rows of the detail panel (now and at the next level) |
+| `SkillBarController.cs` | the bar of ten: drag and drop, keys 1 to 9 and 0, the mouse, cooldown, mana, level, the flash of use, the cast bar |
+| `CharacterWindowController.cs` | the C window |
+| `CharacterModelPreview.cs` | the living figure: a second camera on the player's own body, turned and zoomed with the mouse |
+| `EquipmentSlotController.cs` | the thirteen slots around the figure |
+| `CharacterStatUI.cs` | the header and the four groups of numbers |
+| `StatAllocationController.cs` | STR and INT: +, the preview, Confirm, Reset |
+| `UIAnimationController.cs`, `UiKit.cs` | the shared movement and look |
 
-Monsters can be stunned, slowed, weakened, have their defence broken, bleed
-and burn (`Monster.cs`; bosses shake a stun off in half the time and cannot
-be pushed). Effects are made in code (`Fx.cs`: rings, slashes, bursts,
-columns, bolts, missiles, lights, a shake of the camera) with one particle
-shader. The bar holds eight skills on keys 1 to 8; the window is on K
-(`SkillUi.cs`). Skills, ranks and the bar are kept in the saved file.
+Each can be driven without the mouse (`SelectTab`, `Select`, `PressUpgrade`,
+`PressRaise`, `Put`, `PressBar`, `Add`, `Confirm`, `Wear`, `TakeOff`,
+`Toggle`, `Escape`), which is how the self test goes through the twelve
+checks of the specification.
+
+Keys: S skills, C character, I or B the bag, K (or L) quests, M the map, P
+pets, A alchemy, O the look window, 1 to 9 and 0 the bar, Esc. The same key
+closes what it opened. A window that opens makes room (the Skill window
+stands alone; the bag may stay beside the Character window). Esc closes the
+window on top; with none open it lets go of the target; with neither it
+opens the game menu. Under the Skill window, the Character window and the
+menu the world does not answer the mouse or the skill keys, so no blow is
+struck by accident; the controls are back the moment the window closes.
+
+The thirteenth slot is a second earring ("Accessory 2"): the Godot item
+table has twelve slots, and this client wears a second earring in its own.
 
 ## Alchemy
 
@@ -205,7 +286,7 @@ show. Gloves hide the rings, a helmet or a hood the earrings; an enhanced
 piece glows like an enhanced weapon. The bag's icons are drawn to match
 (`Icons.cs`).
 
-**The look window** (`LookUi.cs`, key C): the body, the outfit and the
+**The look window** (`LookUi.cs`, key O, or the Look button of the Character window): the body, the outfit and the
 costumes on three pages, beside a picture of the character from a camera of
 its own that can be turned and brought close to the face.
 
@@ -225,7 +306,7 @@ them into `StreamingAssets/world/quests.json`), with its rules in
 rewards of experience, gold and items (refused while the bag has no room),
 abandoning, and the saved state. People with a quest to give show "!", those
 to return to show "?". Clicking a person (or E beside them) opens the quest
-window (`QuestUi.cs`); the tracker stands under the map and L opens the log.
+window (`QuestUi.cs`); the tracker stands under the map and K (or L) opens the log.
 One objective of the Godot data (the bandit archer) is left out: that monster
 is not in the Unity world.
 
@@ -294,8 +375,8 @@ server's own limit).
 The server-side systems listed above for online play, bows in use (the
 single-player character is the eastern swordsman), grass and flowers, the
 horizon, and walking on the footbridges (the player follows the ground
-under them). Elemental resistance and the magical attack and defence stones
-are stored and shown but have no effect in a fight.
+under them). On a game server the Skill and Character windows are closed:
+masteries, skills and stat points are not on the server yet.
 
 ## How it is put together
 

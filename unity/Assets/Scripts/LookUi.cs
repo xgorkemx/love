@@ -33,12 +33,7 @@ namespace Jade
         public static void Show(bool open)
         {
             if (open == Open) return;
-            if (open)
-            {
-                AlchemyUi.Show(false);
-                SkillUi.Open = false;
-                BagUi.CloseShop();
-            }
+            if (open) MMORPGWindowManager.Opening("look");
             Open = open;
             Note = "";
             if (!open && Looks.Trying != "")
@@ -51,8 +46,7 @@ namespace Jade
 
         public static void Tick(Player p)
         {
-            if (Input.GetKeyDown(KeyCode.C)) Show(!Open);
-            if (Open && (!p.Alive || p.Travelling || AlchemyUi.Open || BagUi.ShopOpen || SkillUi.Open)) Show(false);
+            if (Open && (!p.Alive || p.Travelling || AlchemyUi.Open || BagUi.ShopOpen || SkillUi.Open || CharacterWindowController.Open)) Show(false);
             Aim(p);
         }
 

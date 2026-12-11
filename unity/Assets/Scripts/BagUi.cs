@@ -25,6 +25,14 @@ namespace Jade
 
         /// <summary>The bag slot being dragged, or -1.</summary>
         public static int DragBag => dragBag;
+        /// <summary>The equipment slot whose piece is being dragged, or "".</summary>
+        public static string DragWorn => dragWorn;
+
+        /// <summary>Lift what is worn in a slot with the pointer (the Character window's slots do this too).</summary>
+        public static void BeginWornDrag(string slot) => dragWorn = slot;
+
+        /// <summary>Before the windows of a frame are drawn: no tooltip is asked for yet.</summary>
+        public static void NewFrame() => tipKey = "";
 
         const float Cell = 50f, Gap = 4f, Step = Cell + Gap;
         static readonly Color Panel = new Color(0.07f, 0.08f, 0.1f, 0.94f);
@@ -49,6 +57,7 @@ namespace Jade
 
         public static void OpenShop(Person keeper)
         {
+            MMORPGWindowManager.Opening("shop");
             Keeper = keeper;
             Shop = keeper.Shop;
             tab = 0;
@@ -82,11 +91,6 @@ namespace Jade
 
         public static void Tick(Player p)
         {
-            if (Input.GetKeyDown(KeyCode.I) || Input.GetKeyDown(KeyCode.B))
-            {
-                BagOpen = !BagOpen;
-                Sfx.Play("ui_click", 0.5f);
-            }
             if (ShopOpen && (Keeper == null || !p.Alive || p.Travelling || (Keeper.transform.position - p.transform.position).magnitude > 7f)) CloseShop();
         }
 
@@ -102,7 +106,6 @@ namespace Jade
 
         public static void Draw(Hud h, Player p)
         {
-            tipKey = "";
             var e = Event.current;
             Quick(h, p);
             AlchemyUi.Draw(h, p);               // first, so that what is let go over its slots lands there
@@ -206,10 +209,13 @@ namespace Jade
             string[] rows =
             {
                 "Attack   " + p.Stat("atk"), "Defence  " + p.Stat("def"), "Life   " + p.Stat("maxHP"),
-                "Mana   " + p.Stat("maxMP"), "Critical  " + Mathf.RoundToInt(p.StatF("crit") * 100f) + "%",
+                "Mana   " + p.Stat("maxMP"),
             };
             for (int i = 0; i < rows.Length; i++)
                 h.Text(new Rect(sx, y0 + i * 20f, 104f, 20f), rows[i], h.Small2, new Color(0.9f, 0.9f, 0.85f));
+            // the whole sheet is in the Character window
+            if (GUI.Button(new Rect(sx, y0 + 82f, 100f, 22f), "Character  " + KeyboardInputManager.Hint("character"), smallButton ?? (smallButton = new GUIStyle(h.Button) { fontSize = 12 })))
+                MMORPGWindowManager.Toggle("character");
 
             // pages and sorting
             float ty = y0 + 2f * Step + 4f;
@@ -270,22 +276,31 @@ namespace Jade
             }
         }
 
-        static void Wear(Player p, int idx, string slot)
+        static GUIStyle smallButton;
+
+        static void Wear(Player p, int idx, string slot) => WearFromBag(p, idx, slot);
+        static void TakeOff(Player p, string slot, int idx) => TakeOffSlot(p, slot, idx);
+
+        /// <summary>Put on the piece in a bag slot (into `slot`, or where it belongs); "" or why it cannot be.</summary>
+        public static string WearFromBag(Player p, int idx, string slot)
         {
             var st = Items.Bag[idx];
-            if (st == null) return;
+            if (st == null) return "Nothing there.";
             string name = Items.Title(st.Key, st.Plus);
             string why = Items.EquipFrom(idx, p.Level, slot);
             Say(why != "" ? why : "Equipped " + name + ".", why == "");
             p.EquipmentChanged();
+            return why;
         }
 
-        static void TakeOff(Player p, string slot, int idx)
+        /// <summary>Take off what is worn in a slot, into a bag slot (or the first free one); "" or why it cannot be.</summary>
+        public static string TakeOffSlot(Player p, string slot, int idx)
         {
             string why = Items.Unequip(slot, p.Level, idx);
             if (why != "") Say(why, false);
             else Sfx.Play("ui_click", 0.5f);
             p.EquipmentChanged();
+            return why;
         }
 
         static void SellSlot(Player p, int idx)

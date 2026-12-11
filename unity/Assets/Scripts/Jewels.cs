@@ -186,14 +186,14 @@ namespace Jade
         /// <summary>Show what is worn. `shown` are the body's visible parts; `gloved` hides the rings, `hooded` the earrings.</summary>
         public void Apply(Wardrobe w, HashSet<string> shown, bool gloved, bool hooded)
         {
-            string ear = Worn("earring"), neck = Worn("necklace"), r1 = Worn("ring"), r2 = Worn("ring2");
+            string earA = Worn("earring"), earB = Worn("earring2"), ear = earA + "/" + earB, neck = Worn("necklace"), r1 = Worn("ring"), r2 = Worn("ring2");
             var chest = new List<string>();
             if (neck != "")
             {
                 foreach (var kv in J.D(J.Get(J.Get(Body, Looks.GenderName), "parts"))) if (shown.Contains(kv.Key)) chest.Add(kv.Key);
                 chest.Sort(System.StringComparer.Ordinal);
             }
-            string now = Looks.Gender + "|" + (hooded ? "" : ear + "+" + Items.PlusOf("earring")) + "|" + neck + "+" + Items.PlusOf("necklace") + "|" + string.Join(",", chest.ToArray())
+            string now = Looks.Gender + "|" + (hooded ? "" : ear + "+" + Items.PlusOf("earring") + "/" + Items.PlusOf("earring2")) + "|" + neck + "+" + Items.PlusOf("necklace") + "|" + string.Join(",", chest.ToArray())
                 + "|" + (gloved ? "" : r1 + "+" + Items.PlusOf("ring") + "/" + r2 + "+" + Items.PlusOf("ring2"));
             if (now == sig) return;
             sig = now;
@@ -202,15 +202,21 @@ namespace Jade
             var info = new List<string>();
             Fit fit = fits[Mathf.Clamp(Looks.Gender, 0, 1)];
 
-            Design d = Of(ear);
-            if (d != null && !hooded)
+            // one earring worn hangs at both ears; two, one at each (the first accessory at the right ear)
+            Design d = null;
+            if ((earA != "" || earB != "") && !hooded)
             {
                 for (int side = -1; side <= 1; side += 2)
                 {
+                    string slot = side < 0 ? (earA != "" ? "earring" : "earring2") : (earB != "" ? "earring2" : "earring");
+                    Design de = Of(Worn(slot));
+                    if (de == null) continue;
+                    int at = side;
                     var anchor = new Vector3(fit.Ear.x * side, fit.Ear.y, fit.Ear.z);
-                    Add(w, "Head", "Earring " + (side < 0 ? "R" : "L"), anchor, d, Items.PlusOf("earring"), (metal, stone) => Earring(metal, stone, d.Form, side));
+                    Add(w, "Head", "Earring " + (side < 0 ? "R" : "L"), anchor, de, Items.PlusOf(slot), (metal, stone) => Earring(metal, stone, de.Form, at));
+                    if (d == null || de != d) info.Add("earrings " + de.Name);
+                    d = de;
                 }
-                info.Add("earrings " + d.Name);
             }
             d = Of(neck);
             if (d != null)

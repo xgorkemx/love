@@ -1,0 +1,261 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Jade
+{
+    /// <summary>
+    /// The Skill and Mastery window (key S): twelve tabs (the masteries, then
+    /// the weapon skills, the nine elements and the special skills), a tree
+    /// of the tab's skills, and beside it everything about the skill chosen
+    /// with its Upgrade button. Nothing here keeps numbers of its own: levels,
+    /// points and effects are read from and written to Skills.
+    /// </summary>
+    public static class SkillWindowController
+    {
+        public static bool Open;
+        public static int Tab;                      // 0: the masteries; 1..: Skills.Masteries[Tab - 1]
+        public static string Selected = "";         // the skill whose details are shown
+        public static string Note = "";
+        public static bool NoteGood;
+        static float noteAt;
+
+        public static int TabCount => Skills.Masteries.Count + 1;
+        public static string TabName(int i) => i == 0 ? "Mastery" : Skills.Masteries[i - 1].Tab;
+        public static MasteryDef TabMastery => Tab >= 1 && Tab <= Skills.Masteries.Count ? Skills.Masteries[Tab - 1] : null;
+
+        public static Rect WinRect(float w)
+        {
+            float wide = Mathf.Min(1180f, w - 20f);
+            return new Rect(Mathf.Max(10f, (w - wide) * 0.5f), 62f, wide, 728f);
+        }
+
+        public static bool Contains(Vector2 m, float w) => (Open || UIAnimationController.Shown("skills") > 0.01f) && WinRect(w).Contains(m);
+
+        public static void Show(bool open)
+        {
+            if (open == Open) return;
+            if (open) MMORPGWindowManager.Opening("skills");
+            Open = open;
+            Note = "";
+            Sfx.Play("ui_click", 0.5f);
+        }
+
+        public static void Say(string msg, bool good)
+        {
+            Note = msg;
+            NoteGood = good;
+            noteAt = Time.unscaledTime;
+            if (!good) Sfx.Play("ui_click", 0.5f);
+        }
+
+        /// <summary>Go to a tab (0 the masteries, then one for each mastery).</summary>
+        public static void SelectTab(int i)
+        {
+            Tab = Mathf.Clamp(i, 0, TabCount - 1);
+            var m = TabMastery;
+            if (m == null) return;
+            MasteryWindowController.Selected = m.Id;
+            var sel = Skills.Get(Selected);
+            if (sel == null || sel.Path != m.Id)
+            {
+                var list = Skills.Of(m.Id);
+                Selected = list.Count > 0 ? list[0].Id : "";
+            }
+        }
+
+        /// <summary>Choose a skill (its tab comes forward with it).</summary>
+        public static void Select(string id)
+        {
+            var d = Skills.Get(id);
+            if (d == null) return;
+            Selected = id;
+            int t = Skills.Masteries.FindIndex(m => m.Id == d.Path);
+            if (t >= 0) Tab = t + 1;
+        }
+
+        /// <summary>
+        /// The Upgrade button: the requirements are checked, the skill gains a
+        /// level, and its new numbers are at work from that moment. "" or the
+        /// reason it could not be.
+        /// </summary>
+        public static string PressUpgrade(Player p)
+        {
+            var d = Skills.Get(Selected);
+            if (d == null) return "Choose a skill first.";
+            string why = Skills.CanLearn(d, p.Level);
+            if (why != "")
+            {
+                Say(why, false);
+                return why;
+            }
+            bool first = Skills.RankOf(d.Id) == 0;
+            Skills.Learn(d, p);
+            string said = first ? d.Name + " learned." : d.Name + " is now level " + Skills.RankOf(d.Id) + ".";
+            if (first && d.Kind != "passive" && System.Array.IndexOf(Skills.Bar, d.Id) < 0) said += "  The bar is full: drag it onto a slot.";
+            Say(said, true);
+            Sfx.Play("levelup", 0.3f);
+            return "";
+        }
+
+        public static void Draw(Hud h, Player p)
+        {
+            Rect win = WinRect(h.W);
+            if (!UIAnimationController.Begin("skills", Open, win)) return;
+            UiKit.Ready(h);
+            UiKit.Mask = Open ? (Rect?)null : new Rect(0f, 0f, h.W, Hud.RefH);       // a closing window answers nothing
+            UiKit.Window(win, "Skills & Mastery");
+            // the points in hand, always in sight
+            var sp = new Rect(win.x + 16f, win.y + 8f, 250f, 28f);
+            UiKit.Text(sp, "Skill Points  <b>" + Skills.Sp + "</b>", UiKit.Label, Skills.Sp > 0 ? UiKit.GoldHi : UiKit.Dim);
+            UiKit.Text(new Rect(win.xMax - 330f, win.y + 8f, 280f, 28f), "Level " + p.Level + "   ·   key " + KeyboardInputManager.Hint("skills"), UiKit.RightSmall, UiKit.Dim);
+            if (UiKit.CloseButton(win, "skills")) Show(false);
+
+            // the tabs
+            int n = TabCount;
+            float tw = (win.width - 24f) / n;
+            for (int i = 0; i < n; i++)
+            {
+                var m = i == 0 ? null : Skills.Masteries[i - 1];
+                Color c = m != null ? m.Colour : UiKit.Gold;
+                var r = new Rect(win.x + 12f + i * tw, win.y + 48f, tw - 4f, 32f);
+                if (UiKit.Tab(r, TabName(i), Tab == i, "stab." + i, c, m != null ? Icons.Mastery(m.Id) : null)) SelectTab(i);
+                if (m != null && Skills.MasteryLevel(m.Id) > 0)
+                    UiKit.Text(new Rect(r.xMax - 22f, r.y - 5f, 22f, 14f), Skills.MasteryLevel(m.Id).ToString(), UiKit.RightSmall, UiKit.GoldHi);
+            }
+
+            var area = new Rect(win.x + 12f, win.y + 88f, win.width - 24f, win.height - 100f);
+            var mastery = TabMastery;
+            if (mastery == null) MasteryWindowController.Draw(h, p, new Rect(area.x, area.y, area.width, area.height - 28f));
+            else TreeTab(h, p, mastery, area);
+
+            // what was last said, along the foot
+            if (Note != "")
+            {
+                float age = Time.unscaledTime - noteAt;
+                float a = Mathf.Clamp01(8f - age);
+                if (a > 0f) UiKit.Text(new Rect(area.x + 4f, win.yMax - 36f, mastery == null ? area.width : area.width - 480f, 24f), Note, UiKit.Label, UiKit.A(NoteGood ? UiKit.Good : UiKit.Bad, a));
+            }
+            UiKit.Mask = null;
+            UIAnimationController.End();
+        }
+
+        static void TreeTab(Hud h, Player p, MasteryDef m, Rect area)
+        {
+            float dw = Mathf.Min(460f, area.width * 0.4f), tw = area.width - dw - 10f;
+            int ml = Skills.MasteryLevel(m.Id);
+
+            // the mastery along the head of the tree
+            var head = new Rect(area.x, area.y, tw, 62f);
+            UiKit.Inset(head);
+            var ic = new Rect(head.x + 8f, head.y + 7f, 48f, 48f);
+            UiKit.Box(ic, UiKit.Ink, 8f);
+            UiKit.Frame(ic, m.Colour, 1.5f, 8f);
+            UiKit.Pic(new Rect(ic.x + 5f, ic.y + 5f, 38f, 38f), Icons.Mastery(m.Id), m.Colour);
+            UiKit.Text(new Rect(head.x + 66f, head.y + 6f, 300f, 24f), m.Name, UiKit.Head, Color.Lerp(m.Colour, Color.white, 0.3f));
+            UiKit.Meter(new Rect(head.x + 66f, head.y + 36f, 240f, 10f), ml / (float)Skills.MasteryCap, m.Colour);
+            UiKit.Text(new Rect(head.x + 314f, head.y + 30f, 110f, 22f), "Lv " + ml + " / " + Skills.MasteryCap, UiKit.Small, UiKit.GoldHi);
+            string whyM = Skills.CanRaise(m, p.Level);
+            var up = new Rect(head.xMax - 236f, head.y + 13f, 226f, 36f);
+            if (ml >= Skills.MasteryCap) UiKit.Text(up, "Highest level", UiKit.Centre, UiKit.GoldHi);
+            else
+            {
+                if (UiKit.Over(up) && whyM != "") SkillTooltipController.AskText(whyM);
+                if (UiKit.Button(up, "Upgrade mastery  ·  " + Skills.MasteryCost(ml) + " SP", "tree.mup", whyM == "", UiKit.Orange, UiKit.CentreSmall)) MasteryWindowController.PressRaise(p, m.Id);
+            }
+
+            // the tree
+            var tree = new Rect(area.x, area.y + 70f, tw, area.height - 70f - 30f);
+            UiKit.Inset(tree);
+            string hit = SkillTreeController.Draw(h, p, m, new Rect(tree.x + 8f, tree.y + 8f, tree.width - 16f, tree.height - 12f), Selected);
+            if (hit != "") Selected = hit;
+
+            // the skill chosen
+            var det = new Rect(area.x + tw + 10f, area.y, dw, area.height);
+            UiKit.Inset(det);
+            var d = Skills.Get(Selected);
+            if (d == null || d.Path != m.Id)
+            {
+                UiKit.Text(det, "Click a skill of the tree.", UiKit.Centre, UiKit.Dim);
+                return;
+            }
+            Detail(h, p, d, det);
+        }
+
+        static GUIStyle cell;
+
+        /// <summary>Everything about one skill, and its Upgrade button.</summary>
+        static void Detail(Hud h, Player p, SkillDef d, Rect det)
+        {
+            if (cell == null) cell = new GUIStyle(UiKit.Small) { alignment = TextAnchor.MiddleCenter };
+            int rank = Skills.RankOf(d.Id), top = Skills.TopRank(d);
+            Color c = Skills.Colour(d);
+            float x = det.x + 14f, wide = det.width - 28f;
+            var ic = new Rect(x, det.y + 12f, 60f, 60f);
+            UiKit.Box(ic, UiKit.Ink, 8f);
+            SkillBarController.DrawIcon(ic, d, rank > 0 ? 1f : 0.55f);
+            UiKit.Frame(ic, c, 1.6f, 8f);
+            UiKit.Text(new Rect(x + 72f, det.y + 10f, wide - 72f, 26f), d.Name, UiKit.Head, Color.Lerp(c, Color.white, 0.3f));
+            UiKit.Text(new Rect(x + 72f, det.y + 34f, wide - 72f, 18f), SkillTooltipController.KindLine(d), UiKit.Small, UiKit.Dim);
+            // the level, as pips
+            for (int i = 0; i < top; i++)
+                UiKit.Box(new Rect(x + 72f + i * 15f, det.y + 57f, 12f, 12f), i < rank ? c : new Color(1f, 1f, 1f, 0.14f), 2f);
+            UiKit.Text(new Rect(x + 72f + top * 15f + 6f, det.y + 53f, 150f, 20f), "Level " + rank + " / " + top, UiKit.Small, rank >= top ? UiKit.GoldHi : Color.white);
+            UiKit.Text(new Rect(x, det.y + 53f, wide, 20f), rank >= top ? "" : "next: level " + (rank + 1), UiKit.RightSmall, UiKit.Orange);
+
+            float y = det.y + 84f;
+            // what it does now, and at the next level
+            string now = string.Join(" ", Skills.Lines(d, Mathf.Max(1, rank)).ToArray());
+            float nh = UiKit.WrapSmall.CalcHeight(new GUIContent(now), wide);
+            UiKit.Text(new Rect(x, y, wide, nh), now, UiKit.WrapSmall, rank > 0 ? Color.white : UiKit.Paper);
+            y += nh + 6f;
+            if (rank > 0 && rank < top)
+            {
+                string next = string.Join(" ", Skills.Lines(d, rank + 1).ToArray());
+                if (next != now)
+                {
+                    UiKit.Text(new Rect(x, y, wide, 18f), "At level " + (rank + 1) + ":", UiKit.Small, UiKit.Orange);
+                    y += 18f;
+                    float xh = UiKit.WrapSmall.CalcHeight(new GUIContent(next), wide);
+                    UiKit.Text(new Rect(x, y, wide, xh), next, UiKit.WrapSmall, new Color(0.85f, 0.95f, 0.8f));
+                    y += xh + 6f;
+                }
+            }
+
+            // the table: each fact now and at the next level
+            var facts = SkillTooltipController.Facts(d, p);
+            float tableH = 24f + facts.Count * 22f;
+            y = Mathf.Min(y, det.yMax - tableH - 118f);
+            float c1 = wide * 0.44f, c2 = wide * 0.28f;
+            UiKit.Box(new Rect(x, y, wide, 22f), new Color(1f, 1f, 1f, 0.06f), 4f);
+            UiKit.Text(new Rect(x + c1, y, c2, 22f), rank > 0 ? "Level " + rank : "—", cell, UiKit.Blue);
+            UiKit.Text(new Rect(x + c1 + c2, y, c2, 22f), rank < top ? "Level " + (rank + 1) : "—", cell, UiKit.Orange);
+            y += 24f;
+            for (int i = 0; i < facts.Count; i++)
+            {
+                var f = facts[i];
+                if (i % 2 == 1) UiKit.Box(new Rect(x, y, wide, 22f), new Color(1f, 1f, 1f, 0.03f), 3f);
+                UiKit.Text(new Rect(x + 6f, y, c1 - 6f, 22f), f.Label, UiKit.Small, UiKit.Dim);
+                UiKit.Text(new Rect(x + c1, y, c2, 22f), f.Now, cell, Color.white);
+                UiKit.Text(new Rect(x + c1 + c2, y, c2, 22f), f.Next, cell, f.Short ? UiKit.Bad : (f.Next != f.Now ? UiKit.Good : UiKit.Paper));
+                y += 22f;
+            }
+
+            // the Upgrade button, and why not when it cannot be pressed
+            string why = Skills.CanLearn(d, p.Level);
+            float by = det.yMax - 108f;
+            string label = rank >= top ? "Highest level" : (rank == 0 ? "Learn" : "Upgrade to level " + (rank + 1)) + "  ·  " + Skills.SpCost(d, rank + 1) + " SP";
+            if (UiKit.Button(new Rect(x, by, wide, 40f), label, "skill.up", why == "", UiKit.Orange)) PressUpgrade(p);
+            if (why != "" && rank < top)
+            {
+                bool points = why.StartsWith("Not enough skill points");
+                float wh = UiKit.WrapSmall.CalcHeight(new GUIContent(why), wide);
+                if (points) UiKit.Box(new Rect(x, by + 44f, wide, wh + 6f), new Color(0.5f, 0.1f, 0.06f, 0.45f), 4f);
+                UiKit.Text(new Rect(x + 6f, by + 47f, wide - 12f, wh), why, UiKit.WrapSmall, UiKit.Bad);
+            }
+            string hint = rank <= 0 ? "" : d.Kind == "passive" ? "Always at work: it needs no place on the bar."
+                : System.Array.IndexOf(Skills.Bar, d.Id) >= 0 ? "On the bar: key " + KeyboardInputManager.BarLabel(System.Array.IndexOf(Skills.Bar, d.Id)) + "."
+                : "Drag its picture onto the bar, or right-click it.";
+            UiKit.Text(new Rect(x, det.yMax - 30f, wide, 20f), hint, UiKit.Small, UiKit.Dim);
+        }
+    }
+}

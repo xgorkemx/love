@@ -30,8 +30,17 @@ namespace Jade
             };
         }
 
+        public const float CritBase = 1.75f;
+        /// <summary>No luck at all: every blow lands at its mean and none is critical (the test walk compares exact numbers).</summary>
+        public static bool Steady;
+
+        /// <summary>The spread of a blow round its mean (0.9 to 1.1).</summary>
+        public static float Spread() => Steady ? 1f : Random.Range(0.9f, 1.1f);
+        public static bool Chance(float p) => !Steady && p > 0f && Random.value < p;
+
         public static Blow RollDamage(float atk, float hit, float parry, int levelDiff, float mult = 1f, float critChance = 0.08f)
         {
+            if (Steady) return new Blow { Hit = true, Crit = critChance >= 1f, Raw = Mathf.Max(1f, atk * mult * (critChance >= 1f ? CritBase : 1f)) };
             float chance = Mathf.Clamp(0.88f + (hit - parry) * 0.004f + levelDiff * 0.01f, 0.55f, 0.99f);
             if (Random.value > chance) return new Blow { Hit = false };
             bool crit = Random.value < critChance;
