@@ -41,6 +41,7 @@ import numpy as np
 #   slant     lid tilt, outer corner up (radians)           hood    upper lid down over the eyeball (m)
 #   lower     lower lid up (m)                               epi     inner-corner (epicanthic) cover (m)
 #   eye_len   lid opening longer (fraction)                 brow_arch  outer brow up (+) / flatter (-)
+#   lash      lash line: 1 = the base's long winged lashes, 0 = short thin natural ones
 #   eye_s     eyeball + lid opening scale (fraction)         brow_t  brow thickness (fraction)
 #   lip_t     lip height (fraction)                          fore_y  forehead fullness (m)
 #   skull_w   head width (fraction)   skull_l  back of the head longer (fraction)   crown  forehead/crown taller
@@ -49,52 +50,52 @@ FACES = [
     # Face1  Jade Swordswoman (Han): refined long oval, high smooth forehead, slim V chin, low
     #        straight bridge, small nose, long almond eyes lifted at the outer corners with a light
     #        fold, small full mouth, fine arched brows
-    dict(skull_w=-0.02, crown=0.04, face_len=0.03, face_w=-0.04, vline=0.14, chin_y=0.003, chin_w=-0.08,
+    dict(lash=0.35, skull_w=-0.02, crown=0.04, face_len=0.03, face_w=-0.04, vline=0.14, chin_y=0.003, chin_w=-0.08,
          cheek_y=0.004, mid_y=0.004, bridge=-0.007, tip_y=-0.006, tip_z=0.002, nose_w=0.0008, brow_y=-0.003,
          lip_u=0.002, lip_l=0.003, lip_t=0.10, mouth_w=-0.18, slant=0.22, hood=0.0025, lower=0.0008, epi=0.0025,
          eye_len=0.14, brow_arch=0.002, brow_t=-0.20, ear_s=-0.08),
     # Face2  Peony Blade Dancer (Tang court): round, short, full-cheeked face, low rounded forehead,
     #        button nose, big gentle round eyes set wide, small rosebud mouth, soft round chin, thick
     #        short "moth" brows
-    dict(skull_w=0.04, crown=-0.05, face_len=-0.08, face_w=0.15, vline=0.04, chin_y=-0.003, chin_z=-0.006, chin_w=0.20,
+    dict(lash=0.90, skull_w=0.04, crown=-0.05, face_len=-0.08, face_w=0.15, vline=0.04, chin_y=-0.003, chin_z=-0.006, chin_w=0.20,
          cheek_x=0.003, cheek_y=0.011, mid_y=0.006, bridge=-0.009, tip_y=-0.010, tip_z=0.005, nose_w=0.0015, brow_z=0.002,
          lip_u=0.004, lip_l=0.005, lip_t=0.30, mouth_w=-0.24, eye_s=0.12, eye_x=0.0025, eye_z=-0.003, lower=-0.0012,
          hood=0.0010, epi=0.0012, eye_len=-0.08, brow_t=0.20, brow_arch=-0.001, ear_s=-0.05),
     # Face3  Steppe Horsewoman (Mongolic): broad round skull, wide flat face with high broad
     #        cheekbones, flat low bridge, narrow hooded eyes with a strong fold and a steep tilt,
     #        firm wide jaw, straight brows
-    dict(skull_w=0.05, skull_l=-0.06, crown=-0.02, face_w=0.17, jaw_w=0.006, chin_w=0.20, cheek_x=0.009, cheek_y=0.011,
+    dict(lash=0.00, skull_w=0.05, skull_l=-0.06, crown=-0.02, face_w=0.17, jaw_w=0.006, chin_w=0.20, cheek_x=0.009, cheek_y=0.011,
          cheek_z=0.006, mid_y=0.008, bridge=-0.012, tip_y=-0.008, nose_w=0.003, brow_y=-0.006, lip_t=-0.10, mouth_w=0.05,
          eye_s=-0.03, eye_x=0.003, eye_z=0.0015, slant=0.24, hood=0.0028, lower=0.0016, epi=0.0028, eye_len=-0.05,
          brow_arch=-0.003, brow_t=-0.10, ear_out=0.002),
     # Face4  Pearl Coast Acrobat (Lingnan): heart face with a high round forehead, short face,
     #        wide cheeks to a small pointed chin, broad low nose, big round open eyes tilted down at
     #        the corners, wide full mouth
-    dict(skull_w=0.02, crown=0.025, fore_y=0.004, face_len=-0.06, face_w=0.05, cheek_x=0.008, cheek_y=0.004, vline=0.12,
+    dict(lash=0.10, skull_w=0.02, crown=0.025, fore_y=0.004, face_len=-0.06, face_w=0.05, cheek_x=0.008, cheek_y=0.004, vline=0.12,
          chin_z=-0.006, chin_y=0.002, chin_w=-0.08, bridge=-0.009, tip_y=-0.004, tip_z=0.004, nose_w=0.0075,
          lip_u=0.006, lip_l=0.006, lip_t=0.30, mouth_w=0.20, eye_s=0.10, lower=-0.0018, slant=-0.08, eye_len=-0.04,
          brow_arch=0.0015, ear_out=0.004, ear_s=0.06),
     # Face5  Snowpeak Guardian (Tibetan highland): long strong face, broad square jaw and chin,
     #        high prominent cheekbones, straight bridge, level hooded eyes, thick level brows
-    dict(skull_l=0.03, face_len=0.10, face_w=-0.03, jaw_w=0.008, vline=-0.10, chin_y=0.009, chin_z=0.008, chin_w=0.32,
+    dict(lash=0.00, skull_l=0.03, face_len=0.10, face_w=-0.03, jaw_w=0.008, vline=-0.10, chin_y=0.009, chin_z=0.008, chin_w=0.32,
          cheek_x=0.005, cheek_y=0.008, cheek_z=0.007, bridge=-0.002, tip_z=-0.003, tip_y=0.002, nose_w=0.002,
          brow_y=0.002, lip_t=-0.05, eye_s=-0.05, slant=0.10, hood=0.003, lower=0.0012, epi=0.002,
          brow_t=0.20, brow_arch=-0.002),
     # Face6  Oasis Archer (Turkic Central Asia): angular face, sharp wide jaw, high cheekbones,
     #        medium straight nose, long almond eyes with a slight fold, thick dark brows
-    dict(face_len=0.03, face_w=0.08, jaw_w=0.011, vline=-0.12, chin_y=0.006, chin_w=0.22, cheek_x=0.009, cheek_z=0.007,
+    dict(lash=0.20, face_len=0.03, face_w=0.08, jaw_w=0.011, vline=-0.12, chin_y=0.006, chin_w=0.22, cheek_x=0.009, cheek_z=0.007,
          bridge=0.0005, hump=0.001, tip_y=0.003, eye_s=0.04, slant=0.17, hood=0.0018, epi=0.0012, eye_len=0.16,
          brow_arch=0.001, brow_t=0.20, lip_t=0.05),
     # Face7  Saffron Lancer (Persian / Sogdian): long head and oval face, high aquiline nose with
     #        a long tip, large open almond eyes, high arched thick brows, full wide lips, defined chin
-    dict(skull_l=0.05, crown=0.02, face_len=0.05, face_w=-0.05, vline=0.10, chin_y=0.007, chin_z=0.006, chin_w=-0.15,
+    dict(lash=1.00, skull_l=0.05, crown=0.02, face_len=0.05, face_w=-0.05, vline=0.10, chin_y=0.007, chin_z=0.006, chin_w=-0.15,
          bridge=0.007, hump=0.005, tip_y=0.009, tip_z=-0.007, nose_w=-0.0005, brow_y=0.004, brow_z=0.004, brow_arch=0.004,
          brow_t=0.20, lip_u=0.005, lip_l=0.006, lip_t=0.22, mouth_w=0.08, eye_s=0.12, eye_len=0.20, hood=-0.002,
          lower=-0.0016, slant=0.05),
     # Face8  Wandering Knight of the West (Frankish): narrow long face, square jaw with the chin
     #        forward, high narrow nose with an up-turned tip, deep-set eyes under a strong brow,
     #        high cheekbones, thin wide lips
-    dict(skull_w=-0.04, skull_l=0.02, crown=0.03, face_len=0.06, face_w=-0.13, jaw_w=0.010, vline=-0.15, chin_y=0.011,
+    dict(lash=0.00, skull_w=-0.04, skull_l=0.02, crown=0.03, face_len=0.06, face_w=-0.13, jaw_w=0.010, vline=-0.15, chin_y=0.011,
          chin_z=0.004, chin_w=0.15, cheek_x=-0.003, cheek_z=0.006, mid_y=-0.004, bridge=0.008, tip_y=0.002, tip_z=0.006,
          nose_w=-0.002, brow_y=0.008, brow_z=-0.002, lip_u=-0.002, lip_l=-0.001, lip_t=-0.25, mouth_w=0.05,
          eye_x=-0.0015, eye_s=-0.03, slant=-0.06, hood=-0.0006, epi=-0.0015, ear_out=0.003, brow_t=-0.10),
@@ -149,9 +150,31 @@ class Head:
             # the middle line of each brow: mean height of the brow vertices at about the same x
             # a smooth cubic z(x) per side through the brow vertices
             self.brow_mid = np.zeros(len(B))
+            # the lashes are their own pieces of the Brows mesh: the islands whose centre lies
+            # close to an eye
+            bo = by['Brows']
+            par = list(range(len(B)))
+
+            def root(i):
+                while par[i] != i:
+                    par[i] = par[par[i]]
+                    i = par[i]
+                return i
+            for e in bo.data.edges:
+                a_, b_ = root(e.vertices[0]), root(e.vertices[1])
+                if a_ != b_:
+                    par[a_] = b_
+            isl = np.array([root(i) for i in range(len(B))])
+            lash = np.zeros(len(B), bool)
+            for r_ in np.unique(isl):
+                m_ = isl == r_
+                cen = B[m_].mean(0)
+                if np.linalg.norm(np.array([abs(cen[0]), cen[1], cen[2]]) - self.ec) < self.er + 0.008:
+                    lash |= m_
+            self.lash = lash
             for sg in (1.0, -1.0):
                 m = B[:, 0] * sg > 0
-                cf = np.polyfit(np.abs(B[m, 0]), B[m, 2], 3)
+                cf = np.polyfit(np.abs(B[m & ~lash, 0]), B[m & ~lash, 2], 3)
                 self.brow_mid[m] = np.polyval(cf, np.abs(B[m, 0]))
             self.brow_P = B
         from mathutils.kdtree import KDTree
@@ -372,7 +395,7 @@ def by_head(hd):
 def displacement(o, f, hd):
     """World-space displacement of every vertex of mesh object o for face parameters f."""
     P = _world(o)
-    p = lambda n: f.get(n, 0.0)
+    p = lambda n, d=0.0: f.get(n, d)
     if o.name == 'Body_Head':
         return P, full(P, f, hd)
     if o.name == 'Eyes':
@@ -390,7 +413,7 @@ def displacement(o, f, hd):
         # thicker / thinner about their own middle line
         idx, wts = hd.brow_bind
         D = np.einsum('nk,nkj->nj', wts, DH[idx])
-        D[:, 2] += (P[:, 2] - hd.brow_mid) * p('brow_t')
+        D[:, 2] += (P[:, 2] - hd.brow_mid) * p('brow_t') * (~hd.lash)
         # keep every brow vertex at its own height over the (moved) skin
         from mathutils import Vector
         from mathutils.bvhtree import BVHTree
@@ -404,6 +427,34 @@ def displacement(o, f, hd):
                 continue
             h0 = (Vector(q0) - l0).dot(n0)
             D[i] = np.array(l1 + n1 * h0) - q0
+        # the lashes (part of the Brows mesh, the dark wing on the upper lid) ride on the lids:
+        # they take the lid field itself, after the lash style 'lash' (1 = the base's long winged
+        # lash line, 0 = a short, thin natural one) is applied to their rest shape
+        R = hd.er
+        k = 0.25 + 0.75 * p('lash', 1.0)
+        L = np.zeros_like(P)
+        wl = np.zeros(len(P))
+        for s in (1.0, -1.0):
+            c = hd.ec * np.array([s, 1, 1])
+            m = (P[:, 0] * s) > 0
+            r0 = np.linalg.norm(P - c, axis=1)
+            w = hd.lash * m
+            q = P - c
+            # shorten the wing: points past the outer corner pull back toward it
+            w0 = np.array([s * 0.55 * R, 0.0, 0.0])
+            lx = q[:, 0] * s - 0.55 * R
+            past = smooth(0.0, 0.004, lx)
+            q = q + ((q - w0) * (k - 1.0)) * past[:, None]
+            # thinner: radial height over the lid surface scaled
+            rb = R + 0.0006
+            rn = np.linalg.norm(q, axis=1)
+            rn[rn < 1e-9] = 1e-9
+            q = q * ((rb + (r0 - rb) * (0.45 + 0.55 * k)) / rn)[:, None]
+            L[m] = (c + q - P)[m]
+            wl = np.maximum(wl, w)
+        PL = P + L
+        DL = full(PL, f, hd) + L
+        D = D * (1 - wl[:, None]) + DL * wl[:, None]
         return P, D
     # everything else on the head (hair, helmets, hats, hoods, ornaments, collars): the skin
     # displacement carried out to the piece, smoothly averaged over the skin near each vertex

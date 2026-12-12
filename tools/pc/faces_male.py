@@ -454,19 +454,23 @@ def _brow_hair(o, P, L):
     return out
 
 
-def follow(o, kd, P, Dh, L, k=8):
-    """Displacement of a garment's vertices: the skin displacement at the nearest points of
-    Body_Head (inverse-distance weights over k neighbours), so a helmet keeps its gap."""
+def follow(o, kd, P, Dh, L, k=None):
+    """Displacement of a mesh lying on the head (garment, brow hair): the skin displacement at
+    the closest point of the Body_Head surface (interpolated over its triangle), so a helmet
+    keeps its gap and brow hair stays on the skin. kd: (BVH tree, triangles) of Body_Head."""
+    from mathutils import Vector
+    from mathutils.interpolate import poly_3d_calc
+    bvh, tris = kd
     Q = _world(o)
     out = {n: np.zeros_like(Q) for n in Dh}
-    near = np.nonzero(Q[:, 2] > L.neck - 0.01)[0]
-    for i in near:
-        hits = kd.find_n(Q[i], k)
-        ids = np.array([h[1] for h in hits]); ds = np.array([h[2] for h in hits])
-        w = 1.0 / np.maximum(ds, 1e-4) ** 2
-        w /= w.sum()
+    for i in np.nonzero(Q[:, 2] > L.neck - 0.01)[0]:
+        loc, nor, ti, dist = bvh.find_nearest(Vector(Q[i]))
+        if loc is None:
+            continue
+        t = tris[ti]
+        w = np.array(poly_3d_calc([Vector(P[t[0]]), Vector(P[t[1]]), Vector(P[t[2]])], loc))
         for n in Dh:
-            out[n][i] = w @ Dh[n][ids]
+            out[n][i] = w @ Dh[n][t]
     return out
 
 
@@ -475,23 +479,25 @@ def build(k, meshes, G=None):
     and on every garment that sits on the head (the skin displacement at its nearest points);
     the per-face skin and eye textures next to the body's textures."""
     import os
-    from mathutils import kdtree
     by = {o.name: o for o in meshes if o.type == 'MESH'}
     L = Landmarks(k, by)
     head = by['Body_Head']
     Ph = _world(head)
     Dh = {n: field(Ph, L, f) for n, f in FACES.items()}
-    kd = kdtree.KDTree(len(Ph))
-    for i, p in enumerate(Ph):
-        kd.insert(p, i)
-    kd.balance()
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    head.data.calc_loop_triangles()
+    tris = np.empty(len(head.data.loop_triangles) * 3, int)
+    head.data.loop_triangles.foreach_get('vertices', tris)
+    tris = tris.reshape(-1, 3)
+    kd = (BVHTree.FromPolygons([Vector(p) for p in Ph], tris.tolist()), tris)
     for o in targets(meshes):
         P = _world(o)
         if o.name == 'Brows':
             # the brow hair moves with the skin right under it (all its layers alike, so it
             # stays whole), plus its own shape; the lashes below it follow the lids (the field)
             m = _brow_hair(o, P, L)[:, None]
-            skin = follow(o, kd, Ph, Dh, L, k=4)
+            skin = follow(o, kd, Ph, Dh, L)
             d = {}
             for n, f in FACES.items():
                 plain = field(P, L, f)
