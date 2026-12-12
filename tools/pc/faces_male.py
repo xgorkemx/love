@@ -701,8 +701,8 @@ def _hairline(L, P, front=0.048, nape=0.075):
     th = np.degrees(np.abs(np.arctan2(P[:, 0], -(P[:, 1] - 0.01))))
     ez = L.ez
     f = front - 0.006
-    tab_a = [0, 14, 30, 45, 60, 75, 90, 108, 125, 145, 180]
-    tab_z = [ez + f - 0.005, ez + f - 0.003, ez + f - 0.002, ez + f - 0.007, ez + 0.024, ez + 0.012, ez + 0.004, ez + 0.002, ez - 0.03,
+    tab_a = [0, 18, 35, 50, 65, 80, 95, 110, 125, 145, 180]
+    tab_z = [ez + f - 0.004, ez + f - 0.004, ez + f - 0.006, ez + 0.031, ez + 0.025, ez + 0.016, ez + 0.007, ez + 0.002, ez - 0.03,
              L.neck + nape + 0.012, L.neck + nape]
     return np.interp(th, tab_a, tab_z)
 
