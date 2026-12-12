@@ -131,9 +131,11 @@ class Scene:
         # the chin: the lowest height where the front surface is still the face (well forward)
         face = prof[(prof[:, 0] < self.nose[2] - 0.04) & (prof[:, 1] < self.nose[1] + 0.06)]
         self.chin_bottom = float(face[:, 0].min()) if len(face) else self.nose[2] - 0.078
-        low = prof[(prof[:, 0] < self.nose[2] - 0.045) & (prof[:, 0] > self.chin_bottom + 0.006)]
-        j = int(np.argmin(low[:, 1])) if len(low) else 0
-        self.chin = np.array([0.0, low[j, 1], low[j, 0]]) if len(low) else self.nose + np.array([0, 0.03, -0.058])
+        # the chin prominence (2 cm above the chin bottom) and the lower lip (4 cm under the nose tip)
+        zc = self.chin_bottom + 0.020
+        self.chin = np.array([0.0, float(np.interp(-zc, -prof[:, 0], prof[:, 1])), zc])
+        zl = self.nose[2] - 0.040
+        self.lip_low = np.array([0.0, float(np.interp(-zl, -prof[:, 0], prof[:, 1])), zl])
 
     def nearest(self, p, tree=None):
         loc, nrm, _, _ = (tree or self.body).find_nearest(self.V(p))
@@ -790,14 +792,14 @@ def face_clump(sc, m, root, dirf, length, width, *, h=0.0016, off0=-0.0006, off1
     d = None
     s = 0.0
     loose = False
-    while s < length:
+    for _ in range(int(length / h) + 1):           # fixed steps: the snap to the skin may shorten them
         w = _n(dirf(p))
         if not loose:
             w = _n(w - n * np.dot(w, n))
         d = w if d is None else _n(0.4 * d + 0.6 * w)
         q = p + d * h
         loc, nn = sc.nearest(q, sc.head)
-        t = s / length
+        t = min(s / length, 1.0)
         o = off0 + (off1 - off0) * _ss(0.0, 0.2, t)
         if free is not None and not loose and free(q):
             loose = True
@@ -986,7 +988,7 @@ def style_moustachegoatee(sc, m):
     for k in range(40):
         u = rng.uniform(-1, 1)
         if k < 10:                                 # soul patch: just under the lower lip
-            root = np.array([u * 0.006, chin[1] - 0.01, chin[2] + 0.017 + rng.uniform(-0.002, 0.002)])
+            root = np.array([u * 0.006, chin[1] - 0.01, sc.lip_low[2] - 0.009 + rng.uniform(-0.0015, 0.0015)])
             ln = 0.020 + rng.uniform(0, 0.006)
         else:
             root = np.array([u * 0.016 * (1 - 0.3 * rng.uniform()), chin[1] - 0.01, chin[2] + 0.010 - rng.uniform(0, 0.022)])
