@@ -21,61 +21,55 @@ height, slant, depth and lids); the faces are original combinations of them.
 """
 import numpy as np
 
-# feature amplitudes in metres (angles in radians, head* and earS/browT are fractions); unset ones are 0
+# feature amplitudes in metres (angles in radians, head* and earS/browT are fractions); unset ones are 0.
+# One elegant style for all eight (idealised wuxia-portrait heroes): a slim long oval face, a
+# slender tapering jaw, a small refined chin, a narrow straight nose with a fine bridge and a
+# small tip, a small well-cut mouth, almond eyes with lifted outer corners, thin clean brows.
+STYLE = dict(headW=-0.015, faceW=-0.003, jawW=-0.004, chinW=0.0, chinF=0.002, chinD=0.001,
+             cheekHollow=0.002, nasion=-0.002, bridge=0.001, noseW=-0.003, tipF=-0.003, noseUp=0.004,
+             brow=-0.002, glab=-0.002, lipF=-0.001, mouthW=-0.001, tilt=0.10, lidU=0.05, eyeS=0.0,
+             browT=-0.35, earS=-0.05)
+
+
+def _face(**kw):
+    f = dict(STYLE)
+    f.update(kw)
+    return f
+
+
 FACES = {
-    # 1  Han swordsman, early 30s: heart-shaped face, high smooth forehead, pointed chin,
-    #    low straight bridge, upswept almond eyes with a light fold, fine straight brows
-    'Face1': dict(headW=-0.03, headH=0.02, crown=0.006, faceW=-0.006, jawW=-0.003, chinF=0.003,
-                  chinD=0.003, chinW=0.003, cheek=0.002, midF=0.002, nasion=-0.006, bridge=-0.003,
-                  tipF=-0.006, noseUp=0.006, noseW=0.0, brow=-0.004, glab=-0.003, lipF=0.0, mouthW=0.0, eyeX=-0.001,
-                  tilt=0.16, lidU=0.14, lidL=0.05, epi=0.10, eyeS=0.0, browT=-0.25, browA=0.10, earS=-0.05),
-    # 2  Mongolic steppe rider: broad short head, very wide high cheekbones, flat midface and
-    #    low bridge, small narrow monolid eyes, wide jaw, thick brows
-    'Face2': dict(headW=0.07, headH=-0.04, headD=-0.02, crown=-0.004, faceW=0.012, jawW=0.012, jawLine=0.006,
-                  faceL=-0.007, chinF=-0.002, chinW=0.006, cheek=0.007, cheekW=0.010, cheekHigh=0.003, midF=0.006,
-                  nasion=-0.009, bridge=-0.008, tipF=-0.006, noseW=0.006, brow=-0.004, glab=-0.004,
-                  lidU=0.22, lidL=0.14, epi=0.14, tilt=0.14, eyeX=0.003, eyeY=-0.002, eyeS=-0.08, lipF=0.002,
-                  mouthW=0.002, ear=0.004, browT=0.0),
-    # 3  northern frontier captain, 40s: tall rectangular head, massive square jaw with a cleft
-    #    chin, heavy low brow over hooded eyes, broad straight nose, thin wide mouth
-    'Face3': dict(headH=0.03, headW=0.01, fslope=0.004, faceL=0.010, faceW=0.004, jawW=0.016, jawLine=0.012,
-                  chinF=0.007, chinW=0.010, chinD=0.004, cleft=0.003, cheek=0.004, cheekW=0.004, nasion=-0.002,
-                  bridge=0.002, noseW=0.005, tipD=0.003, brow=0.008, glab=0.004, eyeY=0.002, eyeS=-0.03,
-                  lidU=0.16, lidL=0.04, epi=0.06, tilt=0.02, lipF=-0.003, mouthW=0.005, cheekHollow=0.004,
-                  browT=0.20, browA=-0.15, browZ=-0.002),
-    # 4  southern river boxer: round short head, low forehead, broad flat nose, full lips,
-    #    big wide-set eyes, soft rounded jaw, ears that stand out
-    'Face4': dict(headW=0.04, headH=-0.05, headD=0.03, crown=-0.006, faceW=0.010, faceL=-0.009, jawW=0.004,
-                  chinF=-0.005, chinW=0.004, chinD=-0.002, cheek=0.006, midF=0.003, nasion=-0.008, bridge=-0.007,
-                  tipF=-0.005, tipD=-0.003, noseW=0.009, brow=-0.002, eyeX=0.005, eyeS=0.07, lidU=0.04, epi=0.10,
-                  tilt=0.03, lipF=0.007, mouthW=0.005, ear=0.007, earS=0.08, browT=0.05, browA=-0.05),
-    # 5  Goguryeo mountain archer: long narrow head, tall forehead, very high flat cheekbones,
-    #    tapered jaw, long narrow straight nose, slanted single-lid eyes, thin mouth
-    'Face5': dict(headW=-0.04, headH=0.05, crown=0.006, faceW=-0.004, faceL=0.010, jawW=0.0, chinF=0.003,
-                  chinD=0.005, chinW=0.005, cheek=0.005, cheekHigh=0.002, cheekW=0.008, cheekHollow=0.006, midF=0.003,
-                  nasion=-0.007, bridge=-0.001, noseW=-0.001, tipF=-0.006, noseUp=0.006, brow=-0.004, glab=-0.003,
-                  lidU=0.20, lidL=0.08, epi=0.14, tilt=0.22, eyeS=-0.05, lipF=-0.003, mouthW=0.0,
-                  browT=-0.20, browA=0.15, browZ=0.002),
-    # 6  Turkic caravan blade: diamond face widest at the cheekbones, broad strong jaw, sloped
-    #    forehead, hooked nose with a hump, mid-deep eyes, flat straight brows
-    'Face6': dict(headD=0.03, fslope=0.008, occ=0.006, faceW=0.008, jawW=0.010, jawLine=0.008, chinF=0.004,
-                  chinW=0.004, cheek=0.009, cheekW=0.009, cheekHigh=0.003, cheekHollow=0.006, nasion=-0.002,
-                  bridge=0.004, hump=0.006, tipD=0.004, tipF=0.002, noseW=0.002, brow=0.005, glab=0.002,
-                  lidU=0.10, epi=0.06, tilt=0.10, eyeY=0.002, eyeX=0.001, lipF=0.002, browT=0.10, browA=-0.25),
-    # 7  Sogdian merchant-guard: long oval head, big aquiline nose, large deep-set eyes under
-    #    thick arched brows, full lips, narrow chin
-    'Face7': dict(headH=0.03, headW=-0.02, headD=0.03, fslope=0.006, faceW=-0.004, faceL=0.007, jawW=-0.004,
-                  chinF=0.003, chinD=0.003, chinW=-0.003, cheek=-0.002, cheekHollow=0.006, nasion=0.004,
-                  bridge=0.009, hump=0.009, tipF=0.006, tipD=0.009, noseW=0.003, brow=0.007, glab=0.005,
-                  eyeY=0.004, eyeS=0.04, lidU=0.10, lidL=0.0, tilt=-0.04, lipF=0.006, mouthW=0.002,
-                  browT=0.15, browA=-0.10, browZ=0.001),
-    # 8  western knight: tall long head, deep-set eyes under a prominent brow ridge, high long
-    #    straight nose, hollow cheeks, jutting square cleft chin, big ears
-    'Face8': dict(headH=0.06, headW=-0.04, headD=0.04, crown=0.004, occ=0.006, faceW=-0.007, faceL=0.012, jawW=0.008,
-                  jawLine=0.010, chinF=0.012, chinW=0.008, chinD=0.006, cleft=0.004, cheek=-0.003, cheekHollow=0.009,
-                  nasion=0.004, bridge=0.005, tipF=0.001, noseUp=0.006, noseW=-0.002, brow=0.011, glab=0.005,
-                  eyeY=0.006, eyeX=-0.003, eyeS=-0.03, lidU=0.06, tilt=-0.08, lipF=-0.005, mouthW=0.002,
-                  ear=0.003, earS=0.10, browT=0.10, browA=-0.20, browZ=-0.002),
+    # 1  young Han swordsman (20s): the classic hero, long oval face, double-lidded upswept
+    #    almond eyes, sharp rising brows, straight fine nose
+    'Face1': _face(headH=0.02, faceL=0.003, tilt=0.15, lidU=0.04, browA=0.18, browZ=0.001, chinF=0.003),
+    # 2  steppe rider (20s): a touch broader across the cheekbones, single lids with a fold,
+    #    lower bridge, firmer (still slim) jaw
+    'Face2': _face(headW=0.0, cheek=0.005, cheekW=0.006, jawW=0.0, jawLine=0.003, faceL=-0.003, nasion=-0.004, bridge=-0.001,
+                   lidU=0.15, lidL=0.06, epi=0.10, tilt=0.14, eyeS=-0.03, browA=0.05, browT=-0.25),
+    # 3  the elder sword master (late 40s): long lean face, hollow cheeks, calm heavy lids,
+    #    straight level brows, longer nose (thin moustache and goatee are a hair piece)
+    'Face3': _face(headH=0.02, faceL=0.006, cheekHollow=0.005, cheek=0.002, lidU=0.12, lidL=0.02, tilt=0.06,
+                   eyeY=0.001, bridge=0.003, noseUp=0.001, browA=0.0, browT=-0.20, brow=0.001, glab=0.0, chinD=0.003),
+    # 4  young scholar (20s): the softest face, large bright eyes, gently arched brows,
+    #    small full lips, short chin
+    'Face4': _face(faceL=-0.003, eyeS=0.04, lidU=0.0, tilt=0.08, browA=-0.10, browZ=0.0015, lipF=0.002,
+                   mouthW=-0.002, chinF=0.0, chinD=0.0, cheek=0.002, cheekHollow=0.0),
+    # 5  mountain archer (20s): narrowest face, keen narrow single-lidded eyes strongly
+    #    lifted, straight sharp brows, fine high cheekbones
+    'Face5': _face(headW=-0.03, headH=0.02, faceL=0.004, cheekHigh=0.003, lidU=0.14, lidL=0.05, epi=0.08, tilt=0.20,
+                   eyeS=-0.03, browA=0.22, browT=-0.30),
+    # 6  caravan blade (30s): squarer but slim jaw, slightly deeper eyes, a hint of a hump on
+    #    the nose, fine stubble (texture)
+    'Face6': _face(jawW=0.002, jawLine=0.005, chinW=0.003, headW=-0.005, eyeY=0.0015, bridge=0.003, hump=0.002, lidU=0.08,
+                   tilt=0.08, browA=0.0, browT=-0.15, brow=0.002, glab=0.0),
+    # 7  Sogdian noble lancer (20s): long face, high straight nose, large double-lidded eyes
+    #    under softly arched brows, defined lips
+    'Face7': _face(headH=0.02, faceL=0.004, nasion=0.003, bridge=0.005, tipF=-0.001, eyeS=0.03, lidU=0.03, tilt=0.05,
+                   eyeY=0.0015, browA=-0.08, browT=-0.20, brow=0.002, glab=0.001, lipF=0.0015, mouthW=0.0),
+    # 8  western knight (30s): slim long face, high bridge, deep-set eyes, firm squarer chin
+    #    with a faint cleft, straight brows
+    'Face8': _face(headH=0.03, headD=0.02, faceL=0.005, nasion=0.004, bridge=0.006, tipF=-0.001, eyeY=0.003, tilt=-0.02,
+                   lidU=0.06, brow=0.004, glab=0.003, jawW=0.001, jawLine=0.005, chinF=0.004, chinW=0.004, cleft=0.0015,
+                   browA=-0.05, browT=-0.20),
 }
 
 HEAD_MESHES = ('Body_Head', 'Eyes', 'Brows')
@@ -271,16 +265,14 @@ def field(P, L, f, eyeball=False, brows=False):
 
 # per-face skin paint (on a copy of the body texture, head region only) and eye colour
 SKIN = {
-    'Face1': dict(stubble=0.10, lips=(1.06, 0.92, 0.90), browPaint=0.15, eye=(0.26, 0.15, 0.08)),
-    'Face2': dict(stubble=0.25, lips=(1.0, 0.90, 0.86), browPaint=0.45, cheekFlush=0.10, eye=(0.20, 0.12, 0.07)),
-    'Face3': dict(stubble=0.55, lips=(0.95, 0.86, 0.84), browPaint=0.40, lines=0.55,
-                  scar=((0.030, -0.074, 1.672), (0.052, -0.050, 1.632)), eye=(0.30, 0.19, 0.10)),
-    'Face4': dict(stubble=0.15, lips=(0.92, 0.78, 0.76), browPaint=0.20, eye=(0.22, 0.13, 0.07)),
-    'Face5': dict(stubble=0.05, lips=(1.04, 0.90, 0.88), browPaint=0.10, eye=(0.24, 0.14, 0.08)),
-    'Face6': dict(stubble=0.45, lips=(0.98, 0.86, 0.82), browPaint=0.35, lines=0.25, eye=(0.50, 0.34, 0.12)),
-    'Face7': dict(stubble=0.70, lips=(0.96, 0.80, 0.78), browPaint=0.60, lines=0.15, eye=(0.38, 0.36, 0.16)),
-    'Face8': dict(stubble=0.35, lips=(1.02, 0.86, 0.84), browPaint=0.25, lines=0.35,
-                  scar=((-0.038, -0.088, 1.728), (-0.030, -0.080, 1.700)), eye=(0.30, 0.42, 0.55)),
+    'Face1': dict(smooth=0.6, lips=(1.05, 0.93, 0.92), browPaint=0.05, eye=(0.20, 0.12, 0.07)),
+    'Face2': dict(smooth=0.6, lips=(1.03, 0.92, 0.90), browPaint=0.08, cheekFlush=0.06, eye=(0.18, 0.11, 0.06)),
+    'Face3': dict(smooth=0.5, lips=(0.99, 0.90, 0.88), browPaint=0.06, lines=0.15, eye=(0.22, 0.13, 0.07)),
+    'Face4': dict(smooth=0.7, lips=(1.08, 0.92, 0.92), browPaint=0.04, eye=(0.20, 0.12, 0.07)),
+    'Face5': dict(smooth=0.6, lips=(1.04, 0.93, 0.92), browPaint=0.05, eye=(0.18, 0.11, 0.06)),
+    'Face6': dict(smooth=0.5, stubble=0.15, lips=(1.02, 0.91, 0.89), browPaint=0.06, eye=(0.40, 0.27, 0.10)),
+    'Face7': dict(smooth=0.6, lips=(1.03, 0.89, 0.88), browPaint=0.06, eye=(0.32, 0.30, 0.14)),
+    'Face8': dict(smooth=0.6, lips=(1.04, 0.91, 0.90), browPaint=0.05, eye=(0.30, 0.42, 0.55)),
 }
 
 
@@ -335,6 +327,15 @@ def _base_image(nt, hint):
     return [n.image for n in ims if hint in n.image.name and 'Normal' not in n.image.name and 'Rough' not in n.image.name][0]
 
 
+def _box(a, r):
+    """Box blur of an H x W x C image (radius r pixels)."""
+    for ax in (0, 1):
+        c = np.cumsum(np.pad(a, [(r + 1, r) if i == ax else (0, 0) for i in range(3)], mode='edge'), axis=ax, dtype=np.float64)
+        n = a.shape[ax]
+        a = ((np.take(c, np.arange(2 * r + 1, 2 * r + 1 + n), axis=ax) - np.take(c, np.arange(0, n), axis=ax)) / (2 * r + 1)).astype(np.float32)
+    return a
+
+
 def paint_skin(L, by, outdir):
     """T_Face_M<n>.png (the body texture with the face painted for preset n) and T_Eye_M<n>.png."""
     import bpy
@@ -367,9 +368,17 @@ def paint_skin(L, by, outdir):
     crow = sum(np.exp(-0.5 * (_seg(np.c_[ax, y, z], (ex + 0.017, -0.06, ez + o_), (ex + 0.028, -0.045, ez + 1.6 * o_)) / 0.0007) ** 2)
                for o_ in (-0.004, 0.0, 0.004))
     naso = np.exp(-0.5 * (_seg(np.c_[ax, y, z], (0.020, ny + 0.02, nz - 0.002), (0.030, yf + 0.012, zm - 0.004)) / 0.0012) ** 2)
+    # a smooth, even complexion: a soft blur of the texture, blended in on the head
+    img3 = src[:, :3].reshape(H, W, 3)
+    blur = img3
+    for _ in range(3):
+        blur = _box(blur, 5)
+    blur = blur.reshape(-1, 3)[idx]
     names = {}
     for n, (name, sk) in enumerate(SKIN.items(), 1):
         c = src[idx, :3].copy()
+        sm = sk.get('smooth', 0.0)
+        c = c * (1 - sm) + blur * sm
         dark = sk.get('stubble', 0) * 0.42 * beard * (0.55 + 0.45 * grain)
         dark += sk.get('browPaint', 0) * 0.5 * brow * (0.6 + 0.4 * grain)
         dark += sk.get('lines', 0) * np.clip(0.12 * flines + 0.25 * crow + 0.3 * naso, 0, 1)
