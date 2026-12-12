@@ -2,9 +2,9 @@ shader_type spatial;
 // The rock towers, cliffs and crags of Peaks (tools/pc/build_peaks.py): the
 // terrain's own rock layer projected by world position from three sides (the
 // models have no UVs), at two scales (7 m and 23 m, so no tile shows) and
-// broken up by a 160 m sample of itself. On limestone the sides are turned a
-// quarter, so the photograph's beds run down the walls as rain streaks and
-// flutes. Tinted by the vertex colour:
+// broken up by a 160 m sample of itself. On limestone the 7 m sides are turned
+// a quarter, so the photograph's beds run down the walls as rain streaks, while
+// the 23 m sample keeps them level (the horizontal joints). Tinted by the vertex colour:
 //   rgb  multiplied in at twice its value (0.5 keeps the photograph)
 //   a    0 = the warm rock as photographed, 0.5 = made grey (limestone),
 //        1 = no rock at all, the colour itself (the pines and shrubs)
@@ -34,7 +34,7 @@ void fragment() {
 	w /= (w.x + w.y + w.z);
 	float k = clamp(COLOR.a * 2.0, 0.0, 1.0);
 	bool turn = k > 0.5;
-	vec3 a = mix(tri(rock_albedo, w, 1.0 / 7.0, vec2(0.0), turn), tri(rock_albedo, w, 1.0 / 23.0, vec2(0.31, 0.22), turn), 0.4);
+	vec3 a = mix(tri(rock_albedo, w, 1.0 / 7.0, vec2(0.0), turn), tri(rock_albedo, w, 1.0 / 23.0, vec2(0.31, 0.22), false), 0.4);
 	float macro = 0.55 + 1.3 * dot(tri(rock_albedo, w, 1.0 / 160.0, vec2(0.17, 0.12), turn), vec3(0.3, 0.59, 0.11));
 	float grey = dot(a, vec3(0.3, 0.59, 0.11));
 	float leaf = step(0.75, COLOR.a);

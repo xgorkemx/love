@@ -149,8 +149,12 @@ def vertex_normals(m):
 
 
 # ------------------------------------------------------------------ forms
+BEDS = {}      # seed -> heights of the bedding planes of that tower (for the wet streaks under the ledges)
+
+
 def lathe(H, R0, prof, seg=96, rings=110, under=25.0, flutes=12, flute_d=0.08, lean=(0.0, 0.0),
-          seed=1, cross=0.18, notches=4, notch_d=0.07, detail=0.035, dome=0.55, twist=0.004):
+          seed=1, cross=0.18, notches=4, notch_d=0.07, detail=0.035, dome=0.55, twist=0.004,
+          beds=True, steps=(), chips=0):
     """A tower: rings round a leaning axis, radius R0 * prof(t) (t = z / H),
     irregular in section, fluted by rain, notched by bedding planes, closed by
     a dome of height dome * top radius."""
@@ -161,11 +165,29 @@ def lathe(H, R0, prof, seg=96, rings=110, under=25.0, flutes=12, flute_d=0.08, l
     r_top = R0 * prof(1.0)
     dome_h = r_top * dome
     body_top = H - dome_h
+    # horizontal joints every 3-8 m: a lip that hangs over a groove, round part of the tower
+    planes = []
+    if beds:
+        zp = rng.uniform(2.0, 6.0)
+        while zp < body_top - 2.0:
+            planes.append((zp, rng.uniform(0.025, 0.07), rng.uniform(0.02, 0.06), rng.uniform(0, 6.3), rng.uniform(-0.3, 0.9)))
+            zp += rng.uniform(3.0, 8.0)
+    # step-ins: at these heights (t, fraction) the column narrows for good
+    steps = [(t * H, fr, rng.uniform(0, 6.3)) for t, fr in steps]
+    BEDS[seed] = [p_[0] for p_ in planes] + [st[0] for st in steps]
     zs = []
     nb = int(rings * 0.85)
     for k in range(nb + 1):
         u = k / nb
         zs.append(-under + (body_top + under) * u)
+    for zp in BEDS[seed]:
+        zs += [zp + d for d in (-1.1, -0.5, -0.05, 0.3, 0.8, 1.5) if -under < zp + d < body_top]
+    zs.sort()
+    zz = [zs[0]]
+    for z in zs[1:]:
+        if z - zz[-1] > 0.18:
+            zz.append(z)
+    zs = zz
     nd = rings - nb
     phis = [math.pi / 2 * (k + 1) / (nd + 1) for k in range(nd)]
     v, f = [], []
@@ -188,6 +210,15 @@ def lathe(H, R0, prof, seg=96, rings=110, under=25.0, flutes=12, flute_d=0.08, l
             # bedding planes: a notch round part of the tower only
             side = 0.5 + 0.5 * math.cos(theta - a0)
             r *= 1.0 - notch_d * d * cap_scale * side * math.exp(-((z - hz) / w) ** 2)
+        for zp, lip, gro, a0, ext in planes:
+            dz = z - zp
+            if -2.0 < dz < 2.5:
+                side = smooth(-0.35, 0.25, math.cos(theta - a0) + ext)
+                r *= 1.0 + cap_scale * side * (lip * smooth(-0.1, 0.25, dz) * smooth(1.7, 0.7, dz)
+                                               - gro * math.exp(-((dz + 0.55) / 0.4) ** 2))
+        for zp, fr, a0 in steps:
+            side = 0.55 + 0.45 * smooth(-0.6, 0.6, math.cos(theta - a0))
+            r *= 1.0 - fr * side * smooth(zp - 0.2, zp + 0.4, z)
         x0, y0 = c * r, s * r
         r *= 1.0 + detail * fbm(x0 * 0.09, y0 * 0.09, z * 0.09, 3, seed + 7)
         return r
@@ -224,7 +255,25 @@ def lathe(H, R0, prof, seg=96, rings=110, under=25.0, flutes=12, flute_d=0.08, l
     v.append((0.0, 0.0, -under))
     for i in range(seg):
         f.append(((i + 1) % seg, i, bot))
-    return M(v, f)
+    m = M(v, f)
+    # chunks broken out of the walls: flat fracture faces between two joints
+    joints = sorted(BEDS[seed])
+    for _ in range(chips if len(joints) > 3 else 0):
+        k = rng.randrange(len(joints) - 2)
+        z0, z1 = joints[k], joints[min(len(joints) - 1, k + rng.randint(1, 3))]
+        a = rng.uniform(0, 2 * math.pi)
+        d = np.array([math.cos(a), math.sin(a), rng.uniform(-0.15, 0.25)])
+        d /= np.linalg.norm(d)
+        cz = np.array([centre(z)[0] for z in m.v[:, 2]]), np.array([centre(z)[1] for z in m.v[:, 2]])
+        rel = m.v - np.stack([cz[0], cz[1], np.zeros(len(m.v))], axis=1)
+        band = (m.v[:, 2] > z0) & (m.v[:, 2] < z1)
+        if not band.any():
+            continue
+        sd = rel @ d
+        cut = sd[band].max() * rng.uniform(0.72, 0.86)
+        over = band & (sd > cut)
+        m.v[over] -= np.outer(sd[over] - cut, d)
+    return m
 
 
 def cubesphere(n):
@@ -604,6 +653,7 @@ WARM = np.array([0.62, 0.52, 0.42])
 
 def colour_karst(m, H, seed, moss=1.0, grey=GREY, alpha=0.5, foot_green=True):
     n = vertex_normals(m)
+    beds = BEDS.get(seed, []) + BEDS.get(seed + 1, []) if seed == 11 else BEDS.get(seed, [])
     c = np.zeros((len(m.v), 4))
     for i, (p, nn) in enumerate(zip(m.v, n)):
         x, y, z = p
@@ -615,6 +665,18 @@ def colour_karst(m, H, seed, moss=1.0, grey=GREY, alpha=0.5, foot_green=True):
         col = col + (WARM - col) * 0.45 * smooth(0.15, 0.45, w)
         # caves of the grooves and the undersides stay dark
         col *= 0.72 + 0.28 * smooth(-0.6, 0.2, nn[2] + 0.4)
+        # pale weathered tops on the ledges and towards the head
+        col = col + (np.array([0.74, 0.73, 0.7]) - col) * 0.45 * smooth(0.2, 0.6, nn[2]) * (0.6 + 0.4 * smooth(0, H, z))
+        # dark wet streaks running down from the ledges (thin, in the angle; fading downwards)
+        above = [zp for zp in beds if zp > z and zp - z < 22.0]
+        if above:
+            zp = min(above)
+            st = smooth(0.15, 0.45, fbm(x * 0.28, y * 0.28, zp * 0.37, 2, seed + 31))
+            col *= 1.0 - 0.5 * st * math.exp(-(zp - z) / 9.0)
+        # lichen: pale yellow-grey and rusty patches
+        li = fbm(x * 0.07 + 3.1, y * 0.07, z * 0.07, 3, seed + 41)
+        lc = np.array([0.74, 0.7, 0.52]) if fbm(x * 0.03, y * 0.03, z * 0.03, 2, seed + 43) > 0 else np.array([0.64, 0.5, 0.33])
+        col = col + (lc - col) * 0.55 * smooth(0.3, 0.42, li) * smooth(0.1, -0.4, nn[2])
         # moss and grass wherever the rock faces up, thickest on the head
         up = smooth(0.25, 0.75, nn[2]) * moss
         head = smooth(H * 0.7, H * 0.95, z) * smooth(0.0, 0.4, nn[2])
@@ -712,7 +774,8 @@ def karst_tower_a():
     overhanging brow under a rounded green head; leaning, cleft, fluted."""
     H, R = 125.0, 14.0
     prof = lambda t: 1.2 - 0.5 * t + 0.25 * bump(t, 0.58, 0.13) + 0.32 * bump(t, 0.9, 0.06) + 0.25 * bump(t, 0.0, 0.12)
-    hi = lathe(H, R, prof, flutes=13, flute_d=0.1, lean=(10.0, -5.0), seed=3, cross=0.3, dome=0.55, notch_d=0.09)
+    hi = lathe(H, R, prof, flutes=13, flute_d=0.1, lean=(10.0, -5.0), seed=3, cross=0.3, dome=0.55, notch_d=0.09,
+               steps=[(0.33, 0.07), (0.71, 0.06)], chips=5)
     return H, finish(hi, H, 3, lambda m: colour_karst(m, H, 3), 4300, 500, karst_veg(H, 10, 14, side=3))
 
 
@@ -720,8 +783,9 @@ def karst_tower_a():
 def karst_tower_b():
     """85 m and broad: tapering in two steps, a notch halfway, a head that hangs over."""
     H, R = 85.0, 20.0
-    prof = lambda t: 1.15 - 0.42 * t - 0.12 * smooth(0.42, 0.5, t) + 0.1 * bump(t, 0.3, 0.1) + 0.3 * bump(t, 0.88, 0.07)
-    hi = lathe(H, R, prof, flutes=16, flute_d=0.08, lean=(-7.0, 4.0), seed=5, cross=0.32, dome=0.45, notches=6, notch_d=0.1)
+    prof = lambda t: 1.15 - 0.42 * t - 0.12 * smooth(0.42, 0.5, t) + 0.1 * bump(t, 0.3, 0.1) + 0.3 * bump(t, 0.88, 0.07) - 0.16 * bump(t, 0.64, 0.07)
+    hi = lathe(H, R, prof, flutes=16, flute_d=0.08, lean=(-7.0, 4.0), seed=5, cross=0.32, dome=0.45, notches=6, notch_d=0.1,
+               steps=[(0.22, 0.06)], chips=6)
     return H, finish(hi, H, 5, lambda m: colour_karst(m, H, 5), 3900, 420, karst_veg(H, 12, 16, side=3, top_frac=0.8))
 
 
@@ -729,8 +793,9 @@ def karst_tower_b():
 def karst_tower_c():
     """A 170 m needle, sheer and leaning, swelling twice on its way up, a few pines clinging to it."""
     H, R = 170.0, 11.0
-    prof = lambda t: 1.3 - 0.62 * t + 0.18 * bump(t, 0.35, 0.08) + 0.2 * bump(t, 0.7, 0.07) + 0.25 * bump(t, 0.93, 0.05)
-    hi = lathe(H, R, prof, flutes=10, flute_d=0.12, lean=(14.0, 8.0), seed=7, cross=0.34, dome=0.65, notches=6, rings=140)
+    prof = lambda t: 1.3 - 0.62 * t + 0.18 * bump(t, 0.35, 0.08) + 0.2 * bump(t, 0.7, 0.07) + 0.25 * bump(t, 0.93, 0.05) - 0.2 * bump(t, 0.52, 0.06)
+    hi = lathe(H, R, prof, flutes=10, flute_d=0.12, lean=(14.0, 8.0), seed=7, cross=0.34, dome=0.65, notches=6, rings=140,
+               steps=[(0.42, 0.06), (0.8, 0.05)], chips=6)
     return H, finish(hi, H, 7, lambda m: colour_karst(m, H, 7), 4700, 520, karst_veg(H, 6, 8, side=5, pine_h=(8, 13)))
 
 
@@ -739,7 +804,7 @@ def karst_tower_d():
     """A 58 m haystack hill: wide at the foot, bulging, a round green head (Guilin)."""
     H, R = 58.0, 25.0
     prof = lambda t: 1.05 - 0.5 * t ** 1.3 + 0.1 * bump(t, 0.5, 0.15)
-    hi = lathe(H, R, prof, flutes=14, flute_d=0.06, lean=(4.0, 2.0), seed=9, cross=0.25, dome=0.95, notches=2, rings=90)
+    hi = lathe(H, R, prof, flutes=14, flute_d=0.06, lean=(4.0, 2.0), seed=9, cross=0.25, dome=0.95, notches=2, rings=90, chips=4)
     col = lambda m: colour_karst(m, H, 9, moss=1.3)
     return H, finish(hi, H, 9, col, 3400, 380, karst_veg(H, 16, 14, top_frac=0.6, pine_h=(8, 13)))
 
@@ -749,9 +814,9 @@ def karst_twin():
     """Two towers (100 m and 64 m) grown together at the foot, leaning apart."""
     H = 100.0
     a = lathe(100.0, 13.0, lambda t: 1.15 - 0.45 * t + 0.2 * bump(t, 0.5, 0.12) + 0.28 * bump(t, 0.9, 0.06),
-              flutes=12, flute_d=0.1, lean=(-9.0, 3.0), seed=11, cross=0.3, rings=100)
+              flutes=12, flute_d=0.1, lean=(-9.0, 3.0), seed=11, cross=0.3, rings=100, steps=[(0.45, 0.06)], chips=4)
     b = lathe(64.0, 12.0, lambda t: 1.2 - 0.4 * t + 0.25 * bump(t, 0.85, 0.08), flutes=11, flute_d=0.09,
-              lean=(10.0, -3.0), seed=12, cross=0.3, rings=80, under=21.0)
+              lean=(10.0, -3.0), seed=12, cross=0.3, rings=80, under=21.0, chips=3)
     b.v += np.array([20.0, 6.0, 0.0])
     hi = remesh(a.add(b), 0.9)
     return H, finish(hi, H, 11, lambda m: colour_karst(m, H, 11), 4100, 460,
