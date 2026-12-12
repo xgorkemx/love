@@ -200,37 +200,39 @@ def front_y(sc, x, z):
     return loc[1] if loc is not None else -0.05
 
 
-def hang_strand(sc, start, d0, plane, *, margin=0.010, h=0.004, stop=None, updo=False, max_len=1.0, front_max=0.95):
-    """One strand: it hugs the skull from the whorl (phase 1) until it reaches the hairline
-    (an up-do), a stop rule (a cut), or the underside of the skull, where it is released and
-    falls (phase 2): side and back strands slide behind the shoulders onto the back, strands
-    from the face side fall in front of the shoulders. Returns (points, reason, class, release length)."""
-    p = np.array(start, float)
-    d = _n(d0)
-    pts = [p.copy()]
+def hang_strand(sc, dp, e, *, margin=0.010, stop=None, updo=False, max_len=1.0, front_max=0.95, a0=0.06):
+    """One strand in the plane of the whorl direction dp and the azimuth direction e: it hugs
+    the skull (phase 1: the outermost head surface along each direction of the plane, offset by
+    margin) until it reaches the hairline (an up-do), a stop rule (a cut), or the underside of
+    the skull, where it is released and falls (phase 2): side and back strands slide behind the
+    shoulders onto the back, strands from the face side fall in front of the shoulders.
+    Returns (points, reason, class, release length)."""
+    pts = []
     s = 0.0
-    it = 0
-    while s < max_len and it < 400:
-        it += 1
-        d = d - plane * np.dot(d, plane)
-        d = _n(d)
-        q = p + d * h
-        loc, nrm = sc.nearest(q, sc.head)
-        if updo and not sc.in_hair(loc):
-            return np.array(pts), 'hairline', 'cap', s
+    p = None
+    al = a0
+    while al < math.pi * 0.98:
+        d = math.cos(al) * dp + math.sin(al) * e
+        loc, nrm = sc.surface(d)
+        if np.dot(nrm, d) < 0:
+            nrm = -nrm
         q = loc + nrm * margin
-        s += np.linalg.norm(q - p)
-        d = _n(q - p)
+        if updo and not sc.in_hair(loc):
+            return np.array(pts or [q]), 'hairline', 'cap', s
+        if p is not None:
+            s += np.linalg.norm(q - p)
         p = q
         pts.append(p.copy())
+        al += 0.02
         if stop is not None and stop(p, s):
             return np.array(pts), 'stop', 'cap', s
         if abs(p[0]) < 0.064 and p[1] < -0.03 and sc.ez - 0.08 < p[2] < sc.ez + 0.026:
             return np.array(pts), 'stop', 'cap', s          # never over the eyes and face
-        if not updo and (nrm[2] < -0.2 or loc[2] < 1.575):
+        if not updo and (nrm[2] < -0.25 or loc[2] < 1.575):
             break
     else:
         return np.array(pts), 'len', 'cap', s
+    it = 0
     rel = s
     th = math.atan2(p[0], -(p[1] - sc.C[1]))
     cls = 'front' if abs(th) < front_max else 'back'
@@ -283,13 +285,9 @@ def drape(sc, mesh, pole, *, nb=120, clump=5, azim=None, stick_fn=None, margin=0
             strands.append(None)
             continue
         e = math.cos(b) * e1 + math.sin(b) * e2
-        dirn = math.cos(a0) * dp + math.sin(a0) * e
-        q, nrm = sc.surface(dirn)
         updo = stick_fn(b) if stick_fn else False
-        start = q + nrm * margin
-        t0 = e - nrm * np.dot(e, nrm)
-        P, why, cls, rel = hang_strand(sc, start, t0, np.cross(dp, e), margin=margin, stop=stop(b) if stop else None,
-                                       updo=updo, max_len=max_len(b) if max_len else 0.6, front_max=front_max)
+        P, why, cls, rel = hang_strand(sc, dp, e, margin=margin, stop=stop(b) if stop else None, updo=updo,
+                                       max_len=max_len(b) if max_len else 0.6, front_max=front_max, a0=a0)
         tapered = why == 'hairline'
         if tapered and taper_hairline and len(P) > 3:
             seg = np.linalg.norm(np.diff(P, axis=0), axis=1)
