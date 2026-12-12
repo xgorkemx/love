@@ -2036,6 +2036,42 @@ def feather_plate(name, base, d, ln, wid, th, m, edge=None, bend=0.0, flip=1):
     return cut_blade(name, at2(o, base, d, 1.0, flip), th, m, min(wid * 0.45, 0.008), edge)
 
 
+def side_cut(name, outline, th, m, bevel=0.006, edge=None):
+    """cut_blade() in the bow's plane: outline in (y, z), thin across X."""
+    o = cut_blade(name, outline, th, m, bevel, edge)
+    bpy.context.view_layer.update()
+    o.matrix_world = Matrix.Rotation(math.pi / 2, 4, 'Z') @ o.matrix_world
+    return o
+
+
+def limb_at(pts, s):
+    """A point of the limb at a fractional index, with its tangent and back normal."""
+    n = len(pts)
+    s = max(0.0, min(n - 1.0001, s))
+    i = int(s)
+    f = s - i
+    p = Vector(pts[i]).lerp(Vector(pts[i + 1]), f)
+    t = (Vector(pts[min(n - 1, i + 2)]) - Vector(pts[max(0, i - 1)])).normalized()
+    return p, t, Vector((0, t.z, -t.y))
+
+
+def bow_blade(name, pts, rad, s0, s1, prof, th, m, bevel=0.008, edge=None, steps=40, sink=0.2):
+    """A blade standing along the back of a limb between the fractional
+    indices s0 and s1 (s1 toward the tip): prof(u) is its height off the back
+    for u in 0..1."""
+    inner, outer = [], []
+    for k in range(steps + 1):
+        u = k / steps
+        s = s0 + (s1 - s0) * u
+        p, t, b = limb_at(pts, s)
+        r = rad[int(round(s))]
+        inner.append(p + b * r * sink)
+        h = prof(u)
+        o = p + b * (r * sink + h[1]) + t * (h[0] if s1 > s0 else -h[0]) if isinstance(h, tuple) else p + b * (r * sink + h)
+        outer.append(o)
+    return side_cut(name, [(q.y, q.z) for q in inner + outer[::-1]], th, m, bevel, edge)
+
+
 # ------------------------------------------------------------------ jians 4-6
 def jian_tidewatch():
     """Lv 32: Tidewatch Jian: a broad leaf of sea-steel with bright ground
@@ -2183,7 +2219,7 @@ def jian_seraph():
     for s in (-1, 1):
         arm = [(s * 0.03, 0, gz - 0.004), (s * 0.062, 0, gz - 0.002), (s * 0.096, 0, gz + 0.012), (s * 0.122, 0, gz + 0.042)]
         parts.append(tube('arm%d' % s, arm, [0.013, 0.0125, 0.011, 0.007], wgold, 8))
-        for j, (bx, bz, deg, ln, wd) in enumerate(((0.112, 0.03, 50, 0.122, 0.02), (0.097, 0.018, 59, 0.114, 0.02), (0.08, 0.008, 68, 0.1, 0.019), (0.063, 0.002, 77, 0.084, 0.018), (0.047, 0.0, 85, 0.066, 0.016))):
+        for j, (bx, bz, deg, ln, wd) in enumerate(((0.11, 0.03, 54, 0.108, 0.02), (0.097, 0.018, 61, 0.108, 0.02), (0.08, 0.008, 68, 0.1, 0.019), (0.063, 0.002, 77, 0.084, 0.018), (0.047, 0.0, 85, 0.066, 0.016))):
             a = math.radians(deg)
             parts.append(feather_plate('f%d%d' % (s, j), (s * bx, gz + bz), (s * math.cos(a), math.sin(a)), ln, wd, 0.006 + 0.0022 * j, white if j % 2 == 0 else wgold, None, 0.012, -s))
         parts.append(sphere('wgem%d' % s, 0.0095, amber, (s * 0.082, 0, gz + 0.004), 8))
@@ -2276,8 +2312,8 @@ def dao_galley():
     parts.append(ring_at('ring', (0, 0, -0.258), 0.036, 0.0075, silver, 0.0, 20, 6))
     parts.append(sphere('ringpearl', 0.014, pearl, (0, 0, -0.262), 8))
     parts.append(cyl('ringpin', -0.249, -0.222, 0.003, 0.003, silver, 5))
-    parts.append(cloth_strip('stream1', (0.006, 0.004, -0.292), 0.2, teal, 0.03, 0.021))
-    parts.append(cloth_strip('stream2', (-0.008, -0.004, -0.292), 0.15, M['wrap'], -0.026, 0.018))
+    parts.append(cloth_strip('stream1', (0.006, 0.004, -0.292), 0.17, teal, 0.03, 0.021))
+    parts.append(cloth_strip('stream2', (-0.008, -0.004, -0.292), 0.13, M['wrap'], -0.026, 0.018))
     export('saber_4', parts)
 
 
@@ -2412,8 +2448,8 @@ def dao_crescent():
                                     (math.cos(a + 0.5) * 0.012, math.sin(a + 0.5) * 0.012, pz - 0.05)], [0.006, 0.0065, 0.005, 0.0008], wgold, 5, True, 0.6))
     parts.append(tube('cord', [(0, 0, pz - 0.03), (0.004, 0, pz - 0.06), (0.002, 0, pz - 0.085)], 0.0025, wgold, 5))
     parts.append(sphere('cordbead', 0.008, amber, (0.002, 0, pz - 0.088), 6))
-    parts.append(feather_plate('hang1', (0.002, pz - 0.09), (0.28, -1), 0.13, 0.019, 0.006, white, None, 0.01, 1))
-    parts.append(feather_plate('hang2', (0.002, pz - 0.09), (-0.34, -1), 0.1, 0.016, 0.0085, wgold, None, -0.008, 1))
+    parts.append(feather_plate('hang1', (0.002, pz - 0.09), (0.28, -1), 0.1, 0.017, 0.006, white, None, 0.01, 1))
+    parts.append(feather_plate('hang2', (0.002, pz - 0.09), (-0.34, -1), 0.08, 0.015, 0.0085, wgold, None, -0.008, 1))
     export('saber_6', parts)
 
 
@@ -2528,9 +2564,9 @@ def spear_standard():
         xform(head, Matrix.Translation((0, s * 0.016, top + 0.075)) @ Matrix.Rotation(0 if s < 0 else math.pi, 4, 'Z') @ Matrix.Scale(0.036, 4))
         parts += head
     # the banner on the spur
-    parts.append(ring_at('bring', (-0.108, 0, 1.6), 0.011, 0.003, gold, 0.0, 10, 5))
-    parts += pennon('banner', -0.158, -0.074, 1.586, 0.27, M['silk'], gold, 0.06)
-    parts.append(sphere('bgem', 0.009, gem, (-0.116, 0, 1.586 - 0.27 * 0.32), 6))
+    parts.append(ring_at('bring', (-0.112, 0, 1.6), 0.012, 0.003, gold, 0.0, 10, 5))
+    parts += pennon('banner', -0.168, -0.09, 1.586, 0.27, M['silk'], gold, 0.06)
+    parts.append(sphere('bgem', 0.009, gem, (-0.129, 0, 1.586 - 0.27 * 0.32), 6))
     parts[-1].scale = (1, 0.8, 1)
     # silk collar under the lions, and the butt
     parts += horsehair('silk', top - 0.03, 0.0165, 0.16, M['silk'], 14, gold, 1.1)
@@ -2564,22 +2600,26 @@ def spear_seraph():
     th = 0.015
     cz = top + 0.27
     # the spike
-    spike_r = [(0.0, cz + 0.04), (0.016, cz + 0.05), (0.04, cz + 0.12), (0.024, cz + 0.105), (0.02, cz + 0.13)] + cr([(0.02, cz + 0.13), (0.03, cz + 0.2), (0.026, cz + 0.3), (0.0, cz + 0.41)], 4)[1:]
-    parts.append(cut_blade('spike', mirror_x(spike_r), th, pale, 0.011, None, 0.0, lambda x, z: 1.0 if z < cz + 0.25 else 1.0 - 0.5 * (z - cz - 0.25) / 0.16))
-    parts.append(cut_blade('glowrim', mirror_x(cr([(0.0, cz + 0.1), (0.012, cz + 0.17), (0.0, cz + 0.34)], 4)), th + 0.0016, wgold, 0.002))
-    parts.append(cut_blade('glow', mirror_x(cr([(0.0, cz + 0.12), (0.007, cz + 0.175), (0.0, cz + 0.31)], 4)), th + 0.0034, amber, 0.002))
-    # the crescent axe
-    oc, ic = Vector((0.045, cz)), Vector((0.1, cz))
-    axe = [(0.012, cz - 0.05), (0.04, cz - 0.058)] + [(oc.x + math.cos(math.radians(a)) * 0.128, oc.y + math.sin(math.radians(a)) * 0.134) for a in range(-66, 67, 11)] + [(0.04, cz + 0.058), (0.012, cz + 0.05)]
-    axe = axe[:2] + [(0.066, cz - 0.094)] + axe[2:-2] + [(0.066, cz + 0.094)] + axe[-2:]
-    parts.append(cut_blade('axe', axe, th, pale, lambda x, z: 0.006 + 0.03 * sstep(0.1, 0.15, x), None))
+    spike_r = [(0.0, cz + 0.04), (0.018, cz + 0.05), (0.046, cz + 0.125), (0.027, cz + 0.108), (0.023, cz + 0.135)] + cr([(0.023, cz + 0.135), (0.035, cz + 0.2), (0.03, cz + 0.3), (0.0, cz + 0.41)], 4)[1:]
+    parts.append(cut_blade('spike', mirror_x(spike_r), th, pale, 0.012, None, 0.0, lambda x, z: 1.0 if z < cz + 0.25 else 1.0 - 0.5 * (z - cz - 0.25) / 0.16))
+    parts.append(cut_blade('glowrim', mirror_x(cr([(0.0, cz + 0.1), (0.014, cz + 0.18), (0.0, cz + 0.35)], 4)), th + 0.0016, wgold, 0.002))
+    parts.append(cut_blade('glow', mirror_x(cr([(0.0, cz + 0.12), (0.0085, cz + 0.185), (0.0, cz + 0.32)], 4)), th + 0.0034, amber, 0.002))
+    # the crescent axe: two horns and a long curved edge
+    axe = [(0.012, cz - 0.034), (0.05, cz - 0.04)] + cr([(0.05, cz - 0.04), (0.076, cz - 0.075), (0.086, cz - 0.125), (0.068, cz - 0.178)], 3)[1:] + \
+        cr([(0.068, cz - 0.178), (0.118, cz - 0.142), (0.158, cz - 0.08), (0.174, cz), (0.158, cz + 0.08), (0.118, cz + 0.142), (0.068, cz + 0.178)], 4)[1:] + \
+        cr([(0.068, cz + 0.178), (0.086, cz + 0.125), (0.076, cz + 0.075), (0.05, cz + 0.04)], 3)[1:] + [(0.012, cz + 0.034)]
+    parts.append(cut_blade('axe', axe, th, pale, lambda x, z: 0.006 + 0.026 * sstep(0.1, 0.15, x), None))
     burst = [(0.02, cz - 0.03)]
-    for j, a in enumerate((-52, -26, 0, 26, 52)):
+    for j, a in enumerate((-56, -28, 0, 28, 56)):
         r1 = 0.118 if j % 2 == 0 else 0.1
-        burst.append((0.03 + math.cos(math.radians(a - 13)) * 0.05, cz + math.sin(math.radians(a - 13)) * 0.05))
-        burst.append((0.03 + math.cos(math.radians(a)) * r1, cz + math.sin(math.radians(a)) * r1 * 1.05))
-    burst += [(0.03 + math.cos(math.radians(65)) * 0.05, cz + math.sin(math.radians(65)) * 0.05), (0.02, cz + 0.03)]
+        burst.append((0.03 + math.cos(math.radians(a - 14)) * 0.052, cz + math.sin(math.radians(a - 14)) * 0.052))
+        burst.append((0.03 + math.cos(math.radians(a)) * r1, cz + math.sin(math.radians(a)) * r1 * 1.1))
+    burst += [(0.03 + math.cos(math.radians(70)) * 0.052, cz + math.sin(math.radians(70)) * 0.052), (0.02, cz + 0.03)]
     parts.append(cut_blade('burst', burst, th + 0.004, wgold, 0.004))
+    for k, dz in enumerate((-0.118, 0.118)):
+        parts += gem_pair('horngem%d' % k, 0.0085, amber, (0.084, cz + dz), th / 2 - 0.001, 0.7, 6)
+    # a halo about the sun, behind everything
+    parts.append(ring_at('halo', (0, 0, cz), 0.082, 0.0055, wgold, 0.0, 30, 5))
     # the wing behind
     for j, (deg, ln, wd, bz) in enumerate(((178, 0.135, 0.024, 0.0), (150, 0.125, 0.022, 0.018), (208, 0.115, 0.022, -0.016))):
         a = math.radians(deg)
@@ -2625,10 +2665,11 @@ WAVE_TIP = [(-0.03, -0.009), (0.02, -0.011), (0.05, -0.004), (0.072, 0.012), (0.
 
 
 def bow_seahorn():
-    """Lv 32: Sea-Horn Bow: a short, deeply recurved bow of dark horn with a
-    pale sinew back, its stiff ears sheathed in silver and ending in curling
-    waves that each hold a pearl; a teal grip bound in rope, small wave crests
-    above and below it and a pearl in the riser."""
+    """Lv 32: Sea-Horn Bow: a deeply recurved bow of dark horn, broad in the
+    limb, its back carrying a silver blade cut into breaking waves and a
+    great curling crest beside the grip; the ears are sheathed in silver and
+    end in big wave curls that each hold a pearl; fluted scallop shells stand
+    above and below a teal grip bound in rope."""
     reset()
     M = tide()
     silver, teal, pearl, rope = M['silver'], M['teal'], M['pearl'], M['rope']
@@ -2637,37 +2678,52 @@ def bow_seahorn():
     string = mat('String', (0.88, 0.84, 0.74), 0.8)
     pts = bow_curve(0.72, 0.25, 0.16, 57)
     n = len(pts)
-    rad = limb_radii(n, 0.028, 0.013)
+    mid = n // 2
+    rad = [0.026 + 0.008 * math.sin(min(1.0, abs(i / (n - 1) * 2 - 1) * 2.2) * math.pi) - 0.014 * abs(i / (n - 1) * 2 - 1) for i in range(n)]
     fr = bow_frame(pts)
-    parts = [tube('limb', pts, rad, horn, 10, True, 0.55)]
-    parts.append(tube('back', [Vector(p) + fr[i][1] * rad[i] * 0.38 for i, p in enumerate(pts)][4:-4], [r * 0.8 for r in rad[4:-4]], sinew, 8, True, 0.3))
-    # ears: silver sheaths, sinew lashings at their roots
+    parts = [tube('limb', pts, rad, horn, 10, True, 0.8)]
+    parts.append(tube('back', [Vector(p) - fr[i][1] * rad[i] * 0.58 for i, p in enumerate(pts)][4:-4], [r * 0.5 for r in rad[4:-4]], sinew, 8, True, 0.3))
     for sl in (slice(0, 6), slice(n - 6, n)):
-        parts.append(tube('ear', pts[sl], [r * 1.12 for r in rad[sl]], silver, 10, True, 0.75))
+        ep = [Vector(p) for p in pts[sl]]
+        e0, e1 = (0, 1) if sl.start == 0 else (-1, -2)
+        ep[e0] = ep[e0] + (ep[e0] - ep[e1]).normalized() * 0.003          # the sheath closes over the end of the horn
+        parts.append(tube('ear', ep, [r * 1.14 for r in rad[sl]], silver, 10, True, 0.84))
     for i in (6, 7, 8, n - 7, n - 8, n - 9):
-        parts.append(limb_band('lash', pts, rad, i, sinew, 1.2, 0.62))
-    for i in (13, 19, n - 14, n - 20):
-        parts.append(limb_band('band', pts, rad, i, silver, 1.16, 0.62))
+        parts.append(limb_band('lash', pts, rad, i, sinew, 1.2, 0.86))
+    for i in (12, 19, n - 13, n - 20):
+        parts.append(limb_band('band', pts, rad, i, silver, 1.16, 0.86))
+    # the wave blade on the back of each limb, the great crest beside the grip
+    def saw(u):
+        f = (u * 3) % 1.0
+        k = 1 - 0.45 * u
+        return (0.03 * k * f ** 4, (0.026 + 0.085 * k * f ** 1.4) * min(1.0, (1 - u) * 14) * min(1.0, u * 10 + 0.25))
+    for sg in (1, -1):
+        parts.append(bow_blade('wave%d' % sg, pts, rad, mid + sg * 10.5, mid + sg * 22.5, saw, 0.015, silver, 0.01, None, 60))
+        parts.append(bow_blade('wavein%d' % sg, pts, rad, mid + sg * 11, mid + sg * 22, lambda u: 0.012 + 0.03 * (1 - 0.45 * u) * ((u * 3 + 0.03) % 1.0) ** 1.4, 0.019, teal, 0.002, None, 36))
+        p, t, b = limb_at(pts, mid + sg * 5.5)
+        t = t * sg
+        K = 1.12
+        parts.append(side_cut('crest%d' % sg, [((p + b * rad[mid + sg * 6] * 0.1 + t * u * K + b * v * K).y, (p + t * u * K + b * v * K).z) for u, v in WAVE_CREST], 0.016, silver, 0.006))
+        parts.append(sphere('cpearl', 0.0125, pearl, tuple(p + t * 0.084 * K + b * 0.087 * K), 8))
+        # shell above / below the grip, fanning up the limb and back
+        sh = scallop('shell%d' % sg, (0.012, sg * 0.082), 0.092, silver, 0.014, 7, 12 if sg > 0 else -100, 100 if sg > 0 else -12)
+        xform(sh, Matrix.Rotation(math.pi / 2, 4, 'Z'))
+        parts += sh
     for p, d, b, sg in bow_tips(pts):
-        K = 1.7
-        parts.append(side_plate('wave', p, d, b, [(u * K, v * K) for u, v in WAVE_TIP], 0.014, silver, True))
-        parts.append(side_plate('wavein', p, d, b, [(u * K, v * K) for u, v in ((0.0, -0.004), (0.03, -0.005), (0.056, 0.006), (0.066, 0.024), (0.05, 0.008), (0.028, 0.003), (0.0, 0.004))], 0.018, teal, True))
-        parts.append(sphere('tpearl', 0.013, pearl, tuple(p + d * 0.043 * K + b * 0.028 * K), 8))
-    # grip and riser
+        K = 1.5
+        base = p - d * 0.045
+        parts.append(side_cut('curl', [((base + d * u * K + b * v * K).y, (base + d * u * K + b * v * K).z) for u, v in WAVE_CREST], 0.018, silver, 0.007))
+        parts.append(side_cut('curlin', [((base + d * u * K + b * v * K).y, (base + d * u * K + b * v * K).z) for u, v in ((0.02, 0.008), (0.05, 0.004), (0.078, 0.012), (0.1, 0.03), (0.112, 0.056), (0.1, 0.04), (0.078, 0.024), (0.05, 0.02), (0.02, 0.026))],
+                              0.023, teal, 0.003))
+        parts.append(sphere('tpearl', 0.018, pearl, tuple(base + d * 0.084 * K + b * 0.087 * K), 8))
+    # grip
     parts.append(cyl('grip', -0.078, 0.078, 0.027, 0.027, M['wrap'], 12))
     parts.append(helix('rope', -0.07, 0.07, 0.029, 8, 0.0045, rope, 8, 4))
     for z in (-0.084, 0.084):
         parts.append(place(cyl('cap', -0.009, 0.009, 0.032, 0.032, silver, 14), (0, 0, z)))
-    for di, K in ((6, 1.25), (13, 0.95), (19, 0.7)):
-        for i in (n // 2 + di, n // 2 - di):
-            t, b = fr[i]
-            if i < n // 2:
-                t = -t
-            parts.append(side_plate('crest', Vector(pts[i]) + b * rad[i] * 0.2, t, b, [(u * K, v * K) for u, v in WAVE_TIP], 0.011, silver, True))
-            parts.append(sphere('cpearl', 0.0085 * K, pearl, tuple(Vector(pts[i]) + b * rad[i] * 0.2 + t * 0.043 * K + b * 0.028 * K), 6))
     parts.append(place(cyl('bezel', 0.0, 0.01, 0.02, 0.017, silver, 16), (0, 0.022, 0.0), (-math.pi / 2, 0, 0)))
     parts.append(sphere('pearl', 0.014, pearl, (0, 0.034, 0.0), 10, 0.8))
-    parts.append(bow_string('string', pts, fr, string))
+    parts.append(bow_string('string', pts, fr, string, 0.003))
     export('bow_4', parts)
 
 
@@ -2688,53 +2744,67 @@ def lion_paw(gold, claw):
 
 
 def bow_porphyry():
-    """Lv 42: Porphyry Recurve: purple-lacquered limbs ringed in gold, a great
-    carved gold riser with two scrolled shoulders, purple enamel panels and
-    amethysts, and limb tips that end in gold lion paws."""
+    """Lv 42: Porphyry Lion Bow: thick purple-lacquered limbs wrapped in gold
+    laurel, each carrying a long crescent blade of court steel with a gold
+    spine and a purple panel along its back; a great carved gold riser with
+    scrolled shoulders, purple enamel and amethysts; each limb tip ends in a
+    roaring gold lion's head."""
     reset()
     M = porph()
-    gold, purple, gem = M['gold'], M['purple'], M['gem']
+    steel, gold, purple, gem = M['steel'], M['gold'], M['purple'], M['gem']
     string = mat('String', (0.9, 0.84, 0.7), 0.8)
     pts = bow_curve(0.74, 0.22, 0.075, 57)
     n = len(pts)
-    rad = limb_radii(n, 0.025, 0.012)
+    mid = n // 2
+    rad = limb_radii(n, 0.027, 0.014)
     fr = bow_frame(pts)
-    parts = [tube('limb', pts, rad, purple, 10, True, 1.25)]
-    parts.append(tube('spine', [Vector(p) + fr[i][1] * rad[i] * 1.2 for i, p in enumerate(pts)][4:-4], 0.0038, gold, 5))
-    for i in (4, 7, 12, 13, 18, n - 5, n - 8, n - 13, n - 14, n - 19):
-        parts.append(limb_band('band', pts, rad, i, gold, 1.2, 1.25))
+    parts = [tube('limb', pts, rad, purple, 10, True, 1.1)]
+    for i in (4, 7, 12, 18, 23, n - 5, n - 8, n - 13, n - 19, n - 24):
+        parts.append(limb_band('band', pts, rad, i, gold, 1.2, 1.1))
+    # the crescent blades and the laurel
+    def moon(u):
+        h = 0.094 * math.sin(math.pi * min(1.0, u * 1.04) ** 0.62) ** 0.85
+        return (0.03 * u ** 3, h * (1 - 0.25 * u) + 0.004)
+    for sg in (1, -1):
+        s0, s1 = mid + sg * 9.5, mid + sg * 24.5
+        parts.append(bow_blade('moon%d' % sg, pts, rad, s0, s1, moon, 0.013, steel, 0.02, None, 40, 0.3))
+        parts.append(bow_blade('moonspine%d' % sg, pts, rad, s0 + sg * 0.3, s1 - sg * 2.0, lambda u: 0.02 * math.sin(math.pi * min(1.0, u * 1.02) ** 0.7) ** 0.6 + 0.003, 0.02, gold, 0.004, None, 24, 0.3))
+        parts.append(bow_blade('moonpanel%d' % sg, pts, rad, s0 + sg * 1.6, s1 - sg * 5.0, lambda u: 0.052 * math.sin(math.pi * u ** 0.7) ** 1.3 + 0.016, 0.017, purple, 0.003, None, 24, 0.42))
+        for k, sx in enumerate((3.2, 6.2, 9.0)):
+            p, t, b = limb_at(pts, s0 + sg * sx)
+            c = p + b * (rad[int(s0 + sg * sx)] * 0.3 + 0.038 - 0.006 * k)
+            g = sphere('moongem', 0.0085 - 0.001 * k, gem, tuple(c), 6)
+            g.scale = (1.7, 1, 1)
+            parts.append(g)
+        idx = [mid + sg * k for k in range(8, 26)]
+        br = [tuple(Vector(pts[i]) - fr[i][1] * rad[i] * 0.2) for i in idx]
+        parts += laurel('wrap%d' % sg, br, gold, 0.075, 0.022, 2, 0.004, 0.62, 1, 1, 0.4)
     # the riser, carved in one piece
     rz = [(0.215, -0.04), (0.1, -0.032), (0.07, -0.022), (-0.07, -0.022), (-0.1, -0.032), (-0.215, -0.04), (-0.23, -0.008), (-0.195, 0.022), (-0.155, 0.05), (-0.118, 0.06),
           (-0.092, 0.047), (-0.076, 0.024), (0.076, 0.024), (0.092, 0.047), (0.118, 0.06), (0.155, 0.05), (0.195, 0.022), (0.23, -0.008)]
     O, Zt, Yb = Vector((0, 0, 0)), Vector((0, 0, 1)), Vector((0, 1, 0))
     RK = 1.22
     rz = [(u * RK, v * RK if v > 0 else v) for u, v in rz]
-    parts.append(side_plate('riser', O, Zt, Yb, rz, 0.036, gold, True))
+    parts.append(side_plate('riser', O, Zt, Yb, rz, 0.04, gold, True))
     for s in (-1, 1):
         panel = [(u * RK, v * RK if v > 0 else v) for u, v in ((s * 0.1, 0.03), (s * 0.12, 0.046), (s * 0.15, 0.038), (s * 0.182, 0.016), (s * 0.196, -0.012), (s * 0.12, -0.016))]
-        parts.append(side_plate('panel%d' % s, O, Zt, Yb, panel, 0.041, purple, True))
+        parts.append(side_plate('panel%d' % s, O, Zt, Yb, panel, 0.045, purple, True))
         for sx in (-1, 1):
-            parts.append(sphere('rgem', 0.014, gem, (sx * 0.02, 0.018, s * 0.17), 8, 1.0))
+            parts.append(sphere('rgem', 0.015, gem, (sx * 0.022, 0.018, s * 0.17), 8, 1.0))
             parts[-1].scale = (0.6, 1, 1)
-        # a scroll on each shoulder
-        sp = spiral(0.075, s * 0.144, 0.03, 1.25, -math.pi / 2, s, 20, 0.8)
-        parts.append(tube('scroll%d' % s, [(0, y, z) for y, z in sp], [0.0085 - 0.005 * i / 20 for i in range(21)], gold, 6))
+        sp = spiral(0.08, s * 0.144, 0.036, 1.25, -math.pi / 2, s, 20, 0.8)
+        parts.append(tube('scroll%d' % s, [(0, y, z) for y, z in sp], [0.0105 - 0.006 * i / 20 for i in range(21)], gold, 6))
     parts += wrapped_grip('grip', -0.07, 0.07, 0.028, M['silk'], gold, 6, 12)
     for z in (-0.076, 0.076):
         parts.append(place(cyl('cap', -0.008, 0.008, 0.032, 0.032, gold, 14), (0, 0, z)))
-    # lion paws on the tips
+    # lion heads on the tips, looking forward
     for p, d, b, sg in bow_tips(pts):
-        paw = lion_paw(gold, M['dgold'])
-        xform(paw, basis((sg, 0, 0), b, d, tuple(p + d * 0.036), 0.034))
-        parts += paw
-    # a laurel spray along the back of each limb, beyond the riser
-    for sg in (1, -1):
-        idx = [n // 2 + sg * k for k in range(10, 25)]
-        br = [(pts[i][1] + fr[i][1].y * rad[i] * 1.25, 0, pts[i][2] + fr[i][1].z * rad[i] * 1.25) for i in idx]
-        spray = laurel('spray%d' % sg, br, gold, 0.075, 0.024, 2, 0.003, 0.7, 1, 1, 0.22, -sg)
-        xform(spray, Matrix.Rotation(math.pi / 2, 4, 'Z'))
-        parts += spray
-    parts.append(tube('string', [pts[1], pts[-2]], 0.0027, string, 4))
+        parts.append(tube('neck', [p - d * 0.03, p + d * 0.004, p + d * 0.03], [0.016, 0.021, 0.024], gold, 8))
+        head = lion_head(gold, gem, M['dgold'], 8, 12, 1)
+        c = p + d * 0.05 + Vector((0, 0.02, 0))
+        xform(head, basis((-sg, 0, 0), (0, -1, 0), (0, 0, sg), tuple(c), 0.038))      # a turn, never a mirror: the lower head is upside down
+        parts += head
+    parts.append(tube('string', [pts[1], pts[-2]], 0.003, string, 4))
     export('bow_5', parts)
 
 
@@ -2743,67 +2813,78 @@ QUILL = [(-0.015, 0.0), (0.022, 0.0), (0.064, 0.03), (0.1, 0.085), (0.054, 0.04)
 
 
 def bow_sunwing():
-    """Lv 52: Sunfire Wing Bow: white-gold limbs that are wings: rows of
-    layered white and gold feathers sweep back toward amber tips; above the
-    white grip stands a sun-disc with an amber heart and a ring of rays."""
+    """Lv 52: Sunfire Wing Bow: white-gold limbs that are a pair of wings:
+    long blade feathers of white edged in white-gold sweep back from each
+    limb, with shorter gold coverts over their roots and more spread to
+    either side; above the white grip a sun disc with an amber heart stands
+    in a halo ring with a fan of rays, a lesser sun below; the tips end in
+    long amber points."""
     reset()
     M = sunf()
-    wgold, white, amber = M['wgold'], M['white'], M['amber']
+    wgold, white, amber, pale = M['wgold'], M['white'], M['amber'], M['pale']
     string = mat('GoldString', (0.95, 0.88, 0.6), 0.5)
     pts = bow_curve(0.78, 0.24, 0.06, 61)
     n = len(pts)
-    rad = limb_radii(n, 0.021, 0.009)
+    rad = limb_radii(n, 0.025, 0.012)
     fr = bow_frame(pts)
     mid = n // 2
-    parts = [tube('limb', pts, rad, wgold, 8, True, 1.15)]
-    # feathers along the back of each limb: long quills, a row of coverts over their roots
+    parts = [tube('limb', pts, rad, wgold, 8, True, 1.0)]
+    FE = [(0.0, -0.32), (0.3, -1.0), (0.62, -0.92), (0.86, -0.5), (1.0, 0.0), (0.8, 0.42), (0.55, 0.6), (0.25, 0.55), (0.0, 0.3)]
+
+    def quill(name, s, sg, deg, ln, wd, th, m, edge, lift=0.3):
+        p, t, b = limb_at(pts, s)
+        t = t * sg
+        a = math.radians(deg)
+        d, nr = t * math.cos(a) + b * math.sin(a), b * math.cos(a) - t * math.sin(a)
+        base = p + b * rad[int(round(s))] * lift
+        q = [base + d * (u * ln) + nr * (v * wd + 0.16 * ln * u * u) for u, v in FE]
+        return side_cut(name, [(v.y, v.z) for v in q], th, m, min(0.008, wd * 0.4), edge), base, t
+
     for sg in (1, -1):
         for j in range(7):
-            i = mid + sg * (7 + j * 3)
-            t, b = fr[i]
-            if sg < 0:
-                t = -t
-            sc = 1.9 - 0.2 * j                       # the longest feathers at the shoulder
-            base = Vector(pts[i]) + b * rad[i] * 0.5
-            parts.append(side_plate('vane', base, t, b, [(a * sc, c * sc) for a, c in FEATHER], 0.005 if j % 2 else 0.008, white, True))
-            parts.append(side_plate('quill', base, t, b, [(a * sc, c * sc) for a, c in QUILL], 0.011, wgold, True))
-            i2 = i - sg * 2
-            t2, b2 = fr[i2]
-            if sg < 0:
-                t2 = -t2
-            parts.append(side_plate('covert', Vector(pts[i2]) + b2 * rad[i2] * 0.5, t2, b2, [(a * sc * 0.55, c * sc * 0.6) for a, c in FEATHER], 0.016, wgold if j % 2 else white, True))
-        for j in (2, 11, 20):
-            parts.append(limb_band('band', pts, rad, mid + sg * (4 + j), wgold, 1.3, 1.15))
+            s = mid + sg * (6.5 + j * 3.1)
+            f = j / 6
+            o, base, t = quill('prim', s, sg, 50 - 26 * f, 0.29 - 0.13 * f, 0.036 - 0.012 * f, 0.006 + 0.0018 * j, white if j % 2 == 0 else pale, wgold)
+            parts.append(o)
+            o, base, t = quill('covert', s - sg * 0.8, sg, 62 - 24 * f, 0.13 - 0.045 * f, 0.027 - 0.008 * f, 0.021 + 0.0024 * (j % 3), wgold, None)
+            parts.append(o)
+            if j < 5:                              # the same covert spread to either side of the bow's plane
+                for side in (-1, 1):
+                    o, base, t = quill('spread', s + sg * 0.6, sg, 46 - 20 * f, 0.15 - 0.05 * f, 0.024 - 0.007 * f, 0.006, white if side > 0 else wgold, None, 0.6)
+                    xform([o], Matrix.Translation(base) @ Matrix.Rotation(side * math.radians(38), 4, t) @ Matrix.Translation(-base))
+                    parts.append(o)
+        for j in (3, 12, 21):
+            parts.append(limb_band('band', pts, rad, mid + sg * (4 + j), wgold, 1.3, 1.0))
     # amber tips
     for p, d, b, sg in bow_tips(pts):
-        parts.append(tube('socket', [p - d * 0.014, p + d * 0.012, p + d * 0.02], [0.011, 0.0135, 0.009], wgold, 8))
-        cr = crystal('tip', 0.11, 0.02, amber)
-        xform([cr], basis((sg, 0, 0), b, d, tuple(p + d * 0.012)))
-        parts.append(cr)
+        parts.append(tube('socket', [p - d * 0.016, p + d * 0.014, p + d * 0.026], [0.013, 0.0165, 0.011], wgold, 8))
+        cr_ = crystal('tip', 0.14, 0.024, amber)
+        xform([cr_], basis((sg, 0, 0), b, d, tuple(p + d * 0.014)))
+        parts.append(cr_)
     # grip
     parts.append(cyl('grip', -0.075, 0.075, 0.026, 0.026, M['ivory'], 12))
     for hand in (-1, 1):
         parts.append(helix('wire%d' % hand, -0.07, 0.07, 0.0272, 3.5, 0.0026, wgold, 8, 4, 1.0, hand))
     for z in (-0.08, 0.08):
         parts.append(place(cyl('cap', -0.008, 0.008, 0.03, 0.03, wgold, 14), (0, 0, z)))
-    # the sun-disc above the hand, in the bow's plane
-    C = Vector((0, 0.024, 0.145))
-    parts.append(place(loft('sun', [(-0.011, circle(0.044, 20)), (-0.006, circle(0.054, 20)), (0.006, circle(0.054, 20)), (0.011, circle(0.044, 20))], wgold, True), tuple(C), (0, math.pi / 2, 0)))
-    for sx in (-1, 1):
-        parts.append(sphere('core', 0.03, amber, (sx * 0.008, C.y, C.z), 10))
-        parts[-1].scale = (0.55, 1, 1)
-    for j in range(12):
-        a = j / 12 * TAU
-        dv = Vector((0, math.cos(a), math.sin(a)))
-        ln = 0.1 if j % 2 == 0 else 0.078
-        if j == 6:
-            continue                              # none toward the string
-        if abs(dv.y) > 0.9:
-            parts.append(tube('ray', [C + dv * 0.048, C + dv * ln], [0.012, 0.0008], wgold, 4, False, 0.42))
-        else:
-            parts.append(tube('ray', [C + dv * 0.048, C + dv * ln], [0.005, 0.0008], wgold, 4, False, 2.4))
-    parts.append(place(crystal('drop', 0.07, 0.013, amber), (0, 0.012, -0.088), (math.pi, 0, 0)))
-    parts.append(tube('string', [pts[1], pts[-2]], 0.0027, string, 4))
+    # the suns above and below the hand, in the bow's plane
+    for C, R, rays in ((Vector((0, 0.03, 0.165)), 1.0, True), (Vector((0, 0.022, -0.14)), 0.62, False)):
+        parts.append(place(loft('sun', [(-0.012 * R, circle(0.05 * R, 20)), (-0.006 * R, circle(0.06 * R, 20)), (0.006 * R, circle(0.06 * R, 20)), (0.012 * R, circle(0.05 * R, 20))], wgold, True), tuple(C), (0, math.pi / 2, 0)))
+        for sx in (-1, 1):
+            parts.append(sphere('core', 0.034 * R, amber, (sx * 0.009 * R, C.y, C.z), 10))
+            parts[-1].scale = (0.55, 1, 1)
+        if rays:
+            parts.append(tube('halo', [C + Vector((0, math.cos(q), math.sin(q))) * 0.088 for q in (k / 28 * TAU for k in range(29))], 0.0048, wgold, 5, True, 1.0, False))
+        for j in range(12):
+            a = j / 12 * TAU
+            dv = Vector((0, math.cos(a), math.sin(a)))
+            if dv.y < -0.6 or (not rays and dv.z > 0.3) or (rays and dv.z < -0.7):
+                continue                              # none toward the string, none over the hand
+            ln = (0.145 if j % 2 == 0 else 0.112) * R
+            parts.append(side_cut('ray', [((C + dv * 0.054 * R + Vector((0, -dv.z, dv.y)) * 0.014 * R).y, (C + dv * 0.054 * R + Vector((0, -dv.z, dv.y)) * 0.014 * R).z),
+                                          ((C + dv * ln).y, (C + dv * ln).z),
+                                          ((C + dv * 0.054 * R - Vector((0, -dv.z, dv.y)) * 0.014 * R).y, (C + dv * 0.054 * R - Vector((0, -dv.z, dv.y)) * 0.014 * R).z)], 0.012 * R, wgold, 0.004))
+    parts.append(tube('string', [pts[1], pts[-2]], 0.003, string, 4))
     export('bow_6', parts)
 
 
@@ -2960,9 +3041,9 @@ def sword_seraph():
         parts.append(spike('haloray', (ca * 0.114, 0, hz + sa * 0.114), (ca * (0.158 if j % 2 else 0.14), 0, hz + sa * (0.158 if j % 2 else 0.14)), 0.01, wgold))
     # the wings
     for s in (-1, 1):
-        arm = [(s * 0.02, 0, gz), (s * 0.07, 0, gz + 0.004), (s * 0.125, 0, gz + 0.02), (s * 0.172, 0, gz + 0.05)]
+        arm = [(s * 0.02, 0, gz), (s * 0.066, 0, gz + 0.004), (s * 0.116, 0, gz + 0.02), (s * 0.158, 0, gz + 0.05)]
         parts.append(tube('arm%d' % s, arm, [0.02, 0.018, 0.015, 0.009], wgold, 8))
-        for j, (bx, bz, deg, ln, wd) in enumerate(((0.165, 0.04, 20, 0.115, 0.024), (0.146, 0.028, 32, 0.125, 0.026), (0.124, 0.016, 44, 0.125, 0.026), (0.1, 0.008, 56, 0.115, 0.025),
+        for j, (bx, bz, deg, ln, wd) in enumerate(((0.15, 0.04, 30, 0.112, 0.024), (0.134, 0.028, 40, 0.122, 0.026), (0.115, 0.016, 50, 0.122, 0.026), (0.095, 0.008, 60, 0.114, 0.025),
                                                    (0.076, 0.004, 67, 0.098, 0.023), (0.052, 0.002, 77, 0.076, 0.02))):
             a = math.radians(deg)
             parts.append(feather_plate('f%d%d' % (s, j), (s * bx, gz + bz), (s * math.cos(a), math.sin(a)), ln, wd, 0.007 + 0.0022 * j, white if j % 2 == 0 else wgold, None, 0.014, -s))

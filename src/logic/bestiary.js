@@ -22,6 +22,19 @@ function sp(name, model, levels, o = {}) {
   };
 }
 
+// The same species at other levels (a client that puts it in another hunting
+// ground): everything that follows from the level is worked out again.
+export function relevel(m, levels) {
+  const mid = (levels[0] + levels[1]) / 2, boss = m.boss, elite = m.elite && !boss, rare = m.rank === 'rare';
+  const own = m.drops.slice(0, m.drops.findIndex((d) => d[0] === 'hpPotion'));
+  return {
+    ...m, levels,
+    exp: Math.round((16 + 1.4 * mid) * (boss ? 14 : elite ? 5 : rare ? 3 : 1)),
+    gold: [Math.round(2 + mid * 1.4) * (elite || boss ? 6 : 1), Math.round(6 + mid * 3) * (elite || boss ? 8 : 1)],
+    drops: [...own, ...potions(mid), ...gearFor(levels[1], boss ? 0.6 : elite ? 0.18 : rare ? 0.08 : 0.012), ...(mid >= 13 ? [['jadeShard', elite || boss ? 0.5 : 0.03]] : [])],
+  };
+}
+
 export const MONSTERS = {
   // ---- Dunhuang Gate surroundings, Lv 1–20
   boar: sp('Steppe Boar', 'boar', [1, 3], { aggressive: false, pal: 'boar', drops: [['boarHide', 0.5], ['tusk', 0.25]] }),

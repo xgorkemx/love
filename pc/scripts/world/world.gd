@@ -33,8 +33,11 @@ const SPAWNS := [
 	["colossus", Vector2(215, 480), 4.0, 1],
 	["gorgeStalker", Vector2(-200, 420), 40.0, 6],
 	["redScorpion", Vector2(-245, 335), 35.0, 6],
-	# Lv 26-35: the plains round Constantinople (north, east and south of its
-	# walls); the Nightshade Ravine itself is a quiet, dark passage
+	# Lv 30-58: the plains round Constantinople, the hunting grounds of the
+	# city's Lv 32, 42 and 52 gear: the north field is Lv 30-40, the south
+	# field Lv 40-49, the east field Lv 50-58 (the levels are set for these
+	# clients in tools/pc/export_logic.mjs); the Nightshade Ravine itself is
+	# a quiet, dark passage
 	["marauder", Vector2(1185, -300), 30.0, 6],
 	["marauderArcher", Vector2(1220, -430), 24.0, 5],
 	["caveSpider", Vector2(1345, -340), 30.0, 6],

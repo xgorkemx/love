@@ -84,10 +84,13 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
     ravine is a quiet passage: no monsters live in it.
   - The Plains of Constantinople: open grassland north, east and south of
     the city's walls, reached through its north, east and south gates.
-    Monsters, Lv 26-35: Canyon Marauders and their archers, Cave Spiders,
-    Red Golems and Kasgar in the north; Rubble Golems and Plateau Hyenas
-    to the east; Bone Soldiers, Ravine Widows, Mine Raiders and the Echo
-    Wyrm (Lv 34) in the south.
+    Monsters, Lv 30-58, one field for each tier of the city's gear (Lv 32,
+    42, 52): in the north (Lv 30-40) Canyon Marauders and their archers,
+    Cave Spiders, Red Golems and Warlord Kasgar (Lv 40); in the south
+    (Lv 40-49) Mine Raiders, Ravine Widows, Bone Soldiers and the Echo
+    Wyrm (Lv 48); to the east (Lv 50-58) Rubble Golems and Plateau Hyenas.
+    These levels are set for the PC and Unity clients in
+    tools/pc/export_logic.mjs (PLAINS_LEVELS).
   - Constantinople, the Ottoman city at the road's end, on a level plateau.
     Land walls of limestone banded with brick, square and octagonal
     towers, a lower outer wall before the west side; four gates: the great

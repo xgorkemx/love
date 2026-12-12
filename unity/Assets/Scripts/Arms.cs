@@ -248,12 +248,12 @@ namespace Jade
         static readonly string[] Rarity = { "common", "fine", "rare", "epic", "epic", "legendary" };
         static readonly Dictionary<string, int[]> smiths = new Dictionary<string, int[]> { { "weaponsmith", new[] { 0, 1, 2 } }, { "c_weaponsmith", new[] { 3, 4, 5 } } };
 
-        const string DAO4 = "A sea-steel cutlass with a wave-cut back, a silver shell guard, a rope-bound grip and a mooring ring.",
-            DAO5 = "A broad clipped blade with a purple fuller, a porphyry grip wound in gold wire and a gold lion's head for a pommel.",
-            DAO6 = "A white-gold crescent blade feathered along its back, a sunburst guard and an amber stone held in gold claws.",
-            SPEAR4 = "A sea-steel leaf blade over two silver hooks hung with chain, a teal tassel and a tarred shaft bound in rope.",
-            SPEAR5 = "A long gold-lined blade over a gilded crossbar with two purple banners, on a shaft of imperial purple.",
-            SPEAR6 = "A white-gold flame blade rising between two spread wings, with an amber heart and a pale banded shaft.";
+        const string DAO4 = "A broad sea-steel cutlass with three breaking waves cut in its back and a wave hook at the point, a shell guard, a rope grip and a great ring with teal streamers.",
+            DAO5 = "A heavy blade flaring to a swept point, its gold spine set with amethysts, coming out of the open jaws of a gold lion's head.",
+            DAO6 = "A blade made as a wing: one long pale feather with a glowing amber quill and four more splayed off its back, over a sun-disc guard.",
+            SPEAR4 = "A broad sea-steel leaf blade between two wave-curled tines, a silver socket with a shell and loose rings, a teal tassel and a roped shaft.",
+            SPEAR5 = "A great single-edged blade with a hooked spur and a gold spine set with amethysts, a purple banner hanging from it, over a socket of lion masks.",
+            SPEAR6 = "A long pale spike with an amber heart over a sun disc in a halo, a horned crescent axe on one side and a wing of blade feathers on the other.";
 
         /// <summary>Add the dao and the spear to the items, the models, the weaponsmith and the field drops (once, after the items are read).</summary>
         public static void Register()
@@ -267,16 +267,16 @@ namespace Jade
                 new[] { "Nine-Ring Stormbreaker", "A broad blade with nine rings along its gilded back, a jade guard and storm gems." },
                 new[] { "Galley Cutter Dao", DAO4 },
                 new[] { "Purple Lion Dao", DAO5 },
-                new[] { "Sunfire Crescent Dao", DAO6 },
+                new[] { "Sunfire Wing Dao", DAO6 },
             };
             string[][] spear =
             {
                 new[] { "Ash Spear", "An ash shaft, a leaf of iron and a red horsehair tassel." },
                 new[] { "Serpent Spear", "A winding blued blade with a forked tip, a brass serpent and a black lacquer shaft." },
                 new[] { "Skyward Dragon Spear", "A gold dragon holds the white blade; a crescent rides beside it on a red shaft wound with gold." },
-                new[] { "Harbour Chain Spear", SPEAR4 },
-                new[] { "Imperial Standard Spear", SPEAR5 },
-                new[] { "Seraph Wing Spear", SPEAR6 },
+                new[] { "Harbour Trident Spear", SPEAR4 },
+                new[] { "Imperial Lion Glaive", SPEAR5 },
+                new[] { "Seraph Sun Halberd", SPEAR6 },
             };
             var models = J.D(J.Get(Wardrobe.Data, "models"));
             for (int i = 0; i < Levels.Length; i++)

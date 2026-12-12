@@ -154,8 +154,10 @@ func _go() -> void:
 	var in_ravine: int = server.world.monsters.filter(func(m): return m.home.x > 600.0 and m.home.x < 1100.0).size()
 	check(49, "the server builds Constantinople with its shops and guards", server.world.city2 != null and shops2 >= 5
 		and server.world.city2.npc_spots.filter(func(s): return s[2] == "janissary").size() >= 4, "(%d shops)" % shops2)
-	check(50, "the Lv 26-35 monsters live on the plains round Constantinople (with the Echo Wyrm), none in the ravine",
-		rav.size() >= 40 and in_ravine == 0 and rav.any(func(m): return m.key == "echoWyrm"), "(%d plains, %d ravine)" % [rav.size(), in_ravine])
+	check(50, "the Lv 30-58 monsters live on the plains round Constantinople (with the Echo Wyrm), none in the ravine",
+		rav.size() >= 40 and in_ravine == 0 and rav.any(func(m): return m.key == "echoWyrm")
+		and rav.all(func(m): return m.level >= 30 and m.level <= 58) and rav.any(func(m): return m.level <= 32) and rav.any(func(m): return m.level >= 54),
+		"(%d plains, %d ravine, Lv %d-%d)" % [rav.size(), in_ravine, rav.map(func(m): return m.level).min(), rav.map(func(m): return m.level).max()])
 	var tr = server.world.terrain
 	check(51, "the ravine, the city and the plains are walkable; past the world edge is not",
 		tr.walkable(800.0, 20.0) and tr.walkable(1300.0, 0.0) and tr.walkable(1460.0, -300.0) and not tr.walkable(1590.0, 0.0)
