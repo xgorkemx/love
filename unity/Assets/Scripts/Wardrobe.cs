@@ -191,6 +191,7 @@ namespace Jade
             version = Items.Version;
             lookVersion = Looks.Version;
             transform.localScale = Looks.BodyScale(Looks.Height, Looks.Weight);
+            Physique.Apply(gameObject, Looks.Gender, Looks.Preset);
             object data = Data;
             var worn = new Dictionary<string, string>();        // slot -> "armor/1"
             foreach (var kv in Items.Worn)

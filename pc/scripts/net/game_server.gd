@@ -144,7 +144,7 @@ func _proxy(id: int) -> Player:
 
 func _look(c: Dictionary) -> Dictionary:
 	var d := {}
-	for k in ["gender", "outfit", "hair", "skin", "hairColor", "hat", "height", "weight", "archetype", "equip", "equip_plus",
+	for k in ["gender", "outfit", "hair", "skin", "hairColor", "hat", "height", "weight", "preset", "archetype", "equip", "equip_plus",
 			"avatar_hat", "avatar", "avatar_att"]:
 		if c.has(k):
 			d[k] = c[k]

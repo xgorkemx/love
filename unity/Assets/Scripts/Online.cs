@@ -135,7 +135,7 @@ namespace Jade
             if (At == Step.Chars && net != null) net.Send("name_check", "name", name.Trim());
         }
 
-        public static void CreateCharacter(string name, string archetype, bool female, int hair, int hairColour, int skin, int outfit, int height = 2, int weight = 2, string gear = "")
+        public static void CreateCharacter(string name, string archetype, bool female, int hair, int hairColour, int skin, int outfit, int height = 2, int weight = 2, string gear = "", int preset = -1)
         {
             if (At != Step.Chars) return;
             if (Local) { Note = "Characters are made on a server. Without one there is the test character."; return; }
@@ -145,7 +145,7 @@ namespace Jade
             net.Send("char_create", "name", name.Trim(), "app", new Dictionary<string, object>
             {
                 { "archetype", archetype }, { "gender", female ? "female" : "male" }, { "hair", hair }, { "hairColor", hairColour },
-                { "skin", skin }, { "outfit", outfit }, { "hat", false }, { "height", height }, { "weight", weight }, { "gear", gear },
+                { "skin", skin }, { "outfit", outfit }, { "hat", false }, { "height", height }, { "weight", weight }, { "gear", gear }, { "preset", preset },
             });
         }
 
@@ -510,7 +510,7 @@ namespace Jade
             object equip = J.Get(c, "equip"), plus = J.Get(c, "equip_plus");
             var sb = new System.Text.StringBuilder();
             sb.Append(J.S(c, "gender")).Append(J.I(c, "hair")).Append('.').Append(J.I(c, "hairColor")).Append('.').Append(J.I(c, "skin")).Append('.').Append(J.I(c, "outfit"))
-                .Append('.').Append(J.I(c, "height", 2)).Append('.').Append(J.I(c, "weight", 2));
+                .Append('.').Append(J.I(c, "height", 2)).Append('.').Append(J.I(c, "weight", 2)).Append('.').Append(J.I(c, "preset", -1));
             foreach (var kv in J.D(equip)) sb.Append('|').Append(kv.Key).Append('=').Append(J.S(kv.Value)).Append('+').Append(J.I(plus, kv.Key));
             if (sb.ToString() == lookSig) return;
             lookSig = sb.ToString();
@@ -523,6 +523,7 @@ namespace Jade
             Looks.Headwear = 0;
             Looks.Height = J.I(c, "height", 2);
             Looks.Weight = J.I(c, "weight", 2);
+            Looks.Preset = Mathf.Clamp(J.I(c, "preset", -1), -1, Physique.Count(Looks.Gender) - 1);
             Looks.Beard = Looks.Tattoo = false;
             Looks.Dress = Looks.Hat = Looks.Extra = Looks.Trying = "";
             Looks.ClearTry();
@@ -554,6 +555,7 @@ namespace Jade
             p.Title = "Wanderer";
             Items.Arch = "eastern";
             Looks.Height = Looks.Weight = 2;
+            Looks.Preset = -1;
             if (snapshot != null) Save.Apply(p, snapshot);
             snapshot = null;
             p.Hp = p.Stat("maxHP");
@@ -637,7 +639,7 @@ namespace Jade
             var f = Folk.FromLook(look);
             object equip = J.Get(look, "equip");
             int tall = J.I(look, "height", 2), heavy = J.I(look, "weight", 2);
-            string now = f.Gender + "." + f.Skin + "." + f.Hair + "." + f.HairColour + "." + f.Outfit + "." + f.Worn + "." + tall + "." + heavy
+            string now = f.Gender + "." + f.Preset + "." + f.Skin + "." + f.Hair + "." + f.HairColour + "." + f.Outfit + "." + f.Worn + "." + tall + "." + heavy
                 + "." + J.S(look, "archetype") + "." + J.S(equip, "weapon") + "+" + J.I(J.Get(look, "equip_plus"), "weapon") + "." + J.S(equip, "shield");
             if (now == sig) return;
             sig = now;

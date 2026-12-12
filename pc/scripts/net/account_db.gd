@@ -122,7 +122,9 @@ func create_character(u: String, app: Dictionary, char_name: String) -> Dictiona
 		"skin": clampi(int(app.get("skin", 0)), 0, 3), "outfit": clampi(int(app.get("outfit", 0)), 0, 2),
 		"hat": bool(app.get("hat", false)),
 		# the body: five heights and five weights, 2 is the middle one
-		"height": clampi(int(app.get("height", 2)), 0, 4), "weight": clampi(int(app.get("weight", 2)), 0, 4)}
+		"height": clampi(int(app.get("height", 2)), 0, 4), "weight": clampi(int(app.get("weight", 2)), 0, 4),
+		# one of the eight preset faces and fit builds of the body, -1 the plain body (characters made before them)
+		"preset": clampi(int(app.get("preset", -1)), -1, 7)}
 	var c := Game.new_character(clean, char_name)
 	# the first gear: armor, protector or garment, as chosen on the design screen
 	Items.starter_gear(c, String(app.get("gear", "")))

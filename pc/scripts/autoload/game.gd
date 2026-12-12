@@ -179,7 +179,7 @@ func create_character(app: Dictionary, char_name: String) -> Dictionary:
 ## A new level-1 character record (also used by the game server).
 static func new_character(app: Dictionary, char_name: String) -> Dictionary:
 	var c := {}
-	for k in ["archetype", "gender", "hair", "hairColor", "skin", "outfit", "hat", "height", "weight"]:
+	for k in ["archetype", "gender", "hair", "hairColor", "skin", "outfit", "hat", "height", "weight", "preset"]:
 		if app.has(k):
 			c[k] = app[k]
 	c.id = "c%d" % Time.get_ticks_usec()

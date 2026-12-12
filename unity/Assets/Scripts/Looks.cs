@@ -44,6 +44,7 @@ namespace Jade
         public static int Gender, Skin, Hair, HairColour, Eyes, Headwear, Outfit0, Dye;
         public static bool Beard, Tattoo;
         public static int Height = 2, Weight = 2;                   // the build of a server character: five steps each, 2 the middle
+        public static int Preset = -1;                              // one of the preset faces and builds (Physique), -1 the plain body
         public static string Dress = "", Hat = "", Extra = "";      // the costume pieces worn (theme keys)
         public static string Trying = "";                           // a costume tried on in the look window (all three pieces, not kept)
         public static readonly string[] TrySlot = new string[3];    // a piece tried on in the Item Mall, slot by slot (null: what is worn)
@@ -60,6 +61,7 @@ namespace Jade
             HairColour = 1;
             Beard = Tattoo = false;
             Height = Weight = 2;
+            Preset = -1;
             Dress = Hat = Extra = Trying = "";
             TrySlot[0] = TrySlot[1] = TrySlot[2] = null;
             Owned.Clear();
@@ -485,6 +487,7 @@ namespace Jade
             var sb = new System.Text.StringBuilder();
             sb.Append("{\"gender\":").Append(Gender).Append(",\"skin\":").Append(Skin).Append(",\"hair\":").Append(Hair).Append(",\"hairColour\":").Append(HairColour);
             sb.Append(",\"eyes\":").Append(Eyes).Append(",\"headwear\":").Append(Headwear).Append(",\"outfit\":").Append(Outfit0).Append(",\"dye\":").Append(Dye);
+            sb.Append(",\"preset\":").Append(Preset);
             sb.Append(",\"beard\":").Append(Beard ? "true" : "false").Append(",\"tattoo\":").Append(Tattoo ? "true" : "false");
             sb.Append(",\"dress\":\"").Append(Dress).Append("\",\"hat\":\"").Append(Hat).Append("\",\"extra\":\"").Append(Extra).Append("\",\"owned\":[");
             for (int i = 0; i < owned.Count; i++) sb.Append(i > 0 ? "," : "").Append('"').Append(owned[i]).Append('"');
@@ -504,6 +507,7 @@ namespace Jade
             Outfit0 = Mathf.Clamp(J.I(o, "outfit", 0), 0, Outfits.Length - 1);
             Dye = Mathf.Clamp(J.I(o, "dye", 0), 0, Dyes.Length - 1);
             Beard = J.B(o, "beard") && Male;
+            Preset = Mathf.Clamp(J.I(o, "preset", -1), -1, Physique.Count(Gender) - 1);
             Tattoo = J.B(o, "tattoo") && Male;
             foreach (object k in J.L(J.Get(o, "owned"))) Owned.Add(J.S(k));
             // only what is owned, and what this body has, can be worn
@@ -523,6 +527,7 @@ namespace Jade
             Hair = Mathf.Min(Hair, Hairs.Length - 1);
             Headwear = 0;
             Outfit0 = Mathf.Min(Outfit0, Outfits.Length - 1);
+            Preset = Mathf.Min(Preset, Physique.Count(Gender) - 1);
             if (!Male) Beard = Tattoo = false;
             Version++;
         }

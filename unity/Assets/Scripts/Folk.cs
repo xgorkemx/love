@@ -15,6 +15,7 @@ namespace Jade
     {
         public int Gender, Skin = 1, Hair, HairColour = 1, Eyes, Headwear, Outfit, Dye;
         public bool Beard;
+        public int Preset = -1;          // a preset face and build (Physique), -1 the plain body
         public string Armour = "";       // "armor/1": pieces of this set over the outfit
         public string Slots = "";        // the slots it is worn in: "head,chest,shoulders,hands,legs,feet"
         public Dictionary<string, string> Wear = new Dictionary<string, string>();   // a player: the set of each worn piece, slot -> "protector/0"
@@ -203,6 +204,7 @@ namespace Jade
             f.Hair = Mathf.Clamp(J.I(look, "hair"), 0, Looks.HairsOf(f.Gender).Length - 1);
             f.HairColour = Mathf.Clamp(J.I(look, "hairColor"), 0, Looks.HairColours.Length - 1);
             f.Outfit = Mathf.Clamp(J.I(look, "outfit"), 0, Looks.OutfitsOf(f.Gender).Length - 1);
+            f.Preset = Mathf.Clamp(J.I(look, "preset", -1), -1, Physique.Count(f.Gender) - 1);
             f.Dye = 0;
             f.Headwear = 0;
             // every piece in its own kind, as the character wears it in the world
@@ -296,6 +298,7 @@ namespace Jade
             armature.transform.localPosition = Vector3.zero;
             armature.transform.localRotation = Quaternion.identity;
             surfaces = Dress(body, f);
+            Physique.Apply(body, f.Gender, f.Preset);
             // the long hair is one mesh for both bodies, made for the woman's head: the man's skull stands higher
             if (f.Gender == 0 && Looks.HairsOf(0)[f.Hair].Hex == "Hair_Long") Lift(body.transform, "Hair_Long", new Vector3(0f, 0.043f, 0.004f));
 

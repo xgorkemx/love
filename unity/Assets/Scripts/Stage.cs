@@ -165,6 +165,7 @@ namespace Jade
             var sb = new System.Text.StringBuilder();
             foreach (string k in new[] { "gender", "archetype" }) sb.Append(J.S(look, k)).Append('.');
             foreach (string k in new[] { "hair", "hairColor", "skin", "outfit", "height", "weight" }) sb.Append(J.I(look, k, k == "height" || k == "weight" ? 2 : 0)).Append('.');
+            sb.Append(J.I(look, "preset", -1)).Append('.');
             foreach (var kv in J.D(J.Get(look, "equip"))) sb.Append(kv.Key).Append('=').Append(J.S(kv.Value)).Append(',');
             return sb.ToString();
         }

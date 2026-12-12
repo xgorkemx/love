@@ -24,6 +24,7 @@ namespace Jade
         public static bool Creating;                    // the design screen
         public static bool Registering;                 // the connect screen makes a new account
         public static int Arch, Gender, Hair, HairColour, Skin, Outfit, Height = 2, Weight = 2;
+        public static int Preset = -1;                  // the preset face and build (Physique), -1 the plain body
         public static int Gear = 1;                     // the kind of the first gear: armor, protector or garment
         public static string LocalNote => localNote;
         /// <summary>Whether anything typed as a password is still in memory.</summary>
@@ -55,6 +56,7 @@ namespace Jade
             "Weight. From slight to heavy, on any height.",
             "Gear. What the character starts in, the level 1 set: armor (iron: defence and life), protector (leather: even), garment (linen: against magic, and spirit).",
             "",
+            "Face. Eight people for each body, every one a face and a fit build of their own. Hair, colour and skin start as theirs and can still be changed.",
         };
 
         static string passText = "", passAgain = "", localNote = "", confirmDelete = "";
@@ -146,6 +148,8 @@ namespace Jade
             NameText = "";
             nameState = 0;
             Height = Weight = 2;
+            Preset = Physique.Count(Gender) > 0 ? 0 : -1;
+            TakePreset();
             Online.Note = "";
             confirmDelete = "";
             if (Stage.I != null) Stage.I.Turn = 0f;
@@ -168,7 +172,7 @@ namespace Jade
             if (Online.At != Online.Step.Chars) return;
             waitCreate = true;
             Online.Note = "";
-            Online.CreateCharacter(NameText, Archetypes[Arch], Gender == 1, Hair, HairColour, Skin, Outfit, Height, Weight, Gears[Mathf.Clamp(Gear, 0, 2)]);
+            Online.CreateCharacter(NameText, Archetypes[Arch], Gender == 1, Hair, HairColour, Skin, Outfit, Height, Weight, Gears[Mathf.Clamp(Gear, 0, 2)], Preset);
         }
 
         public static void PressCancel()
@@ -210,7 +214,7 @@ namespace Jade
             {
                 { "gender", Gender == 1 ? "female" : "male" }, { "archetype", arch },
                 { "hair", (double)Hair }, { "hairColor", (double)HairColour }, { "skin", (double)Skin }, { "outfit", (double)Outfit },
-                { "height", (double)Height }, { "weight", (double)Weight }, { "equip", equip },
+                { "height", (double)Height }, { "weight", (double)Weight }, { "preset", (double)Preset }, { "equip", equip },
             };
         }
 
@@ -317,6 +321,17 @@ namespace Jade
         static int HairColours => Mathf.Min(16, Looks.HairColours.Length);
         static int SkinCount => Mathf.Min(4, Looks.Skins.Length);
         static int OutfitCount => Mathf.Min(3, Looks.OutfitsOf(Gender).Length);
+        static int PresetCount => Mathf.Min(8, Physique.Count(Gender));
+
+        /// <summary>A preset chosen: its hair, hair colour and skin become the design's (they can be changed after).</summary>
+        static void TakePreset()
+        {
+            var p = Physique.Get(Gender, Preset);
+            if (p == null) return;
+            Hair = Mathf.Clamp(p.Hair, 0, HairCount - 1);
+            HairColour = Mathf.Clamp(p.HairColour, 0, HairColours - 1);
+            Skin = Mathf.Clamp(p.Skin, 0, SkinCount - 1);
+        }
 
         // ------------------------------------------------------------ drawing
 
@@ -554,7 +569,7 @@ namespace Jade
             int help = -1;
             Deco.Bands(h, "CHARACTER CUSTOMIZE");
 
-            var r = new Rect(36f, view.y + 24f, 470f, 506f);
+            var r = new Rect(36f, view.y + 24f, 470f, PresetCount > 0 ? 548f : 506f);
             Deco.PanelBox(r);
             float x = r.x + 22f, y = r.y + 22f, wd = r.width - 44f;
             GUI.enabled = !busy;
@@ -585,12 +600,20 @@ namespace Jade
                     Gender = g;
                     Hair = Mathf.Clamp(Hair, 0, HairCount - 1);
                     Outfit = Mathf.Clamp(Outfit, 0, OutfitCount - 1);
+                    Preset = PresetCount > 0 ? Mathf.Clamp(Preset, 0, PresetCount - 1) : -1;
+                    TakePreset();
                 }
                 if (Gender == g) h.Box(new Rect(gr.x + 10f, gr.yMax - 5f, gr.width - 20f, 2f), Deco.Jade);
             }
             if (new Rect(x, y, wd, 34f).Contains(e.mousePosition)) help = 1;
             y += 48f;
 
+            if (PresetCount > 0)
+            {
+                int was = Preset;
+                Preset = Row(h, ref y, x, wd, "Face", Preset, PresetCount, Physique.NameOf(Gender, Preset), 9, ref help);
+                if (Preset != was) TakePreset();
+            }
             Hair = Row(h, ref y, x, wd, "Hair", Hair, HairCount, Looks.HairsOf(Gender)[Mathf.Clamp(Hair, 0, HairCount - 1)].Name, 2, ref help);
             HairColour = Row(h, ref y, x, wd, "Colour", HairColour, HairColours, Looks.HairColours[Mathf.Clamp(HairColour, 0, HairColours - 1)].Name, 3, ref help);
             Skin = Row(h, ref y, x, wd, "Skin", Skin, SkinCount, Looks.Skins[Mathf.Clamp(Skin, 0, SkinCount - 1)].Name, 4, ref help);
@@ -605,7 +628,7 @@ namespace Jade
             // what the pointer is on, explained
             var hb = new Rect(w - 36f - 400f, view.yMax - 24f - 132f, 400f, 132f);
             Deco.PanelBox(hb);
-            string text = help >= 0 && help < 8 ? rowHelp[help] : archHelp[Mathf.Clamp(Arch, 0, 2)];
+            string text = help >= 0 && help < rowHelp.Length && rowHelp[help] != "" ? rowHelp[help] : archHelp[Mathf.Clamp(Arch, 0, 2)];
             int dot = text.IndexOf('.');
             Deco.Label(new Rect(hb.x + 18f, hb.y + 12f, hb.width - 36f, 26f), text.Substring(0, dot), Deco.CapsLeft, Deco.GoldHi);
             GUI.color = Deco.Paper;
