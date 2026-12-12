@@ -117,7 +117,7 @@ func _go() -> void:
 	check("every set has colours of its own", colours.size() == 18, str(colours.size()))
 
 	# --- rings
-	check("the jeweller sells rings only", SH.order("c_jeweller") == ["ring"], str(SH.order("c_jeweller")))
+	check("the jeweller sells earrings, necklaces and rings", SH.order("c_jeweller") == ["earring", "necklace", "ring"], str(SH.order("c_jeweller")))
 	var rings: Array = SH.list("c_jeweller", "ring")
 	var r_ok := rings.size() == 3
 	var crit := 0.0
@@ -128,11 +128,30 @@ func _go() -> void:
 	check("three rings at Lv 32, 42, 52, each with its model, each better than the last", r_ok, str(rings))
 	check("Dunhuang's jeweller keeps her own three", SH.list("jeweller", "ring").size() == 3 and SH.entry("jeweller", rings[0]).is_empty() and SH.entry("c_jeweller", "jewel_ring_1").is_empty())
 
+	# --- earrings and necklaces of the same three sets
+	var jewels: Array = []
+	for cat in ["earring", "necklace"]:
+		var line: Array = SH.list("c_jeweller", cat)
+		var stat := "mdef"
+		var j_ok := line.size() == 3
+		var last := 0.0
+		var models := 0
+		for i in line.size():
+			var it: Dictionary = IT.item(line[i])
+			j_ok = j_ok and int(it.level) == want[i] and String(it.slot) == cat and String(it.set) == String(IT.item(rings[i]).set) and float(it.stats[stat]) > last
+			last = float(it.stats[stat])
+			if JS.scene(line[i]) != null:
+				models += 1
+		check("three %ss at Lv 32, 42, 52 in their rings' sets, each better than the last" % cat, j_ok, str(line))
+		check("every city %s has its model" % cat, models == 3, "%d of 3" % models)
+		check("Dunhuang's jeweller keeps her own three %ss" % cat, SH.list("jeweller", cat).size() == 3 and SH.entry("jeweller", line[0]).is_empty())
+		jewels += line
+
 	# --- every name is a name of its own
 	var names := {}
-	for k in weapons + armour + rings:
+	for k in weapons + armour + rings + jewels:
 		names[String(IT.item(k).name)] = true
-	check("72 pieces, 72 names", names.size() == 72, str(names.size()))
+	check("78 pieces, 78 names", names.size() == 78, str(names.size()))
 
 	# --- buying and wearing
 	var c: Dictionary = G.new_character({"archetype": "western", "gender": "male", "hair": 0, "hairColor": 0, "skin": 0, "outfit": 0, "hat": false}, "Citytest")
