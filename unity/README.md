@@ -243,8 +243,10 @@ mastery trees; every name, icon and effect is this game's own.
   sell wares of their own at levels 32, 42 and 52 (shops `c_weaponsmith`,
   `c_armorer`, `c_jeweller`): twenty-one more weapon and shield models
   (seven lines, three themes: Tidewatch, Porphyry, Sunfire), nine armour
-  sets with meshes of their own (`Wardrobe.Prefix`: `A_armor4_chest` and
-  so on) and three rings built in `Jewels.cs` with hand-drawn icons. The
+  sets with meshes and colours of their own (`Wardrobe.Prefix`:
+  `A_armor4_chest` and so on; `Looks.Armours` `armor/3` .. `garment/5`),
+  each with an outline of its own (layered pauldrons, tassets, capes,
+  wings, crowns), and three rings built in `Jewels.cs` with hand-drawn icons. The
   level table has sixty rows, so a character can reach them.
 - **How they are held and swung** (`ArmPose.cs`). The animation set has no
   spear, bow or two-handed clips, so the arms have a layer of their own

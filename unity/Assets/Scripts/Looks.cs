@@ -230,15 +230,15 @@ namespace Jade
             {"garment/1", new Armour { Name = "Cloudsilk", Main = "7fb0d8@silk", Trim = "f0ece0@trim", Accent = "f0ece0@silk" }},
             {"garment/2", new Armour { Name = "Sunweave", Main = "e8b84a@silk", Trim = "a8261e@trim", Accent = "a8261e@silk" }},
             // Constantinople (Lv 32, 42, 52): each set is a mesh of its own (tools/pc/city_armour.py)
-            {"armor/3", new Armour { Name = "Sea-Wall", Main = "5c7690@plates", Trim = "d2d6e0@metal", Accent = "0e8084@silk" }},
-            {"armor/4", new Armour { Name = "Cataphract", Main = "571a6b@plates", Trim = "e6ae38@trim", Accent = "8c121e@silk" }},
+            {"armor/3", new Armour { Name = "Sea-Wall", Main = "4c6685@plates", Trim = "d1d6e0@metal", Accent = "0a737a@silk" }},
+            {"armor/4", new Armour { Name = "Cataphract", Main = "1a1a1f@plates", Trim = "e6ad38@trim", Accent = "9e0f14@silk" }},
             {"armor/5", new Armour { Name = "Sunforged", Main = "ede6cc@plates", Trim = "fac742@trim", Accent = "ff8c1a@silk" }},
-            {"protector/3", new Armour { Name = "Tidehunter", Main = "1f4d4a@leather", Trim = "c2c7d1@metal", Accent = "bda170@leather" }},
-            {"protector/4", new Armour { Name = "Lionguard", Main = "471759@polished", Trim = "e6ae38@trim", Accent = "c78c42@cloth" }},
-            {"protector/5", new Armour { Name = "Dawnfeather", Main = "e6dbc2@polished", Trim = "f2bd40@trim", Accent = "ff9924@silk" }},
-            {"garment/3", new Armour { Name = "Seafoam", Main = "a8dbd1@silk", Trim = "edf0f5@metal", Accent = "0d6b7a@silk" }},
-            {"garment/4", new Armour { Name = "Imperial Brocade", Main = "5c146e@silk", Trim = "ebb33b@trim", Accent = "f0ebe0@silk" }},
-            {"garment/5", new Armour { Name = "Sunveil", Main = "f5ebcc@silk", Trim = "facc47@trim", Accent = "ff991f@silk" }},
+            {"protector/3", new Armour { Name = "Tidehunter", Main = "1a4c3d@leather", Trim = "b8803d@trim", Accent = "cc4233@silk" }},
+            {"protector/4", new Armour { Name = "Lionguard", Main = "9e662e@polished", Trim = "ebb842@trim", Accent = "402112@leather" }},
+            {"protector/5", new Armour { Name = "Dawnfeather", Main = "1f4099@polished", Trim = "f2c247@trim", Accent = "f7f2eb@silk" }},
+            {"garment/3", new Armour { Name = "Seafoam", Main = "dbf2ed@silk", Trim = "f2f2f7@metal", Accent = "142966@silk" }},
+            {"garment/4", new Armour { Name = "Imperial Brocade", Main = "5c146e@silk", Trim = "ebb23b@trim", Accent = "f0ebe0@silk" }},
+            {"garment/5", new Armour { Name = "Sunveil", Main = "cc290f@silk", Trim = "facc47@trim", Accent = "ff9e1f@silk" }},
         };
 
         // ------------------------------------------------------------ costumes

@@ -118,11 +118,22 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
     `c_jeweller`; Dunhuang's merchants do not sell them):
     - the armourer: nine sets, six pieces each, every piece a mesh of its
       own on both bodies (`tools/pc/city_armour.py`, called by
-      `build_characters.py`; meshes `A_<kind><4|5|6>_<slot>`). Heavy
-      armour: Sea-Wall (banded sea steel, a fin over the helm),
-      Cataphract (a coat of scales, a plumed spire), Sunforged (fluted
-      white gold, a crown of sun rays). Protectors: Tidehunter, Lionguard,
-      Dawnfeather. Garments: Seafoam, Imperial Brocade, Sunveil;
+      `build_characters.py`; meshes `A_<kind><4|5|6>_<slot>`). Each set
+      has an outline and colours of its own: layered pauldrons, plates
+      and panels hanging from the belt, tall helmets and crowns, capes
+      and wings. Heavy armour: Sea-Wall (sea steel and teal: stepped
+      square pauldrons, six lamed tassets over a skirt, a fin helm),
+      Cataphract (black scales, gold, a crimson cape and plume on a
+      spired helm), Sunforged (white gold: winged pauldrons, sharp
+      tassets, a crown of rays, an amber cape). Protectors: Tidehunter
+      (sea green and coral: a baldric, a sash, coat tails, one great
+      barbed pauldron), Lionguard (tawny leather: a lion-head helm, a
+      mane, a kilt of tongues, a pelt), Dawnfeather (azure and white:
+      two wings on the back, tail feathers). Garments: Seafoam (white
+      and navy: trumpet sleeves, an overskirt of petals, a shell fan),
+      Imperial Brocade (purple and gold: a closed crown, a trailing
+      ivory mantle), Sunveil (vermilion: a rayed halo, an overskirt of
+      flames, a flame crown);
     - the swordsmith: a jian, a longsword, a bow, a round shield and a
       kite shield at each level, fifteen models in three themes
       (Tidewatch: sea steel, silver, teal; Porphyry: purple and gold;
