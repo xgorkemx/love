@@ -154,7 +154,9 @@ def lathe(H, R0, prof, seg=96, rings=110, under=25.0, flutes=12, flute_d=0.08, l
     irregular in section, fluted by rain, notched by bedding planes, closed by
     a dome of height dome * top radius."""
     rng = random.Random(seed)
-    notch_at = [(rng.uniform(0.15, 0.85) * H, rng.uniform(1.2, 3.5), rng.uniform(0.5, 1.0)) for _ in range(notches)]
+    notch_at = [(rng.uniform(0.15, 0.85) * H, rng.uniform(1.2, 3.5), rng.uniform(0.5, 1.0), rng.uniform(0, 6.3)) for _ in range(notches)]
+    # deep clefts running down the tower, wandering a little: no round drum
+    clefts = [(rng.uniform(0, 2 * math.pi), rng.uniform(0.06, 0.12), rng.uniform(0.14, 0.26)) for _ in range(rng.randint(3, 5))]
     r_top = R0 * prof(1.0)
     dome_h = r_top * dome
     body_top = H - dome_h
@@ -178,8 +180,13 @@ def lathe(H, R0, prof, seg=96, rings=110, under=25.0, flutes=12, flute_d=0.08, l
         if fl > 0:
             g = (0.5 + 0.5 * math.cos(flutes * theta + 1.6 * noise.noise(Vector((z * 0.012, seed * 3.1, 0.5))))) ** 4
             r *= 1.0 - fl * g
-        for hz, w, d in notch_at:
-            r *= 1.0 - notch_d * d * cap_scale * math.exp(-((z - hz) / w) ** 2)
+        for a0, w, d in clefts:
+            da = math.atan2(math.sin(theta - a0 - 0.25 * noise.noise(Vector((z * 0.01, a0, 1.0)))), math.cos(theta - a0))
+            r *= 1.0 - d * cap_scale ** 0.5 * math.exp(-(da / w) ** 2) * smooth(-10, 5, z)
+        for hz, w, d, a0 in notch_at:
+            # bedding planes: a notch round part of the tower only
+            side = 0.5 + 0.5 * math.cos(theta - a0)
+            r *= 1.0 - notch_d * d * cap_scale * side * math.exp(-((z - hz) / w) ** 2)
         x0, y0 = c * r, s * r
         r *= 1.0 + detail * fbm(x0 * 0.09, y0 * 0.09, z * 0.09, 3, seed + 7)
         return r
@@ -334,7 +341,7 @@ def pine(base, height, rng, lod=0, lean=(0.0, 0.0)):
 
     def at(t):
         return (bx + sway[0] * t * t, by + sway[1] * t * t, bz + height * t)
-    tiers = [(0.55, 0.42), (0.75, 0.36), (0.93, 0.24)] if lod == 0 else [(0.72, 0.42)]
+    tiers = [(0.52, 0.5), (0.74, 0.42), (0.93, 0.28)] if lod == 0 else [(0.7, 0.5)]
     if lod == 0:
         tw = max(0.18, height * 0.045)
         sides = 5
@@ -462,7 +469,7 @@ def find_spots(rock, rng, H, n_pines, n_shrubs, top_frac=0.8, pine_h=(7, 12), sh
 
 # ------------------------------------------------------------------ colours
 GREY = np.array([0.56, 0.57, 0.6])
-MOSS = np.array([0.36, 0.48, 0.22])
+MOSS = np.array([0.27, 0.42, 0.14])
 STAIN = np.array([0.36, 0.35, 0.36])
 WARM = np.array([0.62, 0.52, 0.42])
 
@@ -544,7 +551,7 @@ def finish(hi, H, seed, colour, t0, t1, veg=None):
     return r0, r1
 
 
-def karst_veg(H, pines, shrubs, side=0, pine_h=(7, 12), top_frac=0.82):
+def karst_veg(H, pines, shrubs, side=0, pine_h=(9, 15), top_frac=0.82):
     return lambda rock, rng: find_spots(rock, rng, H, pines, shrubs, top_frac, pine_h, side_pines=side)
 
 
@@ -637,7 +644,7 @@ def cliff_slab_b():
     for i, p in enumerate(v):
         x, y, z = p
         u = q[i]
-        teeth = 0.8 + 0.12 * math.sin(x * 0.12 + 1.0) + 0.1 * fbm(x * 0.03, 0.5, 0.5, 2, 31)
+        teeth = 0.72 + 0.22 * (1.0 - abs(fbm(x * 0.022, 0.5, 0.5, 3, 31)) * 2.2) + 0.06 * fbm(x * 0.09, 0.2, 0.1, 2, 35)
         if z > 0:
             z = z * teeth
         if u[1] < 0.2:
@@ -666,7 +673,8 @@ def danxia(W, D, H, seed, band, steps, round_=0.5, n=48):
         t = max(z, 0) / H
         inset = 0.0
         for s in range(1, steps + 1):
-            inset += 0.07 * smooth(s / (steps + 1) - 0.02, s / (steps + 1) + 0.02, t)
+            at = s / (steps + 1) + 0.08 * (hash01(s, seed + 9) - 0.5) + 0.05 * fbm(u[0] * 1.5, u[1] * 1.5, s, 2, seed + s)
+            inset += (0.04 + 0.06 * hash01(s, seed + 5)) * (0.6 + 0.8 * (0.5 + 0.5 * fbm(u[0] * 2, u[1] * 2, s * 3.1, 2, seed))) * smooth(at - 0.025, at + 0.025, t)
         zz = z + 1.6 * fbm(x * 0.02, y * 0.02, 0.3, 2, seed)
         k = math.floor(zz / band)
         soft = hash01(k, seed + 1)

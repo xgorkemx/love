@@ -507,7 +507,8 @@ def _clumps(mesh, strands, NRM, nb, rng, mat, layers=2, wscale=1.0):
             # jittered direction (a sideways bow) and, where the hair hangs, a gentle S-curve
             bow = rng.uniform(-1, 1) * wob * np.sin(np.pi * t)
             hang = np.array([_ss(rel, rel + 0.06, x) for x in S])
-            sc_ = 0.010 * np.sin(2 * np.pi * (S - rel) / 0.26 + rng.uniform(0, 2 * np.pi)) * hang
+            amp = 0.006 if (len(a) > 3 and a[3] == 'front') else 0.010
+            sc_ = amp * np.sin(2 * np.pi * (S - rel) / 0.26 + rng.uniform(0, 2 * np.pi)) * hang
             if tapered:
                 # an up-do clump roots just under the skin at the hairline (tucked under the scalp, so
                 # the overlapping clumps meet the skin in one soft continuous edge) and sweeps back,
@@ -529,6 +530,8 @@ def _clumps(mesh, strands, NRM, nb, rng, mat, layers=2, wscale=1.0):
                 hg = float(hang[-1])
                 if hg > 0.5:                              # hanging locks: rounder, not planks
                     w = min(w, 0.02 + 0.006 * rng.uniform())
+                    if len(a) > 3 and a[3] == 'front':    # locks in front of the shoulder: full, not stringy
+                        w = max(w, rng.uniform(0.012, 0.018))
                 th = w * (0.42 + 0.38 * hg)
                 clump_tube(mesh, Q, M, w, th, sides=6 if hg > 0.5 else 5, twist=rng.uniform(-0.8, 0.8),
                            curl=rng.uniform(0.003, 0.008), mat=mat, uoff=rng.uniform(0, 8), root=0.6,
@@ -867,11 +870,11 @@ def style_straightbangs(sc, m):
             return lambda p, s: p[2] < ez + 0.028 and p[1] < -0.04
         if a < 1.05:          # side locks: cut at the jaw line
             return lambda p, s: p[2] < 1.535
-        return lambda p, s: p[2] < 1.02 + 0.03 * math.cos(b)
+        return lambda p, s: p[2] < 1.02 + 0.03 * math.cos(b) or (p[1] < 0.0 and p[2] < 1.33 - 0.03 * math.sin(3 * b))
     def stick(b):
         return abs(math.atan2(math.sin(b), math.cos(b))) < 0.62
     drape(sc, m, pole, nb=100, clump=5, margin=0.014, max_len=max_len, stop=stop, stick_fn=stick, depth=0.0028, seed=31,
-          a0=0.05, layers=3)
+          a0=0.05, layers=3, front_max=1.3)
     # the bangs: pointed overlapping clumps over the forehead, longer toward the temples
     rng = np.random.default_rng(33)
     locks = []
@@ -949,12 +952,12 @@ def style_halfup(sc, m):
         a = abs(math.atan2(math.sin(b), math.cos(b)))
         if a < 0.9:           # front: no fringe, the hair is combed back from the hairline
             return lambda p, s: p[2] < ez + 0.04 and p[1] < -0.02
-        return lambda p, s: p[2] < 1.10 + 0.03 * math.cos(b)
+        return lambda p, s: p[2] < 1.10 + 0.03 * math.cos(b) or (p[1] < 0.0 and p[2] < 1.33 - 0.03 * math.sin(3 * b))
 
     def stick(b):
         return abs(math.atan2(math.sin(b), math.cos(b))) < 0.9
     drape(sc, m, pole, nb=100, clump=5, margin=0.014, max_len=lambda b: 0.85, stop=stop, stick_fn=stick, depth=0.0028, seed=61, a0=0.06,
-          front_max=0.0, layers=3)
+          front_max=1.3, layers=3)
     c = sc.C + _n(pole) * 0.0 + np.array([0.0, 0.04, sc.top - sc.C[2] - 0.006])
     tube(m, coil(c, [0, 0.55, 0.85], 0.017, 0.005, 1.8, 0.02, n=60), lambda t: 0.009 * (1 - 0.4 * t) + 0.002,
          clumps=7, per=4, depth=0.30, seed=62)
