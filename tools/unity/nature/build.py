@@ -6,7 +6,8 @@ Each scan (a glTF with 1k maps, one folder per asset, the alpha maps fetched
 beside them) holds one model or several variants side by side.  Every variant
 is set on its base, brought down to three levels of detail and written as
 <model>.glb (objects <model>_lod0, _lod1, _lod2).  Rock and wood are reduced
-as surfaces.  Plants are made of leaf cards, which do not survive that: their
+as surfaces.  A tree's last level is two crossed cards with a picture of the
+tree (<model>_far_diff.png; `--far [model ...]` makes those anew).  Plants are made of leaf cards, which do not survive that: their
 lower levels keep a part of the cards and enlarge those, so the plant stays as
 full.  The maps go beside the models: <stem>_diff.png (colour, with the leaf
 shapes in its alpha where the scan has them) or _diff.jpg, _nor.jpg, _arm.jpg.
@@ -44,7 +45,8 @@ SPECS = {
     "island_tree_02":         dict(kind="tree", wood=[7000, 1800, 800], leaf=[42000, 10000, 2600]),
     "tree_small_02":          dict(kind="tree", wood=[7000, 1800, 800], leaf=[42000, 10000, 2600]),
     "jacaranda_tree":         dict(kind="tree", wood=[9000, 2200, 900], leaf=[52000, 12000, 3000]),
-    "fir_tree_01":            dict(kind="tree", wood=[8000, 2000, 900], leaf=[52000, 12000, 3000]),
+    # three firs in one scan: each is a tree of its own
+    "fir_tree_01":            dict(kind="tree", each=True, wood=[4500, 1300, 600], leaf=[30000, 8000, 2200]),
 }
 
 
@@ -56,7 +58,7 @@ def tris_of(ob):
     return sum(len(p.vertices) - 2 for p in ob.data.polygons)
 
 
-def load(scans, name, pick, whole=False):
+def load(scans, name, pick, whole=False, welded=True):
     """The scan's variants as mesh objects (letter, object), transforms applied.  With `whole`, the scan is
     one model in several parts (a tree): they are joined."""
     bpy.ops.import_scene.gltf(filepath=os.path.join(scans, name, name + ".gltf"))
@@ -81,7 +83,8 @@ def load(scans, name, pick, whole=False):
         letter = letter.replace("_LOD0", "").strip("_")
         if pick and letter not in pick:
             continue
-        weld(ob)
+        if welded:
+            weld(ob)
         found.append((letter, ob))
     return found
 
@@ -181,7 +184,7 @@ def remesh(name, co, lv, mat, uv, keep_poly, materials, normals=None):
     return c
 
 
-def thin(ob, keep, name, seed, big=0.30, round_to=None):
+def thin(ob, keep, name, seed, big=0.30, round_to=None, grow_by=0.42):
     """A copy with only `keep` of its small pieces (leaf cards), those enlarged to cover as much.
     Pieces larger than `big` of the whole (stems) stay as they are.  With `round_to` (a point), the
     cards are lit as parts of one rounded crown about it instead of each by its own flat side."""
@@ -200,7 +203,7 @@ def thin(ob, keep, name, seed, big=0.30, round_to=None):
     rng = np.random.default_rng(seed)
     large = size > whole * big                      # stems and trunks stay as they are
     chosen = large | (rng.random(n) < keep)
-    grow = np.where(large, 1.0, (1.0 / max(keep, 1e-6)) ** 0.42 if keep < 1.0 else 1.0)
+    grow = np.where(large, 1.0, (1.0 / max(keep, 1e-6)) ** grow_by if keep < 1.0 else 1.0)
     co2 = mid[lab] + (co - mid[lab]) * grow[lab][:, None]
     # the base of a grown piece stays where it was, so nothing lifts off the ground
     co2[:, 2] = np.maximum(co2[:, 2], np.minimum(co[:, 2], 0.0))
@@ -251,10 +254,10 @@ def tree_levels(ob, spec, model, cut_slots):
     crown = lco.mean(axis=0)
     lods = []
     for i in range(3):
-        a = thin(leaves, min(1.0, spec["leaf"][i] / have), "%s_l%d" % (model, i), 31 + i, big=9.0, round_to=crown)
+        a = thin(leaves, min(1.0, spec["leaf"][i] / have), "%s_l%d" % (model, i), 31 + i, big=9.0, round_to=crown, grow_by=0.5)
         # twigs too thin to see at this level's distance go first, then the rest is reduced as a surface
         # (as the scan has them: its twigs are separate pieces until the seams are welded)
-        kept = prune(wood, (0.012, 0.05, 0.11)[i], "%s_p%d" % (model, i))
+        kept = prune(wood, (0.02, 0.05, 0.11)[i], "%s_p%d" % (model, i))
         weld(kept)
         b = reduce(kept, spec["wood"][i], "%s_w%d" % (model, i))
         print("   wood level", i, tris_of(wood), "->", tris_of(kept), "->", tris_of(b), flush=True)
@@ -326,20 +329,9 @@ def maps(scans, name, out):
     return stems, cut
 
 
-def cutout(diff, alpha, to):
-    """Colour and leaf shape in one picture.  The colour is spread out past the shapes' edges first:
-    the smaller copies of the picture (mip maps) average across them, and would darken every edge."""
-    d = bpy.data.images.load(diff)
-    a = bpy.data.images.load(alpha)
-    w, h = d.size
-    rgb = np.empty(w * h * 4, dtype=np.float32)
-    d.pixels.foreach_get(rgb)
-    rgb = rgb.reshape(h, w, 4)
-    al = np.empty(a.size[0] * a.size[1] * 4, dtype=np.float32)
-    a.pixels.foreach_get(al)
-    al = al.reshape(a.size[1], a.size[0], 4)[:, :, 0]
-    col = rgb[:, :, :3].copy()
-    known = al > 0.5
+def spread(col, known):
+    """Colour carried outwards from the pixels that have one, 24 steps far; the rest takes the average."""
+    known = known.copy()
     for _ in range(24):
         if known.all():
             break
@@ -352,17 +344,195 @@ def cutout(diff, alpha, to):
         fill = (~known) & (cnt > 0)
         col[fill] = acc[fill] / cnt[fill][:, None]
         known = known | fill
-    if not known.all():
+    if known.any() and not known.all():
         col[~known] = col[known].mean(axis=0)
+    return col
+
+
+def save_rgba(px, to):
+    h, w = px.shape[:2]
     img = bpy.data.images.new("cut", w, h, alpha=True)
     img.alpha_mode = "STRAIGHT"
-    px = np.concatenate([col, al[:, :, None]], axis=2).astype(np.float32)
-    img.pixels.foreach_set(px.ravel())
+    img.pixels.foreach_set(px.astype(np.float32).ravel())
     img.filepath_raw = to
     img.file_format = "PNG"
     img.save()
-    for i in (d, a, img):
+    bpy.data.images.remove(img)
+
+
+def far_cards(src, model, out, stems, cut):
+    """A tree for the far distance: two upright cards crossed, each with a picture of the tree taken from
+    its side (colour without light, the crown's own shade in it).  Leaf cards thinned this far leave a
+    skeleton; the picture keeps the tree whole for four triangles.  Writes <model>_far_diff.png."""
+    sc = bpy.context.scene
+    shot = src.copy()
+    shot.data = src.data.copy()
+    sc.collection.objects.link(shot)
+    made = []
+    for slot in shot.material_slots:
+        stem = stems.get(slot.material.name.split(".")[0]) if slot.material else None
+        if stem is None:
+            continue
+        m = bpy.data.materials.new("shot_" + stem)
+        m.use_nodes = True
+        nt = m.node_tree
+        for n in list(nt.nodes):
+            nt.nodes.remove(n)
+        o = nt.nodes.new("ShaderNodeOutputMaterial")
+        tex = nt.nodes.new("ShaderNodeTexImage")
+        png = os.path.join(out, stem + "_diff.png")
+        tex.image = bpy.data.images.load(png if stem in cut else os.path.join(out, stem + "_diff.jpg"))
+        ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
+        ao.inputs["Distance"].default_value = max(src.dimensions) * 0.12
+        ao.samples = 8
+        shade = nt.nodes.new("ShaderNodeMath")
+        shade.operation = "MULTIPLY_ADD"                # the crown's inside is darker, never black
+        shade.inputs[1].default_value = 0.62
+        shade.inputs[2].default_value = 0.38
+        nt.links.new(ao.outputs["AO"], shade.inputs[0])
+        mul = nt.nodes.new("ShaderNodeMixRGB")
+        mul.blend_type = "MULTIPLY"
+        mul.inputs["Fac"].default_value = 1.0
+        nt.links.new(tex.outputs["Color"], mul.inputs["Color1"])
+        nt.links.new(shade.outputs[0], mul.inputs["Color2"])
+        em = nt.nodes.new("ShaderNodeEmission")
+        nt.links.new(mul.outputs["Color"], em.inputs["Color"])
+        if stem in cut:
+            clear_ = nt.nodes.new("ShaderNodeBsdfTransparent")
+            mix = nt.nodes.new("ShaderNodeMixShader")
+            nt.links.new(tex.outputs["Alpha"], mix.inputs["Fac"])
+            nt.links.new(clear_.outputs[0], mix.inputs[1])
+            nt.links.new(em.outputs[0], mix.inputs[2])
+            nt.links.new(mix.outputs[0], o.inputs["Surface"])
+        else:
+            nt.links.new(em.outputs[0], o.inputs["Surface"])
+        slot.material = m
+        made.append(m)
+    n = len(src.data.vertices)
+    co = np.empty(n * 3, dtype=np.float32)
+    src.data.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    lo, hi = co.min(axis=0), co.max(axis=0)
+    mid = (lo + hi) * 0.5
+    wide = float(max(hi[0] - lo[0], hi[1] - lo[1])) * 1.03
+    tall = float(hi[2] - lo[2]) * 1.03
+    per = 512.0 / max(wide, tall)
+    rx, ry = max(64, int(math.ceil(wide * per / 4.0)) * 4), max(64, int(math.ceil(tall * per / 4.0)) * 4)
+    hidden = [o for o in sc.objects if o is not shot and not o.hide_render]
+    for o in hidden:
+        o.hide_render = True
+    cam = bpy.data.cameras.new("far")
+    cam.type = "ORTHO"
+    cam.ortho_scale = max(wide, tall)
+    cam.clip_start, cam.clip_end = 0.01, max(wide, tall) * 4.0
+    eye = bpy.data.objects.new("far", cam)
+    sc.collection.objects.link(eye)
+    sc.camera = eye
+    sc.render.engine = "CYCLES"
+    sc.cycles.samples = 24
+    sc.cycles.use_denoising = False
+    sc.cycles.max_bounces = 0
+    sc.cycles.transparent_max_bounces = 48
+    sc.render.film_transparent = True
+    sc.view_settings.view_transform = "Standard"
+    sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = rx, ry, 100
+    sc.render.image_settings.file_format = "PNG"
+    sc.render.image_settings.color_mode = "RGBA"
+    views = []
+    reach = max(wide, tall) * 1.5
+    # from the front (the picture's right is +x) and from the right side (its right is +y)
+    for k, (at, turn) in enumerate((((mid[0], mid[1] - reach, mid[2]), (math.pi / 2, 0, 0)),
+                                    ((mid[0] + reach, mid[1], mid[2]), (math.pi / 2, 0, math.pi / 2)))):
+        eye.location = at
+        eye.rotation_euler = turn
+        path = os.path.join(out, "_far%d.png" % k)
+        sc.render.filepath = path
+        bpy.ops.render.render(write_still=True)
+        img = bpy.data.images.load(path)
+        px = np.empty(rx * ry * 4, dtype=np.float32)
+        img.pixels.foreach_get(px)
+        px = px.reshape(ry, rx, 4)
+        a = px[:, :, 3]
+        col = spread(px[:, :, :3].copy(), a > 0.5)
+        views.append(np.concatenate([col, a[:, :, None]], axis=2))
+        bpy.data.images.remove(img)
+        os.remove(path)
+    save_rgba(np.concatenate(views, axis=1), os.path.join(out, model + "_far_diff.png"))
+    bpy.data.objects.remove(eye, do_unlink=True)
+    bpy.data.objects.remove(shot, do_unlink=True)
+    for m in made:
+        bpy.data.materials.remove(m)
+    for o in hidden:
+        o.hide_render = False
+    # the two cards, each lit as part of a rounded crown: the normals lean outwards and up
+    x0, x1, y0, y1 = mid[0] - wide / 2, mid[0] + wide / 2, mid[1] - wide / 2, mid[1] + wide / 2
+    z0, z1 = mid[2] - tall / 2, mid[2] + tall / 2
+    pts = [(x0, mid[1], z0), (x1, mid[1], z0), (x1, mid[1], z1), (x0, mid[1], z1),
+           (mid[0], y0, z0), (mid[0], y1, z0), (mid[0], y1, z1), (mid[0], y0, z1)]
+    uvs = [(0.0, 0.0), (0.5, 0.0), (0.5, 1.0), (0.0, 1.0), (0.5, 0.0), (1.0, 0.0), (1.0, 1.0), (0.5, 1.0)]
+    me = bpy.data.meshes.new(model + "_lod2")
+    me.from_pydata(pts, [], [(0, 1, 2, 3), (4, 5, 6, 7)])
+    layer = me.uv_layers.new(name="UVMap")
+    for poly in me.polygons:
+        for li in poly.loop_indices:
+            layer.data[li].uv = uvs[me.loops[li].vertex_index]
+    normals = []
+    for x, y, z in pts:
+        v = np.array([(x - mid[0]) * 0.8 / (wide / 2), (y - mid[1]) * 0.8 / (wide / 2), 0.75])
+        normals.append(tuple(v / np.linalg.norm(v)))
+    for poly in me.polygons:
+        poly.use_smooth = True
+    me.normals_split_custom_set_from_vertices(normals)
+    mat = bpy.data.materials.new(model + "_far")
+    me.materials.append(mat)
+    ob = bpy.data.objects.new(model + "_lod2", me)
+    sc.collection.objects.link(ob)
+    return ob
+
+
+def cutout(diff, alpha, to):
+    """Colour and leaf shape in one picture.  The colour is spread out past the shapes' edges first:
+    the smaller copies of the picture (mip maps) average across them, and would darken every edge."""
+    d = bpy.data.images.load(diff)
+    a = bpy.data.images.load(alpha)
+    w, h = d.size
+    rgb = np.empty(w * h * 4, dtype=np.float32)
+    d.pixels.foreach_get(rgb)
+    rgb = rgb.reshape(h, w, 4)
+    al = np.empty(a.size[0] * a.size[1] * 4, dtype=np.float32)
+    a.pixels.foreach_get(al)
+    al = al.reshape(a.size[1], a.size[0], 4)[:, :, 0]
+    col = spread(rgb[:, :, :3].copy(), al > 0.5)
+    save_rgba(np.concatenate([col, al[:, :, None]], axis=2), to)
+    for i in (d, a):
         bpy.data.images.remove(i)
+
+
+def write(lods, path):
+    for o in bpy.context.scene.objects:
+        o.select_set(o in lods)
+    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True,
+                              export_image_format="NONE", export_tangents=True, export_yup=True, export_apply=True,
+                              export_animations=False, export_skins=False, export_morph=False)
+
+
+def refar(out, table, model):
+    """Make a finished tree's far cards anew from its written model (`--far`), without building the tree again."""
+    e = table[model]
+    clear()
+    bpy.ops.import_scene.gltf(filepath=os.path.join(out, model + ".glb"))
+    lods = [bpy.data.objects.get("%s_lod%d" % (model, i)) for i in range(3)]
+    if lods[0] is None or lods[1] is None:
+        raise RuntimeError(model + ": levels not found in its model")
+    if lods[2] is not None:
+        bpy.data.objects.remove(lods[2], do_unlink=True)
+    cut = [c for c in e["cut"] if c != model + "_far"]
+    lods[2] = far_cards(lods[0], model, out, e["maps"], cut)
+    write(lods, os.path.join(out, model + ".glb"))
+    e["tris"] = [tris_of(o) for o in lods]
+    e["maps"] = dict(e["maps"], **{model + "_far": model + "_far"})
+    e["cut"] = cut + [model + "_far"]
+    print("@@", model, json.dumps(e)[:230], flush=True)
 
 
 def build(scans, out, name):
@@ -370,26 +540,30 @@ def build(scans, out, name):
     clear()
     stems, cut = maps(scans, name, out)
     made = {}
-    for k, (letter, ob) in enumerate(load(scans, name, spec.get("pick"), spec["kind"] == "tree")):
-        model = name + ("_" + letter if letter else "")
+    tree = spec["kind"] == "tree"
+    for k, (letter, ob) in enumerate(load(scans, name, spec.get("pick"), tree and not spec.get("each"), not tree)):
+        # a rock or a log is one model under the scan's name, whatever its part is called
+        model = name + ("_" + letter if letter and spec["kind"] in ("plant", "tree") else "")
         full = tris_of(ob)
         if spec["kind"] == "tree":
             size = seat_tree(ob)
             slots = [i for i, m in enumerate(ob.data.materials) if stems.get(m.name.split(".")[0]) in cut]
             lods = tree_levels(ob, spec, model, slots)
+            # from far away the tree is two crossed pictures of itself
+            bpy.data.objects.remove(lods[2], do_unlink=True)
+            lods[2] = far_cards(lods[0], model, out, stems, cut)
         elif spec["kind"] == "plant":
             size = seat(ob, spec.get("sink", 0.0))
             lods = plant_levels(ob, spec, model, 7 + 13 * k)
         else:
             size = seat(ob, spec.get("sink", 0.0))
             lods = [reduce(ob, t, "%s_lod%d" % (model, i)) for i, t in enumerate(spec["tris"])]
-        for o in bpy.context.scene.objects:
-            o.select_set(o in lods)
-        bpy.ops.export_scene.gltf(filepath=os.path.join(out, model + ".glb"), export_format="GLB", use_selection=True,
-                                  export_image_format="NONE", export_tangents=True, export_yup=True, export_apply=True,
-                                  export_animations=False, export_skins=False, export_morph=False)
+        write(lods, os.path.join(out, model + ".glb"))
         made[model] = dict(kind=spec["kind"], scan=name, size=[round(float(v), 3) for v in size], scan_tris=full,
                            tris=[tris_of(o) for o in lods], maps=stems, cut=cut)
+        if tree:
+            made[model]["maps"] = dict(stems, **{model + "_far": model + "_far"})
+            made[model]["cut"] = cut + [model + "_far"]
         print("@@", model, json.dumps(made[model])[:230], flush=True)
         for o in lods:
             bpy.data.objects.remove(o, do_unlink=True)
@@ -402,8 +576,18 @@ def main():
     os.makedirs(out, exist_ok=True)
     path = os.path.join(out, "nature.json")
     table = json.load(open(path)) if os.path.exists(path) else {}
+    if "--far" in names:
+        for n in [k for k in names if k != "--far"] or [k for k, v in table.items() if v["kind"] == "tree"]:
+            refar(out, table, n)
+            json.dump(table, open(path, "w"), indent=1, sort_keys=True)
+        return
     for n in names:
-        table.update(build(scans, out, n))
+        made = build(scans, out, n)
+        for old in [k for k, v in table.items() if v.get("scan") == n and k not in made]:
+            del table[old]                      # a model this scan no longer makes
+            if os.path.exists(os.path.join(out, old + ".glb")):
+                os.remove(os.path.join(out, old + ".glb"))
+        table.update(made)
         json.dump(table, open(path, "w"), indent=1, sort_keys=True)
 
 

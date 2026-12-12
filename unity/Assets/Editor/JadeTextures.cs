@@ -35,5 +35,20 @@ public class JadeTextures : AssetPostprocessor
             t.anisoLevel = 4;
         }
         if (file == "nor.jpg") t.textureCompression = TextureImporterCompression.CompressedHQ;
+        // the scans from nature (tools/unity/nature): normal and AO/roughness maps are data; a leaf's shape
+        // is in its colour map's alpha and must not thin out in the small copies seen from afar
+        if (assetPath.Contains("/nature2/"))
+        {
+            bool scanData = file.EndsWith("_nor.jpg") || file.EndsWith("_arm.jpg");
+            t.sRGBTexture = !scanData;
+            t.anisoLevel = 4;
+            if (file.EndsWith("_nor.jpg")) t.textureCompression = TextureImporterCompression.CompressedHQ;
+            if (file.EndsWith("_diff.png"))
+            {
+                t.alphaIsTransparency = false;
+                t.mipMapsPreserveCoverage = true;
+                t.alphaTestReferenceValue = 0.4f;
+            }
+        }
     }
 }

@@ -76,7 +76,7 @@ namespace Jade
             byte[] raw = File.ReadAllBytes(file);
             var f = new float[raw.Length / 4];
             System.Buffer.BlockCopy(raw, 0, f, 0, f.Length * 4);
-            int at = 0, made = 0;
+            int at = 0, made = 0, groupNo = 0;
             var blades = G.Shader("JadeGrass");
             bool grassField = blades != null && blades.isSupported;
             foreach (object group in J.L(J.Get(G.World, "scatter")))
@@ -90,13 +90,22 @@ namespace Jade
                     if (path.StartsWith("architecture/")) Mats.Fix(prefab);
                     foreach (var t in prefab.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = G.ScatterLayer;
                 }
+                // trees, bushes, rocks and plants: the scans from nature where this build has them (Nature)
+                var swap = prefab != null && Nature.Ready ? Nature.For(path) : null;
                 for (int i = 0; i < count && at + 10 <= f.Length; i++, at += 10)
                 {
                     if (prefab == null) continue;
-                    var go = Object.Instantiate(prefab, G.P(f[at], f[at + 1], f[at + 2]), G.Q(f[at + 3], f[at + 4], f[at + 5], f[at + 6]), root);
-                    go.transform.localScale = Vector3.Scale(prefab.transform.localScale, new Vector3(f[at + 7], f[at + 8], f[at + 9]));
-                    if (++made % 400 == 0) yield return null;
+                    Vector3 pos = G.P(f[at], f[at + 1], f[at + 2]);
+                    Quaternion rot = G.Q(f[at + 3], f[at + 4], f[at + 5], f[at + 6]);
+                    var size = new Vector3(f[at + 7], f[at + 8], f[at + 9]);
+                    if (swap == null || !Nature.Place(swap, prefab, pos, rot, size, groupNo * 100003 + i, root))
+                    {
+                        var go = Object.Instantiate(prefab, pos, rot, root);
+                        go.transform.localScale = Vector3.Scale(prefab.transform.localScale, size);
+                    }
+                    if (++made % 300 == 0) yield return null;
                 }
+                groupNo++;
             }
         }
 

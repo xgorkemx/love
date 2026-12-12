@@ -53,6 +53,17 @@ if os.path.isdir(kit):
         if os.path.exists(os.path.join(kit, "materials.json")) else set()
     for name in sorted(sets):
         copy(os.path.join("materials", name), only={"nor.jpg", "arm.jpg"})
+# trees, bushes, rocks and plants scanned from nature (tools/unity/nature/out):
+# the models in three levels of detail, their maps and the table that names them
+scans = os.path.join(root, "tools", "unity", "nature", "out")
+if os.path.isdir(scans):
+    for f in sorted(os.listdir(scans)):
+        if f.endswith((".glb", ".jpg", ".png")) or f == "nature.json":
+            s, t = os.path.join(scans, f), os.path.join(dst, "nature2", f)
+            os.makedirs(os.path.dirname(t), exist_ok=True)
+            if not os.path.exists(t) or os.path.getmtime(s) > os.path.getmtime(t) or os.path.getsize(s) != os.path.getsize(t):
+                shutil.copy2(s, t)
+            n += 1
 # the ground's layers carry their normal and AO/roughness maps too (Jade/Terrain)
 world_file = os.path.join(root, "unity", "Assets", "StreamingAssets", "world", "world.json")
 if os.path.exists(world_file):

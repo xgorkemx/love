@@ -4414,6 +4414,46 @@ namespace Jade
                 yield return Shot("scene_" + v.name, 14);
                 Note("scene " + v.name + " at " + at + " patches " + (GrassField.I != null ? GrassField.I.PatchCount : 0));
             }
+            // the scans from nature: they stand in the world, and one of each kind is looked at from close by
+            Note("scene: scans ready " + Nature.Ready + ", placed " + Nature.Placed + " in " + Nature.Stands.Count + " spots");
+            Check(Nature.Ready, "the scanned trees, rocks and plants are not in this build");
+            Check(Nature.Placed > 1500, "only " + Nature.Placed + " scanned models stand in the world");
+            var close = new (string kind, float back, float pitch, float dist)[]
+            {
+                ("tree", 6f, 8f, 7f), ("fir", 7f, 6f, 8f), ("bush", 3.5f, 14f, 4f), ("rock", 3f, 16f, 3.5f),
+                ("fern", 2.2f, 22f, 2.6f), ("weed", 2f, 24f, 2.4f), ("flower", 2f, 26f, 2.4f), ("log", 4f, 16f, 4f),
+            };
+            foreach (var c in close)
+            {
+                // the nearest of the kind to the forest's edge that has dry, even ground in front of it
+                Vector3 from = new Vector3(-1220f, 0f, -440f), best = Vector3.zero;
+                float least = float.MaxValue, yawTo = 0f;
+                foreach (var st in Nature.Stands)
+                {
+                    if (st.Key != c.kind) continue;
+                    float d = (st.Value.x - from.x) * (st.Value.x - from.x) + (st.Value.z - from.z) * (st.Value.z - from.z);
+                    if (d >= least) continue;
+                    for (int k = 0; k < 8; k++)
+                    {
+                        float yaw = k * 45f + 20f;
+                        Vector3 dir = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
+                        Vector3 foot = st.Value - dir * c.back;
+                        float fy = G.TerrainAt(foot.x, foot.z);
+                        if (fy < G.WaterY + 0.15f || Mathf.Abs(fy - st.Value.y) > 1.2f) continue;
+                        least = d;
+                        best = new Vector3(foot.x, fy + 0.05f, foot.z);
+                        yawTo = yaw;
+                        break;
+                    }
+                }
+                Check(least < float.MaxValue, "no scanned " + c.kind + " stands anywhere");
+                if (least == float.MaxValue) continue;
+                p.Place(best, Quaternion.Euler(0f, yawTo, 0f));
+                CameraRig.I.SetView(yawTo, c.pitch, c.dist);
+                CameraRig.I.Snap();
+                yield return Shot("scene_close_" + c.kind, 14);
+                Note("scene close " + c.kind + " at " + best);
+            }
             // the haze's own check: bands every 5 m of height must lie level across the land, the same from two sides
             JadePost.HazeDebug = 1f;
             CameraRig.I.SetView(0f, 10f, 12f);

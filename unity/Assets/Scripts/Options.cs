@@ -270,6 +270,8 @@ namespace Jade
             // the ground and what grows on it: plain colour maps with Low textures, else the full surface
             TerrainBuilder.Detail(s.Textures > 0);
             GrassField.Level = s.Grass;
+            // Low textures: trees and plants never in their heaviest form
+            QualitySettings.maximumLODLevel = s.Textures > 0 ? 0 : 1;
 
             // textures
             QualitySettings.globalTextureMipmapLimit = 2 - s.Textures;

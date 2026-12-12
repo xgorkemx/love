@@ -293,7 +293,8 @@ says what the row under the pointer does.
   shadows (off, or their resolution, reach and cascades), view distance (the
   far plane, the fog that hides it, the plants' range and the LOD bias),
   character distance (the actors' layer), texture detail (the mipmap limit),
-  texture filtering, glow, soft shading, edge smoothing (the three switches
+  texture filtering, grass (off, or how far and how thick the blades stand),
+  glow, soft shading, edge smoothing (the three switches
   of `JadePost`; a pass that is off is not run), anti-aliasing, vertical
   sync and a frame limit. "Graphic quality" sets the graphics rows at once
   (Low, Medium, High, Ultra); a row changed by hand makes it read Custom.
@@ -698,6 +699,57 @@ tools/unity/sync_assets.sh
   off instead of clipping them, a light grade (cool shade, warm light), a
   vignette, and a last pass that smooths jagged edges along their
   direction. `-nopost` on the command line switches them off.
+
+## The land: ground, water, air, grass and what grows
+
+The open world is drawn to look like land, not like a painted board.
+
+* **Ground** (`Jade/Terrain`, `TerrainBuilder.cs`): every ground layer of
+  `world.json` brings its colour, normal and occlusion/roughness maps (texture
+  arrays, one slice per layer). The layers blend by the height in their maps,
+  so gravel lies in the hollows of paving and grass grows out of sand; a second,
+  far larger copy of each map breaks up the repeat. Where the ground is steep
+  it turns to rock by itself, laid on from the side (no stretched texture),
+  with level strata. Grass and forest ground are tinted towards the blades
+  that stand on them. With texture detail on Low the ground falls back to
+  plain colour maps (`Jade/TerrainLite`).
+* **Water** (`Jade/Water`): the bed shows through at the bank and the colour
+  deepens with the water's depth (from the depth buffer), two layers of
+  ripples move across each other, the sky mirrors more the flatter the view,
+  and a narrow line of foam lies where water meets land.
+* **Air** (`JadePost`): haze that thickens with distance and thins with
+  height, so valleys lie in it and far ridges stand pale one behind the
+  other; it brightens towards the sun.
+* **Grass** (`GrassField.cs`, `Jade/Grass`): real blades in tufts, built in
+  8 m patches around the player from the ground's layers (grass and forest
+  ground only; never under water, on paving or on cliffs). Three bands of
+  detail by distance (many thin blades close by, fewer and wider ones
+  further out), wind in travelling waves, the blades lean away from the
+  player's feet and shrink into the ground at the rim of the field, and the
+  sun shines through them. Options, Video: **Grass** (Off, Low, Medium, High).
+* **Trees, bushes, rocks and plants** (`Nature.cs`, `Jade/Scan`,
+  `Jade/Foliage`): photogrammetry scans from Poly Haven (CC0) take the
+  places of the drawn models that `world.json` scatters: broadleaf trees and
+  firs, leafy and dry bushes, boulders and stones, ferns, weeds, nettles,
+  flowers (gazania, ursinia, dandelion, in small groups) and fallen trunks;
+  each as large as the model it replaces. Every model has three levels of
+  detail under a `LODGroup` that cross-fade: the scan itself, a lighter one
+  (leaf cards fewer and larger, wood reduced), and for a tree two crossed
+  cards with a picture of it for the far distance. Leaves are cut to shape
+  by their colour map's alpha, seen from both sides, sway with the trunk
+  and flutter on top of that, and let the sun through. The same model
+  draws in one call however often it stands (GPU instancing). With texture
+  detail on Low the heaviest level is never used. Poplars, reeds and
+  everything inside the towns are still the drawn models.
+
+`tools/unity/nature/build.py` (Blender) makes the models from the scans:
+sets each on its base, reduces rock and wood as surfaces, thins leaf cards
+instead (they do not survive being reduced), bakes the far pictures and
+writes `tools/unity/nature/out` (`nature.json` names every model's levels
+and maps). `tools/unity/nature/SOURCES.json` lists each scan with its
+authors; `tools/unity/sync_assets.sh` copies the result into the project.
+`-jadescene` walks twelve places and one of each kind of plant and takes
+their pictures.
 
 ## Bridges
 
