@@ -1364,12 +1364,16 @@ namespace Jade
                 // the shell: a ribbed fan behind the pearl
                 Flat(Smooth(new[] { 32f, 30f, 20f, 24f, 19f, 15f, 25f, 9f, 32f, 7f, 39f, 9f, 45f, 15f, 44f, 24f }, 1), Sh(Silver, 0.95f), 0.3f);
                 for (int i = -3; i <= 3; i++) Line(32f, 29f, 32f + i * 4.2f, 11f + Mathf.Abs(i) * 1.6f, 0.9f, Sh(Silver, 0.62f));
-                Ball(32f, 20f, 7.2f, 7.2f, pearl, 1f);
+                // a rim of small pearls and aquamarines, wave crests holding the great pearl
+                for (int i = -4; i <= 4; i++) Ball(32f + i * 3.4f, 29.5f - Mathf.Abs(i) * 0.9f, 1.2f, 1.2f, i % 2 == 0 ? aqua : pearl, 1f);
+                Ball(32f, 18.5f, 8.8f, 8.8f, pearl, 1f);
                 for (int s = -1; s <= 1; s += 2)
                 {
-                    Gem(Round(32f + s * 15.5f, 31f, 3.4f, 3.4f, 6), aqua, 0.45f, 0.5f);
-                    Ring(32f + s * 15.5f, 31f, 3.8f, 3.8f, 1.1f, Silver, 0.9f);
+                    Bow(32f + s * 9.5f, 27f, 32f + s * 12.5f, 17f, 32f + s * 6.5f, 10.5f, 1.5f, 0.4f, Silver, 0.95f);
+                    Gem(Round(32f + s * 16f, 31.5f, 4.2f, 4.2f, 6), aqua, 0.45f, 0.5f);
+                    Ring(32f + s * 16f, 31.5f, 4.6f, 4.6f, 1.1f, Silver, 0.9f);
                 }
+                Bow(32f, 28.5f, 32f, 20f, 32f, 12f, 1.2f, 0.4f, Sh(Silver, 0.9f), 0.9f);
                 Spark(28.5f, 16.5f, 3.6f, White);
             }
             else if (n == 1)
@@ -1394,9 +1398,18 @@ namespace Jade
                 Ball(32f, 21f, 1.5f, 1.5f, Gold, 1f);
                 for (int s = -1; s <= 1; s += 2)
                 {
-                    Ball(32f + s * 16.5f, 34f, 2.8f, 2.8f, ruby, 1f);
-                    Ring(32f + s * 16.5f, 34f, 3.3f, 3.3f, 1f, Sh(Gold, 0.85f), 0.9f);
+                    // laurel leaves on the shoulder, a ruby below them, a ruby on the bezel's side
+                    for (int k = 0; k < 3; k++)
+                    {
+                        float lx = 32f + s * (15f + k * 1.6f), ly = 31f + k * 2.6f;
+                        Flat(new[] { lx, ly, lx + s * 2.2f, ly - 3.6f, lx + s * 4.6f, ly - 4.6f, lx + s * 3.2f, ly - 1.2f }, k % 2 == 0 ? Gold : Sh(Gold, 0.75f), 0.3f);
+                    }
+                    Ball(32f + s * 17f, 38.5f, 2.6f, 2.6f, ruby, 1f);
+                    Ring(32f + s * 17f, 38.5f, 3.1f, 3.1f, 1f, Sh(Gold, 0.85f), 0.9f);
+                    Ball(32f + s * 14.2f, 21f, 1.7f, 1.7f, ruby, 1f);
                 }
+                Ball(32f, 10f, 1.7f, 1.7f, ruby, 1f);
+                Ball(32f, 32f, 1.7f, 1.7f, ruby, 1f);
                 Spark(27f, 17f, 3.4f, White);
             }
             else
@@ -1404,10 +1417,17 @@ namespace Jade
                 Band(whiteGold, 3.8f);
                 Ring(32f, 40f, 18.6f, 15.6f, 1f, Gold, 0.9f, 0f, 3.2f);
                 Glow(32f, 20f, 19f, amber, 0.55f);
-                // twelve rays, every other one long
-                for (int i = 0; i < 12; i++)
+                // a wing of feathers on each shoulder
+                for (int s = -1; s <= 1; s += 2)
+                    for (int k = 0; k < 3; k++)
+                    {
+                        float wx = 32f + s * 13f, wy = 30f + k * 1.5f;
+                        Flat(new[] { wx, wy, wx + s * (9f - k * 1.5f), wy + 1.5f + k * 2.2f, wx + s * (10.5f - k * 1.5f), wy + 4.5f + k * 2.2f, wx + s * 2f, wy + 3f }, k % 2 == 0 ? Gold : whiteGold, 0.3f);
+                    }
+                // sixteen rays, every other one long
+                for (int i = 0; i < 16; i++)
                 {
-                    float a = i * Mathf.PI / 6f, sx = Mathf.Sin(a), cy = -Mathf.Cos(a), r1 = i % 2 == 0 ? 17f : 13.5f;
+                    float a = i * Mathf.PI / 8f, sx = Mathf.Sin(a), cy = -Mathf.Cos(a), r1 = i % 2 == 0 ? 19f : 14.5f;
                     Flat(new[] { 32f + sx * r1, 20f + cy * r1, 32f + sx * 9f - cy * 1.5f, 20f + cy * 9f + sx * 1.5f, 32f + sx * 9f + cy * 1.5f, 20f + cy * 9f - sx * 1.5f }, i % 2 == 0 ? Gold : whiteGold, 0.3f);
                 }
                 Ring(32f, 20f, 9.6f, 9.6f, 2f, Gold, 0.9f);

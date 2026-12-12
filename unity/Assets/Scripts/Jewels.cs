@@ -677,27 +677,54 @@ namespace Jade
                     float a = (i - 3) * 0.36f;
                     metal.Leaf(seat + along * 0.005f, (-along * Mathf.Cos(a) + side * Mathf.Sin(a) + up * 0.12f).normalized, up, 0.0108f, 0.0016f);
                 }
-                stone.Ellipsoid(seat + up * 0.0042f, up, 0.0042f, 0.0042f, 12, 8);
+                stone.Ellipsoid(seat + up * 0.0056f, up, 0.0052f, 0.0052f, 14, 9);
+                // five wave crests curl up round the pearl; a rim of small pearls and aquamarines round the shell
+                for (int i = 0; i < 5; i++)
+                {
+                    float a = i * Mathf.PI * 2f / 5f + 0.31f;
+                    Vector3 o = along * Mathf.Cos(a) + side * Mathf.Sin(a), t = Vector3.Cross(up, o);
+                    metal.Tube(new[] { seat + o * 0.0058f, seat + o * 0.0066f + up * 0.0036f, seat + o * 0.0052f + up * 0.0072f, seat + o * 0.0036f + t * 0.0012f + up * 0.0086f }, 0.0007f, false, 5);
+                }
+                for (int i = 0; i < 14; i++)
+                {
+                    float a = i * Mathf.PI / 7f;
+                    (i % 2 == 0 ? stone2 : stone).Sphere(seat + up * 0.0004f + (along * Mathf.Cos(a) + side * Mathf.Sin(a)) * 0.0068f, 0.00085f, 6, 4);
+                }
                 foreach (int s in new[] { -1, 1 })
-                    stone2.Gem(up * (R * 0.72f) + side * (s * (R * 0.78f)), (up * 0.7f + side * s).normalized, 0.0019f, 0.0022f, 8);
+                    stone2.Gem(up * (R * 0.72f) + side * (s * (R * 0.78f)), (up * 0.7f + side * s).normalized, 0.0025f, 0.0028f, 8);
             }
             else if (d.Form == "porphyry")
             {
                 // a broad signet: an oval of purple stone in a beaded bezel, a gold rosette on it, a ruby each side
                 metal.Torus(Vector3.zero, along, R, wire, 22, 7);
                 foreach (int s in new[] { -1, 1 }) metal.Torus(along * (0.0022f * s), along, R + 0.0003f, wire * 0.45f, 22, 5);
-                metal.Disc(seat, up, 0.0064f, 0.0026f, 16);
-                stone.Ellipsoid(seat + up * 0.0018f, up, 0.0052f, 0.0014f, 14, 5);
-                for (int i = 0; i < 16; i++)
+                metal.Disc(seat, up, 0.0077f, 0.003f, 18);
+                stone.Ellipsoid(seat + up * 0.0022f, up, 0.0064f, 0.0018f, 16, 5);
+                for (int i = 0; i < 22; i++)
                 {
-                    float a = i * Mathf.PI / 8f;
-                    metal.Sphere(seat + up * 0.0016f + (along * Mathf.Cos(a) + side * Mathf.Sin(a)) * 0.0061f, 0.0007f, 6, 4);
+                    float a = i * Mathf.PI / 11f;
+                    metal.Sphere(seat + up * 0.002f + (along * Mathf.Cos(a) + side * Mathf.Sin(a)) * 0.0074f, 0.0007f, 6, 4);
                 }
+                // a ruby at each quarter of the bezel, laurel leaves climbing each shoulder
                 for (int i = 0; i < 4; i++)
                 {
-                    float a = i * Mathf.PI / 2f + Mathf.PI / 4f;
-                    metal.Leaf(seat + up * 0.0031f, (along * Mathf.Cos(a) + side * Mathf.Sin(a)).normalized, up, 0.0034f, 0.0016f);
+                    float a = i * Mathf.PI / 2f;
+                    Vector3 o = along * Mathf.Cos(a) + side * Mathf.Sin(a);
+                    stone2.Ellipsoid(seat + up * 0.0012f + o * 0.0083f, (up + o * 0.6f).normalized, 0.0013f, 0.001f, 8, 4);
                 }
+                foreach (int s in new[] { -1, 1 })
+                    for (int k = 0; k < 4; k++)
+                    {
+                        Vector3 root = up * (R * (0.92f - k * 0.1f)) + side * (s * R * (0.42f + k * 0.11f)) + along * (k % 2 == 0 ? -0.0019f : 0.0019f);
+                        metal.Leaf(root, (up * 0.55f - side * (s * 0.2f) + along * (k % 2 == 0 ? -0.5f : 0.5f)).normalized, (up + side * s).normalized, 0.0046f - k * 0.0005f, 0.0016f);
+                    }
+                // the seal: a star of eight leaves and a boss
+                for (int i = 0; i < 8; i++)
+                {
+                    float a = i * Mathf.PI / 4f + Mathf.PI / 8f;
+                    metal.Leaf(seat + up * 0.0038f, (along * Mathf.Cos(a) + side * Mathf.Sin(a)).normalized, up, i % 2 == 0 ? 0.0046f : 0.003f, 0.0016f);
+                }
+                metal.Sphere(seat + up * 0.0042f, 0.0011f, 8, 5);
                 foreach (int s in new[] { -1, 1 })
                     stone2.Ellipsoid(up * (R * 0.66f) + side * (s * (R * 0.84f)), (up * 0.6f + side * s).normalized, 0.0019f, 0.0013f, 8, 5);
             }
@@ -706,13 +733,22 @@ namespace Jade
                 // white gold: an amber sun in a halo of twelve rays
                 metal.Torus(Vector3.zero, along, R, wire * 0.9f, 22, 7);
                 stone2.Torus(Vector3.zero, along, R + wire * 0.75f, wire * 0.3f, 22, 5);
-                stone.Gem(seat + up * 0.0018f, up, 0.0046f, 0.0056f, 10);
-                stone2.Torus(seat + up * 0.0022f, up, 0.0064f, 0.0007f, 18, 5);
-                for (int i = 0; i < 12; i++)
+                stone.Gem(seat + up * 0.0022f, up, 0.0056f, 0.0066f, 12);
+                stone2.Torus(seat + up * 0.0026f, up, 0.0074f, 0.0007f, 20, 5);
+                metal.Torus(seat + up * 0.0024f, up, 0.0092f, 0.0004f, 22, 5);
+                for (int i = 0; i < 16; i++)
                 {
-                    float a = i * Mathf.PI / 6f;
+                    float a = i * Mathf.PI / 8f;
                     Vector3 o = along * Mathf.Cos(a) + side * Mathf.Sin(a);
-                    (i % 2 == 0 ? stone2 : metal).Leaf(seat + up * 0.0022f + o * 0.0062f, o, up, i % 2 == 0 ? 0.0038f : 0.0022f, 0.0012f);
+                    (i % 2 == 0 ? stone2 : metal).Leaf(seat + up * 0.0026f + o * 0.0072f, o, up, i % 2 == 0 ? 0.0056f : 0.0032f, 0.0013f);
+                }
+                // a wing of four feathers on each shoulder, a small amber at its root
+                foreach (int s in new[] { -1, 1 })
+                {
+                    for (int k = 0; k < 4; k++)
+                        (k % 2 == 0 ? stone2 : metal).Leaf(up * (R * 0.95f) + side * (s * R * 0.4f) + along * ((k - 1.5f) * 0.0011f),
+                            (side * s * (0.9f + k * 0.1f) - up * (0.45f + k * 0.12f)).normalized, (up + side * s).normalized, 0.0082f - k * 0.0012f, 0.0016f);
+                    stone.Gem(up * (R * 0.6f) + side * (s * (R * 0.88f)), (up * 0.6f + side * s).normalized, 0.0016f, 0.002f, 8);
                 }
             }
             else metal.Torus(Vector3.zero, along, R, wire, 20, 7);

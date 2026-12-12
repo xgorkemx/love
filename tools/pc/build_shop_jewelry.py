@@ -404,11 +404,20 @@ def ring_4():
         mid = (hinge + tip) / 2 + Vector((0, 0, 0.0012))
         p.append(tube('rib%d' % i, [tuple(hinge), tuple(mid), tuple(tip)], [0.0005, 0.0007, 0.0004], m['silver'], 5))
     p.append(sphere('hinge', 0.0012, m['silver'], tuple(hinge), 8))
-    p.append(sphere('pearl', 0.0042, m['pearl'], (0, -0.0004, 0.0152), 14))
+    p.append(sphere('pearl', 0.0052, m['pearl'], (0, -0.0004, 0.0162), 16))
+    # five wave crests curl up round the pearl and hold it; a rim of small pearls and aquamarines round the shell
+    for i in range(5):
+        a = i / 5 * TAU + 0.31
+        ca, sa = math.cos(a), math.sin(a)
+        p.append(tube('wave%d' % i, [(ca * 0.0058, sa * 0.0058 - 0.0004, 0.0112), (ca * 0.0066, sa * 0.0066 - 0.0004, 0.0146), (ca * 0.0052, sa * 0.0052 - 0.0004, 0.0182),
+                                     (ca * 0.0036 - sa * 0.0012, sa * 0.0036 + ca * 0.0012 - 0.0004, 0.0196)], [0.0009, 0.0008, 0.0006, 0.0002], m['silver'], 6))
+    for i in range(14):
+        a = i / 14 * TAU
+        p.append(sphere('rim%d' % i, 0.00085, m['pearl'] if i % 2 else m['aqua'], (math.cos(a) * 0.0068, math.sin(a) * 0.0068, 0.0108), 6))
     for s in (-1, 1):                     # an aquamarine on each shoulder
-        p.append(loft('seat%d' % s, [(-0.0006, circle(0.0019, 8)), (0.0004, circle(0.0021, 8))], m['silver'], False))
+        p.append(loft('seat%d' % s, [(-0.0006, circle(0.0024, 8)), (0.0004, circle(0.0027, 8))], m['silver'], False))
         place(p[-1], (s * 0.0078, 0, 0.0079), (0, s * 0.78, 0))
-        p.append(gem('aqua%d' % s, 0.0017, 0.0011, 0.0012, m['aqua'], (s * 0.0082, 0, 0.0083), 8, 0.5, (0, s * 0.78, 0)))
+        p.append(gem('aqua%d' % s, 0.0023, 0.0014, 0.0014, m['aqua'], (s * 0.0082, 0, 0.0083), 8, 0.5, (0, s * 0.78, 0)))
     export('ring_4', p)
 
 
@@ -420,19 +429,27 @@ def ring_5():
     p.append(torus('edge1', 0.0099, 0.0005, m['gold_dk'], Matrix.Translation((0, 0.0029, 0)), 36, 5))
     p.append(torus('edge2', 0.0099, 0.0005, m['gold_dk'], Matrix.Translation((0, -0.0029, 0)), 36, 5))
     # the oval table: a stepped bezel, a low porphyry cabochon, a ring of gold grains round it
-    p.append(loft('bezel', [(0.0096, circle(0.0052, 20, 1.0, 1.3)), (0.0122, circle(0.0062, 20, 1.0, 1.3)), (0.0128, circle(0.0058, 20, 1.0, 1.3))], m['gold'], False))
-    stone = cabochon('stone', 0.0052, 0.0016, m['porphyry'], (0, 0, 0.0127), 1.0, 20)
+    p.append(loft('bezel', [(0.0096, circle(0.0058, 20, 1.0, 1.3)), (0.0126, circle(0.0074, 20, 1.0, 1.3)), (0.0134, circle(0.0069, 20, 1.0, 1.3))], m['gold'], False))
+    stone = cabochon('stone', 0.0062, 0.002, m['porphyry'], (0, 0, 0.0133), 1.0, 20)
     stone.scale = (1.0, 1.3, 1.0)
     p.append(stone)
-    for i in range(22):
-        a = i / 22 * TAU
-        p.append(sphere('grain%d' % i, 0.0006, m['gold'], (math.cos(a) * 0.006, math.sin(a) * 0.0078, 0.0127), 6))
+    for i in range(28):
+        a = i / 28 * TAU
+        p.append(sphere('grain%d' % i, 0.00065, m['gold'], (math.cos(a) * 0.0071, math.sin(a) * 0.0092, 0.0133), 6))
+    for i in range(4):                    # a ruby at each quarter of the bezel
+        a = i / 4 * TAU
+        p.append(cabochon('q%d' % i, 0.0013, 0.001, m['ruby'], (math.cos(a) * 0.0079, math.sin(a) * 0.0102, 0.0126), 1.0, 8))
+    for s in (-1, 1):                     # laurel leaves climb each shoulder to the bezel
+        for k in range(4):
+            p.append(feather('lau%d%d' % (s, k), 0.0052 - k * 0.0006, 0.0015, m['gold'] if k % 2 == 0 else m['gold_dk'],
+                             (s * (0.0046 + k * 0.0012), (0.0019 if k % 2 else -0.0019), 0.0112 - k * 0.0012), s * (2.0 + k * 0.12), s * 0.32))
     # the seal: a rosette of four leaves and a boss
-    for i in range(4):
-        a = i / 4 * TAU + math.pi / 4
-        p.append(tube('leaf%d' % i, [(0, 0, 0.0143), (math.cos(a) * 0.0016, math.sin(a) * 0.0021, 0.0144), (math.cos(a) * 0.003, math.sin(a) * 0.004, 0.0139)],
-                      [0.0003, 0.0009, 0.0002], m['gold'], 6, True, 0.45))
-    p.append(sphere('boss', 0.0008, m['gold'], (0, 0, 0.0145), 8, 0.7))
+    for i in range(8):
+        a = i / 8 * TAU + math.pi / 8
+        k = 1.0 if i % 2 == 0 else 0.62
+        p.append(tube('leaf%d' % i, [(0, 0, 0.0153), (math.cos(a) * 0.002 * k, math.sin(a) * 0.0026 * k, 0.0154), (math.cos(a) * 0.0038 * k, math.sin(a) * 0.005 * k, 0.0148)],
+                      [0.0003, 0.001, 0.0002], m['gold'], 6, True, 0.45))
+    p.append(sphere('boss', 0.0011, m['gold'], (0, 0, 0.0156), 8, 0.7))
     for s in (-1, 1):                     # a ruby on each shoulder, in a collar
         p.append(place(loft('col%d' % s, [(-0.0005, circle(0.0021, 10)), (0.0006, circle(0.0023, 10))], m['gold_dk'], False), (s * 0.0085, 0, 0.0068), (0, s * 0.9, 0)))
         p.append(cabochon('ruby%d' % s, 0.0018, 0.0012, m['ruby'], (s * 0.009, 0, 0.0072), 1.0, 10, (0, s * 0.9, 0)))
@@ -444,24 +461,26 @@ def ring_6():
     m = M()
     p = [torus('band', 0.0098, 0.0013, m['whitegold'], Matrix(), 36, 8, 1.0, 1.2)]
     p.append(torus('thread', 0.0109, 0.0005, m['gold'], Matrix(), 36, 5))            # a gold thread round the middle
-    top = 0.0136
-    # the sun: a faceted amber in six claws, a halo round it, twelve rays (every other one long)
-    p.append(loft('cup', [(0.0102, circle(0.0026, 12)), (top - 0.0006, circle(0.0042, 12))], m['whitegold'], True))
-    p.append(gem('sun', 0.0044, 0.0024, 0.0032, m['amber'], (0, 0, top), 12, 0.5))
+    top = 0.0142
+    # the sun: a large faceted amber in six claws, two halos round it, sixteen rays (every other one long)
+    p.append(loft('cup', [(0.0102, circle(0.003, 12)), (top - 0.0006, circle(0.0052, 12))], m['whitegold'], True))
+    p.append(gem('sun', 0.0054, 0.0029, 0.0036, m['amber'], (0, 0, top), 12, 0.5))
     for i in range(6):
         a = i / 6 * TAU + 0.26
-        p.append(tube('claw%d' % i, [(math.cos(a) * 0.0038, math.sin(a) * 0.0038, top - 0.0012), (math.cos(a) * 0.0046, math.sin(a) * 0.0046, top + 0.0012)],
+        p.append(tube('claw%d' % i, [(math.cos(a) * 0.0047, math.sin(a) * 0.0047, top - 0.0012), (math.cos(a) * 0.0056, math.sin(a) * 0.0056, top + 0.0014)],
                       [0.0006, 0.0003], m['gold'], 5))
-    p.append(torus('halo', 0.0064, 0.0006, m['gold'], Matrix.Translation((0, 0, top)) @ FLAT, 28, 6))
-    for i in range(12):
-        a = i / 12 * TAU
-        r1 = 0.0098 if i % 2 == 0 else 0.0082
-        p.append(tube('ray%d' % i, [(math.cos(a) * 0.0064, math.sin(a) * 0.0064, top), (math.cos(a) * r1, math.sin(a) * r1, top - 0.0003)],
-                      [0.0007, 0.00012], m['gold'] if i % 2 == 0 else m['whitegold'], 5, True, 0.6))
-    for s in (-1, 1):                     # flame leaves climbing each shoulder
-        for k in range(3):
-            p.append(feather('fl%d%d' % (s, k), 0.0062 - k * 0.0012, 0.0013, m['gold'] if k != 1 else m['amber'],
-                             (s * 0.004, (k - 1) * 0.0012, 0.0112), s * (2.05 + k * 0.14), s * 0.3))
+    p.append(torus('halo', 0.0074, 0.0007, m['gold'], Matrix.Translation((0, 0, top)) @ FLAT, 28, 6))
+    p.append(torus('halo2', 0.0092, 0.0004, m['whitegold'], Matrix.Translation((0, 0, top - 0.0002)) @ FLAT, 28, 5))
+    for i in range(16):
+        a = i / 16 * TAU
+        r1 = 0.0128 if i % 2 == 0 else 0.0104
+        p.append(tube('ray%d' % i, [(math.cos(a) * 0.0074, math.sin(a) * 0.0074, top), (math.cos(a) * r1, math.sin(a) * r1, top - 0.0004)],
+                      [0.0008, 0.00012], m['gold'] if i % 2 == 0 else m['whitegold'], 5, True, 0.6))
+    for s in (-1, 1):                     # a wing of four feathers on each shoulder, a small amber at its root
+        for k in range(4):
+            p.append(feather('fl%d%d' % (s, k), 0.0086 - k * 0.0013, 0.0015, m['gold'] if k % 2 == 0 else m['whitegold'],
+                             (s * 0.0042, (k - 1.5) * 0.0011, 0.0114), s * (2.0 + k * 0.13), s * 0.3))
+        p.append(gem('amb%d' % s, 0.0015, 0.001, 0.001, m['amber'], (s * 0.0088, 0, 0.0074), 8, 0.5, (0, s * 0.85, 0)))
     export('ring_6', p)
 
 
