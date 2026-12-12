@@ -104,9 +104,9 @@ def vest(k, mats, z_top, z_bot, pad=0.032, row=0.055, depth=0.014, cols=0, groov
             zt = max(p.z for p in _pts(k) if abs(p.x - x) < 0.012 and abs(p.y - cy) < 0.05 and p.z < k.Nc + 0.03)
             yf = cy - ry * math.cos(math.asin(min(0.95, abs(x) / rx))) - 0.004
             yb = cy + ry * math.cos(math.asin(min(0.95, abs(x) / rx))) + 0.004
-            top = Vector((x, cy + 0.005, zt + pad + 0.006))
+            top = Vector((x, cy + 0.005, zt + pad + 0.012))
             for y in (yf, yb):
-                pts = [Vector((x, y, z_top - 0.01)), Vector((x, y + (top.y - y) * 0.55, (z_top + top.z) / 2 + 0.03)), top]
+                pts = [Vector((x, y, z_top - 0.01)), Vector((x, y + (top.y - y) * 0.3, z_top + (top.z - z_top) * 0.62)), top]
                 for a_, b_ in zip(pts, pts[1:]):
                     out.append(strip(k, a_, b_, strap_w, 0.01, mats[1], 'spine_03'))
     return out
@@ -312,14 +312,14 @@ def protector2(k, A):
               strip(k, ring_pt(k, zb, bq + 0.25, 0.05), qt + dq * 0.06, 0.02, 0.006, a, 'pelvis'),
               plaque(k, qt + dq * 0.22 + Vector((math.sin(bq), -math.cos(bq), 0)) * 0.05, 0.03, 0.06, 0.01, t, 'pelvis', rot=(0, 0, bq))]
     S['chest'] = [prot_shell(k, A, lambda p, r: 0.018, [a, t], trim=1, smooth=14),
-                  vest(k, [m, t], k.S3 + 0.07, k.Wst - 0.005, pad=0.03, row=0.052, depth=0.013, cols=16, nu=64),
+                  vest(k, [m, t], k.S3 + 0.07, k.Wst - 0.005, pad=0.03, row=0.052, depth=0.013, cols=12, nu=48),
                   # the round collar of the riding coat
-                  gorget(k, a, 0.022, 0.026), gorget(k, t, 0.008, 0.046, dz=-0.012),
+                  gorget(k, a, 0.022, 0.026),
                   belt(k, a, zb, 0.026, 0.052),
                   belt_plaques(k, zb, [i * 0.42 - 1.26 for i in range(7)], t, pad=0.048 + 0.02),
                   belt_hangers(k, zb - 0.02, (1.5, 1.85, 2.2, -1.5, -1.85), 0.1, [a, t], pad=0.07),
                   # the coat's skirts to the knee, a short lamellar skirt over them
-                  coat_panels(k, [a, t], zb - 0.025, 0.42, flare=0.085, pad=0.05, point=0.02, nu=10),
+                  coat_panels(k, [a, t], zb - 0.025, 0.42, flare=0.085, pad=0.05, point=0.02, nu=8),
                   [tasset(k, [m, t], s * 0.12, s * 1.35, zb - 0.015, 0.15, pad=0.066, flare=0.04, lame=2, bone='thigh_' + side(s)) for s in (1, -1)],
                   [tasset(k, [m, t], s * 1.85, s * 3.06, zb - 0.015, 0.15, pad=0.066, flare=0.04, lame=2, bone='thigh_' + side(s)) for s in (1, -1)],
                   quiver]
@@ -379,7 +379,7 @@ def protector3(k, A):
                     torus(k, N, c + Vector((0, -0.005, 0)), 0.046, 0.006, t, 'spine_03', rot=(math.pi / 2, 0, 0)),
                     ball(k, N, c + Vector((0, -0.006, 0)), 0.014, a, 'spine_03', sc=(1, 0.5, 1))]
     S['chest'] = [prot_shell(k, A, lambda p, r: 0.018, [m, t], trim=1, smooth=14),
-                  vest(k, [m, t], k.S3 + 0.08, k.Wst - 0.005, pad=0.03, row=0.045, depth=0.012, cols=18, nu=72),
+                  vest(k, [m, t], k.S3 + 0.08, k.Wst - 0.005, pad=0.03, row=0.045, depth=0.012, cols=12, nu=48),
                   mirrors,
                   belt(k, t, zb, 0.022, 0.054),
                   belt(k, a, zb + 0.042, 0.026, 0.058),
@@ -387,7 +387,7 @@ def protector3(k, A):
                   belt_hangers(k, zb - 0.02, (1.45, 1.75, 2.05, 2.35, -1.45, -1.75, -2.05), 0.11, [m, t], pad=0.072),
                   sash_ends(k, a, -0.1, zb + 0.04, (0.4, 0.3), w=0.07, out=0.07),
                   # the coat: four long panels to mid-calf, lamellar plates over each hip
-                  coat_panels(k, [a, t], zb - 0.025, 0.62, flare=0.11, pad=0.052, point=0.03, nv=8, nu=10),
+                  coat_panels(k, [a, t], zb - 0.025, 0.62, flare=0.11, pad=0.052, point=0.03, nv=6, nu=8),
                   [tasset(k, [m, t], s * 0.85, s * 2.05, zb - 0.01, 0.3, pad=0.07, flare=0.07, lame=3, point=0.02, bone='thigh_' + side(s)) for s in (1, -1)],
                   # a great quiver upright behind the right shoulder, fur round its mouth
                   quiver_back(k, [m, t, a], 0.05, 0.058, k.P + 0.12, k.S3 + 0.2, -0.05, -0.13, 7, gap=0.035)]
@@ -401,7 +401,7 @@ def protector3(k, A):
         sh = max(0.0, math.cos(v * math.pi / 2)) ** 0.7 * (1.0 + 0.06 * math.sin(v * math.pi))
         return Vector((math.sin(b) * R0x * sh, hd.cy - math.cos(b) * R0y * sh + (tip.y - hd.cy) * v ** 1.6, zh0 + (tip.z - zh0) * v))
     S['head'] = [surf(k, hat, 20, 8, [m, m], 'Head', 0.01, rim=(0, 0, 0, 0), close_u=True),
-                 helm(k, A, 0.04, -0.05, 0.012, smooth=8, mats=[m, m]),
+                 lean(helm(k, A, 0.04, -0.05, 0.012, smooth=8, mats=[m, m]), 0.5),
                  head_band(k, N, zh0 + 0.008, 0.032, a, pad=0.036),
                  head_band(k, N, zh0 + 0.045, 0.007, t, pad=0.024),
                  ball(k, N, tip + Vector((0, 0, -0.005)), 0.02, t, 'Head'),
@@ -412,7 +412,7 @@ def protector3(k, A):
     for s in (1, -1):
         S['shoulders'] += pauldron(k, s, [m, t], n=3, w=0.118, d=0.114, h=0.1, step=0.05, drop=0.02, grow=0.06, sq=1.2, arm=0.42)
         c = shoulder(k, s, -0.03, 0.012)
-        S['shoulders'].append(on_shoulder([ball(k, N, c + Vector((s * (0.075 + i * 0.05), e * 0.08, 0.08 - i * 0.022)), 0.011, t, 'upperarm_' + side(s), sc=(1, 1, 0.7)) for i in range(2) for e in (1, -1)], s, 0.42))
+        S['shoulders'].append(on_shoulder([ball(k, N, c + Vector((s * (0.075 + i * 0.05), e * 0.08, 0.08 - i * 0.022)), 0.011, t, 'upperarm_' + side(s), sc=(1, 1, 0.7)) for i in range(1, 2) for e in (1, -1)], s, 0.42))
     # the legs: trousers, silver-rimmed knee guards
     S['legs'] = [prot_legs(k, A, lambda p, r: 0.017, mats=[m, m], smooth=6)]
     for s in (1, -1):
@@ -429,8 +429,7 @@ def protector3(k, A):
     # the feet: tall boots with fur tops and silver toe caps
     S['feet'] = [prot_boots(k, A, [m, t], k.CA - 0.05, 0.013, 0.022, 0.008),
                  sole(k, t, 0.009),
-                 [boot_cuff(k, s, [a, a], k.CA - 0.12, k.CA - 0.03, 0.04, 0.06) for s in (1, -1)],
-                 limb_ring(k, k.CA - 0.11, 0.026, a, pad=0.04),
+                 [boot_cuff(k, s, [a, a], k.CA - 0.12, k.CA - 0.03, 0.045, 0.065, thick=0.026) for s in (1, -1)],
                  leg_ring(k, N, k.FO + 0.085, 0.009, t, pad=0.028),
                  boot_toe(k, m)]
     return S
