@@ -800,7 +800,7 @@ def _ring(c, R, r, axis='z', seg=32, k=0, amp=0.0):
 NB = 16     # brightness bands in the hair texture (u); each clump picks one, so strands read apart
 
 
-def _strand(path, w0, thin, ratio=0.38, sides=4, twist=0.0, band=0, mat=0, wprof=None):
+def _strand(path, w0, thin, ratio=0.38, sides=4, twist=0.0, band=0, mat=0, wprof=None, pw=1.6):
     """A clump along path (n x 3): a flattened tube (sides 4-6) of half-width w0*wprof, thin along
     `thin` (n x 3, e.g. the scalp normal), twisted by `twist` radians root to tip. UV: u inside the
     clump's brightness band, v root (0) to tip (1)."""
@@ -814,7 +814,7 @@ def _strand(path, w0, thin, ratio=0.38, sides=4, twist=0.0, band=0, mat=0, wprof
     wd = np.cross(T, th)
     t = np.linspace(0, 1, n)
     if wprof is None:
-        wprof = (0.5 + 0.5 * _ss(0, 0.22, t)) * (1 - 0.93 * t ** 1.6)
+        wprof = (0.5 + 0.5 * _ss(0, 0.22, t)) * (1 - 0.93 * t ** pw)
     w = w0 * np.asarray(wprof)
     a0 = np.arange(sides) / sides * 2 * np.pi
     V, UV = [], []
@@ -943,9 +943,9 @@ def _roots(head, L, N, rng, front=0.048, keep=None, rmin=None, rowr=0.0065):
     return pts, np.r_[np.zeros(len(acc), bool), np.ones(len(row), bool)]
 
 
-def _offsets(n, w0, ratio, lay, base=0.0006, lift=0.0):
+def _offsets(n, w0, ratio, lay, base=0.0006, lift=0.0, pw=1.6):
     t = np.linspace(0, 1, n)
-    wprof = (0.5 + 0.5 * _ss(0, 0.22, t)) * (1 - 0.93 * t ** 1.6)
+    wprof = (0.5 + 0.5 * _ss(0, 0.22, t)) * (1 - 0.93 * t ** pw)
     return base + w0 * wprof * ratio + lay * _ss(0, 0.35, t) + lift * t ** 2
 
 
@@ -1010,14 +1010,14 @@ def make_hair(k, by, G=None):
     rng = np.random.default_rng(7)
     ear = np.array([0.088, 0.025, ez - 0.008])
 
-    def under(flow, front=0.056):
+    def under(flow, front=0.050):
         """The thin inner layer under the clumps (no scalp shows), its edge set back behind the
         hairline so the clumps overlap it."""
         return _shell(G, L, head, flow, 0.0012, 0.0025, grooves=40, amp=0.0003, front=front, cuts=0)
 
-    def scalp(target, n=8, w0=0.007, ratio=0.36, sides=4, lay=0.004, keep=None, N=120, front=0.048,
+    def scalp(target, n=8, w0=0.0095, ratio=0.30, sides=4, lay=0.004, keep=None, N=120, front=0.048,
               zfree=None, grav=(0, 0.35, -1), nfree=0, fstep=0.016, stop_r=None, lift=0.0, length=None,
-              curl=0.0, step_min=0.006, rowr=0.0065):
+              curl=0.0, step_min=0.006, rowr=0.0065, upfront=0.0, pw=1.6):
         """Clumps from roots over the scalp. target(p) gives the combing direction (a function)
         or a point (combed to it)."""
         roots, row = _roots(head, L, N, rng, front, keep, rowr=rowr)
@@ -1029,14 +1029,14 @@ def make_hair(k, by, G=None):
                 stop = None
             else:
                 K = np.asarray(target, float)
-                dirf = lambda p, K=K: K - p
+                dirf = lambda p, K=K: (K - p) / np.linalg.norm(K - p) + upfront * np.array([0, 0.4, 1.0]) * (1 - _ss(-0.03, 0.03, p[1]))
                 dist = np.linalg.norm(K - r_) * 1.2
                 stop = (lambda p, K=K: np.linalg.norm(p - K) < stop_r) if stop_r else None
             az = abs(np.arctan2(r_[0], -(r_[1] - 0.01)))
-            w = w0 * (0.55 if is_row else rng.uniform(0.8, 1.15)) * (0.7 if 0.8 < az < 1.9 and r_[2] < ez + 0.03 else 1.0)
+            w = w0 * (0.75 if is_row else rng.uniform(0.8, 1.15)) * (0.7 if 0.8 < az < 1.9 and r_[2] < ez + 0.03 else 1.0)
             nn = n + nfree
             ly = (0.3 if is_row else rng.uniform(0.15, 1.0)) * lay
-            off = _offsets(nn, w, ratio, ly, lift=lift)
+            off = _offsets(nn, w, ratio, ly, lift=lift, pw=pw)
             step = max(step_min, dist / (n - 1))
             path, th = gr.grow(r_, dirf, nn, step, off, zfree=zfree, grav=grav, stop=stop, curl=curl, rng=rng,
                                fstep=fstep if nfree else None)
@@ -1044,7 +1044,7 @@ def make_hair(k, by, G=None):
                 pass
             if len(path) < 3:
                 continue
-            out.append(_strand(path, w, th, ratio, sides, rng.normal() * 0.5, int(rng.integers(NB)), 0))
+            out.append(_strand(path, w, th, ratio, sides, rng.normal() * 0.5, int(rng.integers(NB)), 0, pw=pw))
         return out
 
     def hang(starts, n, step, w0, grav, sides=4, ratio=0.4, off=0.006, curl=0.25, inertia=0.6, d0=None):
@@ -1116,7 +1116,7 @@ def make_hair(k, by, G=None):
     # 2  long low ponytail tied with a ribbon
     t0 = back(ez - 0.035, gap=0.010)
     parts = [under(ez - 0.04)]
-    parts += scalp(t0 + (0, -0.006, 0), n=9, stop_r=0.012, lay=0.0035)
+    parts += scalp(t0 + (0, -0.006, 0), n=10, stop_r=0.012, lay=0.0035, upfront=1.5)
     parts += hang([t0 + (rng.normal() * 0.007, 0.002, rng.normal() * 0.004) for _ in range(34)], 15, 0.019, 0.0058,
                   (0, 0.2, -1), d0=(0, 0.6, -1), off=0.007)
     parts.append(_sweep(G, *_ring(t0 + (0, 0.002, -0.010), 0.0135, 0.004, axis='y'), k=0, amp=0, seg=12, mat=1, closed=True)[:6])
@@ -1126,8 +1126,8 @@ def make_hair(k, by, G=None):
 
     # 3  slicked back to a small knot held by a small metal crown and a jade pin (the master)
     kc = back(ez + 0.07, gap=0.004)
-    parts = [under(ez + 0.02, front=0.058)]
-    parts += scalp(kc + (0, -0.004, 0), n=9, stop_r=0.010, lay=0.0015, w0=0.0062, N=140)
+    parts = [under(ez + 0.02, front=0.052)]
+    parts += scalp(kc + (0, -0.004, 0), n=9, stop_r=0.010, lay=0.0015, w0=0.008, N=140, upfront=1.5)
     parts += _wrap_bun(kc + (0, 0.010, 0.002), 0.0115, 14, rng, scale=(1, 0.8, 1), w0=0.0045)
     parts.append(_sweep(G, *_ring(kc + (0, 0.010, 0.002), 0.0125, 0.0022, axis='y'), k=0, amp=0, seg=12, mat=3, closed=True)[:6])
     parts.append(_sweep(G, np.array([kc + (-0.026, 0.012, 0.004), kc + (0.028, 0.012, 0.004)]), np.array([0.0014, 0.0014]), k=0, amp=0, seg=8, mat=2))
@@ -1138,8 +1138,8 @@ def make_hair(k, by, G=None):
     upper = lambda c: (c[:, 2] > ez + 0.062) | ((c[:, 1] < 0.0) & (c[:, 2] > ez + 0.03))
     parts = [under('up')]
     parts += scalp(bc, n=9, stop_r=0.012, lay=0.004, keep=upper, N=80)
-    parts += scalp(lambda p: np.array([np.sign(p[0]) * 0.25, 0.7, -0.7]), n=6, nfree=8, length=0.06, keep=lambda c: ~upper(c),
-                   N=55, zfree=ez + 0.01, grav=(0, 0.35, -1), w0=0.0075, lay=0.003, curl=0.2, step_min=0.012, fstep=0.026, rowr=0.009)
+    parts += scalp(lambda p: np.array([np.sign(p[0]) * 0.25, 0.8, -0.6]), n=6, nfree=8, length=0.06, keep=lambda c: ~upper(c),
+                   N=55, zfree=ez + 0.01, grav=(0, 0.8, -1), w0=0.011, lay=0.003, curl=0.2, step_min=0.012, fstep=0.026, rowr=0.009, pw=3.0)
     parts += _wrap_bun(bc + (0, 0, 0.008), 0.016, 20, rng)
     parts.append(_sweep(G, np.array([bc + (-0.045, 0.0, 0.012), bc + (0.05, 0.0, 0.012)]), np.array([0.0016, 0.0016]), k=0, amp=0, seg=8, mat=3))
     parts.append(_sweep(G, np.array([bc + (0.05, 0, 0.012), bc + (0.055, 0, 0.012), bc + (0.061, 0, 0.012)]), np.array([0.0035, 0.0055, 0.001]), k=0, amp=0, seg=12, mat=2))
@@ -1149,15 +1149,15 @@ def make_hair(k, by, G=None):
 
     # 5  short neat warrior cut: combed back, the tips lifting a little, short side locks
     parts = [under(ez - 0.01)]
-    parts += scalp(lambda p: np.array([0.0, 0.18, ez + 0.02]) - p, n=8, length=0.075, lay=0.0035, lift=0.003, N=150)
+    parts += scalp(lambda p: np.array([0.0, 0.18, ez + 0.02]) - p, n=8, length=0.075, lay=0.0035, lift=0.001, N=150)
     for sx in (-1, 1):
         parts += lockset(sx, nz - 0.03, 3, 0.004)
     styles['Hair_WarriorCut'] = parts
 
     # 6  long straight hair past the shoulders, parted in the middle, locks framing the face
     parts = [under('up')]
-    parts += scalp(lambda p: np.array([np.sign(p[0]) * 0.55 + 0.001, 0.55, -0.6]), n=7, nfree=9, length=0.075, N=90,
-                   zfree=ez + 0.015, grav=(0, 0.4, -1), w0=0.008, lay=0.0045, curl=0.2, step_min=0.013, fstep=0.038, rowr=0.009)
+    parts += scalp(lambda p: np.array([np.sign(p[0]) * 0.4 + 0.001, 0.8, -0.5]), n=7, nfree=9, length=0.075, N=90,
+                   zfree=ez + 0.015, grav=(0, 0.9, -1), w0=0.012, lay=0.0045, curl=0.2, step_min=0.013, fstep=0.038, rowr=0.009, pw=3.0)
     for sx in (-1, 1):
         for j in range(4):
             s = (sx * (0.058 + 0.004 * j), -0.040 + 0.003 * j, ez + 0.046 - 0.003 * j)
@@ -1269,7 +1269,7 @@ def _hair_material():
     m = bpy.data.materials.get('M_HairSculpt')
     if m:
         return m
-    m = _plain_mat('M_HairSculpt', (1, 1, 1), 0.38)
+    m = _plain_mat('M_HairSculpt', (1, 1, 1), 0.5)
     s = 512
     y, x = np.mgrid[0:s, 0:s] / s
     rng = np.random.default_rng(3)
