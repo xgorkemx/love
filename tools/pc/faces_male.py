@@ -24,8 +24,8 @@ import numpy as np
 # feature amplitudes in metres (angles in radians); unset ones are 0
 FACES = {
     # 1  Han swordsman, early 30s: refined oval face, low-set straight bridge, upswept almond eyes
-    'Face1': dict(faceW=-0.004, jawW=-0.004, chinF=0.004, chinD=0.003, cheek=0.003, cheekHollow=0.003, midF=0.002,
-                  nasion=-0.005, bridge=-0.002, tipF=-0.003, noseW=-0.002, faceL=0.003, cheekHigh=0.003, brow=-0.002, glab=-0.002, lipF=-0.001,
+    'Face1': dict(faceW=-0.004, jawW=-0.006, chinW=-0.003, chinF=0.004, chinD=0.003, cheek=0.003, cheekHollow=0.0, midF=0.002,
+                  nasion=-0.005, bridge=-0.002, tipF=-0.003, noseW=-0.002, faceL=0.003, cheekHigh=0.003, brow=-0.003, glab=-0.002, lipF=0.001, eyeX=-0.001,
                   tilt=0.10, lidU=0.12, lidL=0.04, epi=0.08, eyeS=-0.02),
     # 2  Mongolic steppe rider: broad flat face, wide high cheekbones, low bridge, narrow folded eyes
     'Face2': dict(faceW=0.010, jawW=0.008, faceL=-0.005, chinF=-0.002, chinW=0.004, cheek=0.008, cheekW=0.005,
@@ -41,8 +41,8 @@ FACES = {
                   nasion=-0.006, bridge=-0.005, tipF=-0.004, tipD=-0.002, noseW=0.008, brow=-0.001,
                   eyeX=0.004, eyeS=0.02, lidU=0.06, epi=0.10, tilt=0.02, lipF=0.004, mouthW=0.004, ear=0.003),
     # 5  Goguryeo mountain archer: long oval face, high flat cheekbones, narrow nose, single lids
-    'Face5': dict(faceW=-0.003, faceL=0.006, jawW=-0.004, chinF=0.003, chinD=0.004, cheek=0.006, cheekHigh=0.006,
-                  cheekW=0.004, cheekHollow=0.004, midF=0.002, nasion=-0.006, bridge=-0.001, noseW=-0.004,
+    'Face5': dict(faceW=-0.003, faceL=0.008, jawW=-0.004, chinF=0.003, chinD=0.004, cheek=0.006, cheekHigh=0.006,
+                  cheekW=0.006, chinW=0.002, cheekHollow=0.004, midF=0.002, nasion=-0.006, bridge=-0.001, noseW=-0.004,
                   tipF=-0.003, brow=-0.003, glab=-0.002, lidU=0.15, lidL=0.06, epi=0.10, tilt=0.16, eyeS=-0.04,
                   lipF=-0.002, mouthW=0.0),
     # 6  Turkic caravan blade: broad strong jaw, solid cheekbones, straight nose with a slight hump
@@ -139,7 +139,7 @@ def global_field(P, L, f):
     D[:, 1] -= 0.6 * a('cheek') * zy
     zh = _g(np.c_[ax, y, z], (0.058, ey + 0.012, ez - 0.016), (0.013, 0.02, 0.011))
     D[:, 0] += a('cheekHigh') * sx * zh
-    cw = _g(np.c_[ax, y, z], (0.07, ey + 0.035, ez - 0.022), (0.012, 0.022, 0.014))
+    cw = _g(np.c_[ax, y, z], (0.068, ey + 0.035, ez - 0.024), (0.016, 0.03, 0.02))
     D[:, 0] += a('cheekW') * sx * cw                     # zygomatic arch width
     mf = _g(np.c_[ax, y, z], (0.03, ny + 0.035, nz + 0.004), (0.014, 0.02, 0.014))
     D[:, 1] -= a('midF') * mf                            # flat, forward midface beside the nose

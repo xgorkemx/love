@@ -53,9 +53,9 @@ FACES = [
          lip_u=0.003, lip_l=0.004, mouth_w=-0.15, eye_x=0.002, eye_z=-0.002, hood=0.0015, lower=-0.0008, epi=0.0015, eye_len=-0.05),
     # Face3  Mongolic steppe: broad face, high wide cheekbones, flat low bridge, narrow hooded
     #        eyes with a strong epicanthic fold, firm wide jaw
-    dict(face_w=0.11, jaw_w=0.004, chin_w=0.15, cheek_x=0.008, cheek_y=0.008, cheek_z=0.003,
+    dict(face_w=0.11, jaw_w=0.004, chin_w=0.15, cheek_x=0.0065, cheek_y=0.008, cheek_z=0.003,
          mid_y=0.006, bridge=-0.010, tip_y=-0.007, nose_w=0.0022, brow_y=-0.005,
-         lip_u=0.0005, lip_l=0.001, eye_x=0.0015, eye_z=0.001, slant=0.20, hood=0.0038, lower=0.0018, epi=0.003, eye_len=-0.06, brow_arch=-0.002),
+         lip_u=0.0005, lip_l=0.001, eye_x=0.0015, eye_z=0.001, slant=0.20, hood=0.0036, lower=0.0018, epi=0.0022, eye_len=-0.06, brow_arch=-0.002),
     # Face4  Southern (Lingnan) coast: heart face, short lower face, broad low nose, round open
     #        eyes, full wide mouth
     dict(face_w=0.04, vline=0.12, chin_y=-0.002, chin_z=-0.008, chin_w=-0.15, cheek_x=0.006, cheek_y=0.005,
@@ -78,8 +78,8 @@ FACES = [
          lip_u=0.005, lip_l=0.0055, mouth_w=0.06, eye_z=0.001, slant=0.05, hood=-0.0018, lower=-0.0015, epi=-0.0008, eye_len=0.18, brow_arch=0.003),
     # Face8  Western (Frankish / Byzantine provinces): narrow face, square jaw, chin forward,
     #        high narrow nose with an up-turned tip, deep-set eyes under a firmer brow, thin lips
-    dict(face_w=-0.08, jaw_w=0.008, vline=-0.10, chin_y=0.009, chin_z=0.004, chin_w=0.12, cheek_x=-0.003, cheek_y=-0.003,
-         mid_y=-0.004, bridge=0.006, tip_y=0.001, tip_z=0.005, nose_w=-0.0018, brow_y=0.005, brow_z=-0.001,
+    dict(face_w=-0.10, jaw_w=0.008, vline=-0.10, chin_y=0.009, chin_z=0.004, chin_w=0.12, cheek_x=-0.003, cheek_y=-0.003,
+         mid_y=-0.004, bridge=0.006, tip_y=0.001, tip_z=0.005, nose_w=-0.0018, brow_y=0.0065, brow_z=-0.0015,
          lip_u=-0.0015, lip_l=-0.001, mouth_w=0.03, eye_x=-0.001, eye_z=0.0005, slant=-0.05, hood=-0.0006, lower=-0.0006, epi=-0.0015, brow_arch=-0.001),
 ]
 
@@ -120,8 +120,30 @@ class Head:
         self.chin = np.array([0.0, ty + 0.022, tz - 0.042])
         self.gonion = np.array([0.050, ty + 0.085, tz - 0.050])
         self.cheek = np.array([0.054, ey + 0.002, ez - 0.028])
-        self.mid = np.array([0.0, ty + 0.03, ez - 0.03])
+        self.mid = np.array([0.0, ty + 0.03, ez - 0.036])
         self.brow_top = ez + 0.040                          # above this: cranium (fades out)
+        self.skin, self.brow_bind = H, None
+        if 'Brows' in by:
+            self.brow_bind = _bind(h, H, _world(by['Brows']))
+
+
+def _bind(h, H, Q):
+    """For points Q: the vertices of the nearest polygon of mesh h (world coords H) and their
+    interpolation weights (padded to 8 with weight 0)."""
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    from mathutils.interpolate import poly_3d_calc
+    polys = [tuple(p.vertices) for p in h.data.polygons]
+    bvh = BVHTree.FromPolygons([Vector(v) for v in H], polys)
+    idx = np.zeros((len(Q), 8), int)
+    wts = np.zeros((len(Q), 8))
+    for i, q in enumerate(Q):
+        loc, nor, fi, dist = bvh.find_nearest(Vector(q))
+        vs = polys[fi]
+        w = poly_3d_calc([Vector(H[v]) for v in vs], loc)
+        idx[i, :len(vs)] = vs
+        wts[i, :len(vs)] = w
+    return idx, wts
 
 
 def _world(o):
@@ -179,7 +201,7 @@ def field(P, f, hd):
     D[:, 1] -= p('cheek_y') * gk
     D[:, 2] += p('cheek_z') * gk
     # midface forward (flatter / fuller face front)
-    D[:, 1] -= p('mid_y') * _g(P, hd.mid, (0.045, 0.03, 0.025))
+    D[:, 1] -= p('mid_y') * _g(P, hd.mid, (0.045, 0.03, 0.022))
     # nose
     D[:, 1] -= p('bridge') * _g(P, hd.nasion + np.array([0, -0.004, -0.012]), (0.007, 0.02, 0.016))
     gt = _g(P, hd.tip, (0.011, 0.012, 0.009))
@@ -261,6 +283,13 @@ def displacement(o, f, hd):
         for s in (1.0, -1.0):
             c = hd.ec * np.array([s, 1, 1])
             D[(P[:, 0] * s) > 0] = field(c[None, :], f, hd)[0]
+        return P, D
+    if o.name == 'Brows' and hd.skin is not None:
+        # the brows lie on the skin: each brow vertex takes the field of the skin point under it
+        # (interpolated over the nearest Body_Head polygon), so the skin never comes through them
+        idx, wts = hd.brow_bind
+        DH = full(hd.skin, f, hd)
+        D = np.einsum('nk,nkj->nj', wts, DH[idx])
         return P, D
     D = full(P, f, hd)           # the lid shaping is part of the field: brows and hair get it too
     return P, D

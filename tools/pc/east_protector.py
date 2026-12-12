@@ -6,20 +6,26 @@ lacquered lamellar, split riding coats, quivers, archers' bracers, felt boots,
 belts with hanging plaques and fur trims. Each grows on the one before, and
 all stay plainer than Constantinople's protectors (bands 4 to 6).
 
-    band 1 (Lv 1-8)    Rawhide      caravan guard: a cloth-wrapped cap with a neck
-                                    cloth and knot tails, a rawhide jerkin with a
-                                    sash, a diagonal quiver on the back, four short
-                                    flaps, round shoulder caps, felt boots
-    band 2 (Lv 9-16)   Oxblood Hide mounted-archer officer: a lacquered lamellar vest
-                                    over a riding coat split to the knee, a round
-                                    collar, a belt of plaques with hanging straps, a
-                                    closed quiver at the right hip, a stiff cap with
-                                    two hanging tails, riding boots
-    band 3 (Lv 17-24)  Stormhide    frontier ranger: a tall felt hat with a fur
-                                    brim and ear flaps, a fur collar over a short
-                                    cape, two silver mirrors on the chest, a long
-                                    coat to mid-calf under lamellar side panels,
-                                    three-lame pauldrons, fur-topped boots
+    band 1 (Lv 1-8)    Rawhide      caravan guard: a felt cap wound with linen, a neck
+                                    cloth and a red knot behind; a rawhide cuirass of
+                                    broad strips over a linen shirt, a madder sash, a
+                                    quiver slung across the back, four short flaps,
+                                    round shoulder caps, rawhide boots with felt tops
+    band 2 (Lv 9-16)   Oxblood Hide mounted-archer officer: a lacquered lamellar cuirass
+                                    on shoulder straps over a dark round-collared riding
+                                    coat split to the knee, a belt of gilt plaques with
+                                    hanging straps, a closed quiver behind the right
+                                    hip, a stiff cap with two hanging tails, two-lame
+                                    shoulder guards, riding boots
+    band 3 (Lv 17-24)  Stormhide    frontier ranger: a peaked felt hat with a fur brim
+                                    and ear flaps, fur rolls at the neck, a fine
+                                    lamellar cuirass with two steel mirrors, a long coat
+                                    to mid-calf under lamellar hip plates, a great
+                                    upright quiver, three-lame pauldrons, fur-topped boots
+
+Palettes (Looks.cs): Rawhide 7a5434@leather / cdbf98@cloth / 9c3424@cloth,
+Oxblood Hide 6a221c@polished / c9a24a@trim / 2a2420@leather,
+Stormhide 2a4a6a@leather / 9aa2ad@plates / e8e0cc@cloth.
 
 Each band function returns {slot: pieces}; east_armour.py joins every slot into
 A_protector<band>_<slot> and supplies the helpers of city_armour.py and
@@ -31,19 +37,10 @@ from mathutils import Vector
 
 
 # ------------------------------------------------------------------ helpers of our own
-def lamellar(p, row=0.05, cols=11, depth=0.011):
-    """Rows of small plates laced edge to edge: each row stands out at its lower
-    edge, and the plates of a row are parted by shallow grooves, staggered row to row."""
-    r = math.floor(p.z / row)
-    v = (p.z / row) % 1.0
-    g = min(1.0, 2.5 * abs(math.sin(ang(p) * cols + r * 1.5708)))
-    return depth * (1.0 - v) * (0.45 + 0.55 * g)
-
-
 def prot_shell(k, A, off, mats, trim=1, smooth=6, subdiv=0):
     """The chest shell over the protector's regions (torso, upper arms, top of the hips)."""
     # a little looser over the hips: the smoothing pulls the seat in, onto the trousers
-    off2 = lambda p, r: off(p, r) + 0.012 * smoothstep(k.Wst + 0.02, k.P - 0.02, p.z)
+    off2 = lambda p, r: off(p, r) + 0.005 * smoothstep(k.Wst + 0.1, k.Wst + 0.04, p.z) + 0.01 * smoothstep(k.Wst + 0.02, k.P - 0.02, p.z)
     return lean(shell(k, A, lambda c, r: r in ('Torso', 'UpperArms') or (r == 'Hips' and c.z > k.P - 0.03), off2, trim, smooth, Z(k.P - 0.03), mats, subdiv), 0.5)
 
 
@@ -53,7 +50,7 @@ def prot_legs(k, A, off, mats, smooth=6, ratio=0.6):
     def off2(p, r):
         o = off(p, r)
         o *= 1.0 - 0.55 * smoothstep(k.CA - 0.1, k.CA - 0.16, p.z)
-        return o * (1.0 - 0.6 * smoothstep(k.P - 0.11, k.P - 0.05, p.z))
+        return o * (1.0 - 0.7 * smoothstep(k.P - 0.11, k.P - 0.05, p.z))
     return lean(legs_shell(k, A, 'protector', off2, mats=mats, smooth=smooth), ratio)
 
 
@@ -181,14 +178,6 @@ def quiver_back(k, mats, r0, r1, z0, z1, x0, x1, arrows, bone=None, gap=0.03):
     return soft(out, bone)
 
 
-def baldric(k, mat, minor=0.026, tilt=38.0, z=None, grow=1.24):
-    """A strap round the chest from the right shoulder to the left hip."""
-    z = k.S3 - 0.05 if z is None else z
-    rx, ry, cy = at(k, k.S3 - 0.06, 0.045)
-    return prim(k, N, 'torus', (0, cy, z), mat, 'spine_02', rot=(0, math.radians(tilt), 0), scale=(rx * grow, ry * 1.06, rx),
-                major_radius=1.0, minor_radius=minor / rx, major_segments=36, minor_segments=6)
-
-
 def coat_panels(k, mats, z, length, front=(0.08, 1.3), back=(1.85, 3.08), flare=0.08, pad=0.05, point=0.0, thick=0.012, nv=6, nu=6):
     """A riding coat's skirts, split before, behind and at the sides: four panels, each following its thigh."""
     out = []
@@ -196,16 +185,6 @@ def coat_panels(k, mats, z, length, front=(0.08, 1.3), back=(1.85, 3.08), flare=
         out += [tasset(k, mats, s * front[0], s * front[1], z, length, pad=pad, flare=flare, point=point, bone='thigh_' + side(s), thick=thick, nv=nv, nu=nu),
                 tasset(k, mats, s * back[0], s * back[1], z, length * 1.04, pad=pad, flare=flare * 1.1, point=point, bone='thigh_' + side(s), thick=thick, nv=nv, nu=nu)]
     return out
-
-
-def strap(k, mat, a, b, w=0.032, off=0.036):
-    """A strap cut from the trunk's surface along the plane through a and b
-    (both in the x-z plane): it runs over the chest and round the back alike."""
-    a, b = Vector(a), Vector(b)
-    d = (b - a).normalized()
-    n = Vector((-d.z, 0, d.x))
-    return garment(k, N, lambda c, r: r in ('Torso', 'Hips') and c.z > k.P - 0.02 and abs((c - a).dot(n)) < w,
-                   lambda p, r: off, [mat], smooth=2, cuts=[(a + n * w, n), (a - n * w, n)])
 
 
 def lean(o, ratio):
@@ -260,9 +239,10 @@ def boot_toe(k, mat, pad=0.011):
 
 # ================================================================== band 1: Rawhide
 def protector1(k, A):
-    """Rawhide: a caravan guard's kit. Cloth-wrapped cap with a neck cloth and a
-    knot behind, a stitched rawhide jerkin under a cloth sash, a quiver slung
-    across the back, four short flaps, round shoulder caps, felt boots."""
+    """Rawhide: a caravan guard's kit. Linen-wound felt cap with a neck cloth and a
+    knot behind, a cuirass of broad rawhide strips over a linen shirt, a madder
+    sash, a quiver slung across the back, four short flaps, round shoulder caps,
+    rawhide boots with felt tops."""
     # main: the rawhide; trim: the undyed felt and linen wraps; accent: a madder-dyed sash and cords
     m, t, a = A['main'], A['trim'], A['accent']
     hd = Hd(k)
@@ -380,10 +360,10 @@ def protector2(k, A):
 
 # ================================================================== band 3: Stormhide
 def protector3(k, A):
-    """Stormhide: an elite frontier ranger. Tall felt hat with a fur brim and ear
-    flaps, a fur collar over a short cape, two silver mirrors on a lamellar
-    cuirass, a long split coat to mid-calf under lamellar side panels, three-lame
-    pauldrons with studs, long bracers, fur-topped boots."""
+    """Stormhide: an elite frontier ranger. Peaked felt hat with a fur brim and
+    ear flaps, fur rolls at the neck, two steel mirrors on a fine lamellar
+    cuirass, a long split coat to mid-calf under lamellar hip plates, a great
+    upright quiver, three-lame pauldrons, long bracers, fur-topped boots."""
     m, t, a = A['main'], A['trim'], A['accent']
     hd = Hd(k)
     S = {}

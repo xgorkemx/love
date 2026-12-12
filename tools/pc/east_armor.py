@@ -276,7 +276,7 @@ def toe_y(k, s):
 def beast(k, s, mats):
     """A beast's head on the shoulder, looking out along the arm; the arm and
     the sleeve of plates come out of its open jaws (a ring round the arm)."""
-    t, a = mats
+    t, a, g = mats
     bone = 'upperarm_' + side(s)
     u = k.b['upperarm_l']
     B = Vector((s * (k.UA + 0.06), u.y, u.z + 0.072))
@@ -284,12 +284,12 @@ def beast(k, s, mats):
          ball(k, N, B + Vector((s * 0.08, 0, -0.012)), 0.05, t, bone, sc=(1.25, 0.95, 0.55)),        # the upper jaw over the arm
          ball(k, N, B + Vector((s * 0.14, 0, -0.008)), 0.02, a, bone, sc=(0.8, 1.4, 0.8)),           # the nose
          [ball(k, N, B + Vector((s * 0.05, e * 0.052, 0.03)), 0.014, a, bone) for e in (1, -1)],     # the eyes
-         [ball(k, N, B + Vector((s * 0.04, e * 0.05, 0.048)), 0.026, t, bone, sc=(1.3, 0.5, 0.45)) for e in (1, -1)],  # the brows
+         [ball(k, N, B + Vector((s * 0.04, e * 0.05, 0.048)), 0.026, g, bone, sc=(1.3, 0.5, 0.45)) for e in (1, -1)],  # the brows
          [spike(k, B + Vector((s * 0.12, e * 0.03, -0.03)), (s * 0.15, 0, -1), 0.032, 0.008, t, bone) for e in (1, -1)]]  # the fangs
     # horns curving back over the shoulder
     for e in (1, -1):
         h, _ = bent(k, N, B + Vector((s * 0.0, e * 0.045, 0.045)), (-s * 0.5, e * 0.3, 0.8),
-                    [(0.05, 0.014, 0.01, 0, -s * 0.5), (0.045, 0.01, 0.003, 0, 0)], t, bone, 8)
+                    [(0.05, 0.014, 0.01, 0, -s * 0.5), (0.045, 0.01, 0.003, 0, 0)], g, bone, 8)
         o.append(h)
     # the lower jaw: a ring round the arm
     ps = [p for p in _pts(k) if abs(p.x - s * (k.UA + 0.13)) < 0.012 and p.z > k.Wst]
@@ -297,7 +297,7 @@ def beast(k, s, mats):
     cz = (max(p.z for p in ps) + min(p.z for p in ps)) / 2
     ry = (max(p.y for p in ps) - min(p.y for p in ps)) / 2 + 0.03
     rz = (max(p.z for p in ps) - min(p.z for p in ps)) / 2 + 0.03
-    o.append(hoop(k, (s * (k.UA + 0.13), cy, cz), rz, ry, 0.016, t, bone, rot=(0, math.pi / 2, 0)))
+    o.append(hoop(k, (s * (k.UA + 0.13), cy, cz), rz, ry, 0.016, g, bone, rot=(0, math.pi / 2, 0)))
     # a mane of flames behind the head
     for i in range(5):
         b = -1.0 + i * 0.5
@@ -457,7 +457,7 @@ def armor3(k, A):
     mirrors = []
     for s in (1, -1):
         # two small flat mirrors high on the chest, wide apart
-        c = chest_pt(k, zm, 0.05, s * mx)
+        c = chest_pt(k, zm, 0.066, s * mx)
         mirrors += [disc(k, N, c, 0.046, 0.006, t, 'spine_03', rot=(math.pi / 2, 0, 0), verts=20),
                     disc(k, N, c + Vector((0, -0.005, 0)), 0.036, 0.004, m, 'spine_03', rot=(math.pi / 2, 0, 0), verts=20),
                     ball(k, N, c + Vector((0, -0.008, 0)), 0.012, t, 'spine_03', sc=(1, 0.5, 1))]
@@ -526,7 +526,7 @@ def armor3(k, A):
     for s in (1, -1):
         # a lamellar sleeve to mid arm, out of a beast's mouth
         S['shoulders'] += pauldron(k, s, [m, t], n=2, w=0.08, d=0.098, h=0.09, step=0.04, drop=0.03, grow=0.06, dx=0.13, dz=-0.035, arm=0.85, nu=10, nv=4)
-        S['shoulders'] += beast(k, s, (m, a))
+        S['shoulders'] += beast(k, s, (m, a, t))
     S['legs'] = [legs_shell(k, A, 'armor', lambda p, r: 0.012 + ((0.01 + lamellar(p, 0.04, 22, 0.008)) if r == 'Thighs' else 0.0), smooth=8)]
     for s in (1, -1):
         kn = knee(k, s, 0.032)
