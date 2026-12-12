@@ -273,31 +273,37 @@ def toe_y(k, s):
     return min(p.y for p in _pts(k) if p.z < k.FO - 0.02 and abs(p.x - fx) < 0.04)
 
 
-def beast(k, s, mats, x_mouth):
-    """A beast's head on the shoulder, looking down the arm; the arm comes out
-    of its open jaws (a ring round the upper arm at x_mouth)."""
+def beast(k, s, mats):
+    """A beast's head on the shoulder, looking out along the arm; the arm and
+    the sleeve of plates come out of its open jaws (a ring round the arm)."""
     t, a = mats
     bone = 'upperarm_' + side(s)
-    c = shoulder(k, s, 0.0, 0.085)
-    o = [ball(k, N, c, 0.072, t, bone, sc=(1.05, 0.95, 0.72)),                                    # the brow and skull
-         ball(k, N, c + Vector((s * 0.058, 0, -0.022)), 0.046, t, bone, sc=(1.05, 0.9, 0.55)),       # the upper jaw over the arm
-         ball(k, N, c + Vector((s * 0.1, 0, -0.03)), 0.018, a, bone, sc=(0.8, 1.3, 0.8)),            # the nose
-         [ball(k, N, c + Vector((s * 0.05, e * 0.038, 0.022)), 0.014, a, bone) for e in (1, -1)],    # the eyes
-         [ball(k, N, c + Vector((s * 0.036, e * 0.045, 0.03)), 0.022, t, bone, sc=(1.3, 0.6, 0.5)) for e in (1, -1)]]  # the brows
+    u = k.b['upperarm_l']
+    B = Vector((s * (k.UA + 0.06), u.y, u.z + 0.072))
+    o = [ball(k, N, B, 0.074, t, bone, sc=(1.15, 1.0, 0.78)),                                       # the skull
+         ball(k, N, B + Vector((s * 0.08, 0, -0.012)), 0.05, t, bone, sc=(1.25, 0.95, 0.55)),        # the upper jaw over the arm
+         ball(k, N, B + Vector((s * 0.14, 0, -0.008)), 0.02, a, bone, sc=(0.8, 1.4, 0.8)),           # the nose
+         [ball(k, N, B + Vector((s * 0.05, e * 0.052, 0.03)), 0.014, a, bone) for e in (1, -1)],     # the eyes
+         [ball(k, N, B + Vector((s * 0.04, e * 0.05, 0.048)), 0.026, t, bone, sc=(1.3, 0.5, 0.45)) for e in (1, -1)],  # the brows
+         [spike(k, B + Vector((s * 0.12, e * 0.03, -0.03)), (s * 0.15, 0, -1), 0.032, 0.008, t, bone) for e in (1, -1)]]  # the fangs
     # horns curving back over the shoulder
     for e in (1, -1):
-        h, _ = bent(k, N, c + Vector((-s * 0.0, e * 0.04, 0.035)), (-s * 0.6, e * 0.35, 0.75),
-                    [(0.045, 0.013, 0.01, 0, -s * 0.5), (0.04, 0.01, 0.003, 0, 0)], t, bone, 8)
+        h, _ = bent(k, N, B + Vector((s * 0.0, e * 0.045, 0.045)), (-s * 0.5, e * 0.3, 0.8),
+                    [(0.05, 0.014, 0.01, 0, -s * 0.5), (0.045, 0.01, 0.003, 0, 0)], t, bone, 8)
         o.append(h)
-    # fangs at the corners of the jaws
-    for e in (1, -1):
-        o.append(spike(k, c + Vector((s * 0.085, e * 0.038, -0.045)), (s * 0.2, 0, -1), 0.03, 0.008, t, bone))
+    # the lower jaw: a ring round the arm
+    ps = [p for p in _pts(k) if abs(p.x - s * (k.UA + 0.13)) < 0.012 and p.z > k.Wst]
+    cy = (max(p.y for p in ps) + min(p.y for p in ps)) / 2
+    cz = (max(p.z for p in ps) + min(p.z for p in ps)) / 2
+    ry = (max(p.y for p in ps) - min(p.y for p in ps)) / 2 + 0.03
+    rz = (max(p.z for p in ps) - min(p.z for p in ps)) / 2 + 0.03
+    o.append(hoop(k, (s * (k.UA + 0.13), cy, cz), rz, ry, 0.016, t, bone, rot=(0, math.pi / 2, 0)))
     # a mane of flames behind the head
     for i in range(5):
         b = -1.0 + i * 0.5
-        o.append(leaf(k, c + Vector((-s * 0.04, math.sin(b) * 0.05, 0.01 + math.cos(b) * 0.03)), (-s * 0.6, math.sin(b) * 0.9, 0.6 + 0.4 * math.cos(b)),
-                      0.09 + 0.02 * math.cos(b), 0.024, a if i % 2 else t, bone, flat=0.01, twist=math.pi / 2))
-    return on_shoulder(o, s, 0.55)
+        o.append(leaf(k, B + Vector((-s * 0.05, math.sin(b) * 0.055, 0.01 + math.cos(b) * 0.035)), (-s * 0.6, math.sin(b) * 0.9, 0.6 + 0.4 * math.cos(b)),
+                      0.1 + 0.02 * math.cos(b), 0.026, a if i % 2 else t, bone, flat=0.01, twist=math.pi / 2))
+    return on_shoulder(o, s, 0.6)
 
 
 # ================================================================== band 1
@@ -481,7 +487,7 @@ def armor3(k, A):
                   # the crimson apron before the thighs, and two streamers behind
                   tabard(k, [a, t], zb - 0.03, k.CA + 0.02, 0.16, 0.13, out=0.085, fwd=0.05, tip=0.04),
                   [strip(k, back_pt(k, zb, 0.075) + Vector((s * 0.06, 0, -0.01)), back_pt(k, zb, 0.075) + Vector((s * 0.1, 0.07, -0.52)), 0.06, 0.01, a, 'pelvis') for s in (1, -1)],
-                  thin(hang(k, [a, t], k.P + 0.03, k.CA - 0.1, 0.2, 0.3, split=True, band=0.04, stiff=0.6), 0.6)]
+                  thin(hang(k, [a, a], k.P + 0.03, k.CA - 0.1, 0.2, 0.3, split=True, band=0.04, stiff=0.6), 0.6)]
     # the skirt: long lamellar panels at the sides and behind, gilt-edged, laced in crimson
     for s in (1, -1):
         S['chest'] += lace_grid([tasset(k, [m, t], s * 0.42, s * 1.78, zb - 0.015, 0.4, lame=5, pad=0.075, flare=0.1, point=0.0, nu=8, nv=15),
@@ -517,9 +523,8 @@ def armor3(k, A):
     S['shoulders'] = []
     for s in (1, -1):
         # a lamellar sleeve to mid arm, out of a beast's mouth
-        S['shoulders'] += pauldron(k, s, [m, t], n=3, w=0.09, d=0.1, h=0.092, step=0.04, drop=0.035, grow=0.05, dx=0.075, dz=-0.03, arm=0.7, nu=10, nv=4)
-        S['shoulders'] += beast(k, s, (t, a), k.UA + 0.1)
-    S['shoulders'].append(limb_hoops(k, 'x', k.UA + 0.085, 0.016, t, 0.05, ('upperarm_l', 'upperarm_r')))
+        S['shoulders'] += pauldron(k, s, [m, t], n=2, w=0.08, d=0.098, h=0.09, step=0.04, drop=0.03, grow=0.06, dx=0.13, dz=-0.035, arm=0.85, nu=10, nv=4)
+        S['shoulders'] += beast(k, s, (t, a))
     S['legs'] = [legs_shell(k, A, 'armor', lambda p, r: 0.012 + ((0.01 + lamellar(p, 0.04, 22, 0.008)) if r == 'Thighs' else 0.0), smooth=8)]
     for s in (1, -1):
         kn = knee(k, s, 0.032)
