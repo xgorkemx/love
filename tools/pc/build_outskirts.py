@@ -1112,7 +1112,7 @@ def _stone_roof(b, W, D, z, h, m='castle', rng=None):
         n = max(2, int(W / 0.42))
         for k in range(n):
             x = -W / 2 + 0.15 + k * (W - 0.3) / (n - 1)
-            b.box(x, s_ * (D / 2 + 0.06), z - 0.3, 0.14, 0.12, 0.3, m)
+            b.box(x, s_ * (D / 2 + 0.06), z - 0.31, 0.14, 0.12, 0.3, m)
     ex, ey, lift, th = W / 2 + o, D / 2 + o, 0.2, 0.14
     top_c = {(sx, sy): (sx * ex, sy * ey, z + th + lift) for sx in (-1, 1) for sy in (-1, 1)}
     bot_c = {(sx, sy): (sx * (ex - 0.03), sy * (ey - 0.03), z + lift * 0.8) for sx in (-1, 1) for sy in (-1, 1)}
@@ -1121,22 +1121,30 @@ def _stone_roof(b, W, D, z, h, m='castle', rng=None):
     bot_m = {('y', sy): (0, sy * (ey - 0.03), z) for sy in (-1, 1)}
     bot_m.update({('x', sx): (sx * (ex - 0.03), 0, z + lift * 0.3) for sx in (-1, 1)})
     r = {sx: (sx * (W / 2 - 0.2), 0, z + h) for sx in (-1, 1)}
-    # the roof planes (front/back are -y/+y, ends are -x/+x), outward-facing
+    C = (0.0, 0.0, z + h * 0.25)
+
+    def oface(pts):                                    # wound to face away from C
+        n = [0.0, 0.0, 0.0]
+        for i in range(len(pts)):
+            a_, b_ = pts[i], pts[(i + 1) % len(pts)]
+            n[0] += (a_[1] - b_[1]) * (a_[2] + b_[2]); n[1] += (a_[2] - b_[2]) * (a_[0] + b_[0]); n[2] += (a_[0] - b_[0]) * (a_[1] + b_[1])
+        cen = [sum(q[k] for q in pts) / len(pts) for k in range(3)]
+        b.face(pts if sum(n[k] * (cen[k] - C[k]) for k in range(3)) > 0 else pts[::-1], m)
+    # the roof planes (front/back are -y/+y, ends are -x/+x)
     for sy in (-1, 1):
-        cA, cB, mm = top_c[(-sy, sy)], top_c[(sy, sy)], top_m[('y', sy)]
-        rA, rB = r[-sy], r[sy]
-        b.face([cA, mm, rA], m); b.face([mm, cB, rB], m); b.face([mm, rB, rA], m)
+        cA, cB, mm = top_c[(-1, sy)], top_c[(1, sy)], top_m[('y', sy)]
+        oface([cA, mm, r[-1]]); oface([mm, cB, r[1]]); oface([mm, r[1], r[-1]])
     for sx in (-1, 1):
-        cA, cB, mm = top_c[(sx, sx)], top_c[(sx, -sx)], top_m[('x', sx)]
-        b.face([cA, mm, r[sx]], m); b.face([mm, cB, r[sx]], m)
+        cA, cB, mm = top_c[(sx, -1)], top_c[(sx, 1)], top_m[('x', sx)]
+        oface([cA, mm, r[sx]]); oface([mm, cB, r[sx]])
     # the fascia and the soffit, closing the overhang down to the cornice
     ring_t = [top_c[(-1, -1)], top_m[('y', -1)], top_c[(1, -1)], top_m[('x', 1)], top_c[(1, 1)], top_m[('y', 1)], top_c[(-1, 1)], top_m[('x', -1)]]
     ring_b = [bot_c[(-1, -1)], bot_m[('y', -1)], bot_c[(1, -1)], bot_m[('x', 1)], bot_c[(1, 1)], bot_m[('y', 1)], bot_c[(-1, 1)], bot_m[('x', -1)]]
     ring_i = [(-W / 2, -D / 2, z), (0, -D / 2, z), (W / 2, -D / 2, z), (W / 2, 0, z), (W / 2, D / 2, z), (0, D / 2, z), (-W / 2, D / 2, z), (-W / 2, 0, z)]
     for i in range(8):
         j = (i + 1) % 8
-        b.face([ring_b[i], ring_b[j], ring_t[j], ring_t[i]], m)
-        b.face([ring_i[i], ring_i[j], ring_b[j], ring_b[i]], m)
+        oface([ring_b[i], ring_b[j], ring_t[j], ring_t[i]])
+        oface([ring_i[i], ring_i[j], ring_b[j]]); oface([ring_i[i], ring_b[j], ring_b[i]])
     b.box(0, 0, z + h - 0.08, W - 0.35, 0.26, 0.24, m)     # the ridge
     for sx in (-1, 1):                                       # its ends curl up
         b.box(sx * (W / 2 - 0.1), 0, z + h - 0.08, 0.24, 0.32, 0.5, m)
@@ -1158,17 +1166,17 @@ def stone_gate(b):
         tall = 5.2 if k in (1, 2) else 4.0
         b.box(x, 0, -0.5, 0.9, 1.0, 0.75, 'wallstone')                  # plinth
         b.box(x, 0, 0.25, 0.56, 0.56, 0.2, 'castle')                     # a moulded collar
-        b.box(x, 0, 0.45, 0.5, 0.5, tall - 0.45, 'castle')
+        b.box(x, 0, 0.45, 0.5, 0.5, tall - 0.47, 'castle')
         if k in (1, 2):
             for s in (-1, 1):                                            # drum stones both ways
                 b.box(x, s * 0.75, -0.5, 0.5, 0.9, 1.0, 'wallstone')
                 with b.at(x, s * 0.82, 0.95, 0):
                     with tilt(b, 0, 0, 0, 0, 0, math.pi / 2):
-                        b.cyl(0, 0, -0.22, 0.42, 0.42, 0.44, 'castle', 12)
+                        solid_cyl(b, 0, 0, -0.22, 0.42, 0.42, 0.44, 'castle', 12)
         b.collider(x, 0, -0.5, 0.9, 1.0, tall + 0.5)
     for (x0, x1, z) in ((-1.6, 1.6, 5.2), (-3.7, -1.6, 4.0), (1.6, 3.7, 4.0)):
         cx, L = (x0 + x1) / 2, x1 - x0 + 0.7
-        b.box(cx, 0, z - 1.45, L - 0.2, 0.42, 0.36, 'castle')            # lower lintel
+        b.box(cx, 0, z - 1.45, L - 0.26, 0.42, 0.36, 'castle')            # lower lintel
         b.box(cx, 0, z - 1.55, L - 0.5, 0.34, 0.1, 'castle')             # its moulding
         b.box(cx, 0, z - 1.09, L - 0.5, 0.3, 0.6, 'castle')              # frieze panel
         b.box(cx, 0, z - 0.49, L - 0.1, 0.48, 0.09, 'castle')            # a step under the upper lintel
