@@ -67,7 +67,7 @@ namespace Jade
         public static void Draw(Hud h, Player p)
         {
             Styles(h);
-            Tracker(h, p);
+            if (Options.Now.Tracker) Tracker(h, p);
             if (DialogOpen) Dialog(h, p);
             if (LogOpen) Log(h, p);
         }

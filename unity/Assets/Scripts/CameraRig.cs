@@ -59,7 +59,7 @@ namespace Jade
         /// <summary>A short tremble of the view (heavy blows, thunder).</summary>
         public void Shake(float metres, float seconds)
         {
-            if (shakeLeft > 0f && shake > metres) return;
+            if (!Options.Now.Shake || (shakeLeft > 0f && shake > metres)) return;
             shake = metres;
             shakeLeft = shakeTime = Mathf.Max(0.05f, seconds);
         }
@@ -70,8 +70,8 @@ namespace Jade
             if (Input.GetMouseButtonDown(1)) turning = !Hud.I.MouseOverUi;     // a right click in a window is not a turn
             if (Input.GetMouseButton(1) && turning)
             {
-                yaw += Input.GetAxis("Mouse X") * 4f;
-                pitch = Mathf.Clamp(pitch - Input.GetAxis("Mouse Y") * 3f, 6f, 78f);
+                yaw += Input.GetAxis("Mouse X") * 4f * Options.Turn;
+                pitch = Mathf.Clamp(pitch - Input.GetAxis("Mouse Y") * 3f * Options.Turn * (Options.Now.InvertY ? -1f : 1f), 6f, 78f);
             }
             float wheel = Input.GetAxis("Mouse ScrollWheel");
             if (Mathf.Abs(wheel) > 0.0001f && !Hud.I.MouseOverUi) wantDist = Mathf.Clamp(wantDist * (1f - wheel * 1.2f), 4f, 34f);

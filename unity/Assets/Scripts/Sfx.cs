@@ -6,8 +6,9 @@ namespace Jade
     /// <summary>
     /// The game's sound: one-shot effects by name (a name with numbered takes,
     /// "hit", "hit_2", "hit_3", plays one of them at random), the music, and an
-    /// ambience that follows the ground the player stands on. F6 turns all of
-    /// it off and on.
+    /// ambience that follows the ground the player stands on. The sound key (F6)
+    /// turns all of it off and on; the Options window sets how loud the
+    /// music, the effects and the ambience each are.
     /// </summary>
     public class Sfx : MonoBehaviour
     {
@@ -20,6 +21,17 @@ namespace Jade
         string ambName = "";
         float ambCheck;
         public bool Muted { get; private set; }
+        /// <summary>How loud the music, the effects and the ambience are, 0 to 1 (the Options window sets them).</summary>
+        public static float MusicGain = 1f, EffectGain = 1f, AmbienceGain = 1f;
+        const float MusicLevel = 0.22f, AmbienceLevel = 0.5f;
+
+        /// <summary>Follow the three levels now.</summary>
+        public void Levels()
+        {
+            music.volume = MusicLevel * MusicGain;
+            flat.volume = EffectGain;
+        }
+
         public string Info => "music " + (music.clip != null ? music.clip.name + (music.isPlaying ? " playing" : " stopped") : "missing")
             + ", ambience '" + ambName + "', effects found: " + Clips("hit").Length + " hit, " + Clips("swing").Length + " swing, "
             + Clips("coin").Length + " coin, " + Clips("levelup").Length + " levelup, " + Clips("cast").Length + " cast";
@@ -46,9 +58,9 @@ namespace Jade
             if (song.Length > 0)
             {
                 I.music.clip = song[0];
-                I.music.volume = 0.22f;
                 I.music.Play();
             }
+            I.Levels();
         }
 
         AudioSource Source(string n, bool loop)
@@ -98,13 +110,13 @@ namespace Jade
             free.transform.position = pos;
             free.pitch = Random.Range(0.94f, 1.06f);
             free.clip = c[Random.Range(0, c.Length)];
-            free.volume = volume;
+            free.volume = volume * EffectGain;
             free.Play();
         }
 
         void Update()
         {
-            if (Input.GetKeyDown(KeyCode.F6))
+            if (KeyboardInputManager.Action("sound") && !(Hud.I != null && Hud.I.Typing) && !LoginUi.Open && !OptionsUi.Open)
             {
                 Muted = !Muted;
                 AudioListener.volume = Muted ? 0f : 1f;
@@ -129,8 +141,9 @@ namespace Jade
             // the ambience in use fades in, the other one out
             for (int i = 0; i < 2; i++)
             {
-                float target = i == ambNow && amb[i].clip != null ? 0.5f : 0f;
+                float target = i == ambNow && amb[i].clip != null ? AmbienceLevel * AmbienceGain : 0f;
                 amb[i].volume = Mathf.MoveTowards(amb[i].volume, target, dt * 0.35f);
+                if (amb[i].volume > target && i == ambNow) amb[i].volume = Mathf.MoveTowards(amb[i].volume, target, dt * 2f);     // a slider pulled down is heard at once
                 if (i != ambNow && amb[i].volume <= 0f && amb[i].isPlaying) amb[i].Stop();
             }
         }

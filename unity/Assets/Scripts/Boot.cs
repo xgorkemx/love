@@ -52,6 +52,7 @@ namespace Jade
             Try(() => CameraRig.Create().Snap());
             Try(SkyReflection);
             Try(() => Sfx.Create(transform));
+            Try(Options.Load);          // the player's own picture, sound and keys, kept from the last run
             yield return null;
             hud.Loading = "";
             Hud.Log("Welcome to Dunhuang. Left click to move; click a monster to fight it.");

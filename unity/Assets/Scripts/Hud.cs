@@ -116,6 +116,7 @@ namespace Jade
             for (int i = 0; i < logAge.Count; i++) logAge[i] += dt;
             LoginUi.Tick();
             if (Input.GetKeyDown(KeyCode.F3)) showDebug = !showDebug;
+            OptionsUi.Tick();
             if (Input.GetKeyDown(KeyCode.F4)) errors.Clear();
             MMORPGWindowManager.Tick(Player.Me);
             if (Input.GetKeyDown(KeyCode.F9) && Loading == "" && !SelfTest.Asked)
@@ -128,7 +129,7 @@ namespace Jade
                     LoginUi.Open = !LoginUi.Open;
                 }
             }
-            if (KeyboardInputManager.Down(KeyCode.F10) && Loading == "" && !LoginUi.Open && !Typing && Player.Me != null)
+            if (KeyboardInputManager.Action("mall") && Loading == "" && !LoginUi.Open && !Typing && Player.Me != null && !OptionsUi.Open && !OptionsUi.HelpOpen)
             {
                 // the Item Mall (it asks before it opens)
                 if (Online.Active) Log("The Item Mall is not open on a server in this build. Leave the server (F9) to use it.");
@@ -320,7 +321,7 @@ namespace Jade
                     string dest = to.Count > 0 ? J.S(J.Get(cities, J.S(to[0])), "name") : "";
                     var r = new Rect(w * 0.5f - 190f, RefH - 150f, 380f, 36f);
                     Box(r, new Color(0.05f, 0.06f, 0.08f, 0.75f), 8f);
-                    Text(r, "[E] Teleport — " + dest, centre, new Color(0.7f, 0.9f, 1f));
+                    Text(r, "[" + KeyboardInputManager.Hint("talk") + "] Teleport — " + dest, centre, new Color(0.7f, 0.9f, 1f));
                 }
             }
             if (!p.Alive) Text(new Rect(0f, RefH * 0.4f, w, 40f), "You have fallen", title, new Color(1f, 0.4f, 0.35f));
@@ -331,13 +332,17 @@ namespace Jade
 
             // map
             Rect mr = MapRect();
-            MapView.Small(mr, p, white, k);
-            Text(new Rect(mr.x, mr.yMax + 4f, mr.width, 18f), "M: map", small, new Color(1f, 1f, 1f, 0.55f));
+            if (Options.Now.MiniMap)
+            {
+                MapView.Small(mr, p, white, k);
+                if (Options.Now.Hints) Text(new Rect(mr.x, mr.yMax + 4f, mr.width, 18f), KeyboardInputManager.Hint("map") + ": map", small, new Color(1f, 1f, 1f, 0.55f));
+            }
+            LowHealth(p);
             if (MapOpen)
             {
                 Box(new Rect(0f, 0f, w, RefH), new Color(0f, 0f, 0f, 0.45f));
                 MapView.Whole(new Rect(60f, 70f, w - 120f, RefH - 150f), p, white, k, centre);
-                Text(new Rect(0f, RefH - 70f, w, 24f), "M or Esc: close", centre, new Color(1f, 1f, 1f, 0.8f));
+                Text(new Rect(0f, RefH - 70f, w, 24f), KeyboardInputManager.Hint("map") + " or Esc: close", centre, new Color(1f, 1f, 1f, 0.8f));
             }
 
             BagUi.NewFrame();
@@ -356,8 +361,9 @@ namespace Jade
             if (TeleportOpen) TeleportWindow(p);
             if (p != null && !Online.Active) MallUi.Draw(this, p);
             MMORPGWindowManager.DrawMenu(this, p);
+            OptionsUi.Draw(this, p);
 
-            if (showDebug)
+            if (showDebug || Options.Now.Fps)
             {
                 Vector3 at = p.transform.position;
                 Text(new Rect(w - 330f, 232f, 316f, 22f), fps.ToString("0") + " fps   x " + (-at.x).ToString("0") + "  z " + at.z.ToString("0") + "  y " + at.y.ToString("0.0"),
@@ -365,15 +371,18 @@ namespace Jade
             }
             if (Online.Active)
             {
-                Text(new Rect(w - 730f, RefH - 26f, 720f, 20f), "Enter: chat    M: map    Tab: target    Esc: menu    F9: leave the server    F6: sound", right, new Color(1f, 1f, 1f, 0.55f));
+                if (Options.Now.Hints) Text(new Rect(w - 730f, RefH - 26f, 720f, 20f), "Enter: chat    " + Hint("map", "map") + Hint("target", "target") + "Esc: menu    F9: leave the server    " + Hint("sound", "sound"), right, new Color(1f, 1f, 1f, 0.55f));
                 Text(new Rect(14f, 132f, 420f, 20f), "  Online: " + Online.Host + "   players near: " + RemotePlayer.All.Count + "   " + Online.RoundTripMs + " ms", left, new Color(0.6f, 0.85f, 1f));
                 ChatLine();
             }
             else
             {
                 // two short lines in the corner: one long one would run under the experience bar
-                Text(new Rect(w - 490f, RefH - 44f, 480f, 20f), "S: skills    C: character    I: bag    K: quests    M: map    P: pets", right, new Color(1f, 1f, 1f, 0.55f));
-                Text(new Rect(w - 590f, RefH - 26f, 580f, 20f), "A: alchemy    O: look    F10: mall    Esc: menu    F9: online    Tab: target    F6: sound", right, new Color(1f, 1f, 1f, 0.55f));
+                if (Options.Now.Hints)
+                {
+                    Text(new Rect(w - 590f, RefH - 44f, 580f, 20f), (Hint("skills", "skills") + Hint("character", "character") + Hint("bag", "bag") + Hint("quests", "quests") + Hint("map", "map") + Hint("pets", "pets")).TrimEnd(), right, new Color(1f, 1f, 1f, 0.55f));
+                    Text(new Rect(w - 690f, RefH - 26f, 680f, 20f), (Hint("alchemy", "alchemy") + Hint("look", "look") + Hint("mall", "mall") + "Esc: menu    F9: online    " + Hint("target", "target") + Hint("sound", "sound")).TrimEnd(), right, new Color(1f, 1f, 1f, 0.55f));
+                }
             }
             if (Fade > 0f) Box(new Rect(0f, 0f, w, RefH), new Color(0f, 0f, 0f, Mathf.Clamp01(Fade)));
             Errors();
@@ -412,14 +421,14 @@ namespace Jade
             {
                 float d = (n.transform.position - eye).magnitude;
                 if (d > 45f) continue;
-                Over(cam, n.transform.position + Vector3.up * (n.Height + 0.25f), n.Title, n.Interactive ? new Color(1f, 0.86f, 0.45f) : new Color(0.85f, 0.95f, 0.85f), d, 45f);
+                if (Options.Now.NpcNames) Over(cam, n.transform.position + Vector3.up * (n.Height + 0.25f), n.Title, n.Interactive ? new Color(1f, 0.86f, 0.45f) : new Color(0.85f, 0.95f, 0.85f), d, 45f);
                 // someone with a quest to give (!) or to take back (?)
                 string mark = d < 70f && !Online.Active ? Quests.Marker(n.NpcId, p.Level) : "";
                 if (mark != "")
                 {
                     Vector3 s = cam.WorldToScreenPoint(n.transform.position + Vector3.up * (n.Height + 0.25f));
-                    int rows = 1;
-                    foreach (char ch in n.Title) if (ch == '\n') rows++;
+                    int rows = Options.Now.NpcNames ? 1 : 0;
+                    if (Options.Now.NpcNames) foreach (char ch in n.Title) if (ch == '\n') rows++;
                     if (s.z > 0f) Text(new Rect(s.x / k - 30f, (Screen.height - s.y) / k - 18f * rows - 34f, 60f, 34f), mark, title, mark == "?" ? new Color(0.55f, 1f, 0.5f) : new Color(1f, 0.82f, 0.2f));
                 }
             }
@@ -427,27 +436,33 @@ namespace Jade
             {
                 if (!m.Alive) continue;
                 float d = (m.transform.position - eye).magnitude;
-                if (d > 40f && m != p.Target) continue;
+                if ((d > 40f || !Options.Now.MonsterNames) && m != p.Target) continue;
                 Over(cam, m.transform.position + Vector3.up * (m.Height + 0.35f), m.Title + "  Lv " + m.Level,
                     m == p.Target ? new Color(1f, 0.55f, 0.45f) : LevelColour(m.Level - p.Level), d, 40f);
             }
             foreach (var r in RemotePlayer.All.Values)
             {
                 float d = (r.transform.position - eye).magnitude;
-                if (d < 70f) Over(cam, r.transform.position + Vector3.up * 2.05f, r.Title + "  Lv " + r.Level, new Color(0.6f, 0.85f, 1f), d, 70f);
+                if (d < 70f && Options.Now.PlayerNames) Over(cam, r.transform.position + Vector3.up * 2.05f, r.Title + "  Lv " + r.Level, new Color(0.6f, 0.85f, 1f), d, 70f);
             }
             foreach (var a in PetActor.All)
             {
                 float d = (a.transform.position - eye).magnitude;
-                if (d < 30f) Over(cam, a.transform.position + Vector3.up * (a.Height + 0.25f), a.Title, Pets.Green, d, 30f);
+                if (d < 30f && Options.Now.PetNames) Over(cam, a.transform.position + Vector3.up * (a.Height + 0.25f), a.Title, Pets.Green, d, 30f);
             }
             foreach (var d in Drop.All)
             {
                 float dist = (d.transform.position - eye).magnitude;
-                if (dist < 34f) Over(cam, d.transform.position + Vector3.up * 0.75f, d.Title, d.Colour, dist, 34f);
+                if (dist < 34f && Options.Now.DropNames) Over(cam, d.transform.position + Vector3.up * 0.75f, d.Title, d.Colour, dist, 34f);
+            }
+            if (Options.Now.MyName)
+            {
+                float d = (p.transform.position - eye).magnitude;
+                Over(cam, p.transform.position + Vector3.up * 2.05f, p.Title + "  Lv " + p.Level, new Color(0.75f, 1f, 0.8f), Mathf.Min(d, 30f), 60f);
             }
             foreach (var f in floats)
             {
+                if (!Options.Now.Damage) break;
                 Vector3 s = cam.WorldToScreenPoint(f.At + Vector3.up * f.Age * 1.4f);
                 if (s.z <= 0f) continue;
                 var c = f.Colour;
@@ -455,6 +470,24 @@ namespace Jade
                 var st = f.Big ? title : centre;
                 Text(new Rect(s.x / k - 150f, (Screen.height - s.y) / k - 16f, 300f, 32f), f.Text, st, c);
             }
+        }
+
+        /// <summary>A key and what it does, as the hint lines write it ("S: skills    "); nothing when the action has no key.</summary>
+        static string Hint(string action, string words)
+        {
+            string key = KeyboardInputManager.Hint(action);
+            return key == "" ? "" : key + ": " + words + "    ";
+        }
+
+        /// <summary>Under a quarter of health the rim of the screen pulses red (Options, Game, Display).</summary>
+        void LowHealth(Player p)
+        {
+            if (!Options.Now.LowHealth || !p.Alive || Event.current.type != EventType.Repaint) return;
+            float part = p.Hp / (float)Mathf.Max(1, p.Stat("maxHP"));
+            if (part >= 0.25f) return;
+            float a = (0.16f + 0.14f * Mathf.Sin(Time.unscaledTime * 5f)) * Mathf.Clamp01((0.25f - part) * 8f + 0.5f);
+            for (int i = 0; i < 4; i++)
+                GUI.DrawTexture(new Rect(0f, 0f, w, RefH), white, ScaleMode.StretchToFill, true, 0f, new Color(0.9f, 0.08f, 0.05f, a * (1f - i * 0.22f)), 18f + i * 22f, 0f);
         }
 
         void Over(Camera cam, Vector3 world, string text, Color c, float dist, float max)

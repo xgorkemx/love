@@ -261,12 +261,63 @@ pets, A alchemy, O the look window, 1 to 9 and 0 the bar, Esc. The same key
 closes what it opened. A window that opens makes room (the Skill window
 stands alone; the bag may stay beside the Character window). Esc closes the
 window on top; with none open it lets go of the target; with neither it
-opens the game menu. Under the Skill window, the Character window and the
+opens the game menu. The keys named here are the ones the game starts with;
+Options, Keys changes them. Under the Skill window, the Character window and the
 menu the world does not answer the mouse or the skill keys, so no blow is
 struck by accident; the controls are back the moment the window closes.
 
 The thirteenth slot is a second earring ("Accessory 2"): the Godot item
 table has twelve slots, and this client wears a second earring in its own.
+
+## The game menu, Options and Help (Esc)
+
+Esc with nothing open and nothing targeted opens the game menu: Return to
+the game, Options, Help, Play online (or Leave the server), Save now, Quit
+the game. Options and Help take the menu's place; Esc in either goes back
+to the menu.
+
+| File | What it holds |
+|---|---|
+| `Options.cs` | one set of choices (`Options.Set`), the set in force (`Options.Now`), the four ready-made qualities, `Apply` (makes the game follow the set), `Load`/`Save` (PlayerPrefs, `jade.opt.*`) |
+| `OptionsUi.cs` | the Options window (a working copy, the four tabs, Default / Confirm / Cancel / Apply) and the Help window |
+| `KeyboardInputManager.cs` | the actions and their keys, the keys a player may give away, the names the hint lines write |
+
+The window works on a copy. **Apply** puts the copy in force and keeps it
+for the next run, **Confirm** does the same and closes, **Cancel** (or Esc,
+or the cross) throws the copy away, **Default** sets the open tab back to
+what the game starts with (still to be applied). The line above the buttons
+says what the row under the pointer does.
+
+- **Video.** Resolution and full screen or window (`Screen.SetResolution`),
+  brightness (the exposure of the finishing pass), and the graphics rows:
+  shadows (off, or their resolution, reach and cascades), view distance (the
+  far plane, the fog that hides it, the plants' range and the LOD bias),
+  character distance (the actors' layer), texture detail (the mipmap limit),
+  texture filtering, glow, soft shading, edge smoothing (the three switches
+  of `JadePost`; a pass that is off is not run), anti-aliasing, vertical
+  sync and a frame limit. "Graphic quality" sets the graphics rows at once
+  (Low, Medium, High, Ultra); a row changed by hand makes it read Custom.
+  Ultra is the picture the game had before the window existed.
+- **Sound.** Music, effects and surroundings, each a slider and a switch.
+  The slider's square is the loudness. They are heard while they are moved;
+  Cancel puts the old levels back.
+- **Keys.** Fourteen actions, two keys each: the windows, the Item Mall,
+  the two potions, talk, nearest target, sound on and off. Click a box and
+  press a key; a key another action had is taken from it and the line says
+  so; Delete empties the box, Esc leaves it. 1 to 0, Esc, Enter, F3, F4 and
+  F9 cannot be given away. The hint lines, the potion slots and the Help
+  window write the keys in force.
+- **Game.** Display (damage numbers, the small map, the quest tracker, the
+  key hints, the frame rate, a red pulse at the rim of the screen under a
+  quarter of health), Names (your own, other players, monsters, townsfolk,
+  pets, dropped items; a target keeps its name and quest marks stay), Other
+  (camera turn speed, inverted up and down, camera shake).
+
+Everything in the window is this client's own; nothing is sent to a server.
+`-jadeoptions` walks through it: the menu, Help, every tab, the Low quality
+and what the engine then runs with, Default, the sound while a slider
+moves, Cancel, new keys used in the world, and reading the kept choices
+back as the next start does.
 
 ## Alchemy
 
@@ -390,6 +441,15 @@ fighters and ten mounts. They are bought with gold in the Companions window
 - Mounts add 50–75 % to the speed. The rider sits on a seat point carried by
   the mount's spine bone, in the riding pose, with legs spread to the
   mount's girth; attacking, casting or falling dismounts.
+
+A pet or a mount that is bought (with gold in the Companions window, or in
+the Item Mall) drops into the bag as its own item, "summon_<pet>", with a
+picture taken from its model. A double click (or a right click) on the item
+calls the animal; the same again sends it back. The item cannot be sold and
+does not stack; a full bag refuses the purchase. `Pets.Owned` stays the
+truth for growth and saves: when a saved game is read, `Pets.StockBag()`
+puts back the item of every owned animal that is missing from the bag, so
+animals bought before this change appear there too.
 
 Not ported: the pet storage window of the Godot client (collectors bring
 things straight to the bag), and four older pets without a walking rig.
@@ -636,6 +696,26 @@ tools/unity/sync_assets.sh
   vignette, and a last pass that smooths jagged edges along their
   direction. `-nopost` on the command line switches them off.
 
+## Bridges
+
+The ground has no collider: a walker stands at the height of the height
+field, and may not step where that is under water. A bridge is therefore a
+second floor. `world.json` lists them under `"bridges"` (written by
+`tools/unity/export_world.gd` from the Godot terrain's bridges and the
+city's canal bridges): a centre, a direction, half the walking width, and
+the height of the deck along its length, ramps included. `G.DeckAt` finds
+the deck over a point, `G.HeightAt` is the higher of ground and deck, and
+`G.CanStep` lets a walker on to it only from near its own height (not up
+from the stream bed under it). Eleven bridges: four stone bridges over the
+streams, the timber bridge over the river, three footbridges and the three
+bridges over the canal of Constantinople.
+
+A step is never longer than the way still to go, so a slow frame or a fast
+mount does not carry the walker past where it was sent.
+
+`-jadebridge` walks every bridge from one bank to the other and back and
+fails if a walk ends more than half a metre from where it was sent.
+
 ## Online play
 
 `Assets/Scripts/Net/` is a client for the game server of the Godot project
@@ -714,7 +794,8 @@ alchemy and the look, saves screenshots and `report.txt` there, and quits
 (exit code 1 if anything logged an error). With `-jadelook` as well it walks
 only through the look: every outfit, costume and jewellery set on both
 bodies; `-jadequest` and `-jadepets` walk only through the quests and the
-companions; `-jadecity` walks only through the rebuilt Constantinople (the
+companions; `-jadebridge` only across the eleven bridges; `-jadeoptions`
+only through the game menu, Options and Help; `-jadecity` walks only through the rebuilt Constantinople (the
 gate, streets, church, market, caravanserai, from the ground and from
 above) and looks once at Dunhuang. With `-jadenet <host>:<port>` it walks only through online play
 on a running game server: it goes through the connect screen (the film, a

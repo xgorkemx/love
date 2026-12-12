@@ -685,6 +685,7 @@ namespace Jade
 
             Vector3 pos = transform.position;
             Vector3 move = Vector3.zero;
+            float room = float.MaxValue;        // how far there is still to go: a step is never longer (a slow frame or a fast mount would overshoot and turn back)
             if (hasGoal)
             {
                 Vector3 d = goal - pos;
@@ -703,6 +704,7 @@ namespace Jade
                 else
                 {
                     move = d.normalized;
+                    room = walkTo != null ? d.magnitude - stop + 0.05f : d.magnitude;
                 }
             }
             else if (Target != null)
@@ -713,6 +715,7 @@ namespace Jade
                 if (d.magnitude > reach)
                 {
                     if (blowAt < 0f) move = d.normalized;
+                    room = d.magnitude - reach + 0.05f;
                 }
                 else if (pending == null && !HoldBlows)
                 {
@@ -733,7 +736,7 @@ namespace Jade
 
             if (move != Vector3.zero && blowAt < 0f)
             {
-                Walk(move, dt);
+                Walk(move, dt, room);
                 Play("Run");
             }
             else if (blowAt < 0f && (anim == null || anim.Finished || anim.Current == AvatarView.Clip(anim, "Run")))
@@ -763,19 +766,19 @@ namespace Jade
             if (LoginUi.Open || Hud.I.Typing) return;
             if (KeyboardInputManager.Down(KeyCode.Escape) && !MMORPGWindowManager.Escape()) Target = null;
             if (!Controls) return;
-            if (KeyboardInputManager.Down(KeyCode.Tab)) Target = Nearest(40f);
+            if (KeyboardInputManager.Action("target")) Target = Nearest(40f);
             if (Online.Active)
             {
-                if (KeyboardInputManager.Down(KeyCode.Q) || KeyboardInputManager.Down(KeyCode.W)) OnlineOnly("Potions are");
+                if (KeyboardInputManager.Action("hp") || KeyboardInputManager.Action("mp")) OnlineOnly("Potions are");
             }
             else
             {
-                if (KeyboardInputManager.Down(KeyCode.Q)) UsePotion("hpPotion");
-                if (KeyboardInputManager.Down(KeyCode.W)) UsePotion("mpPotion");
+                if (KeyboardInputManager.Action("hp")) UsePotion("hpPotion");
+                if (KeyboardInputManager.Action("mp")) UsePotion("mpPotion");
                 for (int i = 0; i < Skills.BarSize; i++)
                     if (KeyboardInputManager.Down(KeyboardInputManager.BarKey(i))) PressBar(i);
             }
-            if (KeyboardInputManager.Down(KeyCode.E) && !Online.Active)
+            if (KeyboardInputManager.Action("talk") && !Online.Active)
             {
                 var t = NearTeleporter() ?? NearPerson(4.5f);
                 if (t != null) Talk(t);
@@ -841,10 +844,10 @@ namespace Jade
         /// <summary>Metres a second: the run, what is worn, and the mount ridden.</summary>
         public float MoveSpeed => WalkSpeed * (1f + CharStats.Of(this).Speed + Pets.MountSpeed);
 
-        void Walk(Vector3 dir, float dt)
+        void Walk(Vector3 dir, float dt, float room = float.MaxValue)
         {
             Vector3 pos = transform.position;
-            Vector3 step = dir * MoveSpeed * dt;
+            Vector3 step = dir * Mathf.Min(MoveSpeed * dt, Mathf.Max(0.01f, room));
             Vector3 next = pos + step;
             if (!G.CanStep(pos.y, next.x, next.z, new Vector2(step.x, step.z).magnitude))
             {

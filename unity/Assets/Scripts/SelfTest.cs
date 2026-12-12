@@ -53,7 +53,7 @@ namespace Jade
             int netArg = Array.IndexOf(cmd, "-jadenet");
             string netWhere = netArg >= 0 && netArg + 1 < cmd.Length ? cmd[netArg + 1] : "";
             // -jadeall: every walk, and the online one too when a server is named
-            if (Array.IndexOf(cmd, "-jadeall") < 0 && (Array.IndexOf(cmd, "-jadeskills") >= 0 || Array.IndexOf(cmd, "-jadearms") >= 0 || Array.IndexOf(cmd, "-jadelook") >= 0 || Array.IndexOf(cmd, "-jadequest") >= 0 || Array.IndexOf(cmd, "-jadepets") >= 0 || Array.IndexOf(cmd, "-jademall") >= 0 || Array.IndexOf(cmd, "-jadestatus") >= 0 || Array.IndexOf(cmd, "-jadebag") >= 0 || Array.IndexOf(cmd, "-jadeicons") >= 0 || Array.IndexOf(cmd, "-jadecity") >= 0 || Array.IndexOf(cmd, "-jadebridge") >= 0 || netWhere != ""))
+            if (Array.IndexOf(cmd, "-jadeall") < 0 && (Array.IndexOf(cmd, "-jadeskills") >= 0 || Array.IndexOf(cmd, "-jadearms") >= 0 || Array.IndexOf(cmd, "-jadelook") >= 0 || Array.IndexOf(cmd, "-jadequest") >= 0 || Array.IndexOf(cmd, "-jadepets") >= 0 || Array.IndexOf(cmd, "-jademall") >= 0 || Array.IndexOf(cmd, "-jadestatus") >= 0 || Array.IndexOf(cmd, "-jadebag") >= 0 || Array.IndexOf(cmd, "-jadeicons") >= 0 || Array.IndexOf(cmd, "-jadecity") >= 0 || Array.IndexOf(cmd, "-jadebridge") >= 0 || Array.IndexOf(cmd, "-jadeoptions") >= 0 || netWhere != ""))
             {
                 // only some of the walks (a short run, for working on them)
                 if (Array.IndexOf(cmd, "-jadeskills") >= 0)
@@ -71,6 +71,7 @@ namespace Jade
                 if (Array.IndexOf(cmd, "-jadeicons") >= 0) yield return IconsWalk(p);
                 if (Array.IndexOf(cmd, "-jadecity") >= 0) yield return CityWalk(p);
                 if (Array.IndexOf(cmd, "-jadebridge") >= 0) yield return BridgeWalk(p);
+                if (Array.IndexOf(cmd, "-jadeoptions") >= 0) yield return OptionsWalk(p);
                 if (netWhere != "") yield return NetWalk(p, netWhere);
                 Note("errors " + errors + "  fps " + (1f / Mathf.Max(Time.smoothDeltaTime, 0.0001f)).ToString("0.0"));
                 File.WriteAllLines(Path.Combine(dir, "report.txt"), report.ToArray());
@@ -4362,7 +4363,7 @@ namespace Jade
                 G.DeckEnds(i, 3f, out Vector3 a, out Vector3 b, out string kind);
                 Check(G.Walkable(a.x, a.z) && G.Walkable(b.x, b.z), "bridge " + i + " (" + kind + "): a bank end is not walkable");
                 Vector3 mid = (a + b) * 0.5f;
-                Check(!(G.TerrainAt(mid.x, mid.z) > G.WaterY - 0.6f) && G.Walkable(mid.x, mid.z), "bridge " + i + " (" + kind + "): the middle is not a deck over water");
+                Check(G.DeckAt(mid.x, mid.z, out float deckY) && deckY > G.TerrainAt(mid.x, mid.z) + 0.3f && G.Walkable(mid.x, mid.z), "bridge " + i + " (" + kind + "): the middle is not a deck over the stream bed");
                 for (int way = 0; way < 2; way++)
                 {
                     Vector3 from = way == 0 ? a : b, to = way == 0 ? b : a;
@@ -4385,7 +4386,19 @@ namespace Jade
                     }
                     float off = Vector2.Distance(new Vector2(p.transform.position.x, p.transform.position.z), new Vector2(to.x, to.z));
                     Note("bridge " + i + " " + kind + " way " + way + ": ended " + off.ToString("0.00") + " m from the far bank, highest " + top.ToString("0.00"));
-                    Check(off < 1.2f, "bridge " + i + " (" + kind + ") way " + way + ": the walk stopped " + off.ToString("0.0") + " m short");
+                    if (off >= 0.15f)
+                    {
+                        // what stands in the way: the solid things within reach of where the walk ended
+                        string near = "";
+                        foreach (var c in Physics.OverlapSphere(p.transform.position + Vector3.up, 1.6f, ~0, QueryTriggerInteraction.Ignore))
+                            if (!c.transform.IsChildOf(p.transform)) near += c.name + " (" + (c.transform.parent != null ? c.transform.parent.name : "-") + ") ";
+                        Note("  in the way at " + p.transform.position + ", goal " + to + ": " + (near == "" ? "nothing solid" : near)
+                             + "; can step on " + G.CanStep(p.transform.position.y, to.x, to.z, 0.2f) + ", ground there " + G.HeightAt(to.x, to.z).ToString("0.00"));
+                        Hud.I.Hidden = false;
+                        yield return Shot("bridge_stuck_" + i + "_" + way, 3);
+                        Hud.I.Hidden = true;
+                    }
+                    Check(off < 0.5f && !p.HasGoal, "bridge " + i + " (" + kind + ") way " + way + ": the walk stopped " + off.ToString("0.0") + " m short");
                 }
             }
             Hud.I.Hidden = false;
@@ -4434,6 +4447,184 @@ namespace Jade
             yield return Shot("city_21_dunhuang_close", 10);
             Hud.I.Hidden = false;
             yield return Shot("city_22_dunhuang_hud", 6);
+        }
+
+        /// <summary>
+        /// Esc, Options: the menu, the four tabs, what the rows really change in
+        /// the game, the keys, Cancel and Default, and what is kept for the next run.
+        /// </summary>
+        IEnumerator OptionsWalk(Player p)
+        {
+            Options.Forget();
+            Options.Use(new Options.Set());
+            Hud.I.CloseWindows();
+            p.Target = null;
+            p.Place(G.OnGround(G.P(0f, 0f, 60f)), Quaternion.identity);
+            CameraRig.I.SetView(200f, 24f, 16f);
+            for (int i = 0; i < 20; i++) yield return null;
+            var cam = Camera.main;
+            float far0 = cam.farClipPlane, actor0 = cam.layerCullDistances[G.ActorLayer], fog0 = RenderSettings.fogEndDistance;
+            yield return Shot("opt_00_world_ultra", 10);
+
+            // the menu and its two new buttons
+            yield return Key(KeyCode.Escape);
+            Check(MMORPGWindowManager.MenuOpen && !p.Controls, "Esc does not open the game menu");
+            yield return Shot("opt_01_menu", 30);
+            MMORPGWindowManager.Set("help", true);
+            Check(OptionsUi.HelpOpen && !MMORPGWindowManager.MenuOpen && !p.Controls, "Help does not take the menu's place");
+            yield return Shot("opt_02_help", 30);
+            yield return Key(KeyCode.Escape);
+            Check(!OptionsUi.HelpOpen && MMORPGWindowManager.MenuOpen, "Esc in Help does not go back to the menu");
+            MMORPGWindowManager.Set("options", true);
+            for (int i = 0; i < 3; i++) yield return null;
+            Check(OptionsUi.Open && !MMORPGWindowManager.MenuOpen && !p.Controls, "Options does not take the menu's place");
+            yield return Key(KeyCode.S);
+            Check(!SkillWindowController.Open, "a window key works under the Options window");
+            string[] shots = { "opt_03_video", "opt_04_sound", "opt_05_keys", "opt_06_game_display" };
+            for (int t = 0; t < 4; t++)
+            {
+                OptionsUi.Tab = t;
+                OptionsUi.GameTab = 0;
+                yield return Shot(shots[t], t == 0 ? 30 : 8);
+            }
+            OptionsUi.GameTab = 1;
+            yield return Shot("opt_07_game_names", 8);
+            OptionsUi.GameTab = 2;
+            yield return Shot("opt_08_game_other", 8);
+
+            // the picture: the Low quality, brighter, and what the game then really runs with
+            OptionsUi.Tab = 0;
+            Options.Preset(OptionsUi.Edit, 0);
+            OptionsUi.Edit.Brightness = 2;
+            OptionsUi.Edit.VSync = false;
+            OptionsUi.Edit.FrameLimit = 1;
+            Check(!OptionsUi.Edit.Same(Options.Now), "a changed row is not seen as a change");
+            Check(cam.farClipPlane == far0 && QualitySettings.shadows == ShadowQuality.All, "a row changed the game before Apply");
+            OptionsUi.Apply();
+            for (int i = 0; i < 3; i++) yield return null;
+            Note("options low: shadows " + QualitySettings.shadows + ", far " + cam.farClipPlane.ToString("0") + " (was " + far0.ToString("0") + "), fog end " + RenderSettings.fogEndDistance.ToString("0")
+                 + " (was " + fog0.ToString("0") + "), actors " + cam.layerCullDistances[G.ActorLayer].ToString("0") + " (was " + actor0.ToString("0") + "), mip limit " + QualitySettings.globalTextureMipmapLimit
+                 + ", msaa " + QualitySettings.antiAliasing + ", glow " + JadePost.Bloom + ", soft shade " + JadePost.SoftShade + ", smoothing " + JadePost.Smooth + ", brightness " + JadePost.Brightness.ToString("0.00")
+                 + ", vsync " + QualitySettings.vSyncCount + ", frame limit " + Application.targetFrameRate);
+            Check(QualitySettings.shadows == ShadowQuality.Disable, "Low: the shadows are still on");
+            Check(cam.farClipPlane < far0 * 0.6f && RenderSettings.fogEndDistance < fog0 * 0.6f, "Low: the view is as far as before");
+            Check(cam.layerCullDistances[G.ActorLayer] < actor0 * 0.7f, "Low: people are drawn as far as before");
+            Check(QualitySettings.globalTextureMipmapLimit == 2 && QualitySettings.anisotropicFiltering == AnisotropicFiltering.Disable, "Low: the textures are as before");
+            Check(QualitySettings.antiAliasing == 0 && !JadePost.Bloom && !JadePost.SoftShade && !JadePost.Smooth, "Low: a finishing pass is still on");
+            Check(JadePost.Brightness > 1.1f, "Bright: the picture is as bright as before");
+            Check(QualitySettings.vSyncCount == 0 && Application.targetFrameRate == 60, "vertical sync off with a limit of 60 is not what runs");
+            Check(Options.Now.Quality == 0 && OptionsUi.Edit.Same(Options.Now), "after Apply the window and the game differ");
+            yield return Shot("opt_09_video_low", 8);
+            OptionsUi.Show(false);
+            yield return Shot("opt_10_world_low", 20);
+            MMORPGWindowManager.Set("options", true);
+            OptionsUi.Edit.Shadows = 2;
+            OptionsUi.Apply();
+            Check(Options.Now.Quality == 4 && QualitySettings.shadows == ShadowQuality.All && QualitySettings.shadowDistance == 100f, "one row changed by hand: the quality does not read Custom, or medium shadows are not what runs");
+            OptionsUi.Default();
+            OptionsUi.Apply();
+            for (int i = 0; i < 3; i++) yield return null;
+            Check(Options.Now.Quality == 3 && cam.farClipPlane == far0 && RenderSettings.fogEndDistance == fog0 && QualitySettings.shadowDistance == 150f && QualitySettings.globalTextureMipmapLimit == 0
+                  && JadePost.Bloom && JadePost.SoftShade && JadePost.Smooth && JadePost.Brightness == 1f && QualitySettings.vSyncCount == 1 && Application.targetFrameRate == 120,
+                  "Default on the Video tab does not bring the first picture back");
+
+            // sound: heard while the slider moves, and Cancel puts it back
+            OptionsUi.Tab = 1;
+            OptionsUi.Edit.Music = 0.5f;
+            OptionsUi.Edit.EffectsOn = false;
+            for (int i = 0; i < 3; i++) yield return null;
+            Check(Mathf.Abs(Sfx.MusicGain - 0.25f) < 0.01f && Sfx.EffectGain == 0f, "the sliders are not heard while they are moved");
+            yield return Shot("opt_11_sound_changed", 6);
+            yield return Key(KeyCode.Escape);
+            for (int i = 0; i < 3; i++) yield return null;
+            Check(!OptionsUi.Open && MMORPGWindowManager.MenuOpen, "Esc in Options does not go back to the menu");
+            Check(Sfx.MusicGain == 1f && Sfx.EffectGain == 1f && Options.Now.Music == 1f && Options.Now.EffectsOn, "Cancel does not put the sound back");
+            MMORPGWindowManager.Set("options", true);
+            OptionsUi.Tab = 1;
+            OptionsUi.Edit.Music = 0.5f;
+            OptionsUi.Edit.AmbienceOn = false;
+            OptionsUi.Apply();
+            OptionsUi.Show(false);
+            for (int i = 0; i < 3; i++) yield return null;
+            Check(Mathf.Abs(Sfx.MusicGain - 0.25f) < 0.01f && Sfx.AmbienceGain == 0f && Sfx.EffectGain == 1f, "applied sound levels do not stay after the window closes");
+
+            // keys: a new key, a key taken from another action, Esc and Delete in a waiting box
+            MMORPGWindowManager.Set("options", true);
+            OptionsUi.Tab = 2;
+            OptionsUi.Listen("bag", 0);
+            yield return Key(KeyCode.G);
+            Check(!OptionsUi.Listening && OptionsUi.Edit.Keys["bag"].Length == 2 && OptionsUi.Edit.Keys["bag"][0] == KeyCode.G, "a pressed key does not land in its box");
+            OptionsUi.Listen("pets", 0);
+            yield return Key(KeyCode.C);
+            Check(OptionsUi.Edit.Keys["pets"][0] == KeyCode.C && OptionsUi.Edit.Keys["character"].Length == 0, "a key in use is not taken from the action that had it");
+            OptionsUi.Listen("map", 1);
+            yield return Key(KeyCode.Escape);
+            Check(OptionsUi.Open && !OptionsUi.Listening && OptionsUi.Edit.Keys["map"].Length == 1, "Esc in a waiting key box closes the window or changes the key");
+            OptionsUi.Listen("quests", 1);
+            yield return Key(KeyCode.Delete);
+            Check(OptionsUi.Edit.Keys["quests"].Length == 1 && OptionsUi.Edit.Keys["quests"][0] == KeyCode.K, "Delete does not empty a key box");
+            OptionsUi.Listen("mall", 0);
+            yield return Key(KeyCode.Alpha1);
+            Check(OptionsUi.Listening && OptionsUi.Edit.Keys["mall"][0] == KeyCode.F10, "a skill bar key can be given away");
+            OptionsUi.StopListening();
+            yield return Shot("opt_12_keys_changed", 6);
+            OptionsUi.Confirm();
+            for (int i = 0; i < 3; i++) yield return null;
+            Check(!OptionsUi.Open && MMORPGWindowManager.MenuOpen, "Confirm does not close the window");
+            yield return Key(KeyCode.Escape);
+            Check(!MMORPGWindowManager.AnyOpen && p.Controls, "the menu does not close after Options");
+            yield return Key(KeyCode.I);
+            Check(!BagUi.BagOpen, "the old bag key still opens the bag");
+            yield return Key(KeyCode.G);
+            Check(BagUi.BagOpen, "the new bag key does not open the bag");
+            yield return Key(KeyCode.G);
+            yield return Key(KeyCode.C);
+            Check(PetUi.Open && !CharacterWindowController.Open, "C, given to Pets, does not open the Pets window");
+            yield return Key(KeyCode.C);
+            Check(KeyboardInputManager.Hint("bag") == "G" && KeyboardInputManager.Hint("character") == "", "the hint lines do not follow the keys");
+            yield return Shot("opt_13_world_new_keys", 10);
+
+            // kept for the next run: forget what is in force, read it back
+            Options.Now = new Options.Set();
+            Options.Apply(false);
+            Check(KeyboardInputManager.Hint("bag") == "I" && Sfx.MusicGain == 1f, "the test could not put the defaults in force");
+            Options.Load();
+            Check(KeyboardInputManager.Hint("bag") == "G" && Options.Now.Keys["pets"][0] == KeyCode.C && Mathf.Abs(Sfx.MusicGain - 0.25f) < 0.01f && !Options.Now.AmbienceOn,
+                  "what was applied is not read back at the next start");
+
+            // Default on the Keys tab
+            MMORPGWindowManager.Set("options", true);
+            OptionsUi.Tab = 2;
+            OptionsUi.Default();
+            OptionsUi.Apply();
+            OptionsUi.Show(false);
+            yield return Key(KeyCode.I);
+            Check(BagUi.BagOpen && KeyboardInputManager.Hint("character") == "C", "Default on the Keys tab does not bring the first keys back");
+            yield return Key(KeyCode.I);
+
+            // what the screen shows
+            MMORPGWindowManager.Set("options", true);
+            OptionsUi.Tab = 3;
+            OptionsUi.Edit.MiniMap = false;
+            OptionsUi.Edit.Hints = false;
+            OptionsUi.Edit.Tracker = false;
+            OptionsUi.Edit.NpcNames = false;
+            OptionsUi.Edit.MyName = true;
+            OptionsUi.Edit.Fps = true;
+            OptionsUi.Apply();
+            OptionsUi.Show(false);
+            yield return Shot("opt_14_world_plain", 12);
+            int hp = p.Hp;
+            p.Hp = Mathf.Max(1, p.Stat("maxHP") / 8);
+            yield return Shot("opt_15_low_health", 12);
+            p.Hp = hp;
+
+            // as it was found
+            Options.Use(new Options.Set());
+            Options.Forget();
+            Hud.I.CloseWindows();
+            for (int i = 0; i < 3; i++) yield return null;
+            Check(cam.farClipPlane == far0 && Sfx.MusicGain == 1f && KeyboardInputManager.Hint("bag") == "I", "the walk does not leave the options as it found them");
         }
 
         IEnumerator Shot(string shot, int frames)

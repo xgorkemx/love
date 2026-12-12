@@ -763,11 +763,11 @@ namespace Jade
                     if (n == 0) tint.a = 0.25f;
                     GUI.DrawTexture(new Rect(r.x + 5f, r.y + 5f, r.width - 10f, r.height - 10f), Icons.For(keys[i]), ScaleMode.ScaleToFit, true, 0f, tint, 0f, 0f);
                     if (p.PotionWait > 0f) h.Box(new Rect(r.x, r.y, r.width, r.height * Mathf.Clamp01(p.PotionWait / 1.5f)), new Color(0f, 0f, 0f, 0.6f), 6f);
-                    h.Text(new Rect(r.x + 4f, r.y + 1f, 20f, 18f), i == 0 ? "Q" : "W", h.Small2, new Color(1f, 1f, 1f, 0.8f));
+                    h.Text(new Rect(r.x + 4f, r.y + 1f, 20f, 18f), KeyboardInputManager.Hint(i == 0 ? "hp" : "mp"), h.Small2, new Color(1f, 1f, 1f, 0.8f));
                     h.Text(new Rect(r.x, r.yMax - 19f, r.width - 4f, 18f), n.ToString(), h.Right, n > 0 ? Color.white : new Color(1f, 0.5f, 0.45f));
                 }
                 if (!r.Contains(e.mousePosition)) continue;
-                Tip(keys[i], n, -1, "Key " + (i == 0 ? "Q" : "W") + ": use");
+                Tip(keys[i], n, -1, "Key " + KeyboardInputManager.Hint(i == 0 ? "hp" : "mp") + ": use");
                 if (e.type == EventType.MouseDown && e.button == 0)
                 {
                     p.UsePotion(keys[i]);
