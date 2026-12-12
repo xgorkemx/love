@@ -60,7 +60,7 @@ FACES = [
     # Face1  Jade Swordswoman (Han): refined long oval, high smooth forehead, slim V chin, low
     #        straight bridge, small nose, long almond eyes lifted at the outer corners with a light
     #        fold, small full mouth, fine arched brows
-    dict(lash=0.35, skull_w=-0.02, crown=0.04, face_len=0.03, face_w=-0.04, vline=0.14, chin_y=0.003, chin_w=-0.08,
+    dict(lash=0.20, skull_w=-0.02, crown=0.04, face_len=0.03, face_w=-0.03, vline=0.07, chin_y=0.003, chin_w=0.06,
          cheek_y=0.004, mid_y=0.004, bridge=-0.007, tip_y=-0.006, tip_z=0.002, nose_w=0.0008, brow_y=-0.003,
          lip_u=0.002, lip_l=0.003, lip_t=0.10, mouth_w=-0.18, slant=0.22, hood=0.0025, lower=0.0008, epi=0.0025,
          eye_len=0.14, brow_arch=0.002, brow_t=-0.20, ear_s=-0.08),
@@ -81,19 +81,19 @@ FACES = [
     # Face4  Pearl Coast Acrobat (Lingnan): heart face with a high round forehead, short face,
     #        wide cheeks to a small pointed chin, broad low nose, big round open eyes tilted down at
     #        the corners, wide full mouth
-    dict(lash=0.10, skull_w=0.02, crown=0.025, fore_y=0.004, face_len=-0.06, face_w=0.05, cheek_x=0.008, cheek_y=0.004, vline=0.12,
-         chin_z=-0.006, chin_y=0.002, chin_w=-0.08, bridge=-0.009, tip_y=-0.004, tip_z=0.004, nose_w=0.0075,
+    dict(lash=0.00, skull_w=0.02, crown=0.025, fore_y=0.004, face_len=-0.06, face_w=0.05, cheek_x=0.008, cheek_y=0.004, vline=0.06,
+         chin_z=-0.005, chin_y=0.002, chin_w=0.06, bridge=-0.009, tip_y=-0.004, tip_z=0.004, nose_w=0.0075,
          lip_u=0.006, lip_l=0.006, lip_t=0.30, mouth_w=0.20, eye_s=0.10, lower=-0.0018, slant=-0.08, eye_len=-0.04,
          brow_arch=0.0015, ear_out=0.004, ear_s=0.06),
     # Face5  Snowpeak Guardian (Tibetan highland): long strong face, broad square jaw and chin,
     #        high prominent cheekbones, straight bridge, level hooded eyes, thick level brows
-    dict(lash=0.00, skull_l=0.03, face_len=0.10, face_w=-0.03, jaw_w=0.008, vline=-0.10, chin_y=0.009, chin_z=0.008, chin_w=0.32,
-         cheek_x=0.005, cheek_y=0.008, cheek_z=0.007, bridge=-0.002, tip_z=-0.003, tip_y=0.002, nose_w=0.002,
+    dict(lash=0.00, skull_w=-0.025, skull_l=0.03, face_len=0.10, face_w=-0.08, jaw_w=0.005, vline=-0.06, chin_y=0.009, chin_z=0.008, chin_w=0.25,
+         cheek_x=0.002, cheek_y=0.008, cheek_z=0.007, bridge=-0.002, tip_z=-0.003, tip_y=0.002, nose_w=0.002,
          brow_y=0.002, lip_t=-0.05, eye_s=-0.05, slant=0.10, hood=0.003, lower=0.0012, epi=0.002,
          brow_t=0.20, brow_arch=-0.002),
     # Face6  Oasis Archer (Turkic Central Asia): angular face, sharp wide jaw, high cheekbones,
     #        medium straight nose, long almond eyes with a slight fold, thick dark brows
-    dict(lash=0.20, face_len=0.03, face_w=0.08, jaw_w=0.011, vline=-0.12, chin_y=0.006, chin_w=0.22, cheek_x=0.009, cheek_z=0.007,
+    dict(lash=0.10, face_len=0.03, face_w=0.08, jaw_w=0.011, vline=-0.12, chin_y=0.006, chin_w=0.22, cheek_x=0.009, cheek_z=0.007,
          bridge=0.0005, hump=0.001, tip_y=0.003, eye_s=0.04, slant=0.17, hood=0.0018, epi=0.0012, eye_len=0.16,
          brow_arch=0.001, brow_t=0.20, lip_t=0.05),
     # Face7  Saffron Lancer (Persian / Sogdian): long head and oval face, high aquiline nose with
@@ -441,7 +441,7 @@ def displacement(o, f, hd):
         # they take the lid field itself, after the lash style 'lash' (1 = the base's long winged
         # lash line, 0 = a short, thin natural one) is applied to their rest shape
         R = hd.er
-        k = 0.25 + 0.75 * p('lash', 1.0)
+        k = 0.02 + 0.98 * p('lash', 1.0)
         L = np.zeros_like(P)
         wl = np.zeros(len(P))
         for s in (1.0, -1.0):
@@ -459,7 +459,7 @@ def displacement(o, f, hd):
             rb = R + 0.0006
             rn = np.linalg.norm(q, axis=1)
             rn[rn < 1e-9] = 1e-9
-            q = q * ((rb + (r0 - rb) * (0.45 + 0.55 * k)) / rn)[:, None]
+            q = q * ((rb + (r0 - rb) * (0.3 + 0.7 * k)) / rn)[:, None]
             L[m] = (c + q - P)[m]
             wl = np.maximum(wl, w)
         PL = P + L
@@ -619,7 +619,7 @@ def textures(hd, by, out):
     skin_ratio = np.median(ratio[_g(Q, hd.cheek, (0.012, 0.02, 0.012)) > 0.5])
     lipness = smooth(skin_ratio - 0.01, skin_ratio - 0.07, ratio)
     lips = np.clip(_g(Q, hd.lipu, (0.02, 0.012, 0.007)) + _g(Q, hd.lipl, (0.02, 0.012, 0.008)), 0, 1) * lipness
-    cheeks = _g(Q, hd.cheek + np.array([-0.008, -0.012, -0.004]), (0.016, 0.025, 0.014))
+    cheeks = _g(Q, hd.cheek + np.array([-0.004, -0.012, -0.004]), (0.014, 0.025, 0.013)) * smooth(0.012, 0.024, np.abs(Q[:, 0]))
     R = hd.er
     shadow = np.zeros(len(Q))
     for s_ in (1.0, -1.0):
@@ -647,7 +647,7 @@ def textures(hd, by, out):
     ref = ref * 0.88                                   # a little darker: the lid crease and lash shadow
     clean = C0 * (1 - 0.8 * liner[:, None]) + ref * (0.8 * liner[:, None])
     # nose tip toward the skin colour (same brightness)
-    nose = 0.6 * _g(Q, hd.tip + np.array([0, 0.004, 0.002]), (0.012, 0.02, 0.011))
+    nose = 0.9 * np.clip(1.3 * _g(Q, hd.tip + np.array([0, 0.004, 0.0]), (0.013, 0.025, 0.013)), 0, 1)
     tone = skin * (lum / max(float(skin.mean()), 1e-4))[:, None]
     C0n = C0 * (1 - nose[:, None]) + tone * nose[:, None]
     clean = clean * (1 - nose[:, None]) + tone * nose[:, None]
