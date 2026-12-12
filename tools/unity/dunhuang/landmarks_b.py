@@ -414,7 +414,7 @@ def pagoda_timber(M):
                 T.column(M, c, 0, ph, Hc, r=0.2)
             for c in (-cb * 0.75, -cb * 0.25, cb * 0.25, cb * 0.75):        # hanging lattice friezes (queti)
                 M.box(c, 0.0, zc - 0.5 - 0.26 - 0.32, cb / 2 - 0.5, 0.08, 0.34, 't_green_lac')
-    brackets(M, 2 * cb, 2 * cb, zc, step=2.3, out=0.5, slope=0.45, hb=0.5)
+    brackets(M, 2 * cb, 2 * cb, zc, step=3.4, out=0.5, slope=0.45, hb=0.5)
     T.roof(M, 'skirt', 0, 0, zc, 2 * cb + 2.6, 2 * cb + 2.6, 2.0, tile=tiles, over=1.3, u_top=0.5)
     for sx in (-1, 1):
         for sy in (-1, 1):
@@ -424,20 +424,19 @@ def pagoda_timber(M):
     for i in range(5):
         b, H = bs[i], Hs[i]
         w = 2 * b
-        hall_walls(M, w, w, z, H, 3, 3, doors=(0, 1, 2, 3) if i == 0 else (0, 2), windows='bars',
+        nbw = 3 if i < 2 else 1                    # upper storeys: one opening a side (tri budget)
+        hall_walls(M, w, w, z, H, nbw, nbw, doors=(0, 1, 2, 3) if i == 0 else (0, 2), windows='bars',
                    lit=(i == 0), col_r=0.2 if i < 2 else 0.17, win_lo=0.95 if i == 0 else 0.7, win_h=1.9)
         if i == 0:
             # clerestory above the colonnade's eave, a name board in the middle
             for s in range(4):
                 with M.side(w, w, s):
-                    for c in (-w / 3, w / 3):
-                        lattice(M, c, z + 4.3, 1.4, 1.0, 'bars', lit=True, gap=0.2)
                     if s == 0:
                         T.signboard(M, 0, z + 4.25, 1.7, 0.75, r=random.Random(11), chars=3, m='t_blue_lac')
                     else:
                         lattice(M, 0, z + 4.3, 1.4, 1.0, 'bars', lit=True, gap=0.2)
         zp = z + H
-        brackets(M, w, w, zp, step=1.6, out=0.5, slope=0.45, hb=0.55)
+        brackets(M, w, w, zp, step=2.6, out=0.5, slope=0.45, hb=0.55)
         over = 1.5 - 0.08 * i
         W = w + 2 * over
         for sx in (-1, 1):
@@ -452,7 +451,7 @@ def pagoda_timber(M):
             # the balcony (pingzuo) on the eave: slab, rim beam, railing
             M.box(0, 0, cz - 0.12, bal, bal, 0.42, 't_timber_dark', mt='t_timber')
             M.box(0, 0, cz - 0.3, bal - 0.3, bal - 0.3, 0.22, 't_red')
-            ring_railing(M, bal, bal, cz + 0.3, h=0.8, step=1.0)
+            ring_railing(M, bal, bal, cz + 0.3, h=0.8, step=1.5)
             z = cz + 0.3
         else:
             info = T.roof(M, 'pyramid', 0, 0, zp, W, W, 3.0, tile=tiles, over=over, orn_m='t_gild')
