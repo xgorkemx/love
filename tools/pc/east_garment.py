@@ -345,7 +345,7 @@ def garment2(k, A):
                   belt(k, t, zs0 + 0.004, 0.012, 0.055),
                   ball(k, N, c + Vector((0, -0.005, 0)), 0.03, t, 'pelvis', sc=(1.3, 0.6, 1)),
                   ends,
-                  [sleeve_bag(k, s, [m, t], k.LA - 0.035, k.HA + 0.0, 0.074, 0.09, 0.27, round_end=0.45) for s in (1, -1)]]
+                  [sleeve_bag(k, s, [m, t], k.LA - 0.035, k.HA - 0.022, 0.074, 0.09, 0.27, round_end=0.45) for s in (1, -1)]]
     # the futou: a black cap, its raised crown behind, two ties trailing down behind
     back = Vector((0, hd.back + 0.02, k.EY + 0.0))
     ties = []
@@ -444,7 +444,7 @@ def garment3(k, A):
                   lapel(k, [a], (0.125, k.Nc - 0.01), (-0.125, k.S3 - 0.14), 0.04, 0.03),
                   lapel(k, [t], (-0.085, k.Nc + 0.01), (0.005, k.S3 - 0.02), 0.05, 0.03),
                   gorget(k, t, 0.02, 0.03, dz=-0.004), gorget(k, a, 0.013, 0.022, dz=0.02),
-                  hang(k, [t, a], *L1, split=False, band=0.05),
+                  hang(k, [t, t], *L1, split=False, band=0.05),
                   no_loose(hang(k, [m, t], *L2, split=True, band=0.06)),
                   waist_band(k, [t, a], zs0, zs1, 0.05),
                   belt(k, a, zs0 + 0.004, 0.013, 0.062),
@@ -455,7 +455,7 @@ def garment3(k, A):
                   disc(k, N, emb + Vector((0, 0.007, 0)), 0.085, 0.004, m, 'spine_03', rot=(math.pi / 2, 0, 0), verts=8),
                   disc(k, N, emb + Vector((0, 0.012, 0)), 0.04, 0.004, a, 'spine_03', rot=(math.pi / 2, 0, 0), verts=20),
                   # the square sleeves of the vestment
-                  [sleeve_bag(k, s, [m, t], k.LA - 0.085, k.HA + 0.02, 0.066, 0.085, 0.38, sq=2.6, round_end=0.0, nu=32) for s in (1, -1)]]
+                  [sleeve_bag(k, s, [m, t], k.LA - 0.085, k.HA - 0.012, 0.066, 0.085, 0.38, sq=2.6, round_end=0.0, nu=32) for s in (1, -1)]]
     # the lotus crown on the topknot, a long pin through it with tassels at its ends
     cc = Vector((0, hd.cy + 0.02, k.T - 0.012))
     petals = []
@@ -508,7 +508,7 @@ def garment3(k, A):
         for p, f_ in side_pts:
             pts.append(p)
             fcs.append(f_)
-    pibo = ribbon(k, pts, fcs, lambda v: 0.085 + 0.035 * (abs(2 * v - 1) ** 6), [a, t], lambda p: spine_w(k, p.z), nv=90, thick=0.007, rim=(0, 0, 2, 2))
+    pibo = ribbon(k, pts, fcs, lambda v: 0.05 + 0.03 * (abs(2 * v - 1) ** 6), [a, t], lambda p: spine_w(k, p.z), nv=90, thick=0.007, rim=(0, 0, 2, 2))
     S['shoulders'] = [pibo]
     for s in (1, -1):
         y_ = k.b['clavicle_l'].y + 0.01
