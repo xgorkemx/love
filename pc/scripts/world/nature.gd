@@ -449,7 +449,13 @@ func _mountain_pines(rng: RandomNumberGenerator) -> void:
 			yaw += rng.randf_range(-0.5, 0.5)
 			var sc := rng.randf_range(0.75, 1.3)
 			var nm := "@mountain_pine_b" if nq.y < 0.7 and rng.randf() < 0.6 else "@mountain_pine"
-			var at := Vector3(q.x, terrain.height_at(q.x, q.y) - 0.35, q.y)
+			# seated on the lowest ground under the roots, so on a steep face the
+			# downhill side does not hang in the air (the uphill roots sink in)
+			var low := terrain.height_at(q.x, q.y)
+			for i in 6:
+				var a := TAU * i / 6.0
+				low = minf(low, terrain.height_at(q.x + cos(a) * 1.1 * sc, q.y + sin(a) * 1.1 * sc))
+			var at := Vector3(q.x, low - 0.3, q.y)
 			xfs[nm].append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(sc, sc, sc)), at))
 			if nq.y > 0.72 and Terrain.walkable(q.x, q.y):
 				_trunk(at, 0.4 * sc)
