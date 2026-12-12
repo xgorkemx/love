@@ -31,9 +31,10 @@ const HAIR_NAMES := {
 ## Facial hair is worn together with a hairstyle (a preset's "facialHair"); only a
 ## mask-like hat hides it, a helmet does not.
 const FACIAL_HAIRS := ["Hair_Beard", "Hair_MoustacheGoatee"]
-## Styles the bamboo straw hat cannot sit over (a knot, bun or tail through the
-## crown, or long hair made for a bare head): hidden while it is worn.
-const HAT_HIDES := ["Hair_Long"]
+## Styles that come through the bamboo straw hat: hidden while it is worn (the
+## kit's long hair, the looped chignon and the high ponytail; every other style,
+## the men's topknot and crown bun too, sits inside its cone).
+const HAT_HIDES := ["Hair_Long", "Hair_Chignon", "Hair_HighPonytail"]
 ## The sculpted styles bring their own knot, band, pins and ribbons: the looks'
 ## cloth topknot wrap (L_Topknot) and hair ornament (L_Ornament), made for the
 ## kit's hair, are not put over them.
