@@ -77,11 +77,14 @@ namespace Jade
             var f = new float[raw.Length / 4];
             System.Buffer.BlockCopy(raw, 0, f, 0, f.Length * 4);
             int at = 0, made = 0;
+            var blades = G.Shader("JadeGrass");
+            bool grassField = blades != null && blades.isSupported;
             foreach (object group in J.L(J.Get(G.World, "scatter")))
             {
                 int count = J.I(group, "n");
                 string path = J.S(group, "m");
-                var prefab = G.Prefab(path);
+                // the old grass clumps give way to the field of blades (GrassField) where the card can draw it
+                var prefab = grassField && path.StartsWith("nature/Grass_") ? null : G.Prefab(path);
                 if (prefab != null)
                 {
                     if (path.StartsWith("architecture/")) Mats.Fix(prefab);

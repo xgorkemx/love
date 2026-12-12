@@ -53,7 +53,7 @@ namespace Jade
             int netArg = Array.IndexOf(cmd, "-jadenet");
             string netWhere = netArg >= 0 && netArg + 1 < cmd.Length ? cmd[netArg + 1] : "";
             // -jadeall: every walk, and the online one too when a server is named
-            if (Array.IndexOf(cmd, "-jadeall") < 0 && (Array.IndexOf(cmd, "-jadeskills") >= 0 || Array.IndexOf(cmd, "-jadearms") >= 0 || Array.IndexOf(cmd, "-jadelook") >= 0 || Array.IndexOf(cmd, "-jadequest") >= 0 || Array.IndexOf(cmd, "-jadepets") >= 0 || Array.IndexOf(cmd, "-jademall") >= 0 || Array.IndexOf(cmd, "-jadestatus") >= 0 || Array.IndexOf(cmd, "-jadebag") >= 0 || Array.IndexOf(cmd, "-jadeicons") >= 0 || Array.IndexOf(cmd, "-jadecity") >= 0 || Array.IndexOf(cmd, "-jadebridge") >= 0 || Array.IndexOf(cmd, "-jadeoptions") >= 0 || netWhere != ""))
+            if (Array.IndexOf(cmd, "-jadeall") < 0 && (Array.IndexOf(cmd, "-jadeskills") >= 0 || Array.IndexOf(cmd, "-jadearms") >= 0 || Array.IndexOf(cmd, "-jadelook") >= 0 || Array.IndexOf(cmd, "-jadequest") >= 0 || Array.IndexOf(cmd, "-jadepets") >= 0 || Array.IndexOf(cmd, "-jademall") >= 0 || Array.IndexOf(cmd, "-jadestatus") >= 0 || Array.IndexOf(cmd, "-jadebag") >= 0 || Array.IndexOf(cmd, "-jadeicons") >= 0 || Array.IndexOf(cmd, "-jadecity") >= 0 || Array.IndexOf(cmd, "-jadebridge") >= 0 || Array.IndexOf(cmd, "-jadeoptions") >= 0 || Array.IndexOf(cmd, "-jadescene") >= 0 || netWhere != ""))
             {
                 // only some of the walks (a short run, for working on them)
                 if (Array.IndexOf(cmd, "-jadeskills") >= 0)
@@ -72,6 +72,7 @@ namespace Jade
                 if (Array.IndexOf(cmd, "-jadecity") >= 0) yield return CityWalk(p);
                 if (Array.IndexOf(cmd, "-jadebridge") >= 0) yield return BridgeWalk(p);
                 if (Array.IndexOf(cmd, "-jadeoptions") >= 0) yield return OptionsWalk(p);
+                if (Array.IndexOf(cmd, "-jadescene") >= 0) yield return SceneWalk(p);
                 if (netWhere != "") yield return NetWalk(p, netWhere);
                 Note("errors " + errors + "  fps " + (1f / Mathf.Max(Time.smoothDeltaTime, 0.0001f)).ToString("0.0"));
                 File.WriteAllLines(Path.Combine(dir, "report.txt"), report.ToArray());
@@ -4363,6 +4364,79 @@ namespace Jade
         /// Dunhuang once, to see what the camera's finishing passes do there.
         /// </summary>
         /// <summary>Every bridge of the region, walked from one bank to the other and back.</summary>
+        /// <summary>The land itself: the ground's surface, rock slopes, water, grass and the air, pictured at a few places.</summary>
+        IEnumerator SceneWalk(Player p)
+        {
+            Hud.I.Hidden = true;
+            Note("scene: ground " + (TerrainBuilder.Full ? "full surface" : "colour only") + ", possible " + TerrainBuilder.FullPossible + ", grass level " + GrassField.Level);
+            Check(TerrainBuilder.FullPossible, "the full ground surface could not be made (texture arrays or the layer maps)");
+            Check(GrassField.I != null, "no grass field stands");
+            // place (unity x, z), the way the camera looks, its tilt and its distance
+            var views = new (string name, float x, float z, float yaw, float pitch, float dist)[]
+            {
+                ("plain", -1500f, 400f, 200f, 10f, 9f),
+                ("plain_near", -1500f, 400f, 60f, 24f, 6f),
+                ("bank_a", -420f, 180f, 180f, 12f, 10f),
+                ("bank_a2", -420f, 180f, 0f, 16f, 10f),
+                ("bank_b", -60f, 300f, 90f, 12f, 10f),
+                ("bank_b2", -60f, 300f, 270f, 20f, 12f),
+                ("bank_c", 340f, 260f, 135f, 12f, 10f),
+                ("slope_a", 60f, 470f, 0f, 6f, 12f),
+                ("slope_b", 540f, 180f, 270f, 6f, 12f),
+                ("forest", -1220f, -440f, 180f, 12f, 9f),
+                ("forest2", -1220f, -440f, 40f, 18f, 8f),
+                ("city_edge", -84f, 120f, 180f, 14f, 12f),
+            };
+            foreach (var v in views)
+            {
+                // the nearest ground that can be stood on: out of the water and not on a cliff
+                Vector3 at = new Vector3(v.x, 0f, v.z);
+                for (int r = 0; r < 30; r++)
+                {
+                    bool found = false;
+                    for (int k = 0; k < 16 && !found; k++)
+                    {
+                        float ang = k * Mathf.PI / 8f;
+                        float tx = v.x + Mathf.Cos(ang) * r * 2f, tz = v.z + Mathf.Sin(ang) * r * 2f;
+                        float ty = G.TerrainAt(tx, tz);
+                        if (ty > G.WaterY + 0.15f && Mathf.Abs(G.TerrainAt(tx + 2f, tz) - ty) < 1.4f && Mathf.Abs(G.TerrainAt(tx, tz + 2f) - ty) < 1.4f)
+                        {
+                            at = new Vector3(tx, ty, tz);
+                            found = true;
+                        }
+                    }
+                    if (found) break;
+                }
+                at.y = G.TerrainAt(at.x, at.z) + 0.05f;
+                p.Place(at, Quaternion.Euler(0f, v.yaw, 0f));
+                CameraRig.I.SetView(v.yaw, v.pitch, v.dist);
+                CameraRig.I.Snap();
+                yield return Shot("scene_" + v.name, 14);
+                Note("scene " + v.name + " at " + at + " patches " + (GrassField.I != null ? GrassField.I.PatchCount : 0));
+            }
+            // the haze's own check: bands every 5 m of height must lie level across the land, the same from two sides
+            JadePost.HazeDebug = 1f;
+            CameraRig.I.SetView(0f, 10f, 12f);
+            yield return Shot("scene_haze_bands_a", 6);
+            CameraRig.I.SetView(120f, 10f, 12f);
+            yield return Shot("scene_haze_bands_b", 6);
+            JadePost.HazeDebug = 0f;
+            // Low textures: the plain ground; no grass
+            var keep = Options.Now.Copy();
+            var low = Options.Now.Copy();
+            Options.Preset(low, 0);
+            low.Grass = 0;
+            Options.Now = low;
+            Options.Apply(false);
+            Check(!TerrainBuilder.Full, "Low textures still draw the full ground surface");
+            yield return Shot("scene_low", 10);
+            Check(GrassField.I == null || GrassField.I.PatchCount == 0, "grass Off leaves " + (GrassField.I != null ? GrassField.I.PatchCount : 0) + " patches standing");
+            Options.Now = keep;
+            Options.Apply(false);
+            Check(TerrainBuilder.Full == TerrainBuilder.FullPossible, "the full ground surface did not come back");
+            Hud.I.Hidden = false;
+        }
+
         IEnumerator BridgeWalk(Player p)
         {
             Note("bridges: " + G.DeckCount);

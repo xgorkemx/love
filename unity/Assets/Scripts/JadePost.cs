@@ -21,6 +21,10 @@ namespace Jade
         public float bloomThreshold = 1.05f, bloomKnee = 0.35f, bloomStrength = 0.55f;
         public float exposure = 1.1f, contrast = 1.05f, saturation = 1.07f, vignette = 0.2f;
         public float shoulder = 0.6f, white = 5f;
+        // haze: how thick at the valley floor (per metre), how fast it thins with height (per metre), the floor's height, the most it hides
+        public float hazeDensity = 0.0009f, hazeFalloff = 0.012f, hazeFloor = 2f, hazeMost = 0.82f;
+        public static bool Haze = true;
+        public static float HazeDebug;
 
         /// <summary>The Options window's switches: glow, contact shadows, edge smoothing, and how bright the picture is.</summary>
         public static bool Bloom = true, SoftShade = true, Smooth = true;
@@ -69,6 +73,17 @@ namespace Jade
             mat.SetVector("_Bloom", new Vector4(bloomThreshold, bloomKnee, Bloom ? bloomStrength : 0f, 0f));
             mat.SetVector("_Grade", new Vector4(exposure * Brightness, contrast, saturation, vignette));
             mat.SetVector("_Tone", new Vector4(shoulder, white, 0f, 0f));
+            // the air between the eye and the land: thick in the valleys, lit where one looks towards the sun
+            var sun = RenderSettings.sun;
+            Vector3 toSun = sun != null ? -sun.transform.forward : Vector3.up;
+            float day = Mathf.Clamp01(toSun.y * 3f + 0.15f);
+            Color air = RenderSettings.fogColor.linear, lightAir = new Color(1f, 0.86f, 0.66f).linear * (sun != null ? sun.intensity : 1f);
+            mat.SetMatrix("_CamToWorld", cam.cameraToWorldMatrix);
+            mat.SetVector("_CamPos", cam.transform.position);
+            mat.SetVector("_Haze", new Vector4(Haze && RenderSettings.fog ? hazeDensity : 0f, hazeFalloff, hazeFloor, hazeMost));
+            mat.SetVector("_HazeCol", new Vector4(air.r, air.g, air.b, HazeDebug));
+            mat.SetVector("_SunCol", new Vector4(lightAir.r, lightAir.g, lightAir.b, day));
+            mat.SetVector("_SunDir", toSun);
 
             // occlusion: half size, blurred across and down, then onto the picture
             int aw = Mathf.Max(1, w / 2), ah = Mathf.Max(1, h / 2);

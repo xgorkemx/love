@@ -78,7 +78,7 @@ namespace Jade
 
         static readonly string[][] TabFields =
         {
-            new[] { "Width", "Height", "FullScreen", "Brightness", "Quality", "Shadows", "ViewRange", "ActorRange", "Textures", "Filtering", "Bloom", "SoftShade", "Smooth", "Msaa", "VSync", "FrameLimit" },
+            new[] { "Width", "Height", "FullScreen", "Brightness", "Quality", "Shadows", "ViewRange", "ActorRange", "Grass", "Textures", "Filtering", "Bloom", "SoftShade", "Smooth", "Msaa", "VSync", "FrameLimit" },
             new[] { "Music", "Effects", "Ambience", "MusicOn", "EffectsOn", "AmbienceOn" },
             new string[0],
             new[] { "MyName", "PlayerNames", "MonsterNames", "NpcNames", "PetNames", "DropNames", "Damage", "MiniMap", "Tracker", "Hints", "Fps", "LowHealth", "Shake", "InvertY", "TurnSpeed" },
@@ -163,7 +163,7 @@ namespace Jade
             }
         }
 
-        public static Rect WinRect(float w) => new Rect(w * 0.5f - 410f, 130f, 820f, 610f);
+        public static Rect WinRect(float w) => new Rect(w * 0.5f - 410f, 110f, 820f, 650f);
         public static Rect HelpRect(float w) => new Rect(w * 0.5f - 330f, 150f, 660f, 560f);
 
         // ------------------------------------------------------------ the parts of a row
@@ -300,6 +300,8 @@ namespace Jade
             Edit.Smooth = Choice(new Rect(a.x, y, half, RowH), "o.smooth", "Edge smoothing", "Takes the stair-steps off slanted edges in the finished picture.", Options.OnOff, Edit.Smooth ? 1 : 0) == 1;
             Edit.Msaa = Choice(new Rect(x2, y, half, RowH), "o.msaa", "Anti-aliasing", "Smooths the outlines of models while they are drawn. 4x is the cleanest and the slowest.", Options.MsaaNames, Edit.Msaa);
             y += RowH + RowGap;
+            Edit.Grass = Choice(new Rect(a.x, y, half, RowH), "o.grass", "Grass", "How thick the grass stands and how far from you it grows. Off draws none.", Options.GrassNames, Edit.Grass);
+            y += RowH + RowGap;
             Edit.VSync = Choice(new Rect(a.x, y, half, RowH), "o.vsync", "Vertical sync", "Draws in step with the screen: no tearing. Off lets the frame limit decide.", Options.OnOff, Edit.VSync ? 1 : 0) == 1;
             Edit.FrameLimit = Choice(new Rect(x2, y, half, RowH), "o.limit", "Frame limit", "The most frames drawn in a second while vertical sync is off.", Options.LimitNames, Edit.FrameLimit);
             Edit.Quality = Options.QualityOf(Edit);
@@ -395,7 +397,7 @@ namespace Jade
                     listenAction = "";
                     note = "";
                 }
-            var area = new Rect(win.x + 18f, win.y + 94f, win.width - 36f, 404f);
+            var area = new Rect(win.x + 18f, win.y + 94f, win.width - 36f, win.height - 206f);
             UiKit.Inset(area);
             var inner = new Rect(area.x + 14f, area.y + 14f, area.width - 28f, area.height - 28f);
             if (Open)

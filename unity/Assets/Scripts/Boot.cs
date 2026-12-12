@@ -50,6 +50,7 @@ namespace Jade
             if (!Try(() => { Items.Load(); Economy.Load(); Quests.Load(); Pets.Load(); Mall.Load(); })) yield break;
             if (!Try(() => Player.Create(transform))) yield break;
             Try(() => CameraRig.Create().Snap());
+            Try(() => GrassField.Create(transform));
             Try(SkyReflection);
             Try(() => Sfx.Create(transform));
             Try(Options.Load);          // the player's own picture, sound and keys, kept from the last run
@@ -124,7 +125,7 @@ namespace Jade
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.fogColor = new Color(0.70f, 0.79f, 0.88f);
-            RenderSettings.fogStartDistance = 140f;
+            RenderSettings.fogStartDistance = 200f;
             RenderSettings.fogEndDistance = 900f;
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = new Color(0.62f, 0.70f, 0.82f);

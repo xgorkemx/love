@@ -18,6 +18,12 @@ Shader "Hidden/Jade/Post"
     float4 _Bloom;       // threshold, knee, strength, -
     float4 _Grade;       // exposure, contrast, saturation, vignette
     float4 _Tone;        // shoulder start, white point, -, -
+    float4x4 _CamToWorld;
+    float4 _CamPos;
+    float4 _Haze;        // density at the floor (1/m), falloff with height (1/m), floor height, the most it hides
+    float4 _HazeCol;     // the air's colour; a: 1 shows the heights it works from (a check)
+    float4 _SunCol;      // the air towards the sun; a: how high the sun stands
+    float4 _SunDir;
 
     struct v2f
     {
@@ -119,6 +125,24 @@ Shader "Hidden/Jade/Post"
         half ao = tex2D(_AoMap, i.uv2).r;
         // darken towards a cool shade, not to black: the sky still lights a corner
         c.rgb *= lerp(half3(0.09, 0.10, 0.13), half3(1, 1, 1), ao);
+        // haze: the air thins with height, so the sum along the eye's line has a closed form
+        float z = EyeDepth(i.uv);
+        if (_Haze.x > 0.0 && z < _ProjectionParams.z * 0.98)
+        {
+            float3 vp = float3((i.uv * 2.0 - 1.0) * _Proj.xy * z, -z);
+            float3 wp = mul(_CamToWorld, float4(vp, 1.0)).xyz;
+            float3 rd = wp - _CamPos.xyz;
+            float t = length(rd);
+            rd /= max(t, 1e-4);
+            float ry = abs(rd.y) < 1e-4 ? 1e-4 : rd.y;
+            float k = _Haze.x * exp(-_Haze.y * (_CamPos.y - _Haze.z));
+            float amount = k * (1.0 - exp(-_Haze.y * ry * t)) / (_Haze.y * ry);
+            amount = min(1.0 - exp(-max(amount, 0.0)), _Haze.w);
+            float toSun = pow(saturate(dot(rd, _SunDir.xyz)), 6.0);
+            half3 air = lerp(_HazeCol.rgb, _SunCol.rgb, toSun * 0.55 * _SunCol.a) * (0.35 + 0.65 * _SunCol.a);
+            c.rgb = lerp(c.rgb, air, amount);
+            if (_HazeCol.a > 0.5) c.rgb = frac(wp.y * 0.1) > 0.5 ? half3(1, 0.2, 0.2) : half3(0.1, 0.1, 0.1);
+        }
         return c;
     }
 

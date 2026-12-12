@@ -53,6 +53,11 @@ if os.path.isdir(kit):
         if os.path.exists(os.path.join(kit, "materials.json")) else set()
     for name in sorted(sets):
         copy(os.path.join("materials", name), only={"nor.jpg", "arm.jpg"})
+# the ground's layers carry their normal and AO/roughness maps too (Jade/Terrain)
+world_file = os.path.join(root, "unity", "Assets", "StreamingAssets", "world", "world.json")
+if os.path.exists(world_file):
+    for name in json.load(open(world_file)).get("layers", []):
+        copy(os.path.join("materials", name), only={"nor.jpg", "arm.jpg"})
 
 # Unity names every asset by the GUID in its .meta file. Writing them here,
 # derived from the path, gives the same GUIDs on every machine and run, so a

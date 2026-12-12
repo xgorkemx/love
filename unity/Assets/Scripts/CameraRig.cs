@@ -31,6 +31,7 @@ namespace Jade
             cam.layerCullSpherical = true;
             I = cam.gameObject.AddComponent<CameraRig>();
             I.cam = cam;
+            cam.depthTextureMode |= DepthTextureMode.Depth;      // the water reads how deep it is from it
             JadePost.Attach(cam);
             return I;
         }
