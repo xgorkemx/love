@@ -326,7 +326,8 @@ def lamp_0(M):
     M.box(0, 0, zc - 0.02, 0.68, 0.68, 0.08, G)
     with M.at(0, 0, zc + 0.04):
         with scaled(M, 0.5):
-            T.roof(M, 'pyramid', 0, 0, 0, 2.4, 2.4, 0.9, tile=S, under=G, ridge=G, over=0.55, t=0.22, orn_m=S, res=0)
+            T.roof(M, 'pyramid', 0, 0, 0, 2.0, 2.0, 0.85, tile=S, under=G, ridge=G, over=0.36, t=0.22, orn_m=S, res=0,
+                   lift=0.2, flare=0.06)
     M.light(0, 0, zf + 0.26, (1.0, 0.7, 0.4), 7.0)
     M.collide(0, 0, 0, 0.8, 0.8, 2.4)
 
