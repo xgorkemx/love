@@ -92,9 +92,9 @@ const CLUSTERS := [
 	["ravine_s2", Vector2(905, 80), [
 		["cliff_slab_a", 0, 0, 180, 0.7, 10], ["karst_tower_a", 60, 35, 0, 1.0, 5]]],
 	["ravine_s3", Vector2(1020, 110), [
-		["karst_tower_b", 0, 0, 0, 1.0, 5], ["karst_tower_c", 45, 40, 0, 1.0, 5]]],
-	["ravine_n3", Vector2(1060, -150), [
-		["karst_tower_a", 0, 0, 0, 1.05, 5], ["crag_overhang", -40, 30, 90, 1.2, 3]]],
+		["karst_tower_b", 0, 0, 0, 1.0, 5], ["karst_tower_c", -70, 70, 0, 1.0, 5]]],
+	["ravine_n3", Vector2(995, -175), [
+		["karst_tower_a", 0, 0, 0, 1.05, 5], ["crag_overhang", -55, -10, 90, 1.2, 3]]],
 	# ---- round Constantinople's plains: north, south and the east beyond the walk limit
 	["plains_n", Vector2(1310, -590), [
 		["karst_tower_a", -110, 10, 0, 1.2, 6], ["karst_tower_c", 0, -10, 90, 1.1, 6], ["karst_tower_b", 120, 5, 30, 1.0, 6],
