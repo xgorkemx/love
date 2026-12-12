@@ -51,6 +51,7 @@ import numpy as np
 #   slant     lid tilt, outer corner up (radians)           hood    upper lid down over the eyeball (m)
 #   lower     lower lid up (m)                               epi     inner-corner (epicanthic) cover (m)
 #   eye_len   lid opening longer (fraction)                 brow_arch  outer brow up (+) / flatter (-)
+#   brow_in   inner brow ends up (m)
 #   lash      lash line: 1 = the base's long winged lashes, 0 = short thin natural ones
 #   eye_s     eyeball + lid opening scale (fraction)         brow_t  brow thickness (fraction)
 #   lip_t     lip height (fraction)                          fore_y  forehead fullness (m)

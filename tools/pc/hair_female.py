@@ -4,15 +4,16 @@ Called from faces_female.build() before the face keys are made, so every style t
 Face1..Face8 keys like the kit's Hair_* meshes (and is hidden under helmets the same way:
 the game hides every Hair_* mesh when a head piece is worn).
 
-Style: solid stylised hair, as in a painted game portrait - a closed sculpted mass with
-clear strand-clump grooves and a soft sheen (no hair cards). Every style is assembled from
-four generators:
+Style: stylised game-portrait hair built from clumps - many tapered, flattened clumps (5
+sides, 6-12 segments, slight twist, an inward curl at cut ends, length and shade variety)
+over a thin inner layer so no scalp shows. Every style is assembled from these generators:
 
-  drape()   a sheet of strands that starts at a whorl / gathering point on the scalp and
-            either hugs the skull up to the hairline (an up-do) or falls under gravity and
-            slides off the head and shoulders (collision with Body_Head and Body_Torso);
-            the strands are resampled into one quad grid, grooved per clump, and the cut
-            ends are folded back in so they read as a thick blunt cut
+  drape()   a groomed field of strands from a whorl / gathering point on the scalp: each
+            strand hugs the skull to the hairline (an up-do; the clumps taper onto the skin,
+            so the hairline is soft) or is released under the skull and falls - behind the
+            shoulders onto the back, or (side locks) in front; the strands give the inner
+            layer (a quad grid kept 3.5 mm under the clumps) and two overlapping layers of
+            clumps, whose widths follow the local strand spacing
   tube()    a grooved tube along a path (ponytail, locks, buns coiled as a spiral, the
             three strands of a braid, hair loops of a chignon), tapering into a clumped tip
   strip()   a thin flat ribbon along a path
@@ -186,8 +187,8 @@ def _resample(P, rows):
     return np.array(out), L
 
 
-ROWS = np.concatenate([np.arange(0.0, 0.16, 0.0055), np.arange(0.16, 1.2, 0.013)])
-TROWS = 34
+ROWS = np.concatenate([np.arange(0.0, 0.16, 0.008), np.arange(0.16, 1.2, 0.022)])
+TROWS = 20
 
 
 def back_y(sc, x, z):
@@ -215,13 +216,19 @@ def hang_strand(sc, dp, e, *, margin=0.010, stop=None, updo=False, max_len=1.0, 
     s = 0.0
     p = None
     al = a0
+    entered = False
     while al < math.pi * 0.98:
         d = math.cos(al) * dp + math.sin(al) * e
         loc, nrm = sc.surface(d)
         if np.dot(nrm, d) < 0:
             nrm = -nrm
         q = loc + nrm * margin
-        if updo and not sc.in_hair(loc):
+        if updo and sc.in_hair(loc):
+            entered = True
+        if updo and not sc.in_hair(loc) and not entered:
+            if s > 0.03 or p is None and al > a0 + 0.3:
+                return np.array(pts or [q])[:1], 'hairline', 'cap', 0.0   # never reaches the hair: no strand
+        elif updo and not sc.in_hair(loc):
             if p is not None:                            # the exact crossing of the hairline
                 lo, hi = al - 0.02, al
                 for _ in range(8):
@@ -287,7 +294,7 @@ def hang_strand(sc, dp, e, *, margin=0.010, stop=None, updo=False, max_len=1.0, 
 
 def drape(sc, mesh, pole, *, nb=120, clump=5, azim=None, stick_fn=None, margin=0.010,
           max_len=None, stop=None, depth=0.0026, taper_hairline=True, rim=0.006, seed=1, mat=0,
-          a0=0.06, front_max=0.95):
+          a0=0.06, front_max=0.95, clumps=True, inner=0.0035, layers=2, wscale=1.5):
     """A sheet of nb strands around a whorl / gathering point 'pole' (a direction from the head
     centre). azim(beta) -> True to grow that strand; stick_fn(beta) -> an up-do strand (ends at
     the hairline); max_len(beta); stop(beta) -> stop(p, s)."""
@@ -331,10 +338,7 @@ def drape(sc, mesh, pole, *, nb=120, clump=5, azim=None, stick_fn=None, margin=0
     lift = rng.uniform(0.0, 1.0, nclump + 1)
     prof = [math.sin(math.pi * (k + 0.5) / clump) ** 0.7 for k in range(clump)]
     ids = {}
-    for i, st in enumerate(strands):
-        if st is None:
-            continue
-        n = len(st[0])
+    NRM = {}
     # normals and positions
     for i, st in enumerate(strands):
         if st is None:
@@ -356,14 +360,19 @@ def drape(sc, mesh, pole, *, nb=120, clump=5, azim=None, stick_fn=None, margin=0
             if np.dot(nrm, p - ax) < 0:
                 nrm = -nrm
             s = (L * (j / max(n - 1, 1)) ** 0.9) if tapered else (ROWS[j] if j < n - 1 else L)
+            NRM.setdefault(i, []).append(nrm)
+            if clumps and not tapered and s > L - 0.03 and j > 0:
+                continue                                  # the clump tips carry the cut ends
             k = i % clump
             c = i // clump
             fade = _ss(0.0, 0.03, s) * (1.0 if not tapered else _ss(L, L - 0.012, s))
             g = depth * (prof[k] - 1.0 + 0.45 * lift[c]) * fade
+            if clumps:
+                g = -inner * (1.0 if not tapered else _ss(L, L - 0.03, s))
             q = p + nrm * g
             ids[(i, j)] = mesh.add(q, ((i % clump + 0.5) / clump + c, s * 5.0))
         # blunt cut folded back in: two extra rows
-        if not tapered and rim > 0 and n >= 2:
+        if not clumps and not tapered and rim > 0 and n >= 2:
             p = R[-1]
             ts = _n(R[-1] - R[-2])
             inward = _n(np.array([0.0, sc.C[1], p[2]]) - p)
@@ -384,7 +393,102 @@ def drape(sc, mesh, pole, *, nb=120, clump=5, azim=None, stick_fn=None, margin=0
                 break
             mesh.face((ids[(a, j)], ids[(b, j)], ids[(b, j + 1)], ids[(a, j + 1)]), mat)
             j += 1
+    if clumps:
+        _clumps(mesh, strands, NRM, nb, rng, mat, layers=layers, wscale=wscale)
     return strands
+
+
+def _arc(P):
+    seg = np.linalg.norm(np.diff(P, axis=0), axis=1)
+    return np.concatenate([[0.0], np.cumsum(seg)])
+
+
+def clump_tube(mesh, P, N, width, thick, *, sides=5, twist=0.0, curl=0.0, mat=0, uoff=0.0, root=0.5):
+    """One stylised hair clump: a flattened tube along P (outward normals N), its width and
+    thickness tapering to a soft point at the tip; slight twist and an inward curl at the end."""
+    P = np.asarray(P, float)
+    m = len(P)
+    if m < 2:
+        return
+    S = _arc(P)
+    L = S[-1]
+    if L < 0.004:
+        return
+    T = np.array([_n(P[min(i + 1, m - 1)] - P[max(i - 1, 0)]) for i in range(m)])
+    rings = []
+    for i in range(m):
+        t = S[i] / L
+        nn = _n(N[i] - T[i] * np.dot(N[i], T[i]))
+        bb = np.cross(T[i], nn)
+        prof = (root + (1 - root) * _ss(0.0, 0.25, t)) * (1.0 - t ** 2.2)
+        w, th = width * prof, thick * prof
+        a0 = twist * t
+        c = P[i] + nn * (th * 0.5) - nn * curl * t ** 3
+        if i == m - 1:
+            rings.append([mesh.add(c, (uoff + 0.5, S[i] * 5.0))])
+            continue
+        ring = []
+        for k in range(sides):
+            a = 2 * math.pi * k / sides + a0
+            ring.append(mesh.add(c + bb * (w * 0.5 * math.cos(a)) + nn * (th * 0.5 * math.sin(a)), (uoff + k / sides, S[i] * 5.0)))
+        rings.append(ring)
+    for i in range(m - 1):
+        r0, r1 = rings[i], rings[i + 1]
+        for k in range(sides):
+            if len(r1) == 1:
+                mesh.face((r0[k], r0[(k + 1) % sides], r1[0]), mat)
+            else:
+                mesh.face((r0[k], r0[(k + 1) % sides], r1[(k + 1) % sides], r1[k]), mat)
+    c = mesh.add(P[0] - T[0] * 0.001, (uoff, 0.0))
+    for k in range(sides):
+        mesh.face((rings[0][(k + 1) % sides], rings[0][k], c), mat)
+
+
+def _resample_n(P, N, m):
+    S = _arc(P)
+    t = np.linspace(0, S[-1], m)
+    Q = np.stack([np.interp(t, S, P[:, k]) for k in range(3)], 1)
+    M = np.stack([np.interp(t, S, N[:, k]) for k in range(3)], 1)
+    return Q, M
+
+
+def _clumps(mesh, strands, NRM, nb, rng, mat, layers=2, wscale=1.0):
+    """The outer layer: one clump along every other strand of the sheet, a second layer
+    between them; widths from the local strand spacing so neighbouring clumps overlap."""
+    for layer in range(layers):
+        for i in range(layer, nb, 2):
+            a = strands[i]
+            b = strands[(i + 1) % nb]
+            if a is None:
+                continue
+            R, L, tapered = a[0], a[1], a[2]
+            N = np.array(NRM[i])
+            if layer == 1 and b is not None and len(b[0]) == len(R) and b[2] == tapered:
+                R = 0.5 * (R + b[0])
+                N = np.array([_n(x) for x in 0.5 * (N + np.array(NRM[(i + 1) % nb]))])
+            if len(R) < 2 or L < 0.01:
+                continue
+            m = int(min(max(L / 0.028 + 4, 6), 12))
+            Q, M = _resample_n(R, N, m)
+            if not tapered:                              # cut ends: a little length variety
+                f = rng.uniform(0.88, 1.0)
+                S = _arc(Q)
+                keep = S <= S[-1] * f + 1e-9
+                Q, M = _resample_n(Q[keep] if keep.sum() >= 2 else Q, M[keep] if keep.sum() >= 2 else M, m)
+            # local spacing to the neighbour strands, at mid length
+            j = len(a[0]) // 2
+            sp = []
+            for o in (-2, 2):
+                nbs = strands[(i + o) % nb]
+                if nbs is not None and len(nbs[0]) > j:
+                    sp.append(np.linalg.norm(nbs[0][j] - a[0][j]) / 2)
+            spacing = min(sp) if sp else 0.006
+            w = float(np.clip(spacing * 2.3 * wscale, 0.006, 0.026)) * rng.uniform(0.85, 1.15)
+            lift = 0.0025 * layer + rng.uniform(0.0, 0.001)
+            Q = Q + M * lift
+            clump_tube(mesh, Q, M, w, w * 0.42, sides=5, twist=rng.uniform(-0.6, 0.6),
+                       curl=(0.0 if tapered else rng.uniform(0.002, 0.006)), mat=mat, uoff=rng.uniform(0, 8),
+                       root=0.35 if tapered else 0.6)
 
 
 # ------------------------------------------------------------------ tubes, ribbons, ornaments
@@ -546,7 +650,7 @@ def _sph(sc, x, y, z):
     return _n(np.array([x, y, z]))
 
 
-def _gather(sc, mesh, pole, depth=0.0024, nb=120, margin=0.009, seed=1):
+def _gather(sc, mesh, pole, depth=0.0024, nb=96, margin=0.009, seed=1):
     """An up-do cap: every strand from the gathering point to the hairline, hugging the skull."""
     return drape(sc, mesh, pole, nb=nb, stick_fn=lambda b: True, margin=margin, depth=depth, seed=seed, a0=0.12)
 
@@ -632,7 +736,7 @@ def style_straightbangs(sc, m):
         if a < 1.05:          # side locks: cut at the jaw line
             return lambda p, s: p[2] < 1.535
         return lambda p, s: p[2] < 1.02 + 0.03 * math.cos(b)
-    drape(sc, m, pole, nb=130, clump=5, margin=0.011, max_len=max_len, stop=stop, depth=0.0028, seed=31, a0=0.05)
+    drape(sc, m, pole, nb=100, clump=5, margin=0.011, max_len=max_len, stop=stop, depth=0.0028, seed=31, a0=0.05)
 
 
 def style_highponytail(sc, m):
@@ -667,7 +771,7 @@ def style_sideswept(sc, m):
                 return True                       # the sweep stays above the eyes
             return p[2] < 1.13
         return f
-    drape(sc, m, pole, nb=130, clump=5, margin=0.011, max_len=lambda b: 0.8, stop=stop, depth=0.0028, seed=51, a0=0.05,
+    drape(sc, m, pole, nb=100, clump=5, margin=0.011, max_len=lambda b: 0.8, stop=stop, depth=0.0028, seed=51, a0=0.05,
           front_max=0.0)
     for sx, ln in ((-1, 0.24), (1, 0.17)):
         st = np.array([sx * 0.066, sc.hd.ec[1] + 0.018, ez + 0.035])
@@ -691,7 +795,7 @@ def style_halfup(sc, m):
 
     def stick(b):
         return abs(math.atan2(math.sin(b), math.cos(b))) < 0.9
-    drape(sc, m, pole, nb=130, clump=5, margin=0.011, max_len=lambda b: 0.85, stop=stop, stick_fn=stick, depth=0.0028, seed=61, a0=0.06,
+    drape(sc, m, pole, nb=100, clump=5, margin=0.011, max_len=lambda b: 0.85, stop=stop, stick_fn=stick, depth=0.0028, seed=61, a0=0.06,
           front_max=0.0)
     c = sc.C + _n(pole) * 0.0 + np.array([0.0, 0.04, sc.top - sc.C[2] - 0.006])
     tube(m, coil(c, [0, 0.55, 0.85], 0.017, 0.005, 1.8, 0.02, n=60), lambda t: 0.009 * (1 - 0.4 * t) + 0.002,
@@ -711,8 +815,12 @@ def style_halfup(sc, m):
 def style_sidebraid(sc, m):
     """Hair gathered low behind the right ear into one thick braid over the right shoulder,
     tied with a ribbon and ending in a loose tuft."""
-    g = np.array([-0.056, sc.C[1] + 0.05, 1.618])
-    _gather(sc, m, g - sc.C, seed=71)
+    # the gathering point low at the back right: its antipode lies on the face, so every strand
+    # from it crosses the hairline (the whole scalp is covered)
+    dp = _n([-0.42, 0.85, -0.30])
+    g, gn = sc.surface(dp)
+    g = g + gn * 0.006
+    _gather(sc, m, dp, seed=71)
     ctrl = [g + np.array([-0.006, -0.004, -0.01]), np.array([-0.078, 0.02, 1.53]), np.array([-0.095, -0.03, 1.455]),
             np.array([-0.098, -0.09, 1.39]), np.array([-0.096, -0.11, 1.30]), np.array([-0.092, -0.105, 1.20])]
     path = []
