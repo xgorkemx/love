@@ -297,7 +297,7 @@ func rim(x: float, z: float, wx := 0.0, wz := 0.0) -> float:
 
 func _raw_height(x: float, z: float, pads := true) -> Dictionary:
 	var p := Vector2(x, z)
-	var h := 6.0 + _noise.get_noise_2d(x, z) * 16.0 + _detail.get_noise_2d(x, z) * 0.6
+	var base := 6.0 + _noise.get_noise_2d(x, z) * 16.0 + _detail.get_noise_2d(x, z) * 0.6
 	# region borders wander (up to ~55 m) instead of following straight lines
 	var wx := _warp.get_noise_2d(x, z) * 55.0
 	var wz := _warp.get_noise_2d(x + 731.0, z - 419.0) * 55.0
@@ -306,50 +306,36 @@ func _raw_height(x: float, z: float, pads := true) -> Dictionary:
 	var edge := rim(x, z, wx, wz)
 	var mount := maxf(north * 0.9, edge)
 	var r := (_ridge.get_noise_2d(x, z) * 0.5 + 0.5)
-	h += mount * (40.0 + r * 120.0)
+	# the old smooth humps: still the ground of every site and monster ground
+	var old_mt := mount * (40.0 + r * 120.0)
+	var road := INF
+	for r2: Array in ROADS:
+		road = minf(road, line_dist(p, r2))
+	# the shaped ranges: rows of ridges, cliffs with ledges, karst towers, mesas
+	var rl := _relief(x, z, wx, road, old_mt)
 	# dunes west of the city
 	# (only the far west is sand now: its edge has greened into grass and oases)
 	var desert := smoothstep(-330.0, -440.0, x + wx) * (1.0 - north)
-	h += desert * (sin(x * 0.045 + sin(z * 0.02) * 2.0) * 3.5 + _noise.get_noise_2d(x * 2.0, z * 2.0) * 5.0 + 4.0)
+	var dunes := desert * (sin(x * 0.045 + sin(z * 0.02) * 2.0) * 3.5 + _noise.get_noise_2d(x * 2.0, z * 2.0) * 5.0 + 4.0)
 	# barchan-like ridges: long sharp crests across the wind (from the west)
 	var crest := 0.5 + 0.5 * sin(x * 0.028 + z * 0.009 + sin(z * 0.013 + x * 0.004) * 2.6 + wx * 0.02)
-	h += desert * desert * (pow(crest, 3.0) * 7.0 - 1.5)
+	dunes += desert * desert * (pow(crest, 3.0) * 7.0 - 1.5)
 	# gentle meadows east
 	var meadow := smoothstep(180.0, 260.0, x + wz * 0.8) * (1.0 - north) * (1.0 - smoothstep(560.0, 660.0, x))
-	h = lerpf(h, 4.0 + _noise.get_noise_2d(x * 1.5, z * 1.5) * 9.0, meadow * 0.6)
+	var meadow_h := 4.0 + _noise.get_noise_2d(x * 1.5, z * 1.5) * 9.0
 	# the city plateau: flat inside the walls; outside, the slope back to the
 	# land follows the distance to the walls (round at the corners) and
 	# reaches out an uneven 35-100 m
 	var out := Vector2(maxf(absf(x) - CITY_HALF - 2.0, 0.0), maxf(absf(z) - CITY_HALF - 2.0, 0.0)).length()
 	var city := 1.0 - smoothstep(0.0, 68.0 + wx * 0.6, out)
 	var inside := 1.0 - smoothstep(4.0, 10.0, out)     # paved ground: in the walls and a strip round them
-	h = lerpf(h, CITY_Y, city)
 	var canal := canal_mask(x, z)
-	h = lerpf(h, RIVER_Y - 1.8, canal)
-	# river valley
 	var rd := line_dist(p, RIVER)
-	var bank := 1.0 - smoothstep(RIVER_W * 0.5, RIVER_W * 0.5 + 40.0, rd)
-	h = lerpf(h, minf(h, RIVER_Y + 2.5), bank)
-	var bed := 1.0 - smoothstep(RIVER_W * 0.35, RIVER_W * 0.55, rd)
-	h = lerpf(h, RIVER_Y - 2.2, bed)
-	# brooks: a valley as wide as the land is high (gentle in the lowlands, a
-	# ravine in the foothills), banks just above the water, a pebbly bed
 	var sd := stream_dist(p)
-	if sd < 120.0:
-		var wide := 26.0 + clampf((h - RIVER_Y - 6.0) * 2.2, 0.0, 70.0)
-		var sb := 1.0 - smoothstep(STREAM_W * 0.5, STREAM_W * 0.5 + wide, sd)
-		h = lerpf(h, minf(h, RIVER_Y + 1.5 + _detail.get_noise_2d(x * 0.3, z * 0.3) * 0.4), sb)
-		h = lerpf(h, RIVER_Y - 1.3, 1.0 - smoothstep(STREAM_W * 0.3, STREAM_W * 0.6, sd))
-		bank = maxf(bank, sb)
-	for pd: Vector3 in STREAM_PONDS:
-		var dp := p.distance_to(Vector2(pd.x, pd.y))
-		if dp < pd.z + 40.0:
-			h = lerpf(h, minf(h, RIVER_Y + 1.5), 1.0 - smoothstep(pd.z, pd.z + 30.0, dp))
-			h = lerpf(h, RIVER_Y - 1.6, 1.0 - smoothstep(pd.z * 0.45, pd.z, dp))
+	var lw := _low(base + rl.x + dunes, x, z, p, meadow, meadow_h, city, canal, rd, sd)
+	var h := lw.x
+	var bank := lw.y
 	# roads: flatten towards a smoothed height
-	var road := INF
-	for r2: Array in ROADS:
-		road = minf(road, line_dist(p, r2))
 	var rw := 1.0 - smoothstep(ROAD_W * 0.5, ROAD_W * 0.5 + 6.0, road)
 	rw *= smoothstep(RIVER_W * 0.5 + 12.0, RIVER_W * 0.5 + 22.0, rd)   # bridges span the river
 	rw *= smoothstep(STREAM_W * 0.5 + 2.5, STREAM_W * 0.5 + 6.5, sd)   # and the brooks
@@ -357,7 +343,12 @@ func _raw_height(x: float, z: float, pads := true) -> Dictionary:
 		var smooth := 6.0 + _noise.get_noise_2d(x, z) * 16.0
 		smooth = lerpf(smooth, CITY_Y, city)
 		smooth = lerpf(smooth, maxf(smooth, RIVER_Y + 1.5), bank)
-		h = lerpf(h, maxf(smooth, RIVER_Y + 1.2), rw * 0.85)
+		# the road keeps the height it always had (it ran over the old humps):
+		# its bed is worked out from the old land, its shoulders meet the new
+		var was := h
+		if absf(rl.x - old_mt) > 0.001:
+			was = _low(base + old_mt + dunes, x, z, p, meadow, meadow_h, city, canal, rd, sd).x
+		h = lerpf(h, lerpf(was, maxf(smooth, RIVER_Y + 1.2), 0.85), rw)
 	# outskirts sites: level pads with uneven edges, their own ground, a pool
 	var site := 0.0
 	var site_layer := -1

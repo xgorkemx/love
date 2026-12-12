@@ -1005,13 +1005,263 @@ def statue_ruin(b):
     b.collider(3.4, -3.0, -0.4, 2.6, 3.0, 1.4)
 
 
+# ------------------------------------------------------------------ the heights and the passes
+def _frustum(b, cx, cy, z0, w0, w1, h, m):
+    """A square block narrowing from w0 at z0 to w1 at z0 + h (open below)."""
+    with b.at(cx, cy, 0, math.pi / 4):
+        b.cyl(0, 0, z0, w0 / math.sqrt(2), w1 / math.sqrt(2), h, m, 4)
+
+
+def watchtower_ruin(b):
+    """A ruined rammed-earth watchtower for the ridge crests: a tapering
+    square tower with timber lacing, one corner fallen in, its broken top
+    stepped and gnawed, a doorway high in one side and the slumped earth at
+    its foot. The footing runs 3 m below the origin for uneven crests."""
+    rng = random.Random(400)
+    W0, H0 = 6.6, 5.2                               # the sound lower part
+    taper = 0.075                                    # width lost per metre of height
+    _frustum(b, 0, 0, -3.0, W0 + 3.0 * taper, W0 - H0 * taper, H0 + 3.0, 'rammed')
+    for z in (1.2, 2.9, 4.4):                        # lacing courses of poplar poles
+        w = W0 - z * taper + 0.08
+        _frustum(b, 0, 0, z, w, w - 0.012, 0.12, 'darkwood')
+    # the broken upper part: a 3 x 3 grid of stumps, the fallen corner low
+    wt = W0 - H0 * taper
+    cell = wt / 3
+    tops = {}
+    for i in range(3):
+        for j in range(3):
+            fallen = i == 2 and j == 0 or (i + j == 1 and rng.random() < 0.5)
+            hi = rng.uniform(0.2, 0.9) if fallen else rng.uniform(1.6, 3.6) - (0.8 if (i, j) == (1, 1) else 0.0)
+            tops[(i, j)] = hi
+            x, y = -wt / 2 + cell * (i + 0.5), -wt / 2 + cell * (j + 0.5)
+            _frustum(b, x, y, H0 - 0.05, cell + 0.02, cell - hi * taper * 0.66 + 0.02, hi + 0.05, 'rammed')
+    # the doorway and beam holes, on the -y face (front)
+    b.box(0.8, -(W0 - 3.2 * taper) / 2 - 0.02, 2.6, 1.1, 0.06, 1.8, 'black')
+    for k in range(5):
+        b.box(-2.2 + k * 1.1, -(W0 - 4.0 * taper) / 2 - 0.02, 3.95, 0.2, 0.06, 0.2, 'black')
+    # the slumped earth under the fallen corner and stones about
+    for k in range(7):
+        a = rng.uniform(-0.6, 0.9)
+        r = rng.uniform(3.4, 5.2)
+        lump(b, math.cos(a) * r, -math.sin(a) * r * 0.9, -0.4, rng.uniform(0.6, 1.3), rng.uniform(0.5, 1.1), rng.uniform(0.4, 1.0), 'rammed', 7, rng)
+    for k in range(3):
+        b.box(rng.uniform(-3, 3), rng.uniform(3.3, 4.4), -0.15, rng.uniform(1.2, 2.2), 0.16, 0.16, 'darkwood')   # fallen poles
+    b.collider(0, 0, -3.0, W0, W0, H0 + 3.0 + 1.6)
+
+
+def _rammed_run(b, L, base, top_w, z_bot, heights, m='rammed', reeds=True):
+    """A rammed-earth wall along x (centred): a battered section, its top
+    broken into steps (one height per column), closed all round."""
+    n = len(heights)
+    def hw(z):
+        return base / 2 - (base - top_w) / 2 * (z - z_bot) / (4.5 - z_bot)
+    xs = [-L / 2 + L * i / n for i in range(n + 1)]
+    for i in range(n):
+        x0, x1, zt = xs[i], xs[i + 1], heights[i]
+        w0, w1 = hw(z_bot), hw(zt)
+        b.face([(x0, -w0, z_bot), (x1, -w0, z_bot), (x1, -w1, zt), (x0, -w1, zt)], m)      # front
+        b.face([(x1, w0, z_bot), (x0, w0, z_bot), (x0, w1, zt), (x1, w1, zt)], m)          # back
+        b.face([(x0, -w1, zt), (x1, -w1, zt), (x1, w1, zt), (x0, w1, zt)], m)              # top
+        # risers where the next column stands lower (or the end)
+        for (xe, other, sgn) in ((x0, heights[i - 1] if i > 0 else z_bot, -1), (x1, heights[i + 1] if i < n - 1 else z_bot, 1)):
+            if other >= zt:
+                continue
+            wa, wb = hw(other), hw(zt)
+            q = [(xe, -wa, other), (xe, wa, other), (xe, wb, zt), (xe, -wb, zt)]
+            b.face(q if sgn > 0 else q[::-1], m)
+    if reeds:                                          # the layers of reeds between the courses
+        for z in (0.55, 1.5, 2.45, 3.4):
+            for i in range(n):
+                if heights[i] > z + 0.15:
+                    w = hw(z) + 0.025
+                    b.face([(xs[i], -w, z), (xs[i + 1], -w, z), (xs[i + 1], -w, z + 0.09), (xs[i], -w, z + 0.09)], 'thatch')
+                    b.face([(xs[i + 1], w, z), (xs[i], w, z), (xs[i], w, z + 0.09), (xs[i + 1], w, z + 0.09)], 'thatch')
+
+
+def frontier_wall(b):
+    """8.6 m of the old frontier wall (placed every 8 m along a ridge, tilted
+    with it): rammed earth with reed layers, about 3-4.4 m high, the top
+    worn into steps. The footing reaches 4.5 m down for the uneven crest."""
+    rng = random.Random(410)
+    hs = [rng.uniform(3.0, 4.4) * (0.9 + 0.1 * math.sin(i * 1.3)) for i in range(9)]
+    _rammed_run(b, 8.6, 2.8, 1.5, -4.5, hs)
+    b.collider(0, 0, -4.5, 8.6, 2.4, 4.5 + 3.0)
+
+
+def frontier_wall_low(b):
+    """A worn-down stretch of the frontier wall: 0.6-2 m of earth, a gap
+    gnawed into it, fallen clods at its foot."""
+    rng = random.Random(411)
+    hs = [rng.uniform(1.1, 2.1) for i in range(9)]
+    for i in (4, 5):
+        hs[i] = rng.uniform(0.35, 0.6)
+    _rammed_run(b, 8.6, 2.8, 1.5, -4.5, hs)
+    for k in range(5):
+        lump(b, rng.uniform(-3.5, 3.5), rng.choice((-1, 1)) * rng.uniform(1.6, 2.4), -0.3, rng.uniform(0.3, 0.7), rng.uniform(0.3, 0.6), rng.uniform(0.3, 0.6), 'rammed', 6, rng)
+    b.collider(-2.6, 0, -4.5, 3.4, 2.4, 4.5 + 1.2)
+    b.collider(2.6, 0, -4.5, 3.4, 2.4, 4.5 + 1.2)
+
+
+def _stone_roof(b, W, D, z, h, m='granite'):
+    """A little roof carved from stone: a slab with a gentle hip and a ridge."""
+    b.box(0, 0, z, W + 0.5, D + 0.5, 0.18, m)
+    b.face([(-W / 2 - 0.25, -D / 2 - 0.25, z + 0.18), (W / 2 + 0.25, -D / 2 - 0.25, z + 0.18), (W / 2 - 0.2, 0, z + h), (-W / 2 + 0.2, 0, z + h)], m)
+    b.face([(W / 2 + 0.25, D / 2 + 0.25, z + 0.18), (-W / 2 - 0.25, D / 2 + 0.25, z + 0.18), (-W / 2 + 0.2, 0, z + h), (W / 2 - 0.2, 0, z + h)], m)
+    for s in (-1, 1):
+        b.face([(s * (W / 2 + 0.25), -s * (D / 2 + 0.25), z + 0.18), (s * (W / 2 + 0.25), s * (D / 2 + 0.25), z + 0.18), (s * (W / 2 - 0.2), 0, z + h)], m)
+    b.box(0, 0, z + h - 0.06, W - 0.2, 0.26, 0.24, m)
+    for s in (-1, 1):                                  # the ridge ends curl up
+        b.box(s * (W / 2 - 0.1), 0, z + h - 0.06, 0.24, 0.26, 0.5, m)
+
+
+def stone_gate(b):
+    """A weathered stone gateway at the foot of a mountain path: three bays
+    of square granite pillars braced by drum stones, two lintels, a
+    tablet for the path's name and small carved stone roofs."""
+    rng = random.Random(420)
+    xs = (-3.7, -1.6, 1.6, 3.7)
+    for k, x in enumerate(xs):
+        tall = 5.2 if k in (1, 2) else 4.0
+        b.box(x, 0, -0.5, 0.9, 1.0, 0.75, 'granite')                    # plinth
+        b.box(x, 0, 0.25, 0.56, 0.56, tall - 0.25, 'granite')
+        if k in (1, 2):
+            for s in (-1, 1):                                            # drum stones both ways
+                b.box(x, s * 0.75, -0.5, 0.5, 0.9, 1.0, 'granite')
+                with b.at(x, s * 0.82, 0.95, 0):
+                    with tilt(b, 0, 0, 0, 0, 0, math.pi / 2):
+                        b.cyl(0, 0, -0.22, 0.42, 0.42, 0.44, 'granite', 10)
+        b.collider(x, 0, -0.5, 0.9, 1.0, tall + 0.5)
+    for (x0, x1, z) in ((-1.6, 1.6, 5.2), (-3.7, -1.6, 4.0), (1.6, 3.7, 4.0)):
+        cx, L = (x0 + x1) / 2, x1 - x0 + 0.7
+        b.box(cx, 0, z - 1.45, L - 0.2, 0.42, 0.42, 'granite')            # lower lintel
+        b.box(cx, 0, z - 0.4, L, 0.5, 0.45, 'granite')                   # upper lintel
+        b.box(cx, 0, z - 1.03, L - 0.5, 0.3, 0.6, 'granite')              # frieze panel
+        with b.at(cx, 0, 0):
+            _stone_roof(b, L - 0.1, 0.9, z + 0.05, 0.55)
+    b.box(0, -0.16, 4.15, 1.4, 0.04, 0.62, 'black')                      # the name tablet
+    for k in range(3):
+        b.box(-0.4 + k * 0.4, -0.185, 4.27, 0.22, 0.02, 0.36, 'gold')
+    for k in range(5):                                                   # moss and fallen chips
+        lump(b, rng.uniform(-4.5, 4.5), rng.uniform(-1.8, 1.8), -0.1, rng.uniform(0.15, 0.3), rng.uniform(0.15, 0.3), rng.uniform(0.1, 0.25), 'granite', 5, rng)
+
+
+def stele(b):
+    """A memorial stele by the path: a tall slab with a carved crown on a
+    crouching stone tortoise, the inscription worn dark."""
+    rng = random.Random(430)
+    b.box(0, 0, -0.4, 2.0, 2.8, 0.55, 'granite')                         # the base slab
+    lump(b, 0, 0.1, 0.1, 0.9, 1.25, 0.75, 'granite', 10, rng, taper=0.75, jag=0.06, rings=2)    # the shell
+    with tilt(b, 0, -1.3, 0.35, 0, 0.25, 0):
+        lump(b, 0, 0, -0.15, 0.3, 0.32, 0.5, 'granite', 8, rng, taper=0.7, jag=0.05)            # the head
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            lump(b, sx * 0.85, sy * 0.95, 0.1, 0.22, 0.25, 0.35, 'granite', 6, rng, taper=0.8, jag=0.1)
+    b.box(0, 0, 0.6, 1.0, 0.34, 2.6, 'granite')                          # the slab
+    b.box(0, 0, 3.2, 1.12, 0.42, 0.25, 'granite')                        # its crown
+    lump(b, 0, 0, 3.45, 0.55, 0.2, 0.45, 'granite', 8, rng, taper=0.5, jag=0.04)
+    for k in range(4):                                                   # columns of characters
+        b.box(-0.3 + k * 0.2, -0.18, 0.95, 0.08, 0.02, 1.9, 'black')
+    b.collider(0, 0, -0.4, 2.0, 2.8, 1.3)
+    b.collider(0, 0, 0.6, 1.1, 0.45, 3.0)
+
+
+def wayside_shrine(b):
+    """A little stone shrine at a turn of the path: a niche under a carved
+    roof, a small gilded figure inside, an offering bowl and incense."""
+    b.box(0, 0, -0.3, 1.2, 1.0, 0.75, 'granite')
+    b.box(0, 0.05, 0.45, 0.95, 0.75, 1.05, 'granite')
+    b.box(0, -0.31, 0.55, 0.6, 0.04, 0.8, 'black')                       # the niche
+    rng = random.Random(440)
+    lump(b, 0, -0.18, 0.55, 0.16, 0.12, 0.5, 'gold', 7, rng, taper=0.45, jag=0.05)
+    _stone_roof(b, 1.1, 0.95, 1.5, 0.45)
+    b.cyl(0, -0.62, 0.45, 0.13, 0.18, 0.1, 'clay', 8)
+    for k in range(3):
+        b.cyl(-0.06 + k * 0.06, -0.62, 0.52, 0.008, 0.008, 0.28, 'red', 4)
+    b.collider(0, 0, -0.3, 1.2, 1.0, 2.2)
+
+
+def cliff_temple(b):
+    """A small temple clinging to a cliff: a timber deck on long stilts and
+    struts over the drop, a stone footing cut into the rock behind (+y), a
+    hall with lacquered columns and a hip roof, a little open pavilion on
+    the deck's corner, a rail along the edge and steps down at the -x end."""
+    W, D = 11.0, 6.5
+    rng = random.Random(450)
+    # the footing in the rock: a rough terrace behind and under the back half
+    b.box(0, D / 2 - 1.2, -9.0, W + 1.0, 3.6, 9.0, 'wallstone')
+    b.box(0, -0.6, -0.35, W, D - 1.2, 0.35, 'planks')                  # the deck
+    b.box(0, -D / 2 + 0.3, -0.55, W, 0.3, 0.25, 'darkwood')           # its edge beam
+    for k in range(6):                                                 # stilts down the cliff and struts back
+        x = -W / 2 + 0.5 + k * (W - 1.0) / 5
+        b.cyl(x, -D / 2 + 0.45, -14.0, 0.17, 0.15, 13.7, 'darkwood', 6)
+        beam(b, (x, -D / 2 + 0.45, -6.5), (x, D / 2 - 3.0, -2.0), 0.09, 0.09, 'darkwood')
+        beam(b, (x, -D / 2 + 0.45, -0.6), (x, D / 2 - 3.0, -0.6), 0.1, 0.12, 'darkwood')
+    # the rail
+    for k in range(12):
+        x = -W / 2 + 0.2 + k * (W - 0.4) / 11
+        b.box(x, -D / 2 + 0.35, 0, 0.12, 0.12, 1.0, 'lacquer')
+    b.box(0, -D / 2 + 0.35, 0.9, W - 0.2, 0.1, 0.1, 'lacquer')
+    b.box(0, -D / 2 + 0.35, 0.45, W - 0.2, 0.06, 0.06, 'lacquer')
+    # the hall at the back of the deck
+    HW, HD = 6.4, 3.6
+    with b.at(1.4, D / 2 - HD / 2 - 0.7, 0):
+        b.box(0, 0, 0, HW + 0.6, HD + 0.6, 0.35, 'granite')
+        for i in range(4):
+            for s in (-1, 1):
+                b.cyl(-HW / 2 + i * HW / 3, s * HD / 2, 0.35, 0.2, 0.18, 3.1, 'lacquer', 8)
+        b.box(0, HD / 2 - 0.1, 0.35, HW, 0.2, 3.1, 'plaster')
+        for s in (-1, 1):
+            b.box(s * (HW / 2 - 0.1), 0, 0.35, 0.2, HD - 0.4, 3.1, 'plaster')
+        A.lattice_wall(b, -HW / 2 + 0.2, HW / 2 - 0.2, -HD / 2 + 0.1, 0.35, 3.1, door=True)
+        b.box(0, -HD / 2 - 0.05, 2.9, HW, 0.25, 0.4, 'lacquer')
+        roof(b, HW, HD, 3.6, 1.9, 'rooftiles', over=1.1, lift=0.8)
+        b.box(0, HD / 2 - 0.7, 0.35, 1.4, 0.8, 1.0, 'granite')          # the altar
+        lump(b, 0, HD / 2 - 0.7, 1.35, 0.3, 0.25, 0.9, 'gold', 8, rng, taper=0.45, jag=0.04)
+    # the little pavilion on the front corner
+    with b.at(-W / 2 + 1.8, -D / 2 + 1.7, 0):
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                b.cyl(sx * 1.1, sy * 1.1, 0, 0.13, 0.12, 2.7, 'lacquer', 6)
+        roof(b, 2.2, 2.2, 2.7, 1.5, 'roofjade', over=0.8, lift=0.7)
+        b.box(0, 0, 0, 1.0, 1.0, 0.45, 'granite')
+    # the steps down off the -x end
+    for k in range(6):
+        b.box(-W / 2 - 0.3 - k * 0.42, -0.6, -0.35 - (k + 1) * 0.25 - 1.0, 0.45, 2.0, 1.0 + 0.35 - 0.0, 'granite')
+    b.collider(0, -0.6, -1.4, W, D - 1.2, 1.4)
+    b.collider(1.4, D / 2 - HD / 2 - 0.7, 0.0, HW + 0.6, HD + 0.6, 3.4)
+    b.collider(0, -D / 2 + 0.3, 0, W, 0.4, 1.0)
+    b.collider(-W / 2 - 1.3, -0.6, -2.9, 2.6, 2.0, 2.0)
+
+
+def plank_walk(b):
+    """6 m of a plank walkway pinned to a cliff (the rock behind, +y): beams
+    driven into holes in the face, planks on them, iron stanchions and a
+    sagging chain along the outer edge."""
+    L, Dp = 6.0, 1.3
+    rng = random.Random(460)
+    for k in range(4):                                                  # the beams, deep into the rock
+        x = -L / 2 + 0.6 + k * (L - 1.2) / 3
+        b.box(x, -Dp / 2 + 0.6, -0.42, 0.18, Dp + 1.4, 0.2, 'darkwood')
+    for k in range(15):                                                 # loose planks, a little uneven
+        x = -L / 2 + 0.2 + k * (L - 0.4) / 14
+        b.box(x + rng.uniform(-0.02, 0.02), -Dp / 2 + rng.uniform(-0.05, 0.05), -0.22 + rng.uniform(-0.03, 0.02), 0.36, Dp, 0.07, 'planks')
+    for k in range(4):
+        x = -L / 2 + 0.6 + k * (L - 1.2) / 3
+        b.cyl(x, -Dp + 0.08, -0.2, 0.03, 0.03, 1.0, 'iron', 5)
+        if k < 3:
+            x1 = x + (L - 1.2) / 3
+            arc(b, [(x, -Dp + 0.08, 0.75), ((x + x1) / 2, -Dp + 0.08, 0.55), (x1, -Dp + 0.08, 0.75)], 0.015, 'iron')
+    b.collider(0, -Dp / 2, -0.45, L, Dp, 0.3)
+
+
 BUILD = {f.__name__: f for f in (
     tent, tent_big, palisade, watchtower_wood, campfire, cart_wreck, weapon_rack,
     ruin_wall, ruin_corner, ruin_gate, ruin_stupa, column_broken, column_fallen, palm, oasis_well,
     beacon_tower, milestone, signpost, waystation,
     shrine_ruin, pagoda_ruin, stone_lantern, hut, log_pile,
     watermill, pier, boat, field, field_wheat, fence, haystack,
-    standing_stone, standing_stone_lintel, moon_altar, ribcage, skull_tusk, bones, web_nest, arena_wall, statue_ruin)}
+    standing_stone, standing_stone_lintel, moon_altar, ribcage, skull_tusk, bones, web_nest, arena_wall, statue_ruin,
+    watchtower_ruin, frontier_wall, frontier_wall_low, stone_gate, stele, wayside_shrine, cliff_temple, plank_walk)}
 
 
 if __name__ == '__main__':
