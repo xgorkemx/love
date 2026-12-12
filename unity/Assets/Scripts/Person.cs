@@ -46,10 +46,27 @@ namespace Jade
             return p;
         }
 
+        /// <summary>A caravan master's own camel, resting beside him.</summary>
+        void Camel()
+        {
+            const string model = "mounts/bactrian_camel.glb";
+            var prefab = G.Prefab(model);
+            if (prefab == null) return;
+            var camel = Instantiate(prefab, transform.parent, false);
+            camel.name = "MasterCamel";
+            camel.transform.position = G.OnGround(transform.position - transform.right * 2.6f - transform.forward * 0.8f);
+            camel.transform.rotation = transform.rotation * Quaternion.Euler(0f, 25f, 0f);
+            var a = camel.AddComponent<AnimPlayer>();
+            a.Setup(G.Clips(model));
+            a.Play(a.Pick("Idle", "Idle_Loop"));
+            foreach (var t in camel.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = G.ActorLayer;
+        }
+
         /// <summary>The model is made the first time the player comes near, so the start is quick.</summary>
         void Build()
         {
             built = true;
+            if (Caravan != "") Camel();
             // everyone on the body model is dressed in the Unity client's own designs
             Design = Folk.For(data, Index);
             if (G.Prefab("characters/body_" + Looks.Genders[Design.Gender] + ".gltf") != null && Wardrobe.Data != null)

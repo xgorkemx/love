@@ -31,8 +31,8 @@ const LINES := {
 	"shield": ["shield", ["shield_1", "shield_2", "shield_3", "shield_4", "shield_5", "shield_6"], []],
 	"boots": ["boots", ["boots_1", "boots_2", "boots_3", "boots_4", "boots_5", "boots_6"], []],
 	"ring": ["jewel", ["ring_1", "ring_2", "ring_3", "ring_4", "ring_5", "ring_6"], []],
-	"jewel_earring": ["jewel", ["jewel_earring_1", "jewel_earring_2", "jewel_earring_3"], []],
-	"jewel_necklace": ["jewel", ["jewel_necklace_1", "jewel_necklace_2", "jewel_necklace_3"], []],
+	"jewel_earring": ["jewel", ["jewel_earring_1", "jewel_earring_2", "jewel_earring_3"], ["jewel_earring_4", "jewel_earring_5", "jewel_earring_6"]],
+	"jewel_necklace": ["jewel", ["jewel_necklace_1", "jewel_necklace_2", "jewel_necklace_3"], ["jewel_necklace_4", "jewel_necklace_5", "jewel_necklace_6"]],
 	"jewel_ring": ["jewel", ["jewel_ring_1", "jewel_ring_2", "jewel_ring_3"], ["jewel_ring_4", "jewel_ring_5", "jewel_ring_6"]],
 }
 ## the shop armour sets (ArmorShop): one line per category and slot. The

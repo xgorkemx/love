@@ -43,7 +43,7 @@ namespace Jade
             new Design { Name = "Caravan Copper", Metal = "c47a3c", Stone = "2fb0a8", Form = "hoop" },
             new Design { Name = "Silver Lotus", Metal = "e2e6ee", Stone = "f08ab0", Form = "lotus" },
             new Design { Name = "Golden Phoenix", Metal = "f4c542", Stone = "e0243a", Form = "phoenix" },
-            // Constantinople's jeweller (rings only): Lv 32, 42, 52
+            // Constantinople's jeweller: Lv 32, 42, 52
             new Design { Name = "Tidewatch Pearl", Metal = "e2e6ee", Stone = "f6f0e2", Stone2 = "22b8bc", Form = "pearl" },
             new Design { Name = "Porphyry Signet", Metal = "f4c542", Stone = "7a1a90", Stone2 = "e0243a", Form = "porphyry" },
             new Design { Name = "Sunfire Halo", Metal = "f6eccc", Stone = "ff9a1a", Stone2 = "f4c542", Form = "halo" },
@@ -350,6 +350,7 @@ namespace Jade
         }
 
         int rigidFrom;                       // the chain's vertices come before this one, the pendant's after
+        int stoneRigidFrom;                  // the same for the stones (a strand of pearls lies along the chain)
         public int NecklaceBones { get; private set; }
 
         /// <summary>
@@ -368,6 +369,7 @@ namespace Jade
             var metal = new MeshKit();
             var stone = new MeshKit();
             rigidFrom = 0;
+            stoneRigidFrom = 0;
             make(metal, stone);
             var bones = new Transform[skin.Bones.Length];
             var bind = new Matrix4x4[skin.Bones.Length];
@@ -395,7 +397,7 @@ namespace Jade
                 for (int i = 0; i < v.Length; i++)
                 {
                     v[i] += centre;
-                    if (!isMetal || i >= rigidFrom) bw[i] = pendant;
+                    if (i >= (isMetal ? rigidFrom : stoneRigidFrom)) bw[i] = pendant;
                     else
                     {
                         var own = new Vector3(-v[i].x, v[i].y, v[i].z);
@@ -492,6 +494,66 @@ namespace Jade
                     metal.Leaf(bud + o * 0.002f, (down + o * 0.55f).normalized, o, 0.015f, 0.008f);
                 }
             }
+            else if (form == "pearl")
+            {
+                // a wave of silver that curls down to a sea pearl, a small pearl above it
+                Vector3 sideways = Vector3.Cross(face, down).normalized;
+                metal.Sphere(Vector3.zero, 0.0032f);
+                var wave = new List<Vector3>();
+                for (int i = 0; i <= 10; i++)
+                {
+                    float t = i / 10f;
+                    wave.Add(down * (0.003f + t * 0.021f) + sideways * (Mathf.Sin(t * Mathf.PI * 2f) * 0.0042f) + face * (Mathf.Sin(t * Mathf.PI) * 0.0015f));
+                }
+                metal.Tube(wave, 0.0011f, false, 6);
+                stone.Sphere(down * 0.0105f + face * 0.0022f, 0.0031f);
+                metal.Torus(down * 0.0255f, down, 0.0034f, 0.0011f, 12, 5);
+                stone.Sphere(down * 0.0325f, 0.0068f, 14, 9);
+                metal.Leaf(down * 0.026f, (down + sideways * 0.9f).normalized, face, 0.011f, 0.005f);
+                metal.Leaf(down * 0.026f, (down - sideways * 0.9f).normalized, face, 0.011f, 0.005f);
+            }
+            else if (form == "porphyry")
+            {
+                // a gold stud, then an oval of porphyry in a beaded frame between two laurel leaves
+                Vector3 sideways = Vector3.Cross(face, down).normalized;
+                stone.Gem(Vector3.zero, face, 0.0036f, 0.0044f);
+                metal.Torus(Vector3.zero, face, 0.0044f, 0.0012f, 12, 5);
+                metal.Tube(new[] { down * 0.0045f, down * 0.011f }, 0.001f, false, 5);
+                Vector3 c = down * 0.0215f;
+                metal.Disc(c - face * 0.0012f, face, 0.0096f, 0.0018f, 20);
+                stone.Ellipsoid(c + face * 0.0004f, face, 0.0072f, 0.0034f, 14, 6);
+                metal.Torus(c, face, 0.0086f, 0.0013f, 20, 6);
+                for (int i = 0; i < 10; i++)
+                {
+                    float a = i * Mathf.PI * 2f / 10f;
+                    metal.Sphere(c + (sideways * Mathf.Cos(a) + down * Mathf.Sin(a)) * 0.0098f, 0.0011f, 6, 4);
+                }
+                for (int sd = -1; sd <= 1; sd += 2)
+                    for (int i = 0; i < 3; i++)
+                    {
+                        float a = (200f + i * 34f) * Mathf.Deg2Rad;
+                        Vector3 o = sideways * (sd * -Mathf.Cos(a)) + down * Mathf.Sin(a) * -1f;
+                        metal.Leaf(c + o * 0.0105f, (o * 0.45f + Vector3.up * 0.9f + sideways * (sd * 0.35f)).normalized, face, 0.0085f, 0.0042f);
+                    }
+                stone.Drop(c + down * 0.011f, down, 0.009f, 0.0028f);
+            }
+            else if (form == "halo")
+            {
+                // a citrine in a standing halo, rays all round it
+                Vector3 sideways = Vector3.Cross(face, down).normalized;
+                metal.Sphere(Vector3.zero, 0.003f);
+                metal.Tube(new[] { Vector3.zero, down * 0.009f }, 0.0009f, false, 5);
+                Vector3 c = down * 0.0225f;
+                stone.Gem(c, face, 0.0056f, 0.0062f, 8);
+                metal.Torus(c, face, 0.0068f, 0.0012f, 16, 5);
+                metal.Torus(c, face, 0.0112f, 0.001f, 22, 5);
+                for (int i = 0; i < 12; i++)
+                {
+                    float a = i * Mathf.PI * 2f / 12f;
+                    Vector3 o = sideways * Mathf.Cos(a) + down * Mathf.Sin(a);
+                    metal.Leaf(c + o * 0.0072f, o, face, i % 2 == 0 ? 0.0105f : 0.0068f, i % 2 == 0 ? 0.0034f : 0.0026f);
+                }
+            }
             else
             {
                 stone.Gem(Vector3.zero, face, 0.0048f, 0.006f);
@@ -509,8 +571,8 @@ namespace Jade
         void Necklace(MeshKit metal, MeshKit stone, string form, Fit fit, Dictionary<long, float> top, float cell, Dictionary<long, float> chest, float chestCell)
         {
             const int N = 72;
-            float wire = form == "hoop" ? 0.0024f : form == "lotus" ? 0.0015f : 0.0016f;
-            float bead = form == "phoenix" ? 0.0044f : form == "lotus" ? 0.0026f : 0f;
+            float wire = form == "hoop" ? 0.0024f : form == "lotus" ? 0.0015f : form == "pearl" ? 0.0011f : form == "porphyry" ? 0.0021f : 0.0016f;
+            float bead = form == "phoenix" ? 0.0044f : form == "lotus" ? 0.0026f : form == "pearl" ? 0.0036f : form == "porphyry" ? 0.0032f : form == "halo" ? 0.003f : 0f;
             float off = Clear + Mathf.Max(wire, bead);
             Vector3 c = fit.Neck;
             var p = new Vector3[N];
@@ -567,19 +629,22 @@ namespace Jade
             metal.Tube(path, wire, true, 6);
             if (bead > 0f)
             {
-                int step = form == "phoenix" ? 2 : 3;
+                int step = form == "phoenix" || form == "pearl" ? 2 : form == "porphyry" ? 4 : 3;
                 for (int i = 0; i < N; i += step)
                 {
                     Vector3 along = (path[(i + 1) % N] - path[(i - 1 + N) % N]).normalized;
-                    metal.Ellipsoid(path[i], along, bead, bead * 1.25f, 8, 5);
+                    // a strand of pearls: the beads are the stone's, and follow the skin like the chain
+                    if (form == "pearl") stone.Sphere(path[i], bead, 8, 6);
+                    else metal.Ellipsoid(path[i], along, bead, bead * 1.25f, 8, 5);
                 }
             }
 
             // the pendant, below the chain's lowest point, flat on the chest
             rigidFrom = metal.Vertices;
+            stoneRigidFrom = stone.Vertices;
             int f0 = N / 2;
             Vector3 hang = p[f0];
-            float drop = form == "hoop" ? 0.02f : form == "lotus" ? 0.022f : 0.026f;
+            float drop = form == "hoop" ? 0.02f : form == "lotus" ? 0.022f : form == "porphyry" || form == "halo" ? 0.03f : 0.026f;
             float py = hang.y - drop;
             float pz = hang.z;
             if (chest.Count > 0)
@@ -608,6 +673,60 @@ namespace Jade
                     metal.Leaf(at + o * 0.003f, (o + fwd * 0.25f).normalized, fwd, 0.017f, 0.011f);
                 }
                 stone.Gem(at + fwd * 0.003f, fwd, 0.0065f, 0.007f, 8);
+            }
+            else if (form == "pearl")
+            {
+                // a great pearl in a ring of silver, wave crests curling off to the sides, a pearl drop below
+                metal.Torus(at, fwd, 0.0108f, 0.0015f, 22, 6);
+                stone.Sphere(at + fwd * 0.0022f, 0.0082f, 16, 10);
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    var crest = new List<Vector3>();
+                    for (int i = 0; i <= 8; i++)
+                    {
+                        float t = i / 8f, a = (-25f + t * 170f) * Mathf.Deg2Rad, r = 0.0125f + t * 0.0075f;
+                        crest.Add(at + new Vector3(side * Mathf.Cos(a) * r, Mathf.Sin(a) * r * 0.7f - t * 0.004f, 0.0015f));
+                    }
+                    metal.Tube(crest, 0.0013f, false, 6);
+                    stone.Sphere(crest[8] + fwd * 0.001f, 0.0026f, 8, 6);
+                }
+                stone.Drop(at + down * 0.0115f, down, 0.014f, 0.0044f);
+            }
+            else if (form == "porphyry")
+            {
+                // an oval medallion of porphyry in a beaded frame, a laurel wreath round it
+                metal.Disc(at, fwd, 0.0165f, 0.0024f, 24);
+                stone.Ellipsoid(at + fwd * 0.0016f, fwd, 0.0122f, 0.0042f, 18, 7);
+                metal.Torus(at + fwd * 0.0012f, fwd, 0.0142f, 0.0017f, 24, 6);
+                for (int i = 0; i < 18; i++)
+                {
+                    float a = i * Mathf.PI * 2f / 18f;
+                    metal.Sphere(at + new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f) * 0.0166f + fwd * 0.0012f, 0.0014f, 6, 4);
+                }
+                for (int side = -1; side <= 1; side += 2)
+                    for (int i = 0; i < 5; i++)
+                    {
+                        float a = (-78f + i * 34f) * Mathf.Deg2Rad;
+                        Vector3 o = new Vector3(side * Mathf.Cos(a), Mathf.Sin(a), 0f);
+                        Vector3 tangent = new Vector3(-side * Mathf.Sin(a), Mathf.Cos(a), 0f);
+                        metal.Leaf(at + o * 0.0185f + fwd * 0.001f, (tangent + o * 0.55f).normalized, fwd, 0.0115f, 0.0056f);
+                    }
+                stone.Gem(at + down * 0.0235f + fwd * 0.0012f, fwd, 0.0034f, 0.004f);
+                metal.Torus(at + down * 0.0235f + fwd * 0.001f, fwd, 0.0042f, 0.001f, 12, 5);
+            }
+            else if (form == "halo")
+            {
+                // a citrine sun: the cut stone, a halo standing off it, long and short rays all round
+                stone.Gem(at + fwd * 0.003f, fwd, 0.0088f, 0.009f, 8);
+                metal.Torus(at + fwd * 0.002f, fwd, 0.0102f, 0.0016f, 18, 6);
+                metal.Torus(at + fwd * 0.001f, fwd, 0.0162f, 0.0012f, 28, 5);
+                for (int i = 0; i < 16; i++)
+                {
+                    float a = i * Mathf.PI * 2f / 16f + Mathf.PI / 16f;
+                    Vector3 o = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f);
+                    metal.Leaf(at + o * 0.0108f + fwd * 0.001f, (o + fwd * 0.12f).normalized, fwd, i % 2 == 0 ? 0.0135f : 0.0085f, i % 2 == 0 ? 0.0042f : 0.003f);
+                }
+                stone.Drop(at + down * 0.0235f, down, 0.011f, 0.0036f);
             }
             else
             {

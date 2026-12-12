@@ -91,6 +91,19 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
     Wyrm (Lv 48); to the east (Lv 50-58) Rubble Golems and Plateau Hyenas.
     These levels are set for the PC and Unity clients in
     tools/pc/export_logic.mjs (PLAINS_LEVELS).
+  - The far plains, beyond those fields: the corsairs' landing in the north
+    (Corsairs, Corsair Gunners and Captain Vane), ice golems and flame
+    golems in the north-east, magma scorpions in the south-east, and in the
+    far north-east the **Sun Altar** (`Outskirts._sun_altar`): a ring of
+    standing stones and broken columns with a gate to the north-west, an
+    altar and a fire light, where Sun Guardians keep the **Sun Colossus**,
+    the Lv 60 world boss. A monster may name its own `respawn` seconds in
+    the data: the Colossus wakes two minutes after it falls
+    (`export_logic.mjs`), everything else after the usual few seconds.
+  - Two caravan masters stand across the road from the teleporters
+    (Hong in Dunhuang, Yusuf in Constantinople). The caravan trade itself
+    is only in the Unity client's single-player rules (see
+    `unity/README.md`); here and on the game server they are townsfolk.
   - Constantinople, the Ottoman city at the road's end, on a level plateau.
     Land walls of limestone banded with brick, square and octagonal
     towers, a lower outer wall before the west side; four gates: the great
@@ -141,8 +154,9 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
       kite shield at each level, fifteen models in three themes
       (Tidewatch: sea steel, silver, teal; Porphyry: purple and gold;
       Sunfire: white gold and amber), made by `build_shop_weapons.py`;
-    - the jeweller: three rings (Tidewatch Pearl, Porphyry Signet, Sunfire
-      Halo), made by `build_shop_jewelry.py`.
+    - the jeweller: three sets of earrings, necklace and ring (Tidewatch
+      Pearl, Porphyry Signet, Sunfire Halo), made by
+      `build_shop_jewelry.py`.
     `tools/pc/tests/citygear_test.gd` checks the three shops. Dying past the ravine's middle brings you back inside the
     great gate (`Player.town_spawn`).
   - The world map and the minimap draw the city (walls, towers and gates,
@@ -446,8 +460,11 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
     (`Items.plus_of` / `Items.set_plus`). The tooltip shows "+N" after the
     name. The held model glows by level:
     +1 Silver sheen, +2 Bright sheen, +3 Frost edge, +4 Azure aura,
-    +5 Azure pulse, +6 Violet aura, +7 Violet surge, +8 Golden flow,
-    +9 Phoenix flame (with a light), +10 Radiant (rainbow, light and sparks).
+    +5 Azure pulse (with a light from here on), +6 Violet aura,
+    +7 Violet surge (sparks from here on), +8 Golden flow, +9 Phoenix flame,
+    +10 Radiant (rainbow, a wide halo, a strong light and a burst of sparks).
+    The steps at +5, +7 and +10 are made clearly stronger than the ones
+    before them (`WeaponGlow.light_energy`, `WeaponGlow.sparks`).
     The glow is an additive pass over the weapon's own materials (rim light,
     a sweeping band, flowing streaks, a pulse). Alchemy (below) raises the
     level; every level adds 8 % to the piece's base stats.
@@ -1104,8 +1121,13 @@ flags). `tools/pc/tests/testhero_test.gd` checks all of this (43 checks).
 
 ### Quests (L)
 - Named NPCs give quests: Gate Guard, Governor Shen Yao, merchant,
-  blacksmith, armorer and weaponsmith. 12 quests in total, from talk quests
-  to kill and collect quests up to the Ash Matriarch.
+  blacksmith, armorer and weaponsmith in Dunhuang (12 quests, from talk
+  quests to kill and collect quests up to the Ash Matriarch), and the
+  janissaries, the swordsmith, the armorer, the jeweller, the herbalist and
+  the smith of Constantinople (18 quests, Lv 30 to 58: the walls and the
+  marauders, the beasts of the plains, the corsairs and Captain Vane's
+  compass, the frost and ember fields, the Sun Guardians and the Sun
+  Colossus).
 - **!** above an NPC means a quest to take, **?** a quest to hand in.
 - G talks to the NPC in range. The dialog shows the story, objectives and
   rewards (exp, gold, items).

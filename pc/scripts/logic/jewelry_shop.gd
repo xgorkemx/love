@@ -8,9 +8,10 @@ class_name JewelryShop
 ##   Lv 1  Caravan Copper   copper, bronze coin, turquoise
 ##   Lv 8  Silver Lotus     silver, jade, lotus
 ##   Lv 20 Golden Phoenix   gold, ruby, pearls, phoenix feathers
-## Constantinople's jeweller ("c_jeweller") sells three rings of her own:
+## Constantinople's jeweller ("c_jeweller") sells three sets of her own
+## (earrings, necklace and ring each):
 ##   Lv 32 Tidewatch Pearl  silver waves round a sea pearl, aquamarines
-##   Lv 42 Porphyry Signet  gold signet with a purple stone and a laurel
+##   Lv 42 Porphyry Signet  gold with a purple stone and a laurel
 ##   Lv 52 Sunfire Halo     white gold, a citrine in a halo of rays
 
 const SHOP := "jeweller"
@@ -29,15 +30,25 @@ const DIR := "res://assets/jewelry/shop/"
 
 ## category -> [names per level, stats per level, price factor, descriptions]
 const LINES := {
-	"earring": [["Caravan Copper Hoops", "Silver Lotus Earrings", "Golden Phoenix Earrings"],
-		[{"mdef": 3, "crit": 0.005}, {"mdef": 8, "crit": 0.01}, {"mdef": 18, "crit": 0.02}], 0.8,
+	"earring": [["Caravan Copper Hoops", "Silver Lotus Earrings", "Golden Phoenix Earrings",
+			"Tidewatch Pearl Drops", "Porphyry Laurel Earrings", "Sunfire Halo Earrings"],
+		[{"mdef": 3, "crit": 0.005}, {"mdef": 8, "crit": 0.01}, {"mdef": 18, "crit": 0.02},
+			{"mdef": 30, "crit": 0.03}, {"mdef": 40, "crit": 0.036}, {"mdef": 50, "crit": 0.042}], 0.8,
 		["Copper hoops with a turquoise bead.", "Silver hooks with a lotus cap and a jade teardrop.",
-			"Gold hooks with a ruby and three phoenix feathers tipped with pearls."]],
-	"necklace": [["Caravan Coin Necklace", "Silver Lotus Pendant", "Golden Phoenix Necklace"],
-		[{"hp": 25, "mdef": 4}, {"hp": 65, "mdef": 10}, {"hp": 140, "mdef": 22}], 1.0,
+			"Gold hooks with a ruby and three phoenix feathers tipped with pearls.",
+			"A silver wave that curls down to a sea pearl, a smaller pearl above it.",
+			"A gold-framed oval of purple porphyry between two laurel leaves.",
+			"A citrine in a standing halo of white-gold sun rays."]],
+	"necklace": [["Caravan Coin Necklace", "Silver Lotus Pendant", "Golden Phoenix Necklace",
+			"Tidewatch Pearl Strand", "Porphyry Laurel Pendant", "Sunfire Halo Collar"],
+		[{"hp": 25, "mdef": 4}, {"hp": 65, "mdef": 10}, {"hp": 140, "mdef": 22},
+			{"hp": 230, "mdef": 36}, {"hp": 300, "mdef": 46}, {"hp": 370, "mdef": 58}], 1.0,
 		["A leather cord with a bronze cash coin, wooden and turquoise beads.",
 			"A silver chain with a jade bi disc under a silver lotus.",
-			"A gold chain with pearls and a winged phoenix medallion set with rubies."]],
+			"A gold chain with pearls and a winged phoenix medallion set with rubies.",
+			"A strand of sea pearls on silver, a great pearl in a ring of waves at the breast.",
+			"A gold chain with an oval porphyry medallion in a laurel wreath.",
+			"White gold with a citrine sun at the breast, its rays standing round it."]],
 	"ring": [["Caravan Copper Ring", "Silver Lotus Ring", "Golden Phoenix Ring",
 			"Tidewatch Pearl Ring", "Porphyry Signet Ring", "Sunfire Halo Ring"],
 		[{"mp": 20, "crit": 0.01}, {"mp": 45, "crit": 0.02}, {"mp": 90, "crit": 0.03},
@@ -75,7 +86,7 @@ static func register(items: Dictionary) -> void:
 			_catalogue[k] = {"key": k, "category": cat, "price": price, "tier": i}
 
 
-## How many tiers a line has (earrings and necklaces three, rings six).
+## How many tiers a line has (six each: three of Dunhuang, three of Constantinople).
 static func tiers(cat: String) -> int:
 	return (LINES[cat][0] as Array).size() if LINES.has(cat) else 0
 

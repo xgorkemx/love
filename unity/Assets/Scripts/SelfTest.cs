@@ -4528,6 +4528,23 @@ namespace Jade
                     yield return Portrait("57_city_ring_" + (g == 0 ? "m" : "f") + tier, true, 120f, wd.Bone("ring_01_l"));
                 }
                 Wear("ring", "");
+                // the earrings and the necklace of the same three sets
+                for (int tier = 4; tier <= 6; tier++)
+                {
+                    string ear = "jewel_earring_" + tier, neck = "jewel_necklace_" + tier;
+                    Wear("earring", ear);
+                    Wear("necklace", neck);
+                    yield return Frames(3);
+                    var de = Jewels.Of(ear);
+                    Note("  city jewels " + tier + " (" + J.S(Items.Item(ear), "name") + " + " + J.S(Items.Item(neck), "name") + ", level " + J.I(Items.Item(neck), "level", 1) + ", form " + (de != null ? de.Form : "?") + "): " + wd.Jewels.Pieces + " pieces: " + wd.Jewels.Info + "; chain off the chest " + (wd.Jewels.NecklaceGap * 1000f).ToString("0.0") + " mm");
+                    Check(Items.Has(ear) && Items.Has(neck) && wd.Jewels.Pieces >= 3 && Icons.For(ear) != null && Icons.For(neck) != null, "the jewels of tier " + tier + " are not there, not worn or have no icon (" + wd.Jewels.Pieces + " pieces)");
+                    Check(J.I(Items.Item(ear), "level", 1) == new[] { 32, 42, 52 }[tier - 4] && J.S(Items.Item(ear), "set") == J.S(Items.Item("jewel_ring_" + tier), "set"), ear + " is not of its ring's set and level");
+                    Check(wd.Jewels.NecklaceGap > -0.0005f, neck + " cuts " + (-wd.Jewels.NecklaceGap * 1000f).ToString("0.0") + " mm into the chest");
+                    yield return Portrait("57_city_jewels_" + (g == 0 ? "m" : "f") + tier, true, 205f);
+                    yield return Portrait("57_city_jewels_side_" + (g == 0 ? "m" : "f") + tier, true, 130f);
+                }
+                Wear("earring", "");
+                Wear("necklace", "");
             }
             Check(cityNames.Count == 54, "the armourer of Constantinople has " + cityNames.Count + " different names, not 54");
             foreach (string cityShop in new[] { "c_armorer", "c_weaponsmith", "c_jeweller" })
@@ -4538,7 +4555,7 @@ namespace Jade
                 int wares = 0;
                 foreach (var tb in Economy.Tabs(cityShop)) wares += tb.Items.Count;
                 Note("  " + cityShop + ": " + (keeper != null ? keeper.name : "nobody") + ", " + Economy.Tabs(cityShop).Count + " tabs, " + wares + " wares");
-                Check(keeper != null && wares == (cityShop == "c_armorer" ? 54 : cityShop == "c_jeweller" ? 3 : 21), cityShop + " has " + wares + " wares" + (keeper == null ? " and no keeper" : ""));
+                Check(keeper != null && wares == (cityShop == "c_armorer" ? 54 : cityShop == "c_jeweller" ? 9 : 21), cityShop + " has " + wares + " wares" + (keeper == null ? " and no keeper" : ""));
                 if (keeper == null) continue;
                 BagUi.OpenShop(keeper);
                 yield return Shot("57_city_shop_" + cityShop, 6);

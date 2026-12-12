@@ -35,6 +35,7 @@ def block(text, name):
                     break
         i += 1
     body = text[start:i + 1]
+    body = re.sub(r"(?m)^\s*#.*$", "", body)          # comment lines
     body = re.sub(r",(\s*[}\]])", r"\1", body)        # trailing commas
     return json.loads(body)
 

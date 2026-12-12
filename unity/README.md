@@ -100,7 +100,7 @@ getting in:
   moves the character and fights; its bag, skill and character windows are
   closed there, as before.
 - **Without a server** (`TestHero.cs`). The profile's character is
-  **Tester**: the client's highest level (60), every mastery at 24 and
+  **Tester**: the client's highest level (60), every mastery at 60 and
   every skill at its top, the stat points in STR, the best piece of every
   slot at +10 with every stone at its cap and one element, a dao and a
   shield in the hands and one weapon of each of the other four kinds
@@ -168,17 +168,25 @@ Designed anew for this client (`Skills.cs` the rules, `SkillBook.cs` the
 data, `SkillActs.cs` what each skill does). The layout is the familiar one of
 mastery trees; every name, icon and effect is this game's own.
 
-- **Fourteen masteries**, each with a level (0 to 24) and a tree of skills:
+- **Fourteen masteries**, each with a level (0 to 60) and a tree of skills:
   five weapon masteries (Sword and Shield, Jian Arts, Spear Arts, Bow Arts,
   Longsword Arts) and nine elements (Fire, Cold, Lightning, Force, Poison,
-  Shadow, Blood, Spirit, Dragon). 142 skills in all: active skills,
+  Shadow, Blood, Spirit, Dragon). 170 skills in all: active skills,
   strengthenings cast on oneself and passives that are always at work.
 - **The rules.** A mastery cannot pass the character's level, and all
   masteries together cannot pass three times the level, so a character
   chooses. A level of a mastery costs `20 + 8 × level` skill points. Level
   *r* of a skill asks for its mastery at `Req + r − 1` and for the skills it
   is joined to above it, and costs `(5 + 2 × Req) × (1 + 0.35 × (r − 1))`
-  points; a skill has up to ten levels. Skill points: 60 to begin with,
+  points. A skill has up to twenty levels: the first ten ask one mastery
+  level each, the eleventh to the twentieth three each
+  (`Skills.ReqMastery`), and none may ask for more than mastery 60
+  (`Skills.TopRank`), so a first-row skill reaches level 20 at mastery 40
+  and the highest arts stop earlier. The burning hand stays at ten.
+- **Past the old summit.** Every mastery has two arts beyond its old tree
+  (`SkillBook.High`): an art at mastery 30 at the end of its second line
+  (`<mastery>_high`) and a master's passive at 40 at the end of its third
+  (`<mastery>_master`: its own stat, critical rate and life). Skill points: 60 to begin with,
   `30 + 15 × level` at every level, and one or more for every kill.
   Everything can be unlearned for 200 gold a level.
 - **Each element has the same bones and its own mark**: an edge on the
@@ -246,7 +254,8 @@ mastery trees; every name, icon and effect is this game's own.
   sets with meshes and colours of their own (`Wardrobe.Prefix`:
   `A_armor4_chest` and so on; `Looks.Armours` `armor/3` .. `garment/5`),
   each with an outline of its own (layered pauldrons, tassets, capes,
-  wings, crowns), and three rings built in `Jewels.cs` with hand-drawn icons. The
+  wings, crowns), and three sets of earrings, necklace and ring built in
+  `Jewels.cs` (forms `pearl`, `porphyry`, `halo`) with hand-drawn icons. The
   level table has sixty rows, so a character can reach them.
 - **How they are held and swung** (`ArmPose.cs`). The animation set has no
   spear, bow or two-handed clips, so the arms have a layer of their own
@@ -488,8 +497,12 @@ clipping to white.
 
 ## Quests
 
-The twelve quests of the Godot client (`tools/unity/bake_quests.py` bakes
-them into `StreamingAssets/world/quests.json`), with its rules in
+The quests of the Godot client: the twelve of Dunhuang and the eighteen of
+Constantinople (Lv 30 to 58: the walls, the marauders and their insignia,
+the plains' beasts, the corsairs on the coast and Captain Vane's compass,
+the frost and ember grounds, the Sun Guardians and, last, the Sun
+Colossus). `tools/unity/bake_quests.py` bakes them into
+`StreamingAssets/world/quests.json`; the rules are in
 `Quests.cs`: kill, collect and talk objectives, level and chain requirements,
 rewards of experience, gold and items (refused while the bag has no room),
 abandoning, and the saved state. People with a quest to give show "!", those
@@ -497,6 +510,62 @@ to return to show "?". Clicking a person (or E beside them) opens the quest
 window (`QuestUi.cs`); the tracker stands under the map and K (or L) opens the log.
 One objective of the Godot data (the bandit archer) is left out: that monster
 is not in the Unity world.
+
+## The caravan trade
+
+Between the two cities runs a trade of this client's own (`Caravan.cs` the
+rules, `CaravanUi.cs` the window). It is **single-player**: it is not on the
+game server and not in the Godot client, where the two caravan masters only
+stand at their posts.
+
+- **Caravan Master Hong** stands across the road from Dunhuang's
+  teleporter, **Caravan Master Yusuf** across from Constantinople's. Each
+  sells four goods of his city by the crate (Dunhuang: tea, silk,
+  porcelain, jade; Constantinople: wool, glass, spice, amber; 150 to 900
+  gold a crate) and buys the other city's for about 1.6 times what they
+  cost there. Goods sold back where they were bought return four fifths.
+- **The pack camel** carries the load and follows the trader (crates in
+  the colours of the goods on its back). It carries 10 crates for a Porter;
+  the profit brought home raises the rank (Trader at 20 000 gold, Merchant
+  at 80 000, Caravan Master at 250 000, Lord of the Road at 700 000) and
+  the camel then carries 14, 18, 24 and 30.
+- **The road must be walked.** The teleporters take no loaded caravan.
+  Every 170 to 260 m walked outside the cities raiders fall on the caravan,
+  two to four of them at about the trader's level: bandits near Dunhuang,
+  marauders in the ravine, corsairs on the plains. They do not come back
+  when they are down. If the trader falls, half the load (the dearest
+  crates first) is lost.
+- The load, the profit and the runs are in the saved file. A line at the
+  top of the screen says what is carried, where it is bound and what it is
+  worth there.
+
+## Set bonuses and the glow of + weapons
+
+- **The nine armour sets of Constantinople give bonuses** for two, four and
+  six pieces of one set (`Items.SetRules`, added to the sheet in
+  `CharStats.Mods`): heavy armour gives physical defence, then life, then
+  both attacks; protectors give critical rate, attack speed, then attack
+  and evasion; garments give magical defence, mana, then magical attack
+  and cast speed. The Lv 42 sets give 1.3 times and the Lv 52 sets 1.6
+  times the Lv 32 amounts. A piece's tooltip lists the steps (green when at
+  work), and the Character window names the set worn and its count. The
+  Godot client and the game server do not have set bonuses.
+- **The glow of + weapons is stronger at the steps that matter**
+  (`weapon_glow.gd` in the Godot project is the one source; the world
+  export carries it to `Wardrobe.cs`): a light on the weapon from +5,
+  sparks from +7, and at +10 a wide halo, a rainbow sheen and a burst of
+  sparks.
+
+## The far plains and the Sun Colossus
+
+Past the eleven monster groups of Constantinople's plains (Lv 30 to 58) lie
+three new grounds from the Godot world: the **corsairs' landing** in the
+north (corsairs, gunners and Captain Vane), the **frost and ember fields**
+in the north-east (ice golems, flame golems, and magma scorpions in the
+south-east) and the **Sun Altar** in the far north-east, a ring of standing
+stones where Sun Guardians keep the **Sun Colossus**, the Lv 60 world boss.
+The Colossus wakes again two minutes after it falls (`respawn` in the
+monster data); everything else keeps the usual few seconds.
 
 ## Pets and mounts
 
@@ -876,8 +945,8 @@ waking in the city, experience, level and gold, and the things monsters drop
 
 What is **not** connected to the server in this client, and therefore
 switched off while on one (nothing is simulated locally in its place): the
-bag and equipment windows, shops, potions, skills, alchemy, quests, pets and
-mounts, the teleporters, parties and trade. The health bar's maximum is worked out here from the level
+bag and equipment windows, shops, potions, skills, alchemy, quests, the
+caravan trade, pets and mounts, the teleporters, parties and trade. The health bar's maximum is worked out here from the level
 and the equipment and can be off for a character with spent stat points.
 The single-player character is put away on entering a server's world and is
 back, unchanged, on leaving it. ENet traffic is not encrypted (the Godot

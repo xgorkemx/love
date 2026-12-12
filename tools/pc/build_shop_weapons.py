@@ -3071,141 +3071,239 @@ def sword_seraph():
     export('sword_6', parts)
 
 
+# ------------------------------------------------------------------ shield pieces 4-6
+# a breaking wave seen from the side: u runs the way it travels, v is its height; the last two points sink its foot into whatever carries it
+BREAKER = cr([(0.0, 0.012), (0.035, 0.022), (0.07, 0.046), (0.1, 0.066), (0.125, 0.068), (0.143, 0.056), (0.148, 0.04), (0.139, 0.028), (0.128, 0.033)], 3) + \
+    cr([(0.134, 0.043), (0.125, 0.05), (0.113, 0.044), (0.107, 0.03), (0.11, 0.018), (0.126, 0.012)], 3) + [(0.126, -0.03), (0.0, -0.03)]
+
+
+def wrap_xz(outline, R, a0, k=1.0, turn=1, cx=0.0, cz=0.0):
+    """A local outline (u along, v outward) laid round a circle of radius R in
+    the X-Z plane from the angle a0, running counter-clockwise (turn = 1) or
+    clockwise (-1), scaled by k."""
+    out = []
+    for u, v in outline:
+        a = a0 + turn * u * k / R
+        out.append((cx + math.cos(a) * (R + v * k), cz + math.sin(a) * (R + v * k)))
+    return out
+
+
+def cab(name, r, m, loc, sy=0.6, n=8, sx=1.0, sz=1.0):
+    """A cabochon: a low dome of stone set on a face that looks toward -Y."""
+    o = sphere(name, r, m, loc, n)
+    o.scale = (sx, sy, sz)
+    return o
+
+
+def ray_plate(name, c, a, r0, r1, wid, th, m, edge=None, y=0.0, waist=0.3):
+    """A blade ray in the X-Z plane from radius r0 to r1 about c = (x, z) at the
+    angle a, `wid` to either side at its widest, `waist` of the way out."""
+    d = (math.cos(a), math.sin(a))
+    ln = r1 - r0
+    o = [(0.0, -wid * 0.5), (waist * ln, -wid), (ln, 0.0), (waist * ln, wid), (0.0, wid * 0.5)]
+    return cut_blade(name, at2(o, (c[0] + d[0] * r0, c[1] + d[1] * r0), d), th, m, min(wid * 0.55, 0.009), edge, y)
+
+
+def flame_plate(name, c, a, r0, r1, wid, th, m, edge=None, y=0.0, flip=1):
+    """A tongue of flame cut flat in the X-Z plane, licking out from r0 to r1 about c at the angle a."""
+    d = (math.cos(a), math.sin(a))
+    ln = r1 - r0
+    o = [(0.0, -1.0), (0.24, -1.2), (0.47, -0.55), (0.66, -0.8), (1.0, 0.3), (0.7, 0.42), (0.5, 1.05), (0.26, 0.8), (0.0, 1.0)]
+    return cut_blade(name, at2([(u * ln, v * wid) for u, v in o], (c[0] + d[0] * r0, c[1] + d[1] * r0), d, 1.0, flip), th, m, min(wid * 0.4, 0.006), edge, y)
+
+
+def shell_fan(name, hinge, r, m, surf, dome=0.03, ribs=9, a0=18.0, a1=162.0, nu=6, u0=0.1, sink=0.003):
+    """The upper valve of a fluted scallop laid on a face: it fans from `hinge`
+    (x, z) through a0..a1 degrees, swells `dome` toward the viewer (-Y) and
+    its scalloped edge sinks into the face (surf(x, z) -> y). The small hole
+    left at the hinge is for a boss to cover."""
+    nv = ribs * 4
+
+    def fn(i, j):
+        u = u0 + (1 - u0) * i
+        a = math.radians(a0 + (a1 - a0) * j)
+        fl = 0.5 + 0.5 * math.cos(j * ribs * TAU)                    # 1 on a rib, 0 in a groove
+        rr = r * u * (1 - 0.08 * (1 - fl) * u * u)
+        x, z = hinge[0] + math.cos(a) * rr, hinge[1] + math.sin(a) * rr
+        h = dome * math.sin(min(1.0, u * 1.06) * math.pi) ** 0.55 * (0.5 + 0.5 * fl) * math.sin(j * math.pi) ** 0.3 if 0 < j < 1 else 0.0
+        return (x, surf(x, z) + sink - h, z)
+    o = sheet(name, fn, nu, nv, m)
+    if sum(p.normal.y * p.area for p in o.data.polygons) > 0:        # an open sheet: make sure it looks at the viewer
+        o.data.flip_normals()
+    return o
+
+
+def set_y(o, y):
+    """Push a piece built in the X-Z plane back (+) or forward (-) to depth y."""
+    o.location = (o.location[0], y, o.location[2])
+    return o
+
+
 # ------------------------------------------------------------------ round shields 4-6
 def shield_tidewatch():
-    """Lv 32: Tidewatch Buckler: a turned sea-steel disc with four raised
-    silver rings that run in waves, teal enamel between them and a ring of
-    pearls, a great domed aquamarine in a clawed silver bezel, and a rim of
-    laid rope held by silver clasps."""
+    """Lv 32: Tidewatch Buckler: a sea-steel buckler ringed by eight breaking
+    waves that chase each other round the rim, each curling over a pearl; a
+    silver rim and a ring of laid rope inside it, a band of teal enamel set
+    with pearls and aquamarines between two silver rings that run in waves,
+    and on the middle a great fluted silver scallop shell fanning up from a
+    sea pearl, two wave scrolls curling away under its hinge."""
     reset()
-    R = 0.3
+    R = 0.28
     M = tide()
-    silver, pearl, rope = M['silver'], M['pearl'], M['rope']
-    RINGS = (0.118, 0.162, 0.206, 0.25)
+    deep, silver, pearl, rope, aqua = M['deep'], M['silver'], M['pearl'], M['rope'], M['aqua']
+    RI, RO = 0.192, 0.25
 
     def dome(r):
-        return 0.045 * (1 - (r / R) ** 2)
+        return 0.05 * (1 - (r / R) ** 2)
 
     def ring_r(k, a):
-        return RINGS[k] + 0.0075 * np.sin(12 * a + k * math.pi)
+        return (RI, RO)[k] + 0.006 * np.sin(16 * a + k * math.pi)
+
+    def foam(r, a):
+        return ridge(r - (0.221 + 0.011 * np.sin(8 * a + 0.6)), 0.0045)
 
     def face_h(r, a):
-        h = dome(r) + 0.01 * sstep(0.105, 0.09, r)
-        for k in range(4):
-            h = h + 0.0085 * ridge(r - ring_r(k, a), 0.0075)
+        h = dome(r) + 0.004 * foam(r, a)
+        for k in range(2):
+            h = h + 0.009 * ridge(r - ring_r(k, a), 0.007)
         return h
 
     def face_col(x, z):
         r = np.hypot(x, z) + 1e-6
         a = np.arctan2(z, x)
-        col = np.array([0.5, 0.62, 0.72]) * (0.84 + 0.16 * np.sin(r * 520 + 1.5 * np.sin(a * 3)))[..., None]
-        band = (r > ring_r(1, a)) & (r < ring_r(2, a))
+        col = np.array([0.5, 0.62, 0.72]) * (0.8 + 0.2 * np.cos(a * 48 + 2.0 * np.sin(r * 40)))[..., None]
+        band = (r > ring_r(0, a)) & (r < ring_r(1, a))
         teal = np.array([0.02, 0.4, 0.42]) * (0.8 + 0.2 * np.sin(a * 24 + 14 * np.sin(r * 60)))[..., None]
         col = np.where(band[..., None], teal, col)
-        col = np.where((r > ring_r(3, a))[..., None], np.array([0.16, 0.27, 0.34]) * (0.85 + 0.15 * np.sin(a * 96))[..., None], col)
-        inner = r < ring_r(0, a)
-        crest = inner & (np.sin(r * 150 - 2.0 * np.sin(a * 12)) > 0.86) & (r > 0.095)
-        col = np.where(crest[..., None], np.array([0.86, 0.9, 0.93]), col)
-        for k in range(4):
-            col = np.where((ridge(r - ring_r(k, a), 0.0075) > 0.42)[..., None], np.array([0.9, 0.92, 0.94]), col)
+        col = np.where((band & (foam(r, a) > 0.45))[..., None], np.array([0.55, 0.86, 0.86]), col)
+        col = np.where((r > ring_r(1, a))[..., None], np.array([0.16, 0.27, 0.34]) * (0.85 + 0.15 * np.sin(a * 96))[..., None], col)
+        for k in range(2):
+            col = np.where((ridge(r - ring_r(k, a), 0.007) > 0.42)[..., None], np.array([0.9, 0.92, 0.94]), col)
         return col
 
+    surf = lambda x, z: -dome(math.hypot(x, z))
     Rr, A, S = polar(0.003, R, 36, 96)
-    parts = [relief('face', Rr * np.cos(A), Rr * np.sin(A), face_h(Rr, A), face_col, 0.26, 0.9, 0.0, 0.0, None, 1024, 0.0, 0.45)]
-    for k in range(12):
-        a = k / 12 * TAU + TAU / 24
-        r = 0.184
-        parts.append(sphere('pearl', 0.0105, pearl, (math.cos(a) * r, -dome(r) - 0.006, math.sin(a) * r), 6))
-    # the boss: an aquamarine dome in a silver bezel with six claws
-    y0 = -dome(0.0) - 0.006
-    parts.append(facing(loft('bezel', [(0, circle(0.1, 28)), (0.014, circle(0.096, 28)), (0.026, circle(0.08, 28))], silver, True), y0))
-    gemo = sphere('aqua', 0.08, M['aqua'], (0, y0 - 0.018, 0), 16)
-    gemo.scale = (1, 0.62, 1)
-    parts.append(gemo)
-    for k in range(6):
-        a = k / 6 * TAU
-        ca, sa = math.cos(a), math.sin(a)
-        parts.append(tube('claw', [(ca * 0.098, y0 - 0.006, sa * 0.098), (ca * 0.084, y0 - 0.036, sa * 0.084), (ca * 0.056, y0 - 0.057, sa * 0.056)], [0.009, 0.008, 0.002], silver, 6, True, 0.6))
-    # rope rim and its clasps
-    parts += rope_ring('rope', R + 0.004, -0.005, 0.0085, 0.0098, rope, 34, 5, 4)
-    for k in range(8):
-        a = k / 8 * TAU
-        o = Vector((math.cos(a), 0, math.sin(a)))
-        c = o * (R + 0.004) + Vector((0, -0.005, 0))
-        loop = [c + (o * math.cos(b) + Vector((0, 1, 0)) * math.sin(b)) * 0.02 for b in (j / 10 * TAU for j in range(11))]
-        parts.append(tube('clasp', loop, 0.0075, silver, 6, True, 2.2, False))
+    parts = [relief('face', Rr * np.cos(A), Rr * np.sin(A), face_h(Rr, A), face_col, 0.26, 0.9, 0.0, 0.0, None, 1024, 0.0, 0.3)]
+    # the waves round the rim
+    NW, RB = 10, R - 0.006
+    KW = TAU * RB / NW / 0.126                      # each wave's foot stands on the back of the next
+    for j in range(NW):
+        a0 = j / NW * TAU + 0.12
+        parts.append(cut_blade('wave%d' % j, wrap_xz(BREAKER, RB, a0, KW), 0.016, deep, 0.007, silver, -0.004))
+        ap, rp = a0 + 0.1135 * KW / RB, RB + 0.036 * KW
+        parts.append(sphere('wpearl%d' % j, 0.013, pearl, (math.cos(ap) * rp, -0.004, math.sin(ap) * rp), 5))
+    parts.append(ring_xz('rim', R, -0.005, 0.013, silver, 56))
+    rr = R - 0.025
+    parts += rope_ring('rope', rr, -dome(rr) - 0.006, 0.0062, 0.0072, rope, 26, 4, 4)
+    # pearls and aquamarines on the enamel
+    for j in range(16):
+        a = j / 16 * TAU
+        c = (math.cos(a) * 0.221, -dome(0.221) - 0.004, math.sin(a) * 0.221)
+        if j % 2:
+            parts.append(sphere('pearl%d' % j, 0.0085, pearl, c, 5))
+        else:
+            parts.append(disc_xz('seat%d' % j, c, 0.0165, 0.008, silver, 8))
+            parts.append(cab('aqua%d' % j, 0.0125, aqua, (c[0], c[1] - 0.003, c[2]), 0.6, 6))
+    # the shell and the pearl at its hinge
+    HZ = -0.082
+    parts.append(shell_fan('shell', (0, HZ), 0.18, silver, surf, 0.034, 9, 16, 164, 6))
+    yh = surf(0, HZ)
+    parts.append(disc_xz('hinge', (0, yh - 0.012, HZ), 0.042, 0.02, silver, 16))
+    parts.append(cab('hpearl', 0.031, pearl, (0, yh - 0.02, HZ), 0.75, 12))
+    for s in (-1, 1):
+        sp = [(0.0, HZ - 0.036), (s * 0.03, HZ - 0.046), (s * 0.058, HZ - 0.05)] + spiral(s * 0.086, HZ - 0.02, 0.031, 0.95, -math.pi / 2, s, 14, 0.75)
+        parts.append(tube('scroll%d' % s, [(x, surf(x, z) - 0.006, z) for x, z in sp], [0.0105 - 0.007 * i / 17 for i in range(18)], silver, 6))
+        parts.append(cab('ear%d' % s, 0.012, aqua, (s * 0.052, surf(s * 0.052, HZ + 0.004) - 0.012, HZ + 0.004), 0.6, 6))
     parts += round_back(R)
     export('shield_round_4', parts)
 
 
 def shield_porphyry():
     """Lv 42: Porphyry Medallion: a domed field of purple enamel traced with
-    gold, a gold laurel wreath laid round it and tied below, an amethyst where
-    the branches meet, a raised gold lion mask with a ring in its jaws, and a
-    heavy gold rim set with amethysts."""
+    gold inside a heavy gold rim, and round the rim a triumphal wreath: two
+    gold laurel branches whose leaves stand out past the shield, tied below
+    with purple ribbons and meeting above under a three-pointed diadem with
+    an amethyst; amethysts in gold collars ring the field, and in the middle
+    roars a gold lion mask, a ring in its jaws."""
     reset()
-    R = 0.3
+    R = 0.285
     M = porph()
-    gold, gem = M['gold'], M['gem']
+    gold, gem, silk = M['gold'], M['gem'], M['silk']
+    RS = R + 0.004
 
     def dome(r):
         return 0.06 * (1 - (r / R) ** 2)
 
     def face_h(r, a):
-        return dome(r) + 0.007 * ridge(r - 0.272, 0.006) + 0.006 * ridge(r - 0.15, 0.006) + 0.012 * sstep(0.13, 0.115, r)
+        return dome(r) + 0.007 * ridge(r - 0.262, 0.006) + 0.006 * ridge(r - 0.168, 0.005)
 
     def face_col(x, z):
         r = np.hypot(x, z) + 1e-6
         a = np.arctan2(z, x)
         g = np.array([1.0, 0.7, 0.18])
         col = np.array([0.15, 0.015, 0.23]) * (0.75 + 0.35 * (r / R))[..., None]
-        fil = (np.abs(np.sin(a * 16 + 5 * np.sin(r * 42))) < 0.055) & (r > 0.158) & (r < 0.264)
+        fil = (np.abs(np.sin(a * 16 + 5 * np.sin(r * 42))) < 0.055) & (r > 0.175) & (r < 0.256)
         col = np.where(fil[..., None], g * 0.7, col)
-        dots = (np.hypot(((a * 24 / TAU) % 1.0 - 0.5) * TAU / 24 * r, r - 0.262) < 0.0035)
-        col = np.where(dots[..., None], g, col)
-        col = np.where(((ridge(r - 0.272, 0.006) > 0.4) | (ridge(r - 0.15, 0.006) > 0.4) | (r > 0.284))[..., None], g, col)
-        flute = 0.78 + 0.22 * np.cos(a * 20)
-        return np.where((r < 0.13)[..., None], g * flute[..., None], col)
+        sc = (np.abs(np.sin(r * 150 + np.abs(np.sin(a * 12)) * 1.8)) < 0.1) & (r < 0.162)      # scales under the mane
+        col = np.where(sc[..., None], g * 0.55, col)
+        return np.where(((ridge(r - 0.262, 0.006) > 0.4) | (ridge(r - 0.168, 0.005) > 0.4) | (r > 0.272))[..., None], g, col)
 
     Rr, A, S = polar(0.003, R, 36, 96)
-    parts = [relief('face', Rr * np.cos(A), Rr * np.sin(A), face_h(Rr, A), face_col, 0.25, 0.45, 0.0, 0.0, None, 1024, 0.0, 0.45)]
-    surf = lambda x, z: -dome(math.hypot(x, z)) - 0.007
-    RW = 0.214
+    parts = [relief('face', Rr * np.cos(A), Rr * np.sin(A), face_h(Rr, A), face_col, 0.25, 0.45, 0.0, 0.0, None, 1024, 0.0, 0.35)]
+    parts.append(ring_xz('rim', RS, -0.003, 0.016, gold, 60))
+
+    # the wreath: its stems lie on the rim, the great leaves stand out past it and the lesser lie in on the enamel
+    def wsurf(x, z):
+        r = math.hypot(x, z)
+        return -0.024 + 0.2 * (r - RS) if r >= RS else min(-0.024, -dome(r) - 0.01)
     for s in (-1, 1):
         br = []
-        for k in range(24):
-            a = math.radians(-90 + s * (5 + k / 23 * 166))
-            br.append((math.cos(a) * RW, surf(math.cos(a) * RW, math.sin(a) * RW), math.sin(a) * RW))
-        parts += laurel('wreath%d' % s, br, gold, 0.058, 0.0165, 1, 0.005, 0.6, 1, s, 0.32, 0, surf)
-    parts.append(sphere('knot', 0.016, gold, (0, surf(0, -RW) - 0.008, -RW), 8))
+        for i in range(21):
+            a = math.radians(-90 + s * (8 + i / 20 * 150))
+            br.append((math.cos(a) * RS, -0.024, math.sin(a) * RS))
+        parts += laurel('wreath%d' % s, br, gold, 0.105, 0.028, 1, 0.006, 0.74, 1, 1, 0.3, -s, wsurf)
+        bi = [(x * (RS - 0.02) / RS, wsurf(x * (RS - 0.02) / RS, z * (RS - 0.02) / RS), z * (RS - 0.02) / RS) for x, y, z in br]
+        parts += laurel('wreathin%d' % s, bi, gold, 0.052, 0.016, 2, 0.0035, 0.7, 2, 1, 0.3, s, wsurf)
+    # the ribbons that tie it
+    parts.append(sphere('knot', 0.021, gold, (0, -0.026, -RS), 8))
     for s in (-1, 1):
-        parts.append(tube('tail%d' % s, [(s * 0.008, surf(0, -RW) - 0.006, -RW), (s * 0.03, surf(0.03, -0.245) - 0.002, -0.245), (s * 0.022, surf(0.022, -0.268), -0.27)], [0.008, 0.0095, 0.006], gold, 6, True, 0.3))
-    parts.append(sphere('topgem', 0.017, gem, (0, surf(0, RW) - 0.008, RW), 10, 0.8))
-    parts.append(ring_xz('topbezel', 0.019, surf(0, RW) - 0.003, 0.005, gold, 16, 0.0, RW))
+        d = (s * 0.42, -1)
+        parts.append(cut_blade('ribbon%d' % s, at2([(0.0, -0.013), (0.125, -0.023), (0.106, 0.0), (0.125, 0.023), (0.0, 0.013)], (s * 0.006, -RS - 0.006), d), 0.007, silk, 0.003, None, -0.02))
+        parts.append(cut_blade('ribtip%d' % s, at2([(0.09, -0.0225), (0.103, -0.0235), (0.086, 0.0), (0.103, 0.0235), (0.09, 0.0225), (0.073, 0.0)], (s * 0.006, -RS - 0.006), d), 0.01, gold, 0.002, None, -0.02))
+    # the diadem
+    zt = RS
+    crown = [(0.0, zt - 0.03), (0.082, zt - 0.04), (0.096, zt + 0.004), (0.084, zt + 0.07), (0.056, zt + 0.024), (0.03, zt + 0.036), (0.0, zt + 0.108)]
+    parts.append(cut_blade('diadem', mirror_x(crown), 0.022, gold, 0.006, None, -0.02))
+    parts.append(cab('crowngem', 0.03, gem, (0, -0.033, zt + 0.014), 0.6, 10, 0.85, 1.2))
+    for x, z in ((0.0, zt + 0.108), (0.084, zt + 0.07), (-0.084, zt + 0.07)):
+        parts.append(sphere('crownbead', 0.0085, gold, (x, -0.02, z), 6))
+    # amethysts round the field
+    for j in range(8):
+        a = j / 8 * TAU + TAU / 16
+        c = (math.cos(a) * 0.212, -dome(0.212) - 0.004, math.sin(a) * 0.212)
+        parts.append(disc_xz('collar%d' % j, c, 0.02, 0.009, gold, 10))
+        parts.append(cab('fgem%d' % j, 0.015, gem, (c[0], c[1] - 0.004, c[2]), 0.6, 8))
     # the lion mask
     y0 = -dome(0.0) - 0.012
-    head = lion_head(gold, gem, M['dgold'], 12, 16)
-    xform(head, Matrix.Translation((0, y0 - 0.03, 0.008)) @ Matrix.Diagonal((0.068, 0.05, 0.068, 1.0)))
+    head = lion_head(gold, gem, M['dgold'], 10, 16)
+    xform(head, Matrix.Translation((0, y0 - 0.036, 0.014)) @ Matrix.Diagonal((0.094, 0.062, 0.094, 1.0)))
     parts += head
-    parts.append(ring_xz('knocker', 0.033, y0 - 0.1, 0.0065, gold, 24, 0.0, -0.062))
-    # rim
-    parts.append(ring_xz('rim', R + 0.004, -0.003, 0.016, gold, 72))
-    for k in range(12):
-        a = k / 12 * TAU + TAU / 24
-        parts.append(sphere('rimgem', 0.011, gem, (math.cos(a) * (R + 0.004), -0.018, math.sin(a) * (R + 0.004)), 6))
+    parts.append(ring_xz('knocker', 0.042, y0 - 0.116, 0.008, gold, 20, 0.0, -0.076))
     parts += round_back(R)
     export('shield_round_5', parts)
 
 
 def shield_halo():
-    """Lv 52: Sunfire Halo Shield: a white-gold sun: a domed disc chased with
-    rays about a great glowing amber, eight long rays and eight flames between
-    them standing out past its rim, and a halo ring carried on the long rays
-    clear of the disc, a citrine at every crossing."""
+    """Lv 52: Sunfire Halo Shield: a winged sun: a white-gold disc chased with
+    rays about a great glowing amber in a corona, six long blade rays and
+    eight flames standing out past its rim, a halo ring carried on the rays
+    clear of the disc with a citrine at every crossing, and to either side a
+    wing of white blade feathers edged in white-gold under a row of gold
+    coverts, sweeping up from behind the disc."""
     reset()
     M = sunf()
-    pale, wgold, amber = M['pale'], M['wgold'], M['amber']
-    Rd, RH = 0.235, 0.335
+    pale, wgold, white, amber, citrine = M['pale'], M['wgold'], M['white'], M['amber'], M['citrine']
+    Rd, RH = 0.235, 0.33
 
     def dome(r):
         return 0.055 * (1 - (r / Rd) ** 2)
@@ -3231,23 +3329,32 @@ def shield_halo():
         return col
 
     Rr, A, S = polar(0.003, Rd, 30, 96)
-    parts = [relief('face', Rr * np.cos(A), Rr * np.sin(A), face_h(Rr, A), face_col, 0.2, 1.0, 0.0, 0.0, None, 1024, 0.0, 0.45)]
-    parts.append(ring_xz('rim', Rd, -0.004, 0.0125, wgold, 72))
+    parts = [relief('face', Rr * np.cos(A), Rr * np.sin(A), face_h(Rr, A), face_col, 0.2, 1.0, 0.0, 0.0, None, 1024, 0.0, 0.42)]
+    parts.append(ring_xz('rim', Rd, -0.004, 0.0125, wgold, 64))
+    # the wings, behind the disc: feathers hung along a rising arm, short and level at the root, long and raised at the tip
+    for s in (-1, 1):
+        for j in range(7):
+            a = math.radians(-30 + 15 * j)
+            b = (s * (0.2 + 0.014 * j), -0.075 + 0.026 * j)
+            parts.append(set_y(feather_plate('prim%d%d' % (s, j), b, (s * math.cos(a), math.sin(a)), 0.122 + 0.024 * j, 0.036, 0.008, white, wgold, 0.02, -s), 0.0055 + 0.0018 * j))
+        for j in range(5):
+            a = math.radians(-24 + 19 * j)
+            b = (s * (0.205 + 0.019 * j), -0.058 + 0.036 * j)
+            parts.append(set_y(feather_plate('cov%d%d' % (s, j), b, (s * math.cos(a), math.sin(a)), 0.07 + 0.012 * j, 0.027, 0.008, wgold, None, 0.01, -s), -0.006 - 0.0018 * j))
+        arm = [(s * 0.17, -0.014, -0.1), (s * 0.215, -0.016, -0.062), (s * 0.25, -0.016, 0.0), (s * 0.28, -0.016, 0.07), (s * 0.292, -0.014, 0.12)]
+        parts.append(tube('arm%d' % s, arm, [0.016, 0.016, 0.014, 0.011, 0.005], wgold, 7))
+        parts.append(disc_xz('wboss%d' % s, (s * 0.262, -0.025, 0.0), 0.026, 0.014, wgold, 12))
+        parts.append(cab('wgem%d' % s, 0.018, citrine, (s * 0.262, -0.032, 0.0), 0.6, 8))
     # long rays out through the halo, flames between them
-    for j in range(16):
-        a = j / 16 * TAU + TAU / 32
-        o = Vector((math.cos(a), 0, math.sin(a)))
-        tg = Vector((-o.z, 0, o.x))
-        if j % 2 == 0:
-            parts.append(tube('ray', [o * 0.2 + Vector((0, -dome(0.2) - 0.006, 0)), o * 0.29 + Vector((0, -0.016, 0)), o * 0.42 + Vector((0, -0.012, 0))],
-                              [0.026, 0.019, 0.001], wgold, 4, False, 0.4))
-            parts.append(sphere('cit', 0.0125, M['citrine'], tuple(o * RH + Vector((0, -0.03, 0))), 6))
-        else:
-            fl = [o * 0.205 + Vector((0, -dome(0.205) - 0.005, 0)), o * 0.24 + tg * 0.012 + Vector((0, -0.012, 0)), o * 0.27 - tg * 0.01 + Vector((0, -0.01, 0)),
-                  o * 0.297 + tg * 0.008 + Vector((0, -0.008, 0)), o * 0.318 + Vector((0, -0.008, 0))]
-            parts.append(tube('flame', fl, [0.02, 0.017, 0.013, 0.008, 0.001], pale, 6, True, 0.35))
-    parts.append(ring_xz('halo', RH, -0.014, 0.011, wgold, 96))
-    parts.append(ring_xz('halo2', RH - 0.019, -0.012, 0.0045, wgold, 64))
+    for deg, r1 in ((90, 0.45), (45, 0.385), (135, 0.385), (270, 0.47), (225, 0.395), (315, 0.395)):
+        a = math.radians(deg)
+        parts.append(ray_plate('ray%d' % deg, (0, 0), a, 0.19, r1, 0.027, 0.016, wgold, pale, -0.014, 0.34))
+        parts.append(cab('cit%d' % deg, 0.0135, citrine, (math.cos(a) * RH, -0.026, math.sin(a) * RH), 0.7, 6))
+    for j in range(8):
+        a = (j + 0.5) / 8 * TAU
+        parts.append(flame_plate('flame%d' % j, (0, 0), a, 0.2, 0.312, 0.019, 0.01, pale, wgold, -0.009, 1 if j % 2 else -1))
+    parts.append(ring_xz('halo', RH, -0.014, 0.0105, wgold, 72))
+    parts.append(ring_xz('halo2', RH - 0.02, -0.012, 0.0045, wgold, 48))
     # the amber heart in a bezel with a corona of small rays
     y0 = -dome(0.0) - 0.004
     parts.append(facing(loft('bezel', [(0, circle(0.094, 28)), (0.014, circle(0.09, 28)), (0.026, circle(0.076, 28))], wgold, True), y0))
@@ -3257,22 +3364,27 @@ def shield_halo():
     for j in range(16):
         a = j / 16 * TAU
         o = Vector((math.cos(a), 0, math.sin(a)))
-        parts.append(tube('corona', [o * 0.088 + Vector((0, -dome(0.088) - 0.016, 0)), o * (0.142 if j % 2 == 0 else 0.124) + Vector((0, -dome(0.135) - 0.006, 0))], [0.012, 0.001], wgold, 4, False, 0.45))
+        parts.append(tube('corona', [o * 0.088 + Vector((0, -dome(0.088) - 0.016, 0)), o * (0.146 if j % 2 == 0 else 0.124) + Vector((0, -dome(0.135) - 0.006, 0))], [0.012, 0.001], wgold, 4, False, 0.45))
+    for j in range(8):
+        a = (j + 0.5) / 8 * TAU
+        parts.append(cab('rimcit%d' % j, 0.01, citrine, (math.cos(a) * 0.19, -dome(0.19) - 0.006, math.sin(a) * 0.19), 0.7, 6))
     parts += round_back(Rd)
     export('shield_round_6', parts)
 
 
 # ------------------------------------------------------------------ kite shields 4-6
 def shield_seawall():
-    """Lv 32: Sea-Wall Kite: a tall teal kite with a band of pale masonry and
-    battlements across it and painted swell below, a silver rib up the middle
-    that parts into three tines like a trident about an aquamarine, wave
-    scrolls at its foot, a riveted silver rim and merlons along the top edge."""
+    """Lv 32: Sea-Wall Kite: a tall teal kite with a band of pale masonry
+    across it and painted swell below, crowned with three silver merlons; a
+    great wave climbs each shoulder and breaks outward over a pearl, two
+    lesser waves below it; down the middle a silver trident rises out of a
+    fluted scallop shell with an aquamarine at its hinge, its staff running
+    down between wave scrolls to the foot, which is an anchor."""
     reset()
-    k = Kite(0.25, 0.3, 0.64, 0.06)
+    k = Kite(0.232, 0.28, 0.6, 0.06)
     M = tide()
-    silver = M['silver']
-    W0, CH, NC = 0.045, 0.035, 4                     # the wall: its foot, course height, courses
+    deep, silver, pearl, aqua = M['deep'], M['silver'], M['pearl'], M['aqua']
+    W0, CH, NC = 0.03, 0.035, 4                      # the wall: its foot, course height, courses
     W1 = W0 + CH * NC
 
     def wall(x, z):
@@ -3286,9 +3398,9 @@ def shield_seawall():
     def col(x, z):
         hw = kite_hw(z, k.w, k.top, k.bottom)
         depth = np.clip((z + k.bottom) / (k.top + k.bottom), 0, 1)
-        sea = lerp3((0.01, 0.2, 0.26), (0.03, 0.42, 0.44), depth)
+        seac = lerp3((0.01, 0.2, 0.26), (0.03, 0.42, 0.44), depth)
         swell = (np.sin(z * 70 + 2.4 * np.sin(x * 26 + z * 9)) > 0.9) & (z < W0 - 0.02)
-        c = np.where(swell[..., None], np.array([0.5, 0.82, 0.82]), sea)
+        c = np.where(swell[..., None], np.array([0.5, 0.82, 0.82]), seac)
         inw, mortar, idx = wall(x, z)
         stone = np.array([0.78, 0.8, 0.8]) * (0.86 + 0.14 * np.sin(idx * 2.1))[..., None]
         c = np.where(inw[..., None], stone, c)
@@ -3300,45 +3412,73 @@ def shield_seawall():
         inw, mortar, idx = wall(X, Z)
         return 0.005 * (inw & ~mortar)
 
-    parts = [k.face('wall', col, 0.35, 0.35, 1024, 78, 35, 0.5, h_fn)]
+    def ztop(x):
+        return k.top * math.sqrt(max(0.0, 1 - (x / k.w) ** 2))
+
+    parts = [k.face('wall', col, 0.35, 0.35, 1024, 78, 35, 0.36, h_fn)]
     parts.append(tube('rim', k.outline(1.0, 0.004, 80), 0.014, silver, 7, True, 1.0, False))
-    for q in k.outline(0.9, 0.0, 26)[:-1]:
-        parts.append(sphere('rivet', 0.008, silver, (q[0], q[1] - 0.008, q[2]), 5))
-    # the rib and its three tines
-    stem = [(0, -0.57 + i / 16 * 0.55) for i in range(17)]
-    parts.append(tube('rib', k.path(stem, 0.006), 0.015, silver, 6, True, 0.5))
-    parts.append(tube('tine', k.path([(0, -0.02), (0, 0.1), (0, 0.19), (0, 0.215), (0, 0.27)], 0.008), [0.013, 0.012, 0.012, 0.024, 0.001], silver, 6, True, 0.5))
+    for i, q in enumerate(k.outline(0.9, 0.0, 22)[:-1]):
+        if q[2] < 0.2:
+            parts.append(sphere('rivet%d' % i, 0.008, pearl if i % 2 else silver, (q[0], q[1] - 0.008, q[2]), 5))
+    # merlons on the top edge
+    for x, hw_, hh in ((-0.112, 0.032, 0.05), (0.0, 0.04, 0.062), (0.112, 0.032, 0.05)):
+        z0, z1 = ztop(abs(x) + hw_) - 0.012, ztop(x) + hh
+        mer = [(x - hw_, z0), (x + hw_, z0), (x + hw_, z1 - 0.014), (x + hw_ + 0.007, z1 - 0.014), (x + hw_ + 0.007, z1), (x - hw_ - 0.007, z1), (x - hw_ - 0.007, z1 - 0.014), (x - hw_, z1 - 0.014)]
+        parts.append(cut_blade('merlon', mer, 0.034, silver, 0.004, None, -0.014))
+    parts.append(cut_blade('loop', [(-0.007, ztop(0) + 0.012), (0.007, ztop(0) + 0.012), (0.007, ztop(0) + 0.04), (0.0, ztop(0) + 0.048), (-0.007, ztop(0) + 0.04)], 0.04, M['deep'], 0.002, None, -0.014))
+    # the waves up each side
     for s in (-1, 1):
-        tine = [(0, -0.05), (s * 0.045, -0.036), (s * 0.085, 0.0), (s * 0.1, 0.06), (s * 0.1, 0.13), (s * 0.1, 0.155), (s * 0.104, 0.205)]
-        parts.append(tube('tine%d' % s, k.path(tine, 0.008), [0.013, 0.013, 0.012, 0.012, 0.011, 0.021, 0.001], silver, 6, True, 0.5))
-        sp = spiral(s * 0.05, -0.47, 0.05, 1.15, math.pi if s > 0 else 0.0, s, 22, 0.8)
-        parts.append(tube('scroll%d' % s, k.path(sp, 0.007), [0.011 - 0.007 * i / 22 for i in range(23)], silver, 6))
-        sp = spiral(s * 0.036, -0.34, 0.036, 1.1, math.pi if s > 0 else 0.0, s, 18, 0.8)
-        parts.append(tube('scrollb%d' % s, k.path(sp, 0.007), [0.009 - 0.006 * i / 18 for i in range(19)], silver, 6))
-    yc = k.ys(0, -0.045)
-    parts.append(ring_xz('bezel', 0.034, yc - 0.012, 0.008, silver, 24, 0.0, -0.045))
-    g = sphere('aqua', 0.031, M['aqua'], (0, yc - 0.014, -0.045), 12)
-    g.scale = (1, 0.7, 1)
-    parts.append(g)
-    # merlons along the top edge and a pointed foot
-    for x in (-0.168, -0.084, 0.0, 0.084, 0.168):
-        z0 = k.top * math.sqrt(max(0.0, 1 - (x / k.w) ** 2))
-        parts.append(plate('merlon', [(x - 0.024, z0 - 0.012), (x + 0.024, z0 - 0.012), (x + 0.024, z0 + 0.034), (x - 0.024, z0 + 0.034)], 0.022, silver, -0.006))
-    parts.append(loft('foot', [(-k.bottom - 0.05, circle(0.001, 8)), (-k.bottom + 0.01, circle(0.018, 8)), (-k.bottom + 0.035, circle(0.012, 8))], silver, True))
+        for j, (zb, kw, lean) in enumerate(((-0.15, 1.0, 10.0), (-0.37, 1.0, 4.0), (-0.52, 0.72, 4.0))):
+            z1 = zb + 0.146 * kw
+            b = (s * (float(k.hw(zb)) - 0.004), zb)
+            d = Matrix.Rotation(-s * math.radians(lean), 2) @ Vector((s * (float(k.hw(z1)) - float(k.hw(zb))), z1 - zb))       # leaning out from the edge it climbs
+            parts.append(cut_blade('wave%d%d' % (s, j), at2(BREAKER, b, d, kw, -s), 0.016, deep, 0.006 * kw + 0.001, silver, -0.008))
+            dn = Vector(d).normalized()
+            pc = Vector(b) + (dn * 0.12 + Vector((-dn.y, dn.x)) * -s * 0.031) * kw
+            parts.append(sphere('wpearl%d%d' % (s, j), 0.0105 * kw, pearl, (pc.x, -0.008, pc.y), 6))
+    # the trident out of the shell
+    HZ = -0.2
+    parts.append(tube('tine', k.path([(0, HZ + 0.06), (0, 0.07), (0, 0.168), (0, 0.198), (0, 0.262)], 0.008), [0.014, 0.0125, 0.0125, 0.027, 0.001], silver, 6, True, 0.5))
+    for s in (-1, 1):
+        tine = [(0, HZ + 0.07), (s * 0.05, HZ + 0.1), (s * 0.084, HZ + 0.15), (s * 0.094, 0.03), (s * 0.094, 0.098), (s * 0.094, 0.124), (s * 0.098, 0.18)]
+        parts.append(tube('tine%d' % s, k.path(tine, 0.008), [0.013, 0.013, 0.0125, 0.012, 0.0115, 0.023, 0.001], silver, 6, True, 0.5))
+    shell = scallop('shell', (0.0, HZ), 0.135, silver, 0.024, 9, 20, 160)
+    ysh = k.ys(0, HZ + 0.06, 0.004)
+    for o in shell:
+        set_y(o, ysh)
+    parts += shell
+    parts.append(disc_xz('bezel', (0, ysh - 0.014, HZ + 0.012), 0.037, 0.018, silver, 14))
+    parts.append(cab('aqua', 0.03, aqua, (0, ysh - 0.022, HZ + 0.012), 0.7, 12))
+    stem = [(0, HZ - 0.01 - i / 12 * 0.34) for i in range(13)]
+    parts.append(tube('rib', k.path(stem, 0.006), 0.014, silver, 6, True, 0.5))
+    for s in (-1, 1):
+        sp = spiral(s * 0.046, -0.4, 0.046, 1.15, math.pi if s > 0 else 0.0, s, 20, 0.8)
+        parts.append(tube('scroll%d' % s, k.path(sp, 0.0095 + 0.0015 * s), [0.0105 - 0.007 * i / 20 for i in range(21)], silver, 7))
+        sp = spiral(s * 0.03, -0.49, 0.03, 1.1, math.pi if s > 0 else 0.0, s, 16, 0.8)
+        parts.append(tube('scrollb%d' % s, k.path(sp, 0.0095 + 0.0015 * s), [0.008 - 0.005 * i / 16 for i in range(17)], silver, 7))
+    # the anchor at the foot
+    zf = -k.bottom
+    anchor = [(0.0, zf - 0.105), (0.035, zf - 0.098), (0.07, zf - 0.074), (0.092, zf - 0.04), (0.116, zf - 0.022), (0.098, zf + 0.022), (0.07, zf - 0.018), (0.076, zf - 0.042),
+              (0.056, zf - 0.064), (0.03, zf - 0.076), (0.015, zf - 0.074), (0.015, zf + 0.05), (0.0, zf + 0.05)]
+    parts.append(cut_blade('anchor', mirror_x(anchor), 0.022, silver, 0.006, None, -0.012))
+    parts.append(cab('anchorgem', 0.011, aqua, (0, -0.024, zf - 0.086), 0.6, 6))
     parts += k.back()
     export('shield_kite_4', parts)
 
 
 def shield_laurel():
-    """Lv 42: Imperial Laurel Kite: a broad round-shouldered kite of purple
-    enamel diapered with gold, a gold border set with studs, and on it a great
-    gold laurel wreath tied with a ribbon about an eight-rayed boss with an
-    amethyst heart."""
+    """Lv 42: Imperial Laurel Kite: a broad kite of purple enamel diapered
+    with gold in a studded gold border. A gold lion looks out over its top,
+    his mane spilling past the shoulders and a forepaw gripping the rim on
+    either side; two laurel branches climb the lower edges, their leaves
+    standing out past the rim, and in the middle an amethyst burns in an
+    eight-rayed boss inside a wreath tied with a ribbon; an amethyst drop
+    hangs from the foot."""
     reset()
-    k = Kite(0.29, 0.38, 0.56, 0.065)
+    k = Kite(0.275, 0.33, 0.56, 0.065)
     M = porph()
-    gold, gem = M['gold'], M['gem']
-    CZ = 0.04
+    gold, gem, dgold = M['gold'], M['gem'], M['dgold']
+    CZ = -0.045
 
     def col(x, z):
         g = np.array([1.0, 0.7, 0.18])
@@ -3353,51 +3493,77 @@ def shield_laurel():
         c = np.where(((edge < 0.05) & (edge > 0.043))[..., None], g, c)
         return np.where((edge < 0.036)[..., None], g * (0.82 + 0.18 * np.sin((x + z) * 180))[..., None], c)
 
-    parts = [k.face('laurel', col, 0.25, 0.45, 1024, 72, 33, 0.5)]
-    parts.append(tube('rim', k.outline(1.0, 0.004, 84), 0.016, gold, 7, True, 1.0, False))
-    for i, q in enumerate(k.outline(0.925, 0.0, 30)[:-1]):
-        parts.append(sphere('stud', 0.0095, gem if i % 5 == 0 else gold, (q[0], q[1] - 0.009, q[2]), 5))
-    # the wreath
-    surf = lambda x, z: k.ys(x, z, 0.007)
-    RW = 0.158
+    parts = [k.face('laurel', col, 0.25, 0.45, 1024, 72, 33, 0.3)]
+    parts.append(tube('rim', k.outline(1.0, 0.004, 80), 0.016, gold, 7, True, 1.0, False))
+    for i, q in enumerate(k.outline(0.925, 0.0, 26)[:-1]):
+        if q[2] < 0.1:
+            parts.append(sphere('stud%d' % i, 0.0095, gem if i % 3 == 0 else gold, (q[0], q[1] - 0.009, q[2]), 5))
+    # laurel up the lower edges
     for s in (-1, 1):
         br = []
-        for j in range(22):
-            a = math.radians(-90 + s * (6 + j / 21 * 158))
+        for i in range(15):
+            z = -0.5 + i / 14 * 0.5
+            x = s * float(k.hw(z))
+            br.append((x, k.ys(x, z) - 0.014, z))
+        parts += laurel('edge%d' % s, br, gold, 0.088, 0.025, 1, 0.006, 0.78, 1, 1, 0.3, -s)
+    # the wreath round the boss, open above
+    surf = lambda x, z: k.ys(x, z, 0.007)
+    RW = 0.132
+    for s in (-1, 1):
+        br = []
+        for j in range(15):
+            a = math.radians(-90 + s * (7 + j / 14 * 132))
             x, z = math.cos(a) * RW, CZ + math.sin(a) * RW * 1.06
             br.append((x, surf(x, z), z))
-        parts += laurel('wreath%d' % s, br, gold, 0.07, 0.02, 1, 0.006, 0.62, 1, s, 0.3, 0, surf)
+        parts += laurel('wreath%d' % s, br, gold, 0.062, 0.018, 1, 0.005, 0.62, 1, s, 0.3, 0, surf)
     zt = CZ - RW * 1.06
-    parts.append(sphere('knot', 0.02, gold, (0, surf(0, zt) - 0.01, zt), 8))
+    parts.append(sphere('knot', 0.018, gold, (0, surf(0, zt) - 0.009, zt), 8))
     for s in (-1, 1):
-        tail = [(s * 0.01, zt), (s * 0.04, zt - 0.03), (s * 0.075, zt - 0.03), (s * 0.1, zt - 0.052), (s * 0.118, zt - 0.09)]
-        parts.append(tube('tail%d' % s, k.path(tail, 0.008), [0.012, 0.016, 0.016, 0.014, 0.003], gold, 6, True, 0.22))
+        tail = [(s * 0.01, zt), (s * 0.036, zt - 0.028), (s * 0.066, zt - 0.028), (s * 0.088, zt - 0.048), (s * 0.102, zt - 0.082)]
+        parts.append(tube('tail%d' % s, k.path(tail, 0.008), [0.011, 0.015, 0.015, 0.013, 0.003], M['silk'], 6, True, 0.22))
     # the boss: eight rays and an amethyst
     yc = k.ys(0, CZ)
     for j in range(8):
         a = j / 8 * TAU + TAU / 16
-        ln = 0.1 if j % 2 == 0 else 0.07
+        ln = 0.105 if j % 2 == 0 else 0.074
         parts.append(tube('ray', k.path([(math.cos(a) * 0.03, CZ + math.sin(a) * 0.03), (math.cos(a) * ln * 0.6, CZ + math.sin(a) * ln * 0.6), (math.cos(a) * ln, CZ + math.sin(a) * ln)], 0.01),
-                          [0.02, 0.012, 0.001], gold, 4, False, 0.5))
-    parts.append(facing(loft('boss', [(0, circle(0.05, 20)), (0.014, circle(0.046, 20)), (0.024, circle(0.036, 20))], gold, True), yc - 0.004))
+                          [0.021, 0.0125, 0.001], gold, 4, False, 0.5))
+    parts.append(facing(loft('boss', [(0, circle(0.052, 20)), (0.014, circle(0.048, 20)), (0.024, circle(0.038, 20))], gold, True), yc - 0.004))
     parts[-1].location.z = CZ
-    g = sphere('heart', 0.036, gem, (0, yc - 0.03, CZ), 12)
-    g.scale = (1, 0.65, 1)
-    parts.append(g)
-    parts.append(loft('foot', [(-k.bottom - 0.045, circle(0.001, 8)), (-k.bottom - 0.012, circle(0.02, 8)), (-k.bottom + 0.012, circle(0.02, 8)), (-k.bottom + 0.035, circle(0.012, 8))], gold, True))
+    parts.append(cab('heart', 0.038, gem, (0, yc - 0.03, CZ), 0.65, 12))
+    # the lion over the top, a paw on each shoulder
+    zl = 0.283
+    head = lion_head(gold, gem, dgold, 10, 14)
+    xform(head, Matrix.Translation((0, k.ys(0, zl) - 0.03, zl)) @ Matrix.Diagonal((0.082, 0.056, 0.082, 1.0)))
+    parts += head
+    for s in (-1, 1):
+        px, pz = s * 0.205, 0.17
+        paw = [cab('pad%d' % s, 0.046, gold, (0, 0, 0), 0.78, 8, 1.0, 0.95)]
+        for j, x in enumerate((-0.66, -0.23, 0.23, 0.66)):
+            paw.append(cab('toe%d%d' % (s, j), 0.02, gold, (x * 0.046, 0.006, -(0.82 + (0.16 if j in (1, 2) else 0.0)) * 0.046), 1.0, 6, 1.0, 1.25))
+        xform(paw, Matrix.Translation((px, k.ys(px, pz) - 0.02, pz)) @ Matrix.Rotation(s * math.radians(14), 4, 'Y'))
+        parts.append(tube('foreleg%d' % s, [(px + s * 0.002, k.ys(px, pz) - 0.022, pz + 0.02), (px + s * 0.008, -0.022, pz + 0.074), (px + s * 0.006, 0.002, pz + 0.064)], [0.03, 0.032, 0.024], gold, 8))
+    # the foot and its drop
+    zf = -k.bottom
+    parts.append(loft('foot', [(zf - 0.045, circle(0.001, 8)), (zf - 0.012, circle(0.02, 8)), (zf + 0.012, circle(0.02, 8)), (zf + 0.035, circle(0.012, 8))], gold, True))
+    parts.append(place(crystal('drop', 0.085, 0.02, gem), (0, 0, zf - 0.046), (math.pi, 0, 0)))
+    parts.append(place(cyl('dropcap', -0.006, 0.006, 0.012, 0.012, gold, 8), (0, 0, zf - 0.05)))
     parts += k.back()
     export('shield_kite_5', parts)
 
 
 def shield_seraph():
-    """Lv 52: Seraph Wing Aegis: a kite made of two folded wings: white-gold
-    arms arch over the shoulders, rows of white and gold feathers hang from
-    them and close to a point at the foot, and where the wings meet burns a
-    sun gem in a ring of rays above a white-gold spine."""
+    """Lv 52: Seraph Wing Aegis: a kite made of six wings. Two folded wings
+    of white and gold feathers close over the face from white-gold arms that
+    arch over the shoulders; behind them a pair of blade-feather wings is
+    raised above the top, a second pair spread to the sides and a third
+    swept down the edges to the point. Where the wings meet burns a sun gem
+    in a halo ring whose rays stand out past the top, above a white-gold
+    spine that ends in a long blade at the foot."""
     reset()
     k = Kite(0.25, 0.3, 0.58, 0.055)
     M = sunf()
-    pale, wgold, white, amber = M['pale'], M['wgold'], M['white'], M['amber']
+    pale, wgold, white, amber, citrine = M['pale'], M['wgold'], M['white'], M['amber'], M['citrine']
 
     def col(x, z):
         hw = kite_hw(z, k.w, k.top, k.bottom)
@@ -3415,39 +3581,65 @@ def shield_seraph():
             out.append(tube(name + 's', k.path(pts[:3] + [(b[0] + (tip[0] - b[0]) * 0.93, b[1] + (tip[1] - b[1]) * 0.93)], off + wid * 0.2), 0.0032, wgold, 4))
         return out
 
+    def plume(name, b, tip, wid, m, edge, y, bend, flip):
+        d = (tip[0] - b[0], tip[1] - b[1])
+        return set_y(feather_plate(name, b, d, math.hypot(*d), wid, 0.008, m, edge, bend, flip), y)
+
     for s in (-1, 1):
-        # primaries: a fan from under the wrist down to the kite's edge, the innermost to the foot
+        # the folded wings on the face: primaries fan from under the wrist down to the kite's edge, the innermost to the foot
         for j in range(7):
             zt = -0.6 + j * 0.086
             xt = float(k.hw(max(zt, -k.bottom + 0.001))) * 1.04 if j else 0.016
-            parts += quill('prim%d%d' % (s, j), (s * (0.07 + j * 0.024), 0.11 + j * 0.012), (s * xt, zt), 0.034, white, 0.004 + 0.002 * j)
-        # secondaries: pale steel, leaning in toward the spine
-        for j in range(6):
+            parts += quill('prim%d%d' % (s, j), (s * (0.07 + j * 0.024), 0.11 + j * 0.012), (s * xt, zt), 0.034, white, 0.004 + 0.0046 * j)
+        for j in range(6):                             # secondaries: pale steel, leaning in toward the spine
             xb = 0.045 + j * 0.036
-            parts += quill('sec%d%d' % (s, j), (s * xb, 0.225), (s * (xb * 0.8 + 0.004), -0.025 + j * 0.015), 0.035, pale, 0.018 + 0.001 * j)
-        # coverts: a short white-gold row under the arm
-        for j in range(6):
+            parts += quill('sec%d%d' % (s, j), (s * xb, 0.225), (s * (xb * 0.8 + 0.004), -0.025 + j * 0.015), 0.035, pale, 0.026 + 0.0013 * j)
+        for j in range(6):                             # coverts: a short white-gold row under the arm
             xb = 0.04 + j * 0.04
             zb = 0.262 + 0.05 * math.sin(min(1.0, j / 4.5) * math.pi) - 0.02 * max(0, j - 4)
-            parts += quill('cov%d%d' % (s, j), (s * xb, zb), (s * (xb * 0.9 + 0.01), zb - 0.125), 0.035, wgold, 0.029, False)
+            parts += quill('cov%d%d' % (s, j), (s * xb, zb), (s * (xb * 0.9 + 0.01), zb - 0.125), 0.035, wgold, 0.037, False)
         arm = [(s * 0.0, 0.262), (s * 0.055, 0.312), (s * 0.125, 0.338), (s * 0.2, 0.315), (s * 0.256, 0.255), (s * 0.284, 0.17), (s * 0.288, 0.07), (s * 0.274, -0.02), (s * 0.25, -0.09)]
-        parts.append(tube('arm%d' % s, k.path(arm, 0.03), [0.02, 0.023, 0.023, 0.021, 0.018, 0.015, 0.012, 0.008, 0.003], wgold, 8))
-        parts.append(sphere('wrist%d' % s, 0.026, wgold, (s * 0.256, k.ys(s * 0.256, 0.255, 0.034), 0.255), 8))
-    # the spine between the wings and the sun gem where they meet
-    parts.append(tube('spine', k.path([(0, 0.1), (0, -0.2), (0, -0.5), (0, -0.6)], 0.026), [0.016, 0.012, 0.008, 0.002], wgold, 6, True, 0.5))
+        parts.append(tube('arm%d' % s, k.path(arm, 0.036), [0.02, 0.023, 0.023, 0.021, 0.018, 0.015, 0.012, 0.008, 0.003], wgold, 8))
+        parts.append(sphere('wrist%d' % s, 0.026, wgold, (s * 0.256, k.ys(s * 0.256, 0.255, 0.04), 0.255), 8))
+        parts.append(cab('wristgem%d' % s, 0.014, citrine, (s * 0.256, k.ys(s * 0.256, 0.255, 0.04) - 0.02, 0.255), 0.7, 6))
+        # the raised pair: a wing lifted behind each shoulder, its feathers longer and steeper toward the tip
+        for j in range(6):
+            a = math.radians(2 + 15 * j)
+            ln = 0.095 + 0.019 * j
+            b = (s * (0.2 + 0.012 * j), 0.196 + 0.025 * j)
+            parts.append(plume('up%d%d' % (s, j), b, (b[0] + s * math.cos(a) * ln, b[1] + math.sin(a) * ln), 0.034, white, wgold, 0.003 + 0.002 * j, 0.016, -s))
+        for j in range(4):
+            a = math.radians(10 + 20 * j)
+            ln = 0.056 + 0.012 * j
+            b = (s * (0.212 + 0.016 * j), 0.214 + 0.034 * j)
+            parts.append(plume('upc%d%d' % (s, j), b, (b[0] + s * math.cos(a) * ln, b[1] + math.sin(a) * ln), 0.022, wgold, None, -0.006 - 0.002 * j, 0.008, -s))
+        uarm = [(s * 0.19, 0.18), (s * 0.216, 0.23), (s * 0.244, 0.29), (s * 0.264, 0.34), (s * 0.27, 0.375)]
+        parts.append(tube('uparm%d' % s, [(x, -0.016, z) for x, z in uarm], [0.014, 0.014, 0.012, 0.009, 0.004], wgold, 7))
+        # the swept pair: down the edges, their points standing clear of the kite
+        for j in range(5):
+            zt = -0.22 - j * 0.092
+            xt = float(k.hw(max(zt, -k.bottom + 0.001))) + 0.045 - 0.004 * j
+            b = (s * (0.2 - 0.03 * j), -0.03 - 0.036 * j)
+            parts.append(plume('down%d%d' % (s, j), b, (s * xt, zt), 0.038, white, wgold, 0.012 - 0.002 * j, -0.02, -s))
+    # the spine between the wings and the blade at the foot
+    parts.append(tube('spine', k.path([(0, 0.1), (0, -0.2), (0, -0.5), (0, -0.6)], 0.007), [0.016, 0.012, 0.008, 0.002], wgold, 6, True, 0.5))
+    zf = -k.bottom
+    parts.append(cut_blade('footblade', mirror_x([(0.0, zf - 0.1), (0.02, zf - 0.024), (0.03, zf + 0.008), (0.016, zf + 0.04), (0.0, zf + 0.05)]), 0.016, wgold, 0.008, pale, -0.012))
+    parts.append(cab('footgem', 0.014, amber, (0, -0.024, zf + 0.006), 0.6, 8, 0.8, 1.3))
+    # the sun where the wings meet: a gem in a halo, rays out past the top
     GZ = 0.14
-    yc = k.ys(0, GZ, 0.046)
+    yc = k.ys(0, GZ, 0.054)
     for j in range(12):
-        a = j / 12 * TAU
-        ln = 0.125 if j % 2 == 0 else 0.092
-        parts.append(tube('ray', [(math.cos(a) * 0.045, yc, GZ + math.sin(a) * 0.045), (math.cos(a) * ln, yc + 0.01, GZ + math.sin(a) * ln)], [0.016, 0.001], wgold, 4, False, 0.45))
+        a = j / 12 * TAU + TAU / 24
+        up = math.sin(a) > 0.3
+        r1 = (0.25 if j % 2 == 0 else 0.215) if up else (0.15 if j % 2 == 0 else 0.118)
+        parts.append(ray_plate('ray%d' % j, (0, GZ), a, 0.05, r1, 0.015, 0.012, wgold, pale if up else None, yc + (0.014 if up else 0.004), 0.3))
+    parts.append(ring_xz('halo', 0.098, yc + 0.004, 0.0065, wgold, 44, 0.0, GZ))
     parts.append(facing(loft('bezel', [(0, circle(0.064, 24)), (0.012, circle(0.06, 24)), (0.02, circle(0.05, 24))], wgold, True), yc + 0.004))
     parts[-1].location.z = GZ
     g = sphere('sungem', 0.05, amber, (0, yc - 0.018, GZ), 14)
     g.scale = (1, 0.62, 1)
     parts.append(g)
-    parts.append(loft('foot', [(-k.bottom - 0.06, circle(0.001, 8)), (-k.bottom - 0.01, circle(0.014, 8)), (-k.bottom + 0.03, circle(0.01, 8))], wgold, True))
-    parts.append(sphere('footgem', 0.013, amber, (0, -0.036, -k.bottom + 0.05), 8))
     parts += k.back()
     export('shield_kite_6', parts)
 

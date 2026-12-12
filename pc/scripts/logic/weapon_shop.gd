@@ -47,13 +47,15 @@ const LINES := {
 	"round": ["shield", "shield", "eastern", "shield_round_", ["Rattan Shield", "Horned Qilin Ward", "Vermilion Sun Shield",
 			"Tidewatch Buckler", "Porphyry Medallion", "Sunfire Halo Shield"],
 		["Coiled cane bound with leather round a bronze lotus boss.", "A lacquered beast mask with ivory horns on an iron disc.", "A crimson sun with gold rays inside a crown of flame.",
-			"Steel wave rings round a domed aquamarine boss, with a rope rim.", "Purple enamel in a gold laurel wreath round a lion mask.",
-			"A sun of rays round a glowing amber core, inside a standing halo."]],
+			"Breaking waves round the rim with a pearl in each curl, a teal band and a silver shell that holds a great pearl.",
+			"Purple enamel in a gold laurel wreath round a lion mask, under a small crown.",
+			"An amber sun in a halo ring, long rays past the rim and a feather wing on each side."]],
 	"kite": ["shield", "shield", "western", "shield_kite_", ["Oak Heater", "Lion Kite", "Aegis of Dawn",
 			"Sea-Wall Kite", "Imperial Laurel Kite", "Seraph Wing Aegis"],
 		["Oak planks with riveted iron straps.", "Azure and silver with a gilt cross and a lion medallion.", "Pearl and gold with sculpted wings and rose crystals.",
-			"A teal field under a band of wall stones, with a silver trident rib.", "A purple field in a studded gold border with a great laurel.",
-			"Two folded wings that meet at a sun gem."]],
+			"Battlements over a teal sea, a silver trident and shell, waves breaking off both edges and an anchor at the foot.",
+			"A purple field in gold laurel, a lion's head over the top and a wreath round an amethyst star.",
+			"Folded feather wings over the face, a raised wing behind each shoulder and a sun gem in a rayed halo."]],
 }
 ## shield stats per level: round shields favour HP, kite shields defence
 const SHIELD_STATS := {

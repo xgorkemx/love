@@ -49,6 +49,8 @@ namespace Jade
             // the jeweller's pieces
             {"jewel_earring_1", () => Earrings(0)}, {"jewel_earring_2", () => Earrings(1)}, {"jewel_earring_3", () => Earrings(2)},
             {"jewel_necklace_1", () => Necklace(0)}, {"jewel_necklace_2", () => Necklace(1)}, {"jewel_necklace_3", () => Necklace(2)},
+            {"jewel_earring_4", () => Earrings(3)}, {"jewel_earring_5", () => Earrings(4)}, {"jewel_earring_6", () => Earrings(5)},
+            {"jewel_necklace_4", () => Necklace(3)}, {"jewel_necklace_5", () => Necklace(4)}, {"jewel_necklace_6", () => Necklace(5)},
             {"jewel_ring_1", () => SetRing(0)}, {"jewel_ring_2", () => SetRing(1)}, {"jewel_ring_3", () => SetRing(2)},
             {"jewel_ring_4", () => CityRing(0)}, {"jewel_ring_5", () => CityRing(1)}, {"jewel_ring_6", () => CityRing(2)},
             {"ring_1", () => Seal(0)}, {"ring_2", () => Seal(1)}, {"ring_3", () => Seal(2)}, {"ring_4", () => Seal(3)}, {"ring_5", () => Seal(4)}, {"ring_6", () => Seal(5)},
@@ -1217,8 +1219,8 @@ namespace Jade
 
         // ------------------------------------------------------------ the jeweller's pieces
 
-        static readonly Color[] setMetal = { H("c47a3c"), H("e2e6ee"), H("f4c542") };
-        static readonly Color[] setStone = { H("2fb0a8"), H("f08ab0"), H("e0243a") };
+        static readonly Color[] setMetal = { H("c47a3c"), H("e2e6ee"), H("f4c542"), H("e2e6ee"), H("f4c542"), H("f6eccc") };
+        static readonly Color[] setStone = { H("2fb0a8"), H("f08ab0"), H("e0243a"), H("f6f0e2"), H("8a22a2"), H("ff9a1a") };
 
         /// <summary>A lotus seen from above: petals round a heart.</summary>
         static void Lotus(float cx, float cy, float r, Color petal, Color heart)
@@ -1259,15 +1261,55 @@ namespace Jade
                     Bow(cx, 38f, cx + s * 1.2f, 44f, cx, 49f, 0.8f, 0.8f, metal, 0.9f);
                     Gem(new[] { cx, 47.5f, cx + 3.6f, 52f, cx, 58f, cx - 3.6f, 52f }, stone, 0.4f, 0.5f);
                 }
-                else
+                else if (tier == 2)
                 {
                     Ball(cx, 17.5f, 3.4f, 3.4f, stone, 1f);
                     Ring(cx, 17.5f, 4.4f, 4.4f, 1.5f, metal, 0.9f);
                     Feathers(cx, 22f, 1.55f, metal, s * 0.5f);
                     Gem(new[] { cx, 45f, cx + 3.4f, 50f, cx, 57f, cx - 3.4f, 50f }, stone, 0.4f, 0.5f);
                 }
+                else if (tier == 3)
+                {
+                    // the wave and its two pearls
+                    Ball(cx, 16f, 2.4f, 2.4f, metal, 1f);
+                    Bow(cx, 17f, cx + s * 6f, 23f, cx, 29f, 1.3f, 1.1f, metal, 0.95f);
+                    Bow(cx, 29f, cx - s * 6f, 35f, cx, 41f, 1.1f, 0.9f, Sh(metal, 0.9f), 0.95f);
+                    Ball(cx + s * 2.5f, 25f, 2.6f, 2.6f, stone, 1f);
+                    Ring(cx, 42.5f, 3f, 1.6f, 1.2f, metal, 0.9f);
+                    Ball(cx, 50f, 6.6f, 6.6f, stone, 1f);
+                    Bow(cx - 6f, 44f, cx - 8.5f, 48f, cx - 6.5f, 52f, 0.9f, 0.3f, metal, 0.9f);
+                    Bow(cx + 6f, 44f, cx + 8.5f, 48f, cx + 6.5f, 52f, 0.9f, 0.3f, metal, 0.9f);
+                }
+                else if (tier == 4)
+                {
+                    // the stud, the oval of porphyry in its beaded frame, the laurel
+                    Ball(cx, 17f, 3f, 3f, stone, 1f);
+                    Ring(cx, 17f, 3.9f, 3.9f, 1.3f, metal, 0.9f);
+                    Line(cx, 21f, cx, 27f, 1.2f, metal);
+                    for (int k = -1; k <= 1; k += 2)
+                        for (int i = 0; i < 3; i++)
+                            Bow(cx + k * 8.5f, 46f - i * 6f, cx + k * 12f, 41f - i * 6f, cx + k * 10f, 35f - i * 6f, 1.9f, 0.3f, Sh(metal, i == 1 ? 1.05f : 0.92f), 0.9f);
+                    Disc(cx, 39f, 8.4f, 11.4f, Sh(metal, 0.7f));
+                    Ring(cx, 39f, 7.8f, 10.8f, 2f, metal, 0.9f);
+                    Ball(cx, 39f, 6f, 9f, stone, 0.9f);
+                    Gem(new[] { cx, 52f, cx + 2.6f, 55.5f, cx, 60f, cx - 2.6f, 55.5f }, stone, 0.4f, 0.5f);
+                }
+                else
+                {
+                    // the citrine in its halo of rays
+                    Ball(cx, 16.5f, 2.2f, 2.2f, metal, 1f);
+                    Line(cx, 18f, cx, 26f, 1.1f, metal);
+                    for (int i = 0; i < 12; i++)
+                    {
+                        float a = i * Mathf.PI / 6f, len = i % 2 == 0 ? 13.5f : 10.5f, sx = Mathf.Sin(a), cy = -Mathf.Cos(a);
+                        Flat(new[] { cx + sx * 6.5f - cy * 1.5f, 40f + cy * 6.5f + sx * 1.5f, cx + sx * len, 40f + cy * len, cx + sx * 6.5f + cy * 1.5f, 40f + cy * 6.5f - sx * 1.5f }, Sh(metal, i % 2 == 0 ? 1f : 0.86f), 0.3f);
+                    }
+                    Ring(cx, 40f, 8.6f, 8.6f, 1.2f, metal, 0.9f);
+                    Gem(Round(cx, 40f, 5.4f, 5.4f, 8), stone, 0.45f, 0.5f);
+                    Ring(cx, 40f, 6f, 6f, 1.2f, Sh(metal, 0.9f), 0.9f);
+                }
             }
-            if (tier > 0) Spark(32f + (tier == 1 ? -9f : 18f), tier == 1 ? 24f : 14f, 4f, White);
+            if (tier > 0) Spark(32f + (tier == 1 ? -9f : 18f), tier == 1 ? 24f : tier == 2 ? 14f : tier == 3 ? 46f : 34f, 4f, White);
         }
 
         static void Necklace(int tier)
@@ -1296,7 +1338,57 @@ namespace Jade
                     Ball(64f - lx, ly, 1.5f, 1.5f, metal, 1f);
                 }
                 Bow(11f, 7f, 32f, 13f, 53f, 7f, 0.9f, 0.9f, Sh(metal, 0.8f), 0.8f);
-                if (tier == 1)
+                if (tier == 3)
+                {
+                    // a strand of pearls, and the great pearl in its ring of waves
+                    for (int i = 0; i <= 12; i += 2)
+                    {
+                        float t = i / 12f, k = 1f - t;
+                        float lx = k * k * 11f + 2f * k * t * 13f + t * t * 32f, ly = k * k * 7f + 2f * k * t * 30f + t * t * 37f;
+                        Ball(lx, ly, 2.3f, 2.3f, stone, 1f);
+                        Ball(64f - lx, ly, 2.3f, 2.3f, stone, 1f);
+                    }
+                    for (int s = -1; s <= 1; s += 2)
+                    {
+                        Bow(32f + s * 8f, 49f, 32f + s * 17f, 50f, 32f + s * 17.5f, 41f, 1.6f, 0.5f, metal, 0.95f);
+                        Ball(32f + s * 17f, 40f, 2.2f, 2.2f, stone, 1f);
+                    }
+                    Ring(32f, 46f, 9.6f, 9.6f, 2f, metal, 0.9f);
+                    Ball(32f, 46f, 7.4f, 7.4f, stone, 1f);
+                    Gem(new[] { 32f, 55.5f, 35f, 58.5f, 32f, 62.5f, 29f, 58.5f }, stone, 0.4f, 0.4f);
+                }
+                else if (tier == 4)
+                {
+                    // the oval medallion in its laurel wreath
+                    for (int s = -1; s <= 1; s += 2)
+                        for (int i = 0; i < 5; i++)
+                        {
+                            float a = (-70f + i * 32f) * Mathf.Deg2Rad, ox = Mathf.Cos(a), oy = -Mathf.Sin(a);
+                            Bow(32f + s * ox * 13.5f, 46f + oy * 13.5f, 32f + s * (ox * 17.5f - oy * 2f), 46f + oy * 17.5f - ox * 2.5f, 32f + s * (ox * 15f - oy * 6f), 46f + oy * 15f - ox * 6.5f, 2.2f, 0.3f, Sh(metal, i % 2 == 0 ? 1f : 0.88f), 0.9f);
+                        }
+                    Disc(32f, 46f, 12.4f, 10.2f, Sh(metal, 0.7f));
+                    Ring(32f, 46f, 11.6f, 9.4f, 2.2f, metal, 0.9f);
+                    Ball(32f, 46f, 9.6f, 7.4f, stone, 0.9f);
+                    for (int i = 0; i < 16; i++)
+                    {
+                        float a = i * Mathf.PI / 8f;
+                        Ball(32f + Mathf.Sin(a) * 12.3f, 46f - Mathf.Cos(a) * 10.1f, 1.1f, 1.1f, Sh(metal, 1.1f), 0.9f);
+                    }
+                    Gem(Round(32f, 59.5f, 2.6f, 2.6f, 6), stone, 0.45f, 0.5f);
+                }
+                else if (tier == 5)
+                {
+                    // the citrine sun
+                    for (int i = 0; i < 16; i++)
+                    {
+                        float a = i * Mathf.PI / 8f + Mathf.PI / 16f, len = i % 2 == 0 ? 17f : 12.5f, sx = Mathf.Sin(a), cy = -Mathf.Cos(a);
+                        Flat(new[] { 32f + sx * 8f - cy * 1.9f, 45f + cy * 8f + sx * 1.9f, 32f + sx * len, 45f + cy * len, 32f + sx * 8f + cy * 1.9f, 45f + cy * 8f - sx * 1.9f }, Sh(metal, i % 2 == 0 ? 1f : 0.86f), 0.3f);
+                    }
+                    Ring(32f, 45f, 11.2f, 11.2f, 1.3f, metal, 0.9f);
+                    Gem(Round(32f, 45f, 7.2f, 7.2f, 8), stone, 0.45f, 0.5f);
+                    Ring(32f, 45f, 7.8f, 7.8f, 1.4f, Sh(metal, 0.92f), 0.9f);
+                }
+                else if (tier == 1)
                 {
                     Lotus(32f, 45f, 12f, Mix(stone, White, 0.3f), metal);
                     Ball(32f, 45f, 3.8f, 3.8f, stone, 1f);
