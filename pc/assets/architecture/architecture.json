@@ -3387,11 +3387,11 @@
  "poplar": {
   "file": "poplar.glb",
   "size": [
-   3.1,
-   13.1,
-   3.0
+   3.3,
+   13.0,
+   3.5
   ],
-  "tris": 1858,
+  "tris": 2758,
   "colliders": [
    {
     "pos": [

@@ -139,15 +139,16 @@ def poplar(b):
     # the crown is a spindle of many small leaf tufts (soft ellipsoids),
     # widest at a third of its height and drawn to a point at the top, so it
     # never reads as a stack of drums
-    for k in range(34):
-        t = (k + rng.uniform(0.0, 0.8)) / 34
-        z = 2.4 + t * 10.2
+    for k in range(64):
+        t = (k + rng.uniform(0.0, 0.8)) / 64
+        z = 2.3 + t * 10.4
         r = 1.35 * math.sin(math.pi * min(1.0, 0.12 + 1.05 * t ** 0.85)) ** 0.9 * (1.0 - 0.55 * t) + 0.25
-        a = k * 2.4 + rng.uniform(-0.4, 0.4)
-        o = rng.uniform(0.35, 0.8) * r
-        s_ = rng.uniform(0.55, 0.8) * (0.55 + r * 0.45)
-        tuft(b, math.cos(a) * o, math.sin(a) * o, z, s_, s_ * rng.uniform(0.85, 1.05), s_ * rng.uniform(1.3, 1.8),
-             'poplarleaf' if k % 3 else 'poplarleaf2', rng)
+        a = k * 2.4 + rng.uniform(-0.5, 0.5)
+        o = rng.uniform(0.45, 0.95) * r
+        s_ = rng.uniform(0.42, 0.66) * (0.6 + r * 0.4)
+        tuft(b, math.cos(a) * o, math.sin(a) * o, z, s_, s_ * rng.uniform(0.8, 1.1), s_ * rng.uniform(1.0, 1.5),
+             'poplarleaf' if k % 3 else 'poplarleaf2', rng, 7)
+    tuft(b, 0, 0, 7.0, 0.9, 0.9, 4.2, 'poplarleaf', rng, 8)            # a dark core so the crown never shows through
     soften(b, ('poplarleaf', 'poplarleaf2'))
     b.collider(0, 0, 0, 0.6, 0.6, 4.0)
 
