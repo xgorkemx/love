@@ -1117,7 +1117,7 @@ def make_hair(k, by, G=None):
     # 1  high topknot: everything combed up to a rounded wrapped bun with a cloth band, pin, tail
     K = np.array([0.0, 0.012, T + 0.004])
     Bc = K + (0, 0, 0.016)
-    parts = [under('up', front=SWEPT_FRONT - 0.003)]
+    parts = [under('up', front=SWEPT_FRONT + 0.003)]
     parts += scalp(K, n=9, stop_r=0.013, lay=0.004, N=100, swept=True)
     parts += _wrap_bun(Bc, 0.019, 26, rng)
     parts.append(_sweep(G, *_ring(Bc + (0, 0, -0.012), 0.0175, 0.0042), k=0, amp=0, seg=12, mat=1, closed=True)[:6])
@@ -1131,7 +1131,7 @@ def make_hair(k, by, G=None):
 
     # 2  long low ponytail tied with a ribbon
     t0 = back(ez - 0.035, gap=0.010)
-    parts = [under(ez - 0.04, front=SWEPT_FRONT - 0.003)]
+    parts = [under(ez - 0.04, front=SWEPT_FRONT + 0.003)]
     parts += scalp(t0 + (0, -0.006, 0), n=9, stop_r=0.012, lay=0.0035, upfront=1.5, N=100, swept=True)
     parts += hang([t0 + (rng.normal() * 0.007, 0.002, rng.normal() * 0.004) for _ in range(24)], 15, 0.019, 0.0115,
                   (0, 0.2, -1), d0=(0, 0.6, -1), off=0.007)
@@ -1142,7 +1142,7 @@ def make_hair(k, by, G=None):
 
     # 3  slicked back to a small knot held by a small metal crown and a jade pin (the master)
     kc = back(ez + 0.07, gap=0.004)
-    parts = [under(ez + 0.02, front=SWEPT_FRONT - 0.003)]
+    parts = [under(ez + 0.02, front=SWEPT_FRONT + 0.003)]
     parts += scalp(kc + (0, -0.004, 0), n=9, stop_r=0.010, lay=0.0015, w0=0.008, N=140, upfront=1.5, swept=True)
     parts += _wrap_bun(kc + (0, 0.010, 0.002), 0.0115, 14, rng, scale=(1, 0.8, 1), w0=0.0045)
     parts.append(_sweep(G, *_ring(kc + (0, 0.010, 0.002), 0.0125, 0.0022, axis='y'), k=0, amp=0, seg=12, mat=3, closed=True)[:6])
@@ -1152,7 +1152,7 @@ def make_hair(k, by, G=None):
     # 4  half-up: the top combed to a crown bun with a hairpin, the rest falling to the shoulders
     bc = np.array([0.0, 0.045, T - 0.012])
     upper = lambda c: (c[:, 2] > ez + 0.062) | ((c[:, 1] < 0.0) & (c[:, 2] > ez + 0.03))
-    parts = [under('up', front=SWEPT_FRONT - 0.003)]
+    parts = [under('up', front=SWEPT_FRONT + 0.003)]
     parts += scalp(bc, n=9, stop_r=0.012, lay=0.004, keep=upper, N=80, swept=True)
     parts += scalp(lambda p: np.array([np.sign(p[0]) * 0.25, 0.8, -0.6]), n=6, nfree=8, length=0.06, keep=lambda c: ~upper(c),
                    N=40, zfree=ez + 0.01, grav=(0, 0.8, -1), w0=0.016, ratio=0.42, lay=0.004, curl=0.15, step_min=0.012, fstep=0.026, rowr=0.009, pw=3.0)
