@@ -793,7 +793,7 @@ def _ring(c, R, r, axis='z', seg=32, k=0, amp=0.0):
 NB = 16     # brightness bands in the hair texture (u); each clump picks one, so strands read apart
 
 
-def _strand(path, w0, thin, ratio=0.38, sides=4, twist=0.0, band=0, mat=0, wprof=None, pw=1.6, r0=0.5):
+def _strand(path, w0, thin, ratio=0.38, sides=4, twist=0.0, band=0, mat=0, wprof=None, pw=1.6, r0=0.5, flat0=1.0):
     """A clump along path (n x 3): a flattened tube (sides 4-6) of half-width w0*wprof, thin along
     `thin` (n x 3, e.g. the scalp normal), twisted by `twist` radians root to tip. UV: u inside the
     clump's brightness band, v root (0) to tip (1)."""
@@ -813,7 +813,8 @@ def _strand(path, w0, thin, ratio=0.38, sides=4, twist=0.0, band=0, mat=0, wprof
     V, UV = [], []
     for i in range(n):
         a = a0 + twist * t[i]
-        V.append(path[i] + w[i] * (np.cos(a)[:, None] * wd[i] + ratio * np.sin(a)[:, None] * th[i]))
+        rt = ratio * (flat0 + (1 - flat0) * _ss(0, 0.25, t[i]))
+        V.append(path[i] + w[i] * (np.cos(a)[:, None] * wd[i] + rt * np.sin(a)[:, None] * th[i]))
         UV.append(np.c_[(band + 0.15 + 0.7 * np.arange(sides) / sides) / NB, np.full(sides, t[i])])
     F = [(i * sides + j, i * sides + (j + 1) % sides, (i + 1) * sides + (j + 1) % sides, (i + 1) * sides + j)
          for i in range(n - 1) for j in range(sides)]
@@ -1039,6 +1040,8 @@ def make_hair(k, by, G=None):
             # clumps from the hairline lie flat (no tufts standing off the forehead)
             ly *= 0.25 + 0.75 * _ss(0.008, 0.035, r_[2] - _hairline_soft(L, r_[None], front)[0])
             off = _offsets(nn, w, ratio, ly, lift=lift, pw=pw)
+            if swept:      # the roots come out of the skin flush (no lip that reads as a fringe edge)
+                off = off * (0.15 + 0.85 * _ss(0, 0.25, np.linspace(0, 1, nn)))
             step = max(step_min, dist / (n - 1))
             path, th = gr.grow(r_, dirf, nn, step, off, zfree=zfree, grav=grav, stop=stop, curl=curl, rng=rng,
                                fstep=fstep if nfree else None)
@@ -1047,7 +1050,8 @@ def make_hair(k, by, G=None):
             if len(path) < 3:
                 continue
             out.append(_strand(path, w, th, ratio, sides, rng.normal() * 0.12, int(rng.integers(NB)), 0, pw=pw,
-                               r0=rng.uniform(0.8, 1.0) if swept else (rng.uniform(0.3, 0.6) if (is_row or near) else 0.4)))
+                               r0=rng.uniform(0.8, 1.0) if swept else (rng.uniform(0.3, 0.6) if (is_row or near) else 0.4),
+                               flat0=0.1 if swept else 1.0))
         return out
 
     def hang(starts, n, step, w0, grav, sides=4, ratio=0.4, off=0.006, curl=0.25, inertia=0.6, d0=None, pw=2.5):
@@ -1087,11 +1091,11 @@ def make_hair(k, by, G=None):
         out = []
         for j in range(k_):
             jx = rng.normal() * 0.003
-            c = _spline([(sx * (0.058 + 0.004 * j), -0.040 + 0.002 * j, ez + 0.046 - 0.002 * j),
-                         (sx * (0.077 + jx), -0.030 + 0.003 * j, ez + 0.004),
+            c = _spline([(sx * (0.062 + 0.004 * j), -0.032 + 0.002 * j, ez + 0.046 - 0.002 * j),
+                         (sx * (0.079 + abs(jx)), -0.024 + 0.003 * j, ez + 0.004),
                          (sx * (0.083 + jx), -0.024 + 0.003 * j, 0.5 * (ez + z1)),
                          (sx * (0.082 + jx + 0.004 * np.sin(j)), -0.028 + 0.004 * j, z1 - 0.01 * j)], 12)
-            c = body.keep_out(c, np.full(len(c), 0.002), 0.002)
+            c = body.keep_out(c, np.full(len(c), w0 * 0.45 + 0.001), 0.002)
             th = np.tile([sx * 1.0, -0.35, 0.0], (len(c), 1))
             out.append(_strand(c, w0 * rng.uniform(0.85, 1.15), th, 0.45, 5, rng.normal() * 0.5, int(rng.integers(NB)), 0))
         return out
