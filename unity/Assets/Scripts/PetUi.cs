@@ -173,7 +173,7 @@ namespace Jade
         {
             var list = BarPets();
             if (list.Count == 0) return;
-            if (barText == null) barText = new GUIStyle(h.Small2) { fontSize = 11, alignment = TextAnchor.MiddleCenter, clipping = TextClipping.Clip, wordWrap = false };
+            if (barText == null) barText = new GUIStyle(h.Small2) { fontSize = 12, alignment = TextAnchor.MiddleCenter, clipping = TextClipping.Clip, wordWrap = false };
             Vector2 m = Event.current.mousePosition;
             for (int i = 0; i < list.Count; i++)
             {
