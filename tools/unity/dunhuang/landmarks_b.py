@@ -535,7 +535,7 @@ def drum_tower(M):
                 for sg in (-1, 1):
                     a, c = sg * (ln / 10 + 0.25), sg * (ln / 2 - 0.25)
                     T.railing(M, min(a, c), max(a, c), 0.0, z0, h=0.75)
-    brackets(M, CW, CD, zc, step=2.2, out=0.5, slope=0.45, hb=0.5)
+    brackets(M, CW, CD, zc, step=3.3, out=0.5, slope=0.45, hb=0.5)            # sparse sets: tri budget
     T.roof(M, 'skirt', 0, 0, zc, CW + 2.6, CD + 2.6, 2.0, tile='t_tile_grey', over=1.3, u_top=0.6)
     BW, BD, Hh = 9.4, 4.4, 7.2
     hall_walls(M, BW, BD, z0, Hh, 3, 1, doors=(2,), windows='bars', sides=(1, 2, 3), win_h=2.2)
@@ -565,7 +565,7 @@ def drum_tower(M):
         M.box(sx * 0.75, (yd0 + yd1) / 2, z0 - 0.02, 0.16, 0.9, zd - 0.55 - z0, 't_red', k='ins')
     M.box(0, (yd0 + yd1) / 2, zd - 0.75, 1.7, 0.7, 0.16, 't_red', k='ins')
     zp = z0 + Hh
-    brackets(M, BW, BD, zp, step=1.6, out=0.5, slope=0.45, hb=0.55)
+    brackets(M, BW, BD, zp, step=2.4, out=0.5, slope=0.45, hb=0.55)
     T.roof(M, 'xieshan', 0, 0, zp, BW + 3.2, BD + 3.2, 3.1, tile='t_tile_grey', over=1.6)
     for sx in (-1, 1):
         for sy in (-1, 1):
@@ -712,6 +712,12 @@ def caravanserai(M):
     for sx in (-1, 1):
         M.box(sx * 1.25, wy, -0.05, 0.2, 0.2, 3.35, 't_timber_dark')
     M.prism(circle(0.16, 8, wy, 1.6), -1.3, 1.3, 't_timber', axis='x')
+    # tie beam and king post carry the little roof (it floated on the posts alone)
+    M.box(0, wy, 2.35, 2.7, 0.18, 0.24, 't_timber_dark')
+    M.box(0, wy, 2.5, 0.18, 0.18, 1.05, 't_timber_dark')
+    for sy in (-1, 1):
+        M.box(0, wy + sy * 0.6, 2.4, 2.9, 0.14, 0.3, 't_timber_dark')     # eave purlins under the plate
+        M.box(0, wy + sy * 0.3, 2.45, 0.14, 0.75, 0.14, 't_timber_dark')
     T.roof(M, 'gable', 0, wy, 2.55, 3.4, 2.4, 0.9, tile='t_tile_grey', over=0.6, res=0, ornament='simple')
     # troughs where the old ones stood
     for x in (-7.0, 7.0):
