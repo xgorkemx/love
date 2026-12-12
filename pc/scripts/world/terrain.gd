@@ -549,6 +549,10 @@ func _relief(x: float, z: float, wx: float, road: float, old_mt: float) -> Vecto
 	var v := _vall.get_noise_2d(x, z) * 0.5 + 0.5
 	# foothills
 	var fz := (1.0 - smoothstep(40.0, 200.0, foot)) * (1.0 - smoothstep(10.0, 90.0, depth))
+	if depth <= 0.0:
+		# the apron reaches out onto the open land
+		var ap := 1.0 - smoothstep(0.0, 90.0, foot)
+		mt += 16.0 * ap * ap * (1.0 - west * 0.5)
 	if fz > 0.0:
 		var hn := _hill.get_noise_2d(x, z) * 0.5 + 0.5
 		mt += hn * hn * (3.0 - 2.0 * hn) * 20.0 * fz * (1.0 - west * 0.7)
@@ -609,7 +613,9 @@ func _relief(x: float, z: float, wx: float, road: float, old_mt: float) -> Vecto
 					var tower := th * dome * pow(1.0 - smoothstep(0.72, 1.0, t), 0.35) + th * 0.12 * (1.0 - smoothstep(0.95, 1.7, t))
 					tower = lerpf(tower, _terrace(tower, 22.0, 0.6), 0.5)
 					ridges = maxf(ridges, ridges * 0.4 + tower)
-		mt += ridges * smoothstep(0.0, 45.0, depth)
+		# the foot: a concave apron of scree and soil the faces stand on
+		var apron := (16.0 + 0.5 * depth) * (1.0 - smoothstep(50.0, 110.0, depth)) * (1.0 - west * 0.5)
+		mt += maxf(ridges * smoothstep(0.0, 45.0, depth), apron)
 	# passes: near a road the land comes down to the road's own level
 	mt = lerpf(old_mt * 0.15, mt, smoothstep(10.0, 70.0, road))
 	mt = lerpf(mt, old_mt, keep)

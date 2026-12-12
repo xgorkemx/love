@@ -600,19 +600,26 @@ func _low_ground(p: Vector2, r: float) -> float:
 
 
 ## Follow a ridge from p: each 8 m step goes the way (within 50 degrees of
-## the heading) where the land is highest, a little against turning.
-func _ridge_walk(p: Vector2, dir: Vector2, steps: int) -> Array:
+## the heading) where the land is highest, a little against turning, never
+## back over its own track (or `avoid`); it ends where the ridge falls away
+## (40 m under `top`, or three steps running downhill) or leaves the region.
+func _ridge_walk(p: Vector2, dir: Vector2, steps: int, top: float, avoid := []) -> Array:
 	var pts := [p]
+	var falling := 0
+	var h := terrain.height_at(p.x, p.y)
 	for k in steps:
 		var best := Vector2.INF
 		var bs := -INF
 		for i in range(-5, 6):
 			var d := dir.rotated(i * 0.17)
 			var q := p + d * 8.0
-			# never back over its own track (it would circle a summit)
 			var back := false
 			for j in range(0, pts.size() - 1):
 				if (pts[j] as Vector2).distance_to(q) < 11.0:
+					back = true
+					break
+			for j in range(0, avoid.size() - 2):
+				if (avoid[j] as Vector2).distance_to(q) < 14.0:
 					back = true
 					break
 			if back:
@@ -623,48 +630,49 @@ func _ridge_walk(p: Vector2, dir: Vector2, steps: int) -> Array:
 				best = q
 		if best == Vector2.INF or best.x < Terrain.X_MIN + 30.0 or best.x > 600.0 or absf(best.y) > Terrain.HALF - 25.0:
 			break
+		var hb := terrain.height_at(best.x, best.y)
+		falling = falling + 1 if hb < h - 1.5 else 0
+		if falling >= 3 or hb < top - 40.0 or hb < 18.0:
+			break
 		dir = (best - p).normalized()
 		p = best
+		h = hb
 		pts.append(p)
 	return pts
 
 
-## The frontier wall: from a crest in the northern mountains down its spur
-## towards the plain (where it stops above the foothills), and on from the
-## crest up the ridge into the range. Breaches, worn stretches, gaps where it
+## The frontier wall: along the front ridge of a range as the plain sees it
+## (from a crest both ways along the crest line), then from its far end up a
+## ridge into the mountains behind. One in the northern range, one along the
+## western hills above the dunes. Breaches, worn stretches, gaps where it
 ## would cross a road or a monster ground; a tower every 13 lengths.
 func _frontier_wall() -> void:
-	var made := 0
-	for c: Vector3 in crests:
-		if made >= 2:
+	for want: Array in [[Vector2(-480, -300), Vector2(420, -470), Vector2(0, -1)], [Vector2(-610, -330), Vector2(-330, 330), Vector2(-1, 0)]]:
+		var lo: Vector2 = want[0]
+		var hi: Vector2 = want[1]
+		var inland: Vector2 = want[2]
+		for c: Vector3 in crests:
+			var p := Vector2(c.x, c.z)
+			if p.x < lo.x or p.x > hi.x or p.y < lo.y or p.y > hi.y:
+				continue
+			var side := Vector2(-p.y, p.x).normalized()            # along the front ridge
+			var east := _ridge_walk(p, side, 22, c.y)
+			var west := _ridge_walk(p, -side, 22, c.y)
+			west.reverse()
+			var line: Array = west + east.slice(1)
+			if line.size() < 16:
+				continue
+			# on from the end deeper in the range, up into the mountains
+			var e: Vector2 = line[-1]
+			var f: Vector2 = line[0]
+			var deep := e if e.dot(inland) > f.dot(inland) else f
+			var into := _ridge_walk(deep, (inland * 1.5 + (deep - p).normalized()).normalized(), 26, terrain.height_at(deep.x, deep.y), line)
+			if deep == f:
+				line.reverse()
+			line += into.slice(1)
+			wall_lines.append(line)
+			_wall_along(line)
 			break
-		var p := Vector2(c.x, c.z)
-		# a crest of the northern range, not too far out, not by the last wall
-		if p.y > -300.0 or p.y < -560.0 or absf(p.x) > 420.0:
-			continue
-		var far := true
-		for l: Array in wall_lines:
-			if (l[0] as Vector2).distance_to(p) < 260.0 and (l[-1] as Vector2).distance_to(p) < 400.0:
-				far = false
-		if not far:
-			continue
-		var down := _ridge_walk(p, (-p).normalized(), 30)
-		var plain_y := terrain.height_at(down[-1].x, down[-1].y)
-		# cut the spur where it reaches the foothills
-		var spur := []
-		for q: Vector2 in down:
-			if terrain.height_at(q.x, q.y) < 16.0:
-				break
-			spur.append(q)
-		spur.reverse()
-		var out_dir := Vector2(signf(p.x) if absf(p.x) > 40.0 else 1.0, -1.6).normalized()
-		var up := _ridge_walk(p, out_dir, 34)
-		var line: Array = spur + up.slice(1)
-		if line.size() < 12:
-			continue
-		wall_lines.append(line)
-		_wall_along(line)
-		made += 1
 
 
 func _wall_along(line: Array) -> void:
