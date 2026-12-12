@@ -4974,6 +4974,14 @@ namespace Jade
                 ("forest", -1220f, -440f, 180f, 12f, 9f),
                 ("forest2", -1220f, -440f, 40f, 18f, 8f),
                 ("city_edge", -84f, 120f, 180f, 14f, 12f),
+                // the ranges (TERRAIN): from the plain, the foothills, toward the mesas, the karst, the far rows
+                ("mtn_north_plain", 0f, -170f, 180f, 4f, 10f),
+                ("mtn_foothills", 60f, -330f, 200f, 6f, 10f),
+                ("mtn_mesas", 330f, 60f, 90f, 5f, 10f),
+                ("mtn_mesas_sw", 300f, 250f, 45f, 5f, 10f),
+                ("mtn_south", -60f, 330f, 0f, 5f, 10f),
+                ("mtn_east_karst", -420f, 0f, 270f, 6f, 10f),
+                ("mtn_plains_far", -1300f, -200f, 180f, 4f, 10f),
                 // the rock towers (Peaks): out of the north gate, down the south road, the desert edge, the ravine mouth, Constantinople's plains
                 ("peaks_north_gate", 5f, -200f, 180f, 3f, 12f),
                 ("peaks_south_road", -25f, 400f, 0f, 3f, 12f),

@@ -18,9 +18,9 @@ const C := Vector2((Terrain.X_MIN + Terrain.X_MAX) / 2.0, (Terrain.Z_MIN + Terra
 ## rows across, crest height low..high, colour (sRGB), pointed-peak height,
 ## noise frequency of its crests]
 const ROWS := [
-	[0.0, 820.0, 16, 170.0, 330.0, Color(0.27, 0.32, 0.40), 110.0, 0.0024],
-	[650.0, 1500.0, 12, 250.0, 450.0, Color(0.43, 0.50, 0.61), 170.0, 0.0017],
-	[1300.0, 2300.0, 12, 320.0, 560.0, Color(0.61, 0.68, 0.80), 260.0, 0.0012],
+	[0.0, 820.0, 26, 170.0, 330.0, Color(0.27, 0.32, 0.40), 110.0, 0.0024],
+	[650.0, 1500.0, 16, 250.0, 450.0, Color(0.43, 0.50, 0.61), 170.0, 0.0017],
+	[1300.0, 2300.0, 14, 320.0, 560.0, Color(0.61, 0.68, 0.80), 260.0, 0.0012],
 ]
 const SNOW_H := 760.0       # only the far row's few tallest peaks reach it
 
@@ -86,7 +86,8 @@ func build(t: Terrain) -> void:
 				else:
 					# the further rows' feet sink below the row in front
 					h -= 120.0 * (1.0 - smoothstep(0.0, sc, f))
-				var c := col.darkened(0.14 * smoothstep(0.45, 1.0, h / maxf(crest, 1.0)))
+				# ink: darker towards the crests and down the gullies, paler on the spurs
+				var c := col.darkened(0.14 * smoothstep(0.45, 1.0, h / maxf(crest, 1.0)) + 0.12 * (1.0 - g))
 				c = c.lerp(Color(0.9, 0.92, 0.95), smoothstep(SNOW_H, SNOW_H + 20.0, h) * 0.8)
 				c.a = float(ri) / 2.0          # which row (the shader's haze and mist)
 				st.set_color(c)

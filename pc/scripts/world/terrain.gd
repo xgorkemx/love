@@ -600,7 +600,9 @@ func _relief(x: float, z: float, wx: float, road: float, old_mt: float) -> Vecto
 			ridges = lerpf(ridges, tier, west)
 		# karst towers rising out of the rows: broad columns, near-sheer walls
 		# with shelves, a rounded top, a skirt of scree
-		var tg := smoothstep(40.0, 110.0, depth) * (1.0 - west)
+		# (none on the land's border: the distant ranges start from its height there)
+		var bd := minf(minf(x - X_MIN, X_MAX - x), minf(z - Z_MIN, Z_MAX - z))
+		var tg := smoothstep(40.0, 110.0, depth) * (1.0 - west) * smoothstep(70.0, 170.0, bd)
 		if tg > 0.0:
 			var cv := _cellv.get_noise_2d(x, z)
 			if cv > -0.15:

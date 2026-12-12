@@ -126,7 +126,8 @@ var _built := false
 
 func _ready() -> void:
 	name = "Peaks"
-	world = get_parent()
+	if world == null:
+		world = get_parent()
 	client = not Game.server_mode
 
 
@@ -208,7 +209,7 @@ func blocked(p: Vector2, r: float) -> String:
 			return "site " + String(s.id)
 	if p.distance_to(Outskirts.SUN_ALTAR) < 35.0 + r:
 		return "sun altar"
-	var spawns = world.get("SPAWNS") if world else null
+	var spawns = world.get_script().get_script_constant_map().get("SPAWNS") if world and world.get_script() else null
 	if spawns is Array:
 		for z: Array in spawns:
 			if p.distance_to(z[1]) < float(z[2]) + r + 15.0:
