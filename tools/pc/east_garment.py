@@ -356,7 +356,7 @@ def garment2(k, A):
                  strip(k, p1 + Vector((0, 0.002, 0.01)), p2, 0.034, 0.006, a, 'Head', wd=(1, -0.3 * s, 0))]
     S['head'] = [helm(k, A, 0.05, -0.18, 0.026, smooth=10, mats=[a, a]),
                  ball(k, N, (0, hd.cy + 0.03, k.T + 0.01), 0.062, a, 'Head', sc=(0.95, 0.9, 1.05)),
-                 head_band(k, N, k.EY + 0.062, 0.01, t, pad=0.026),
+                 head_band(k, N, k.EY + 0.062, 0.01, t, pad=0.031),
                  ball(k, N, back + Vector((0, -0.005, 0.005)), 0.024, a, 'Head', sc=(1.6, 0.7, 0.8)),
                  ties,
                  ball(k, N, (0, fy(k, k.EY + 0.068, 0.0) - 0.03, k.EY + 0.068), 0.014, t, 'Head', sc=(1.3, 0.6, 1))]
@@ -469,7 +469,7 @@ def garment3(k, A):
                               c0 - tv * 0.03 + up * 0.085, c0 - tv * 0.044 + up * 0.045, c0 - tv * 0.03], m, 'Head', thick=0.008))
     pin_z = cc.z + 0.06
     S['head'] = [helm(k, A, 0.055, -0.2, 0.026, smooth=10, mats=[m, t]),
-                 head_band(k, N, k.EY + 0.06, 0.011, t, pad=0.026),
+                 head_band(k, N, k.EY + 0.06, 0.011, t, pad=0.031),
                  seg(k, N, cc, cc + Vector((0, 0, 0.1)), 0.05, 0.042, t, 'Head', 12),
                  petals,
                  ball(k, N, cc + Vector((0, 0, 0.11)), 0.022, a, 'Head'),

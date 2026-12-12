@@ -255,6 +255,7 @@ def boot(k, A, top, off_leg, mats=None, cap=None, sole=None, upturn=0.0, smooth=
     mats = mats or [A['main'], A['trim']]
     o = [shell(k, A, lambda c, r: r == 'Feet' or (r == 'Calves' and c.z < top), lambda p, r: 0.016 + 0.01 * smoothstep(k.FO - 0.02, k.FO - 0.07, p.z) if r == 'Feet' else off_leg(p) + 0.01,
                1, smooth, Z(top), mats)]
+    thin(o[0], 0.6)
     for s in (1, -1):
         x0, x1, ty, hy, zs = foot_box(k, s)
         cx, w = (x0 + x1) / 2, (x1 - x0) / 2
@@ -345,7 +346,7 @@ def armor1(k, A):
                  disc(k, N, top + Vector((0, 0, -0.004)), 0.035, 0.012, t, 'Head', verts=16),
                  seg(k, N, top, top + Vector((0, 0, 0.05)), 0.014, 0.006, m, 'Head', 8),
                  ball(k, N, top + Vector((0, 0, 0.055)), 0.016, t, 'Head'),
-                 neck_guard(k, [m, t], drop=0.13, flare=0.05, start=0.32, lame=3, pad=0.04)]
+                 neck_guard(k, [m, t], drop=0.13, flare=0.05, start=0.32, lame=3, pad=0.04, z0=k.EY - 0.01)]
     S['shoulders'] = []
     for s in (1, -1):
         S['shoulders'] += pauldron(k, s, [m, t], n=2, w=0.1, d=0.108, h=0.098, step=0.04, drop=0.035, grow=0.04, arm=0.45, nu=10, nv=4)
@@ -354,7 +355,7 @@ def armor1(k, A):
     for s in (1, -1):
         kn = knee(k, s, 0.026)
         S['legs'].append(ball(k, N, kn, 0.05, m, 'calf_' + side(s), sc=(1, 0.5, 1.1)))
-    S['hands'] = [hands_shell(k, A, 'armor', lambda p, r: 0.007 if r == 'Hands' else 0.018, mats=[a, t]),
+    S['hands'] = [thin(hands_shell(k, A, 'armor', lambda p, r: 0.007 if r == 'Hands' else 0.018, mats=[a, t]), 0.55),
                   limb_hoops(k, 'x', k.HA - 0.04, 0.009, t, 0.02, ('lowerarm_l', 'lowerarm_r')),
                   limb_hoops(k, 'x', k.LA + 0.05, 0.009, t, 0.022, ('lowerarm_l', 'lowerarm_r'))]
     for s in (1, -1):
@@ -362,8 +363,8 @@ def armor1(k, A):
         for d in (-0.024, 0.0, 0.024):
             S['hands'].append(strip(k, forearm(k, s, 0.2, up=0.036, front=d), forearm(k, s, 0.78, up=0.03, front=d), 0.018, 0.008, m, 'lowerarm_' + side(s), wd=(0, 1, 0)))
     S['feet'] = [boot(k, A, k.CA - 0.05, lambda p: 0.026 + 0.004 * abs(math.sin(p.z * 70)), mats=[a, t], cap=a, sole=m),
-                 limb_hoops(k, 'z', k.CA - 0.08, 0.01, t, 0.03, ('calf_l', 'calf_r')),
-                 limb_hoops(k, 'z', k.FO + 0.075, 0.012, t, 0.032, ('calf_l', 'calf_r'))]
+                 limb_hoops(k, 'z', k.CA - 0.08, 0.01, t, 0.044, ('calf_l', 'calf_r')),
+                 limb_hoops(k, 'z', k.FO + 0.075, 0.012, t, 0.046, ('calf_l', 'calf_r'))]
     return uv_box(S)
 
 
@@ -410,7 +411,7 @@ def armor2(k, A):
     S['head'] = [helm(k, A, 0.03, -0.12, 0.032, smooth=10),
                  head_band(k, N, k.EY + 0.045, 0.014, t, pad=0.042),
                  flaps,
-                 neck_guard(k, [t, m], drop=0.12, flare=0.07, start=0.3, lame=2, pad=0.045),
+                 neck_guard(k, [t, m], drop=0.12, flare=0.07, start=0.3, lame=2, pad=0.045, z0=k.EY - 0.01),
                  # the brow plate: a point over the nose
                  brow(k, [(0, 0.03), (-0.05, 0.06), (0, 0.1), (0.05, 0.06)], t),
                  seg(k, N, top + Vector((0, 0, -0.02)), top + Vector((0, 0, 0.05)), 0.035, 0.012, t, 'Head', 12),
@@ -427,14 +428,14 @@ def armor2(k, A):
         bone = 'calf_' + side(s)
         S['legs'] += [disc(k, N, kn, 0.05, 0.012, t, bone, rot=(math.pi / 2, 0, 0), verts=16),
                       ball(k, N, kn + Vector((0, -0.01, 0)), 0.022, m, bone, sc=(1, 0.5, 1))]
-    S['hands'] = [hands_shell(k, A, 'armor', lambda p, r: 0.007 if r == 'Hands' else 0.02),
+    S['hands'] = [thin(hands_shell(k, A, 'armor', lambda p, r: 0.007 if r == 'Hands' else 0.02), 0.55),
                   limb_hoops(k, 'x', k.HA - 0.035, 0.011, t, 0.022, ('lowerarm_l', 'lowerarm_r')),
                   [cuff(k, s, [m, t], k.LA + 0.09, k.LA - 0.005, 0.06, 0.082, 'lowerarm_' + side(s)) for s in (1, -1)]]
     for s in (1, -1):
         S['hands'].append(strip(k, forearm(k, s, 0.25, up=0.04), forearm(k, s, 0.8, up=0.033), 0.03, 0.01, t, 'lowerarm_' + side(s), wd=(0, 1, 0)))
     S['feet'] = [boot(k, A, k.CA - 0.04, lambda p: 0.028, cap=t, sole=a),
                  [boot_cuff(k, s, [m, t], k.CA - 0.12, k.CA - 0.04, 0.03, 0.06, peak=0.05) for s in (1, -1)],
-                 limb_hoops(k, 'z', k.FO + 0.09, 0.011, t, 0.032, ('calf_l', 'calf_r'))]
+                 limb_hoops(k, 'z', k.FO + 0.09, 0.011, t, 0.048, ('calf_l', 'calf_r'))]
     for s in (1, -1):
         x = s * k.b['calf_l'].x
         S['feet'].append(strip(k, Vector((x, front_y(k, k.CA - 0.13, x, 0.04) - 0.034, k.CA - 0.12)),
@@ -513,7 +514,7 @@ def armor3(k, A):
     S['head'] = [helm(k, A, 0.03, -0.12, 0.034, smooth=10),
                  head_band(k, N, k.EY + 0.045, 0.015, t, pad=0.044),
                  wings,
-                 neck_guard(k, [m, t], drop=0.13, flare=0.08, start=0.3, lame=3, pad=0.045),
+                 neck_guard(k, [m, t], drop=0.13, flare=0.08, start=0.3, lame=3, pad=0.045, z0=k.EY - 0.01),
                  # the brow: a gilt plaque with a jewel
                  brow(k, [(0, 0.035), (-0.055, 0.06), (-0.03, 0.1), (0, 0.125), (0.03, 0.1), (0.055, 0.06)], t),
                  ball(k, N, (0, front_y(k, k.EY + 0.075) - 0.05, k.EY + 0.075), 0.015, a, 'Head', sc=(1, 0.6, 1.2)),
@@ -535,7 +536,7 @@ def armor3(k, A):
         S['legs'] += [ball(k, N, kn, 0.05, m, bone, sc=(1, 0.55, 1.05)),
                       ball(k, N, kn + Vector((0, -0.02, 0)), 0.02, t, bone),
                       [leaf(k, kn, (math.sin(b), -0.35, math.cos(b)), 0.075, 0.028, m, bone, flat=0.008, twist=-b) for b in (-1.9, -0.95, 0.0, 0.95, 1.9)]]
-    S['hands'] = [hands_shell(k, A, 'armor', lambda p, r: 0.007 if r == 'Hands' else 0.02),
+    S['hands'] = [thin(hands_shell(k, A, 'armor', lambda p, r: 0.007 if r == 'Hands' else 0.02), 0.55),
                   [cuff(k, s, [m, t], k.LA + 0.1, k.LA - 0.005, 0.06, 0.088, 'lowerarm_' + side(s)) for s in (1, -1)],
                   limb_hoops(k, 'x', k.HA - 0.035, 0.012, t, 0.022, ('lowerarm_l', 'lowerarm_r')),
                   limb_hoops(k, 'x', k.LA + 0.14, 0.009, a, 0.025, ('lowerarm_l', 'lowerarm_r'))]
@@ -543,5 +544,5 @@ def armor3(k, A):
         S['hands'].append(ball(k, N, forearm(k, s, 0.5, up=0.042), 0.016, a, 'lowerarm_' + side(s), sc=(1.2, 1, 0.7)))
     S['feet'] = [boot(k, A, k.CA - 0.04, lambda p: 0.03, cap=m, sole=a, upturn=1.0),
                  [boot_cuff(k, s, [m, t], k.CA - 0.11, k.CA - 0.03, 0.03, 0.07, peak=0.07) for s in (1, -1)],
-                 limb_hoops(k, 'z', k.FO + 0.09, 0.012, t, 0.034, ('calf_l', 'calf_r'))]
+                 limb_hoops(k, 'z', k.FO + 0.09, 0.012, t, 0.05, ('calf_l', 'calf_r'))]
     return uv_box(S)
