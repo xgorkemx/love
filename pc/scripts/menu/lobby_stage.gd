@@ -17,7 +17,7 @@ var SHOTS := {
 	"login": [Vector3(-9, 4.5, 26), Vector3(-2, 5, 0)],
 	"select": [Vector3(0, 2.6, 7.2), Vector3(0, 1.75, 0)],
 	"create": [Vector3(-1.0, 2.0, 4.6), Vector3(-1.0, 1.45, 0)],
-	"create_face": [Vector3(-0.32, 2.66, 1.55), Vector3(-0.08, 2.6, 0.3)],
+	"create_face": [Vector3(-0.62, 2.74, 1.45), Vector3(-0.36, 2.64, 0.3)],
 }
 
 

@@ -33,10 +33,12 @@ const HAIR_NAMES := {
 const FACIAL_HAIRS := ["Hair_Beard", "Hair_MoustacheGoatee"]
 ## Styles the bamboo straw hat cannot sit over (a knot, bun or tail through the
 ## crown, or long hair made for a bare head): hidden while it is worn.
-const HAT_HIDES := ["Hair_Long", "Hair_Topknot", "Hair_CrownBun", "Hair_Chignon", "Hair_TwinBuns", "Hair_HighPonytail", "Hair_HalfUp"]
-## The sculpted men's styles bring their own knot, band or pin: the look's cloth
-## topknot wrap (L_Topknot) is not put over them.
-const OWN_KNOT := ["Hair_Topknot", "Hair_LowPonytail", "Hair_SlickedKnot", "Hair_CrownBun", "Hair_WarriorCut", "Hair_LongFlowing"]
+const HAT_HIDES := ["Hair_Long"]
+## The sculpted styles bring their own knot, band, pins and ribbons: the looks'
+## cloth topknot wrap (L_Topknot) and hair ornament (L_Ornament), made for the
+## kit's hair, are not put over them.
+const OWN_KNOT := ["Hair_Topknot", "Hair_LowPonytail", "Hair_SlickedKnot", "Hair_CrownBun", "Hair_WarriorCut", "Hair_LongFlowing",
+	"Hair_Chignon", "Hair_TwinBuns", "Hair_StraightBangs", "Hair_HighPonytail", "Hair_SideSwept", "Hair_HalfUp", "Hair_SideBraid"]
 ## The preset characters (tools/pc/presets_<gender>.json, written here by
 ## body_presets.write_presets): a face (blend shape FaceN on the head pieces), a
 ## face and an eye texture, a hairstyle, facial hair and a fit build.
@@ -389,7 +391,7 @@ func apply_appearance() -> void:
 			show = n == hair_name and not hide_hair and not (hat and n in HAT_HIDES)
 		elif n == "East_StrawHat":
 			show = hat
-		elif n == "L_Topknot":
+		elif n == "L_Topknot" or n == "L_Ornament":
 			show = shown.has(n) and not hair_name in OWN_KNOT
 		elif n.begins_with("L_"):
 			show = shown.has(n)
