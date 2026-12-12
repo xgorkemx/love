@@ -1156,16 +1156,13 @@ def make_hair(k, by, G=None):
         parts += lockset(sx, nz - 0.03, 3, 0.004)
     styles['Hair_WarriorCut'] = parts
 
-    # 6  long straight hair swept back, falling behind the shoulders, locks framing the face
-    parts = [under('up', front=0.062)]
-    parts += scalp(lambda p: np.array([np.sign(p[0] + 1e-6) * 0.3 * (1 - _ss(0.03, 0.07, abs(p[0]))) * _ss(-0.06, -0.02, p[1]), 0.9, -0.3])
-                   + 1.6 * np.array([0, 0.4, 1.0]) * (1 - _ss(-0.04, 0.0, p[1])), n=7, nfree=9, length=0.08, N=100,
-                   zfree=ez + 0.015, grav=(0, 1.3, -1), w0=0.012, ratio=0.35, lay=0.0045, curl=0.12, step_min=0.013, fstep=0.038,
-                   rowr=0.009, pw=3.0)
-    # the mass behind the shoulders: broad thick locks from the back of the head
-    starts = [back(z_, x=x_, gap=0.012) for z_ in (ez + 0.02, ez - 0.02) for x_ in np.linspace(-0.06, 0.06, 7)]
-    parts += hang([p_ + (rng.normal() * 0.004, 0, rng.normal() * 0.004) for p_ in starts], 13, 0.026, 0.020,
-                  (0, 0.5, -1), d0=(0, 1, -0.4), off=0.010, ratio=0.45, curl=0.12, pw=3.0)
+    # 6  long straight hair swept back: the ponytail cap combed back to a loose gather low at the
+    #    back of the head, a full fall from it down the back, wide locks framing the face
+    g0 = back(ez - 0.045, gap=0.012)
+    parts = [under(ez - 0.06)]
+    parts += scalp(g0 + (0, -0.006, 0), n=9, stop_r=0.022, lay=0.0045, upfront=1.5, N=105)
+    parts += hang([g0 + (rng.uniform(-0.03, 0.03), 0.0, rng.uniform(-0.012, 0.012)) for _ in range(26)], 14, 0.024, 0.0125,
+                  (0, 0.45, -1), d0=(0, 0.7, -1), off=0.008, ratio=0.4, curl=0.15, pw=3.0)
     for sx in (-1, 1):
         for j in range(3):
             s = (sx * (0.058 + 0.004 * j), -0.040 + 0.003 * j, ez + 0.046 - 0.003 * j)
@@ -1173,7 +1170,7 @@ def make_hair(k, by, G=None):
                          (sx * (0.095 + 0.004 * j), -0.05 + 0.004 * j, 1.52), (sx * (0.10 + 0.005 * j), -0.075 + 0.006 * j, 1.44 - 0.006 * j)], 13)
             c = body.keep_out(c, np.full(len(c), 0.002), 0.003)
             th = np.c_[np.full(len(c), sx), np.full(len(c), -0.5), np.zeros(len(c))]
-            parts.append(_strand(c, 0.0105 * rng.uniform(0.85, 1.15), th, 0.45, 5, rng.normal() * 0.5, int(rng.integers(NB)), 0, pw=2.5))
+            parts.append(_strand(c, 0.0135 * rng.uniform(0.85, 1.15), th, 0.5, 5, rng.normal() * 0.5, int(rng.integers(NB)), 0, pw=2.5))
     styles['Hair_LongFlowing'] = parts
 
     # 7  a thin long moustache and a small goatee (the master), lying on the skin

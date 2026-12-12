@@ -465,6 +465,9 @@ def _clumps(mesh, strands, NRM, nb, rng, mat, layers=2, wscale=1.0):
             if a is None:
                 continue
             R, L, tapered = a[0], a[1], a[2]
+            front_lock = len(a) > 3 and a[3] == 'front' and not tapered and L > (a[4] if len(a) > 4 else L) + 0.10
+            if front_lock and layer == 1:
+                continue                                  # locks in front of the shoulder: fewer, fuller
             N = np.array(NRM[i])
             if layer == 1 and b is not None and len(b[0]) == len(R) and b[2] == tapered:
                 R = 0.5 * (R + b[0])
@@ -475,7 +478,7 @@ def _clumps(mesh, strands, NRM, nb, rng, mat, layers=2, wscale=1.0):
             m = int(min(max(L / 0.026 + 4, 6), 14))
             Q, M = _resample_n(R, N, m)
             if not tapered:                              # cut ends: length variety, the ends separate
-                f = rng.uniform(0.72, 1.0) if L < 0.25 else rng.uniform(0.66, 1.0)
+                f = rng.uniform(0.72, 1.0) if L < 0.25 else (rng.uniform(0.9, 1.0) if front_lock else rng.uniform(0.66, 1.0))
                 S = _arc(Q)
                 keep = S <= S[-1] * f + 1e-9
                 Q, M = _resample_n(Q[keep] if keep.sum() >= 2 else Q, M[keep] if keep.sum() >= 2 else M, m)
@@ -535,6 +538,8 @@ def _clumps(mesh, strands, NRM, nb, rng, mat, layers=2, wscale=1.0):
                 if hg > 0.5:                              # hanging locks: rounder, not planks
                     w = min(w, 0.02 + 0.006 * rng.uniform())
                     w = max(w, rng.uniform(0.012, 0.018))  # full, not stringy
+                    if front_lock:
+                        w = max(w, rng.uniform(0.018, 0.024))
                 th = w * (0.42 + 0.38 * hg)
                 clump_tube(mesh, Q, M, w, th, sides=6 if hg > 0.5 else 5, twist=rng.uniform(-0.8, 0.8),
                            curl=rng.uniform(0.003, 0.008), mat=mat, uoff=rng.uniform(0, 8), root=0.6,
