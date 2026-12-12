@@ -229,21 +229,27 @@ func _put(piece: String, p: Vector2, yaw: float, s: float, sink: float, cluster:
 	if why != "":
 		skipped.append([cluster, piece, p, why])
 		return {}
-	# the ground round the foot: sunk below the lowest point, but never so deep
-	# that the downhill side of the foot (the model reaches `under` m down) shows
-	var lo := terrain.height_at(p.x, p.y)
-	var hi := lo
-	var sum := lo
-	for k in 8:
-		var q := p + Vector2(cos(k * TAU / 8.0), sin(k * TAU / 8.0)) * r * 0.85
+	# the ground round the foot (16 points at 0.85 of its radius): sunk below the
+	# lowest of them, by `sink` under the mean; on ground so steep that this would
+	# bury the piece past 40% of its height, it is left out
+	var lo := INF
+	var hi := -INF
+	var sum := 0.0
+	for k in 16:
+		var q := p + Vector2(cos(k * TAU / 16.0), sin(k * TAU / 16.0)) * r * 0.85
 		var h := terrain.height_at(q.x, q.y)
 		lo = minf(lo, h)
 		hi = maxf(hi, h)
 		sum += h
-	var y := minf(sum / 9.0 - sink, lo - sink * 0.5)
-	y = maxf(y, lo - float(e.under) * s * 0.7)
+	var mean := sum / 16.0
+	var tall: float = float(e.height) * s
+	var y := minf(mean - sink, lo - maxf(0.8, sink * 0.5))
+	y = maxf(y, mean - tall * 0.4)
+	if y > lo - 0.6 or lo - y > float(e.under) * s * 0.9:
+		skipped.append([cluster, piece, p, "too steep (%.0f m across the foot)" % (hi - lo)])
+		return {}
 	var xf := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(s, s, s)), Vector3(p.x, y, p.y))
-	var solid := _near_walk(p, r)
+	var solid := _near_walk(p, r + 10.0)
 	placed.append({"m": "peaks/" + String(e.file), "xf": xf, "piece": piece, "solid": solid, "cluster": cluster})
 	if solid:
 		for c: Array in e.colliders:

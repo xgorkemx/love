@@ -701,8 +701,8 @@ def _hairline(L, P, front=0.048, nape=0.075):
     th = np.degrees(np.abs(np.arctan2(P[:, 0], -(P[:, 1] - 0.01))))
     ez = L.ez
     f = front - 0.006
-    tab_a = [0, 18, 35, 50, 65, 80, 95, 110, 125, 145, 180]
-    tab_z = [ez + f - 0.004, ez + f - 0.004, ez + f - 0.006, ez + 0.031, ez + 0.025, ez + 0.016, ez + 0.007, ez + 0.002, ez - 0.03,
+    tab_a = [0, 15, 30, 45, 60, 75, 90, 108, 125, 145, 180]
+    tab_z = [ez + f - 0.008, ez + f - 0.005, ez + f - 0.002, ez + f - 0.004, ez + 0.028, ez + 0.019, ez + 0.010, ez + 0.003, ez - 0.03,
              L.neck + nape + 0.012, L.neck + nape]
     return np.interp(th, tab_a, tab_z)
 
@@ -908,7 +908,7 @@ def _roots(head, L, N, rng, front=0.048, keep=None, rmin=None, rowr=0.0065):
     cen = (A + B + C) / 3
     ear = np.array([0.088, 0.025, L.ez - 0.008])
     ok = (cen[:, 2] > _hairline_soft(L, cen, front)) & (np.abs(cen[:, 0]) < 0.115) & (cen[:, 2] > L.neck + 0.05)
-    ok &= np.linalg.norm(np.abs(cen) * [1, 0, 0] + cen * [0, 1, 1] - ear, axis=1) > 0.034
+    ok &= np.linalg.norm(np.abs(cen) * [1, 0, 0] + cen * [0, 1, 1] - ear, axis=1) > 0.030
     if keep is not None:
         ok &= keep(cen)
     idx = np.nonzero(ok)[0]
@@ -1003,7 +1003,7 @@ def make_hair(k, by, G=None):
     rng = np.random.default_rng(7)
     ear = np.array([0.088, 0.025, ez - 0.008])
 
-    def under(flow, front=0.068):
+    def under(flow, front=0.056):
         """The thin inner layer under the clumps (no scalp shows), its edge set back behind the
         hairline so the clumps overlap it."""
         return _shell(G, L, head, flow, 0.0002, 0.0006, grooves=40, amp=0.0, front=front, cuts=0)   # skin-tight: never above the clumps
@@ -1026,7 +1026,7 @@ def make_hair(k, by, G=None):
                 dist = np.linalg.norm(K - r_) * 1.2
                 stop = (lambda p, K=K: np.linalg.norm(p - K) < stop_r) if stop_r else None
             az = abs(np.arctan2(r_[0], -(r_[1] - 0.01)))
-            w = w0 * (rng.uniform(0.45, 1.0) if is_row else rng.uniform(0.75, 1.2)) * (0.7 if 0.8 < az < 1.9 and r_[2] < ez + 0.03 else 1.0)
+            w = w0 * (rng.uniform(0.8, 1.3) if is_row else rng.uniform(0.75, 1.2)) * (0.7 if 0.8 < az < 1.9 and r_[2] < ez + 0.03 else 1.0)
             nn = n + nfree - (int(rng.integers(0, 3)) if n > 6 else 0)   # lengths vary a little
             # near the hairline the roots are staggered a few mm down and every clump starts as a
             # fine point, so the front edge is a soft zigzag of tips, never a straight line
@@ -1046,7 +1046,7 @@ def make_hair(k, by, G=None):
             if len(path) < 3:
                 continue
             out.append(_strand(path, w, th, ratio, sides, rng.normal() * 0.12, int(rng.integers(NB)), 0, pw=pw,
-                               r0=rng.uniform(0.05, 0.35) if (is_row or near) else 0.3))
+                               r0=rng.uniform(0.3, 0.6) if (is_row or near) else 0.4))
         return out
 
     def hang(starts, n, step, w0, grav, sides=4, ratio=0.4, off=0.006, curl=0.25, inertia=0.6, d0=None, pw=2.5):
@@ -1146,7 +1146,7 @@ def make_hair(k, by, G=None):
     parts.append(_sweep(G, np.array([bc + (-0.045, 0.0, 0.012), bc + (0.05, 0.0, 0.012)]), np.array([0.0016, 0.0016]), k=0, amp=0, seg=8, mat=3))
     parts.append(_sweep(G, np.array([bc + (0.05, 0, 0.012), bc + (0.055, 0, 0.012), bc + (0.061, 0, 0.012)]), np.array([0.0035, 0.0055, 0.001]), k=0, amp=0, seg=12, mat=2))
     for sx in (-1, 1):
-        parts += lockset(sx, zc - 0.005, 4)
+        parts += lockset(sx, zc - 0.005, 4, 0.008)
     styles['Hair_CrownBun'] = parts
 
     # 5  short neat warrior cut: combed back, the tips lifting a little, short side locks
@@ -1193,17 +1193,17 @@ def make_hair(k, by, G=None):
     for sx in (-1, 1):
         for j in range(3):
             r0 = np.array([sx * (0.004 + 0.002 * j), ny + 0.012, nz - 0.012 - 0.0015 * j])
-            off = np.full(14, 0.0009)
-            path, th = gr.grow(r0, lambda p, sx=sx: np.array([sx * 1.0, 0.25, -0.45 - 0.4 * _ss(0.022, 0.03, abs(p[0]))]),
-                               14, 0.0036, off)
-            parts.append(_strand(path, 0.0016 * (1.1 - 0.15 * j), th, 0.5, 4, 0.0, int(rng.integers(NB)), 0,
+            off = np.full(16, 0.0018)
+            path, th = gr.grow(r0, lambda p, sx=sx: np.array([sx * 1.0, 0.25, -0.45 - 0.9 * _ss(0.020, 0.028, abs(p[0]))]),
+                               16, 0.0036, off)
+            parts.append(_strand(path, 0.0026 * (1.1 - 0.15 * j), th, 0.6, 5, 0.0, int(rng.integers(NB)), 0,
                                  (0.6 + 0.4 * _ss(0, 0.2, np.linspace(0, 1, len(path)))) * (1 - 0.85 * np.linspace(0, 1, len(path)) ** 1.5)))
-    for j in range(5):
-        x0 = (j - 2) * 0.003
-        r0 = np.array([x0, yf, zm - 0.013])
-        off = np.r_[np.full(8, 0.0012), [0.0018, 0.003]]
-        path, th = gr.grow(r0, lambda p, x0=x0: np.array([-x0 * 2, -0.25, -1.0]), 10, 0.0045, off)
-        parts.append(_strand(path, 0.0026 * (1.2 - 0.1 * abs(j - 2)), th, 0.45, 5, rng.normal() * 0.3, int(rng.integers(NB)), 0))
+    for j in range(7):
+        x0 = (j - 3) * 0.003
+        r0 = np.array([x0, yf, zm - 0.012 - 0.002 * (abs(j - 3) % 2)])
+        off = np.r_[np.full(8, 0.0022), [0.003, 0.0045]]
+        path, th = gr.grow(r0, lambda p, x0=x0: np.array([-x0 * 1.5, -0.25, -1.0]), 10, 0.0045, off)
+        parts.append(_strand(path, 0.004 * (1.2 - 0.1 * abs(j - 3)), th, 0.5, 5, rng.normal() * 0.3, int(rng.integers(NB)), 0, pw=2.0))
     styles['Hair_MoustacheGoatee'] = parts
 
 

@@ -5,7 +5,8 @@ extends Node3D
 ## wheeling over the river, the meadows, the pines and the oasis by day, sand
 ## blowing over the Singing Dunes, and the region ambience (wind, sand, birds,
 ## water, pines, night crickets) crossfaded by where the player stands and the
-## hour.
+## hour; and low mist lying in the mountain valleys, thickest at dawn, so the
+## ridges stand apart in layers like an ink painting.
 
 ## Herds: model, centre, wander radius, head count, walking speed (m/s).
 const HERDS := [
@@ -34,6 +35,11 @@ var birds: Array = []          # [{root, wings: [l, r], c, r, h, a, w, flap}]
 var sand: GPUParticles3D
 var sand_wisps: GPUParticles3D
 var region := {}               # the last ambience weights (also for tests)
+## Valley mist: [centre Vector3, width, height, alpha] of every card (also
+## written for the Unity client by tools/unity/export_world.gd)
+var mist: Array = []
+var _mist_cards: Array = []    # [MeshInstance3D, home Vector3, phase]
+var _mist_mats: Array[StandardMaterial3D] = []
 var _rng := RandomNumberGenerator.new()
 var _t := 0.0
 
@@ -50,6 +56,7 @@ func build(w: Node, t: Terrain) -> void:
 		for i in int(f[3]):
 			_bird(mesh, f[0], f[1], f[2])
 	_build_sand()
+	_build_mist()
 
 
 # ------------------------------------------------------------------ herds
@@ -250,6 +257,124 @@ static func _soft_dot() -> GradientTexture2D:
 	return t
 
 
+# ------------------------------------------------------------------ valley mist
+## Hollows among the mountains round the plain (lower than the ring round
+## them, off the plain itself), the deepest first, 110 m apart: in each a few
+## wide soft cards stand low over the floor, turned to the camera about the
+## upright, fading where they meet the ground and near the eye.
+func _build_mist() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5150
+	var spots := []
+	var z := -Terrain.HALF + 40.0
+	while z < Terrain.HALF - 40.0:
+		var x := Terrain.X_MIN + 40.0
+		while x < 1120.0:
+			var p := Vector2(x, z)
+			x += 40.0
+			if p.length() < 300.0 or Terrain.in_city2(p.x, p.y, 120.0) or Terrain.PLAINS.grow(60.0).has_point(p):
+				continue
+			var h := terrain.height_at(p.x, p.y)
+			if h < 6.0 or h > 110.0:
+				continue
+			var ring := 0.0
+			for i in 8:
+				var a := TAU * i / 8.0
+				ring += terrain.height_at(p.x + cos(a) * 80.0, p.y + sin(a) * 80.0)
+			var depth := ring / 8.0 - h
+			if depth > 14.0:
+				spots.append([depth, Vector3(p.x, h, p.y)])
+		z += 40.0
+	spots.sort_custom(func(a, b): return a[0] > b[0])
+	var chosen := []
+	for s: Array in spots:
+		var c: Vector3 = s[1]
+		var ok := true
+		for q: Vector3 in chosen:
+			if Vector2(q.x - c.x, q.z - c.z).length() < 110.0:
+				ok = false
+				break
+		if ok:
+			chosen.append(c)
+		if chosen.size() >= 18:
+			break
+	var tex := _mist_texture()
+	for k in 2:
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.albedo_texture = tex
+		m.albedo_color = Color(0.86, 0.89, 0.92, 0.0) if k == 0 else Color(0.8, 0.84, 0.9, 0.0)
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+		m.billboard_keep_scale = true
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.disable_receive_shadows = true
+		m.proximity_fade_enabled = true
+		m.proximity_fade_distance = 10.0
+		m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+		m.distance_fade_min_distance = 35.0
+		m.distance_fade_max_distance = 110.0
+		m.render_priority = -1
+		_mist_mats.append(m)
+	var quad := QuadMesh.new()
+	quad.size = Vector2(1, 1)
+	for c: Vector3 in chosen:
+		for i in rng.randi_range(2, 4):
+			var w := rng.randf_range(70.0, 130.0)
+			var hh := rng.randf_range(14.0, 24.0)
+			var at := c + Vector3(rng.randf_range(-28, 28), 0, rng.randf_range(-28, 28))
+			at.y = terrain.height_at(at.x, at.z) + hh * 0.32 + rng.randf_range(1.0, 5.0)
+			var mi := MeshInstance3D.new()
+			mi.mesh = quad
+			mi.material_override = _mist_mats[i % 2]
+			mi.scale = Vector3(w, hh, 1)
+			mi.position = at
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.visibility_range_end = 1500.0
+			mi.extra_cull_margin = 4.0
+			add_child(mi)
+			_mist_cards.append([mi, at, rng.randf() * TAU])
+			mist.append([at, w, hh, 1.0])
+
+
+## A soft band: round at the ends, densest a little below the middle, its
+## top frayed thinner than its foot.
+static func _mist_texture() -> ImageTexture:
+	var img := Image.create(128, 64, false, Image.FORMAT_RGBA8)
+	for y in 64:
+		var v := (y + 0.5) / 64.0                       # 0 top, 1 bottom
+		var vy := exp(-pow((v - 0.6) / (0.26 if v < 0.6 else 0.2), 2.0))
+		for x in 128:
+			var u := (x + 0.5) / 128.0
+			var ux := exp(-pow((u - 0.5) / 0.3, 4.0))
+			var a := vy * ux * (0.85 + 0.15 * sin(u * 23.0 + v * 7.0) * sin(u * 9.0 - v * 13.0))
+			img.set_pixel(x, y, Color(1, 1, 1, clampf(a, 0.0, 1.0)))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
+## The mist by the hour: thick at dawn, thinning through the morning, a
+## faint veil by day and in the evening, almost gone at night; it drifts.
+static func mist_alpha(hour: float) -> float:
+	var dawn := exp(-pow((hour - 6.5) / 1.8, 2.0))
+	var day := smoothstep(5.0, 8.0, hour) * (1.0 - smoothstep(18.0, 21.0, hour))
+	return clampf(0.1 + 0.42 * dawn + 0.2 * day, 0.0, 0.6)
+
+
+func _update_mist(hour: float) -> void:
+	if _mist_cards.is_empty():
+		return
+	var a := mist_alpha(hour)
+	for k in _mist_mats.size():
+		var m := _mist_mats[k]
+		m.albedo_color.a = a * (1.0 if k == 0 else 0.8)
+	for c: Array in _mist_cards:
+		var mi: MeshInstance3D = c[0]
+		var home: Vector3 = c[1]
+		var ph: float = c[2]
+		mi.position = home + Vector3(sin(_t * 0.021 + ph) * 7.0, sin(_t * 0.05 + ph * 2.0) * 0.8, cos(_t * 0.017 + ph) * 5.0)
+
+
 # ------------------------------------------------------------------ per frame
 func _process(dt: float) -> void:
 	_t += dt
@@ -261,6 +386,7 @@ func _process(dt: float) -> void:
 	var day := clampf(sin((h - 6.0) / 12.0 * PI) * 2.0 + 0.2, 0.0, 1.0)
 	_update_herds(dt, cp)
 	_update_birds(dt, day, cp)
+	_update_mist(h)
 	# where the player stands decides the sand and the sound
 	var me: Vector3 = world.player.global_position if world.player else cp
 	region = weights_at(me.x, me.z, day)

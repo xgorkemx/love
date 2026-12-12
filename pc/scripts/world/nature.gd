@@ -2,7 +2,9 @@ class_name Nature
 extends Node3D
 ## Scatters trees, bushes, rocks and grass over the terrain with MultiMeshes,
 ## by region: poplars and elms along the river and roads, pines on the northern
-## slopes, dead trees and boulders in the dunes, grass tufts in the meadows.
+## slopes, dead trees and boulders in the dunes, grass tufts in the meadows;
+## then by altitude (_heights_plants): wind-bent pines on the mountain faces,
+## firs in the valleys, bamboo by the water, saxaul towards the dunes.
 ## Rocks wear the photo-scanned Poly Haven rock material.
 
 const DIR := "res://assets/nature/"
@@ -91,6 +93,7 @@ func build(t: Terrain) -> void:
 		city_trees.append(Vector3(x, terrain.height_at(x, z), z))
 	_scatter(["CommonTree_3", "CommonTree_5"], city_trees, Vector2(0.7, 0.9), true, 0.5)
 	_regional()
+	_heights_plants()
 
 
 ## Region plants and landmarks on top of the general scatter: willows and
@@ -171,23 +174,33 @@ func _flower_fields(rng: RandomNumberGenerator) -> void:
 	var cells := {}
 	var patches := 0
 	var tries := 0
-	while patches < 72 and tries < 900:
+	while patches < 104 and tries < 2400:
 		tries += 1
-		# mostly the eastern meadows, the rest anywhere in the green land
+		# mostly the eastern meadows, the rest anywhere in the green land; past 72
+		# patches the foothills: gentle ground at the feet of the mountains
+		var hills := patches >= 72
 		var c := Vector2(rng.randf_range(160, 560), rng.randf_range(-420, 460)) if patches % 3 != 2 else Vector2(rng.randf_range(-340, 160), rng.randf_range(-260, 460))
-		if terrain.layer_at(c.x, c.y) != 0 or Sites.clear_at(c.x, c.y) or terrain.height_at(c.x, c.y) < Terrain.RIVER_Y + 1.0:
+		if hills:
+			c = Vector2(rng.randf_range(-560, 600), rng.randf_range(-580, 580))
+			var hc := terrain.height_at(c.x, c.y)
+			if c.length() < 300.0 or hc < 8.0 or hc > 40.0 or terrain.normal_at(c.x, c.y).y < 0.86 or not (terrain.layer_at(c.x, c.y) in [0, 1, 7]):
+				continue
+			if Terrain.ravine_at(c.x, c.y) > 0.05 or not _open(c, 6.0):
+				continue
+		elif terrain.layer_at(c.x, c.y) != 0 or Sites.clear_at(c.x, c.y) or terrain.height_at(c.x, c.y) < Terrain.RIVER_Y + 1.0:
 			continue
 		if maxf(absf(c.x), absf(c.y)) < Terrain.CITY_HALF + 30.0:
 			continue
-		if maxf(absf(c.x), absf(c.y)) > Terrain.HALF - 120.0:
+		if maxf(absf(c.x), absf(c.y)) > Terrain.HALF - (40.0 if hills else 120.0):
 			continue
 		patches += 1
 		var hue: Color = HUES[rng.randi() % HUES.size()]
-		var rad := rng.randf_range(7.0, 18.0)
+		var rad := rng.randf_range(7.0, 18.0) if not hills else rng.randf_range(6.0, 13.0)
 		for k in int(rad * rad * 4.0):
 			var o := Vector2(rng.randfn(0.0, rad * 0.5), rng.randfn(0.0, rad * 0.5))
 			var p := c + o
-			if terrain.layer_at(p.x, p.y) != 0:
+			var lay := terrain.layer_at(p.x, p.y)
+			if lay != 0 and not (hills and (lay == 1 or lay == 7)):
 				continue
 			var col: Color = hue if rng.randf() < 0.85 else HUES[rng.randi() % HUES.size()]
 			col = col.lightened(rng.randf_range(0.0, 0.15)).darkened(rng.randf_range(0.0, 0.12))
@@ -334,6 +347,214 @@ func _scatter(names: Array, pts: Array, scale: Vector2, shadows: bool, trunk_r :
 			add_child(mmi)
 			# which model this batch draws and that part's place in it (read by
 			# tools/unity/export_world.gd to rebuild the scatter elsewhere)
+			mmi.set_meta("src", nm)
+			mmi.set_meta("part_xf", part[1])
+			mmi.set_meta("part_i", part_i)
+			part_i += 1
+
+
+# ------------------------------------------------------------------ the heights
+## Plants by altitude, on top of the scatter above: wind-bent pines clinging
+## to the slopes and crests the plain looks at (thickest on the steep faces
+## turned towards it), groves of firs in the mountain valleys, bamboo along
+## the water round Reedwater, dry saxaul bushes towards the dunes. The
+## mountain path, the frontier wall and the landmarks (Outskirts) stay clear.
+var counts := {}                    # model -> how many (for the tests and the report)
+var _clear_lines: Array = []        # polylines kept free (the mountain path, the wall)
+var _clear_spots: Array = []        # [Vector2, radius] kept free (solid structures)
+
+
+func _heights_plants() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 8642
+	var o = get_parent().get("outskirts") if get_parent() else null
+	if o:
+		if not o.path.is_empty():
+			_clear_lines.append(o.path)
+		_clear_lines.append_array(o.wall_lines)
+		_clear_spots = o.blockers
+	_mountain_pines(rng)
+	_valley_groves(rng)
+	_bamboo(rng)
+	_dry_shrubs(rng)
+
+
+## Whether a plant may stand at p (r: how much room it needs).
+func _open(p: Vector2, r: float) -> bool:
+	if maxf(absf(p.x), absf(p.y)) < Terrain.CITY_HALF + 12.0 or Sites.clear_at(p.x, p.y):
+		return false
+	if Terrain.in_city2(p.x, p.y, 40.0) or Terrain.PLAINS.has_point(p):
+		return false
+	var lay := terrain.layer_at(p.x, p.y)
+	if lay == 4 or lay == 5:
+		return false
+	for road: Array in Terrain.ROADS:
+		if Terrain.line_dist(p, road) < Terrain.ROAD_W * 0.5 + r + 1.5:
+			return false
+	for l: Array in _clear_lines:
+		if l.size() > 1 and Terrain.line_dist(p, l) < r + 3.5:
+			return false
+	for b: Array in _clear_spots:
+		if p.distance_to(b[0]) < float(b[1]) + r:
+			return false
+	return true
+
+
+## Wind-bent pines on the slopes and crests: the steeper the face and the
+## more it turns towards the plain, the thicker they cling; on the crests they
+## stand against the sky. Each leans out over its slope; a few stand in twos
+## and threes.
+func _mountain_pines(rng: RandomNumberGenerator) -> void:
+	var xfs := {"@mountain_pine": [], "@mountain_pine_b": []}
+	for k in 90000:
+		var p := Vector2(rng.randf_range(Terrain.X_MIN + 8.0, 660.0), rng.randf_range(-Terrain.HALF + 8.0, Terrain.HALF - 8.0))
+		var r := rng.randf()
+		var h := terrain.height_at(p.x, p.y)
+		if h < 15.0:
+			continue
+		var n := terrain.normal_at(p.x, p.y)
+		if n.y < 0.42 or n.y > 0.96:
+			continue
+		var down := Vector2(n.x, n.z)
+		var face := clampf(down.normalized().dot(-p.normalized()), 0.0, 1.0) if down.length() > 0.01 else 0.3
+		var steep := clampf((0.97 - n.y) / 0.45, 0.0, 1.0)
+		var alt := smoothstep(15.0, 42.0, h)
+		var chance := 0.085 * alt * (0.25 + 0.75 * face) * (0.35 + 0.65 * steep)
+		if r > chance + 0.03 * alt:
+			continue
+		if not _open(p, 2.0):
+			continue
+		var group := 1 + (rng.randi() % 3 if rng.randf() < 0.35 else 0)
+		for g in group:
+			var q := p + (Vector2(rng.randf_range(-6, 6), rng.randf_range(-6, 6)) if g > 0 else Vector2.ZERO)
+			var nq := terrain.normal_at(q.x, q.y)
+			if nq.y < 0.4 or (g > 0 and not _open(q, 2.0)):
+				continue
+			var d := Vector2(nq.x, nq.z)
+			var yaw := atan2(-d.y, d.x) if d.length() > 0.05 else rng.randf() * TAU
+			yaw += rng.randf_range(-0.5, 0.5)
+			var sc := rng.randf_range(0.75, 1.3)
+			var nm := "@mountain_pine_b" if nq.y < 0.7 and rng.randf() < 0.6 else "@mountain_pine"
+			var at := Vector3(q.x, terrain.height_at(q.x, q.y) - 0.35, q.y)
+			xfs[nm].append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(sc, sc, sc)), at))
+			if nq.y > 0.72 and Terrain.walkable(q.x, q.y):
+				_trunk(at, 0.4 * sc)
+	for nm: String in xfs:
+		_place_many(nm, xfs[nm], true, 0.0, 256.0)
+
+
+## Groves of firs and larches in the mountain valleys: hollows (lower than
+## the ring round them) with level floors, 8-18 trees each.
+func _valley_groves(rng: RandomNumberGenerator) -> void:
+	var pts := []
+	var z := -Terrain.HALF + 30.0
+	while z < Terrain.HALF - 30.0:
+		var x := Terrain.X_MIN + 30.0
+		while x < 640.0:
+			var p := Vector2(x + rng.randf_range(-12, 12), z + rng.randf_range(-12, 12))
+			x += 36.0
+			var h := terrain.height_at(p.x, p.y)
+			if h < 12.0 or h > 90.0 or terrain.normal_at(p.x, p.y).y < 0.86:
+				continue
+			var ring := 0.0
+			for i in 8:
+				var a := TAU * i / 8.0
+				ring += terrain.height_at(p.x + cos(a) * 60.0, p.y + sin(a) * 60.0)
+			if ring / 8.0 - h < 9.0 or rng.randf() > 0.55:
+				continue
+			for t in rng.randi_range(8, 18):
+				var q := p + Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * 20.0
+				if terrain.normal_at(q.x, q.y).y < 0.75 or not _open(q, 2.0):
+					continue
+				var at := Vector3(q.x, terrain.height_at(q.x, q.y), q.y)
+				pts.append(at)
+		z += 36.0
+	for at: Vector3 in pts:
+		if Terrain.walkable(at.x, at.z):
+			_trunk(at, 0.5)
+	_scatter(["Pine_1", "Pine_2", "Pine_3", "Pine_4", "Pine_5"], pts, Vector2(1.0, 1.7), true)
+	counts["valley firs"] = pts.size()
+
+
+## Bamboo in clumps along the water round Reedwater and the lower river,
+## and along Willow Creek.
+func _bamboo(rng: RandomNumberGenerator) -> void:
+	var xfs := []
+	for k in 9000:
+		var p := Vector2(rng.randf_range(150.0, 440.0), rng.randf_range(160.0, 560.0))
+		var wd := Terrain.water_dist(p)
+		var h := terrain.height_at(p.x, p.y)
+		if wd < 11.0 or wd > 34.0 or h < Terrain.RIVER_Y + 0.9 or terrain.normal_at(p.x, p.y).y < 0.9:
+			continue
+		var near_village := p.distance_to(Vector2(272, 305)) < 110.0
+		if rng.randf() > (0.16 if near_village else 0.05) or not _open(p, 2.5):
+			continue
+		for g in rng.randi_range(1, 3):
+			var q := p + (Vector2(rng.randf_range(-3.5, 3.5), rng.randf_range(-3.5, 3.5)) if g > 0 else Vector2.ZERO)
+			if g > 0 and (not _open(q, 2.0) or terrain.height_at(q.x, q.y) < Terrain.RIVER_Y + 0.9):
+				continue
+			var sc := rng.randf_range(0.8, 1.2)
+			var at := Vector3(q.x, terrain.height_at(q.x, q.y) - 0.1, q.y)
+			xfs.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc, sc)), at))
+			_trunk(at, 0.7 * sc)
+	_place_many("@bamboo", xfs, true, 0.0, 128.0)
+
+
+## Saxaul bushes thinly over the dry land towards the dunes.
+func _dry_shrubs(rng: RandomNumberGenerator) -> void:
+	var xfs := []
+	for k in 14000:
+		var p := Vector2(rng.randf_range(Terrain.X_MIN + 30.0, -230.0), rng.randf_range(-420.0, 560.0))
+		var w := smoothstep(-230.0, -420.0, p.x)
+		if rng.randf() > 0.06 * w:
+			continue
+		var h := terrain.height_at(p.x, p.y)
+		if h < Terrain.RIVER_Y + 0.8 or h > 45.0 or not _open(p, 1.0):
+			continue
+		var sc := rng.randf_range(0.7, 1.35)
+		xfs.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * rng.randf_range(0.8, 1.1), sc)), Vector3(p.x, h - 0.08, p.y)))
+	_place_many("@dry_shrub", xfs, false, 260.0, 128.0)
+
+
+func _trunk(at: Vector3, r: float) -> void:
+	var cs := CollisionShape3D.new()
+	var cyl := CylinderShape3D.new()
+	cyl.radius = r
+	cyl.height = 4.0
+	cs.shape = cyl
+	cs.position = at + Vector3(0, 2.0, 0)
+	colliders.add_child(cs)
+
+
+## Like _scatter, for transforms made by the caller: one multimesh per part
+## and per `cell` metres (the same meta for tools/unity/export_world.gd).
+func _place_many(nm: String, xfs: Array, shadows: bool, vis: float, cell: float) -> void:
+	counts[nm] = int(counts.get(nm, 0)) + xfs.size()
+	var groups := {}
+	for x: Transform3D in xfs:
+		var key := Vector2i(floori(x.origin.x / cell), floori(x.origin.z / cell))
+		if not groups.has(key):
+			groups[key] = []
+		groups[key].append(x)
+	for key: Vector2i in groups:
+		var list: Array = groups[key]
+		var origin := Vector3((key.x + 0.5) * cell, 0, (key.y + 0.5) * cell)
+		origin.y = terrain.height_at(origin.x, origin.z)
+		var part_i := 0
+		for part in _mesh_parts(nm):
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = part[0]
+			mm.instance_count = list.size()
+			for k in list.size():
+				var x: Transform3D = list[k]
+				mm.set_instance_transform(k, Transform3D(x.basis, x.origin - origin) * part[1])
+			var mmi := MultiMeshInstance3D.new()
+			mmi.multimesh = mm
+			mmi.position = origin
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mmi.visibility_range_end = vis + 90.0 if vis > 0.0 else 1400.0
+			add_child(mmi)
 			mmi.set_meta("src", nm)
 			mmi.set_meta("part_xf", part[1])
 			mmi.set_meta("part_i", part_i)
