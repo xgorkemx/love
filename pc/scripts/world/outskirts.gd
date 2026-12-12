@@ -244,7 +244,7 @@ func _woodcutters() -> void:
 func _waystation() -> void:
 	var c := _c("waystation")
 	put("waystation", c.x + 4.0, c.y + 10.0, PI / 2.0)
-	put("inn", c.x + 2.0, c.y - 12.0, PI / 2.0)
+	put("post_inn", c.x + 2.0, c.y - 12.0, PI / 2.0)     # its own weathered post-house (was the city inn)
 	for s in [-1.0, 1.0]:
 		put("lantern_post", c.x + 18.0, c.y + 10.0 + s * 5.0, PI)
 	_fire_light(Vector3(c.x + 18.0, terrain.height_at(c.x + 18.0, c.y + 10.0) + 2.9, c.y + 10.0), Color(1.0, 0.6, 0.3), 12.0)

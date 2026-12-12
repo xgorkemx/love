@@ -5521,5 +5521,44 @@
   ],
   "license": "project-original",
   "source": "tools/pc/build_outskirts.py"
+ },
+ "post_inn": {
+  "file": "post_inn.glb",
+  "size": [
+   18.2,
+   12.8,
+   14.1
+  ],
+  "tris": 7716,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     5.21,
+     -0.0
+    ],
+    "size": [
+     15.0,
+     11.62,
+     11.0
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     0.0,
+     -0.3,
+     5.95
+    ],
+    "size": [
+     3.4,
+     0.6,
+     0.9
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_outskirts.py"
  }
 }

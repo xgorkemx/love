@@ -1305,6 +1305,81 @@ def plank_walk(b):
     b.collider(0, -Dp / 2, -0.45, L, Dp, 0.3)
 
 
+def post_inn(b):
+    """The waystation's post-house: a two-storey timber inn on a stone plinth,
+    weathered (grey tiles, dark timber, lime plaster gone ochre), with a
+    gallery on brackets and a railing round the upper floor, two tiers of
+    deep eaves on bracket sets, paper lanterns and a tall name board."""
+    W, D = 14.0, 10.0
+    b.box(0, 0, -0.6, W + 1.0, D + 1.0, 0.9, 'wallstone')          # plinth
+    b.box(0, -D / 2 - 0.95, -0.6, 3.4, 0.9, 0.6, 'wallstone')
+    z0, h0 = 0.3, 3.6
+    # ground floor: dark posts, ochre plaster, lattice fronts
+    b.box(0, 0, z0, W - 0.6, D - 0.6, h0, 'plaster_ochre', top=False)
+    xs = [-W / 2 + i * W / 5 for i in range(6)]
+    ys = [-D / 2 + i * D / 3 for i in range(4)]
+    posts = [(x, y) for x in xs for y in (-D / 2, D / 2)] + [(x, y) for x in (-W / 2, W / 2) for y in ys[1:-1]]
+    for (x, y) in posts:
+        b.cyl(x, y, z0, 0.2, 0.18, h0 + 0.1, 'darkwood', 8)
+        b.cyl(x, y, z0 - 0.02, 0.3, 0.26, 0.24, 'granite', 8)
+    A.lattice_wall(b, -W / 2 + 0.4, W / 2 - 0.4, -D / 2 + 0.25, z0, h0 - 0.5, m='darkwood', door=True)
+    A.lattice_wall(b, -W / 2 + 0.4, W / 2 - 0.4, D / 2 - 0.25, z0 + 0.8, h0 - 1.4, m='darkwood')
+    b.box(0, -D / 2, z0 + h0, W + 0.3, 0.32, 0.32, 'darkwood')        # the head beams
+    b.box(0, D / 2, z0 + h0, W + 0.3, 0.32, 0.32, 'darkwood')
+    # brackets under the first eave and the gallery
+    for (x, y) in posts:
+        if abs(y) < D / 2 - 0.1:
+            continue
+        sy = 1 if y > 0 else -1
+        b.box(x, y + sy * 0.35, z0 + h0 - 0.45, 0.22, 0.7, 0.18, 'darkwood')
+        b.box(x, y + sy * 0.7, z0 + h0 - 0.27, 0.26, 0.5, 0.2, 'darkwood')
+        b.box(x, y + sy * 0.95, z0 + h0 - 0.07, 0.3, 0.4, 0.2, 'darkwood')
+    z1 = z0 + h0 + 0.32
+    # the gallery floor runs round the upper storey, a railing on its edge
+    b.box(0, 0, z1, W + 1.6, D + 1.6, 0.2, 'planks')
+    Wu, Du, h1 = W - 3.0, D - 2.6, 3.0
+    for (y, L, ax) in ((-(D / 2 + 0.75), W + 1.5, 'x'), ((D / 2 + 0.75), W + 1.5, 'x'), (-(W / 2 + 0.75), D + 1.5, 'y'), ((W / 2 + 0.75), D + 1.5, 'y')):
+        n = int(L / 0.45)
+        for i in range(n + 1):
+            t = -L / 2 + i * L / n
+            px, py = (t, y) if ax == 'x' else (y, t)
+            b.box(px, py, z1 + 0.2, 0.07, 0.07, 0.9, 'darkwood')
+        if ax == 'x':
+            b.box(0, y, z1 + 1.08, L, 0.12, 0.1, 'darkwood')
+            b.box(0, y, z1 + 0.55, L, 0.06, 0.06, 'darkwood')
+        else:
+            b.box(y, 0, z1 + 1.08, 0.12, L, 0.1, 'darkwood')
+            b.box(y, 0, z1 + 0.55, 0.06, L, 0.06, 'darkwood')
+    # the lower eave: a skirt roof round the gallery
+    roof(b, W + 1.2, D + 1.2, z1 + 1.35, 0.5, 'roofgrey', over=1.0, lift=0.45, ornaments=False, thick=0.2)
+    # the upper storey: planked, smaller, lattice windows
+    zu = z1 + 0.2
+    b.box(0, 0, zu, Wu, Du, h1 + 1.2, 'planks', top=False)
+    for x in (-Wu / 2, -Wu / 6, Wu / 6, Wu / 2):
+        for y in (-Du / 2, Du / 2):
+            b.cyl(x, y, zu, 0.17, 0.15, h1 + 1.2, 'darkwood', 8)
+    A.lattice_wall(b, -Wu / 2 + 0.35, Wu / 2 - 0.35, -Du / 2 - 0.06, zu + 1.9, h1 - 1.3, m='darkwood')
+    A.lattice_wall(b, -Wu / 2 + 0.35, Wu / 2 - 0.35, Du / 2 + 0.06, zu + 1.9, h1 - 1.3, m='darkwood')
+    zt = zu + h1 + 1.2
+    for x in (-Wu / 2, -Wu / 6, Wu / 6, Wu / 2):                    # bracket sets under the top eave
+        for sy in (-1, 1):
+            y = sy * Du / 2
+            b.box(x, y + sy * 0.3, zt - 0.42, 0.22, 0.6, 0.16, 'darkwood')
+            b.box(x, y + sy * 0.6, zt - 0.26, 0.5, 0.4, 0.16, 'darkwood')
+            b.box(x, y + sy * 0.85, zt - 0.1, 0.8, 0.3, 0.14, 'darkwood')
+    roof(b, Wu, Du, zt + 0.05, 2.6, 'roofgrey', over=1.7, lift=0.95, ornaments=True, thick=0.24)
+    # lanterns under the eaves, the name board, a hitching rail
+    for k in range(4):
+        b.cyl(-W / 2 + 2.0 + k * (W - 4.0) / 3, -D / 2 - 0.95, z1 - 0.9, 0.24, 0.24, 0.5, 'paper', 10)
+    b.box(-W / 2 - 0.2, -D / 2 - 0.4, 0.6, 1.0, 0.16, 4.6, 'black')
+    b.box(-W / 2 - 0.2, -D / 2 - 0.49, 0.8, 0.78, 0.04, 4.2, 'gold')
+    for x in (W / 2 - 1.0, W / 2 + 2.5):
+        b.cyl(x, -D / 2 - 2.4, -0.3, 0.1, 0.1, 1.4, 'darkwood', 6)
+    b.box(W / 2 + 0.75, -D / 2 - 2.4, 0.95, 3.7, 0.12, 0.12, 'darkwood')
+    b.collider(0, 0, -0.6, W + 1.0, D + 1.0, zt + 3.0)
+    b.collider(0, -D / 2 - 0.95, -0.6, 3.4, 0.9, 0.6)
+
+
 BUILD = {f.__name__: f for f in (
     tent, tent_big, palisade, watchtower_wood, campfire, cart_wreck, weapon_rack,
     ruin_wall, ruin_corner, ruin_gate, ruin_stupa, column_broken, column_fallen, palm, oasis_well,
@@ -1312,7 +1387,7 @@ BUILD = {f.__name__: f for f in (
     shrine_ruin, pagoda_ruin, stone_lantern, hut, log_pile,
     watermill, pier, boat, field, field_wheat, fence, haystack,
     standing_stone, standing_stone_lintel, moon_altar, ribcage, skull_tusk, bones, web_nest, arena_wall, statue_ruin,
-    watchtower_ruin, frontier_wall, frontier_wall_low, stone_gate, stele, wayside_shrine, cliff_temple, plank_walk)}
+    watchtower_ruin, frontier_wall, frontier_wall_low, stone_gate, stele, wayside_shrine, cliff_temple, plank_walk, post_inn)}
 
 
 if __name__ == '__main__':

@@ -98,6 +98,19 @@ def tamarisk(b):
 
 
 # ------------------------------------------------------------------ river
+def soften(b, mats):
+    """Weld the leaf clouds of these materials and shade them smooth, so a
+    crown reads as soft rounded masses, not cut facets."""
+    import bmesh
+    ids = {b.mi(m) for m in mats}
+    faces = [f for f in b.bm.faces if f.material_index in ids]
+    verts = list({v for f in faces for v in f.verts})
+    bmesh.ops.remove_doubles(b.bm, verts=verts, dist=1e-4)
+    for f in b.bm.faces:
+        if f.material_index in ids:
+            f.smooth = True
+
+
 def tuft(b, cx, cy, cz, rx, ry, rz, m, rng, n=9):
     """A soft leaf tuft: a jittered ellipsoid of three latitude rings."""
     lats = [(-0.55, 0.78), (0.05, 1.0), (0.6, 0.72)]
@@ -135,6 +148,7 @@ def poplar(b):
         s_ = rng.uniform(0.55, 0.8) * (0.55 + r * 0.45)
         tuft(b, math.cos(a) * o, math.sin(a) * o, z, s_, s_ * rng.uniform(0.85, 1.05), s_ * rng.uniform(1.3, 1.8),
              'poplarleaf' if k % 3 else 'poplarleaf2', rng)
+    soften(b, ('poplarleaf', 'poplarleaf2'))
     b.collider(0, 0, 0, 0.6, 0.6, 4.0)
 
 
@@ -348,6 +362,7 @@ def _pine(b, seed, lean, reach, H):
                 'pineneedle' if (j + k) % 2 else 'pineneedle2', rng, 8)
         if L > 2.0:                                               # a smaller tuft on top, inboard
             pad(b, e[0] - ax * span * 0.35, e[1] - ay * span * 0.35, e[2] + 0.45, 0.6, 0.48, 0.45, 'pineneedle', rng, 7)
+    soften(b, ('pineneedle', 'pineneedle2'))
     b.collider(0, 0, 0, 0.8, 0.8, 4.0)
 
 

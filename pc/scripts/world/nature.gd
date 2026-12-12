@@ -408,6 +408,9 @@ func _open(p: Vector2, r: float) -> bool:
 	for l: Array in _clear_lines:
 		if l.size() > 1 and Terrain.line_dist(p, l) < r + 3.5:
 			return false
+	for c: Vector3 in terrain.clearings:                 # the monster grounds stay open
+		if p.distance_to(Vector2(c.x, c.y)) < c.z + r:
+			return false
 	for b: Array in _clear_spots:
 		if p.distance_to(b[0]) < float(b[1]) + r:
 			return false
