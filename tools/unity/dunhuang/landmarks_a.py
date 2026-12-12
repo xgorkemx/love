@@ -126,13 +126,20 @@ def flight(M, x, y_edge, z0, z1, w, run, m='t_stone', cheek='t_stone', cheek_w=0
             M.prism([(y_edge + 0.1, z0 - 0.3), (y_edge + 0.1, z1 + 0.02), (yf - 0.1, z0 + 0.06), (yf - 0.1, z0 - 0.3)],
                     x - rw / 2, x + rw / 2, rm, axis='x')
             nb = 4                                     # relief: cloud bands up the slab
+            ya, za, yb, zb = yf - 0.1, z0 + 0.06, y_edge + 0.1, z1 + 0.02
+
+            def band(xc, wd, yc, ln):
+                # a low wedge on the slab: its face leans back up the slope, so it catches the
+                # light (an upright face, turned away from the sun, read as a black slot)
+                zs = lambda y: za + (y - ya) * (zb - za) / (yb - ya)
+                y0, y1 = yc - ln / 2, yc + ln / 2
+                M.prism([(y0 - 0.12, zs(y0 - 0.12) - 0.06), (y1, zs(y1) - 0.06), (y1, zs(y1) + 0.1), (y0 + 0.1, zs(y0 + 0.1) + 0.1)],
+                        xc - wd / 2, xc + wd / 2, rm, axis='x')
             for i in range(nb):
                 f = (i + 0.6) / (nb + 0.4)
                 py = yf + (y_edge - yf) * f
-                pz = z0 + (z1 - z0) * f
-                M.box(x, py, pz - 0.05, rw * 0.7, 0.32, 0.16, rm)
-                M.box(x + (0.25 if i % 2 else -0.25) * rw, py + 0.4, pz + (z1 - z0) / L_ * 0.4 - 0.05, rw * 0.3, 0.5, 0.15,
-                      rm)
+                band(x, rw * 0.7, py, 0.32)
+                band(x + (0.25 if i % 2 else -0.25) * rw, rw * 0.3, py + 0.4, 0.5)
     return yf
 
 
