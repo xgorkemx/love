@@ -187,6 +187,7 @@ def _resample(P, rows):
 
 
 ROWS = np.concatenate([np.arange(0.0, 0.16, 0.0055), np.arange(0.16, 1.2, 0.013)])
+TROWS = 34
 
 
 def back_y(sc, x, z):
@@ -221,6 +222,19 @@ def hang_strand(sc, dp, e, *, margin=0.010, stop=None, updo=False, max_len=1.0, 
             nrm = -nrm
         q = loc + nrm * margin
         if updo and not sc.in_hair(loc):
+            if p is not None:                            # the exact crossing of the hairline
+                lo, hi = al - 0.02, al
+                for _ in range(8):
+                    mid = 0.5 * (lo + hi)
+                    l2, n2 = sc.surface(math.cos(mid) * dp + math.sin(mid) * e)
+                    lo, hi = (mid, hi) if sc.in_hair(l2) else (lo, mid)
+                l2, n2 = sc.surface(math.cos(lo) * dp + math.sin(lo) * e)
+                if np.dot(n2, d) < 0:
+                    n2 = -n2
+                q2 = l2 + n2 * margin
+                if np.linalg.norm(q2 - p) > 1e-5:
+                    s += np.linalg.norm(q2 - p)
+                    pts.append(q2)
             return np.array(pts or [q]), 'hairline', 'cap', s
         if p is not None:
             s += np.linalg.norm(q - p)
@@ -249,7 +263,7 @@ def hang_strand(sc, dp, e, *, margin=0.010, stop=None, updo=False, max_len=1.0, 
         if cls == 'back':
             xt = xt0 * (0.72 + 0.28 * _ss(1.12, 1.36, z))
             x = x0 + (xt - x0) * w
-            yt = back_y(sc, x, z) + 0.016 if z < 1.53 else y0
+            yt = back_y(sc, x, z) + 0.016 if z < 1.53 else max(y0, sc.C[1] + 0.05)   # tucked behind the ear
             y = y0 + (max(yt, y0) - y0) * w
             if z < 1.53:
                 y = max(y, back_y(sc, x, z) + 0.013)
@@ -301,7 +315,16 @@ def drape(sc, mesh, pole, *, nb=120, clump=5, azim=None, stick_fn=None, margin=0
                 loc, nr = sc.nearest(pp, sc.head)
                 m = 0.0012 + (margin - 0.0012) * _ss(L, L - 0.02, ss)
                 P[j] = loc + nr * m
-        R, L = _resample(P, ROWS)
+        if tapered:
+            # an up-do strand: the same number of rows whatever its length, so the rows of
+            # neighbouring strands all end together on the hairline (a clean soft edge)
+            seg = np.linalg.norm(np.diff(P, axis=0), axis=1) if len(P) > 1 else np.zeros(0)
+            S = np.concatenate([[0.0], np.cumsum(seg)])
+            L = S[-1]
+            t = np.linspace(0.0, 1.0, TROWS) ** 0.9 * L
+            R = np.stack([np.interp(t, S, P[:, k]) for k in range(3)], 1) if L > 0 else np.repeat(P[:1], TROWS, 0)
+        else:
+            R, L = _resample(P, ROWS)
         strands.append((R, L, tapered, cls, rel))
     # clump grooves: ridge profile per strand, random lift per clump
     nclump = nb // clump
@@ -332,7 +355,7 @@ def drape(sc, mesh, pole, *, nb=120, clump=5, azim=None, stick_fn=None, margin=0
             ax = np.array([0.0, sc.C[1], min(p[2], sc.C[2])])
             if np.dot(nrm, p - ax) < 0:
                 nrm = -nrm
-            s = ROWS[j] if j < n - 1 else L
+            s = (L * (j / max(n - 1, 1)) ** 0.9) if tapered else (ROWS[j] if j < n - 1 else L)
             k = i % clump
             c = i // clump
             fade = _ss(0.0, 0.03, s) * (1.0 if not tapered else _ss(L, L - 0.012, s))

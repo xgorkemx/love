@@ -89,13 +89,13 @@ FACES = [
     # Face5  Snowpeak Guardian (Tibetan highland, ~30): long slim face, a calm level gaze under
     #        slightly hooded lids, defined cheekbones, a firmer (still soft) jaw, straight brows
     dict(brow_in=0.0045, lash=0.0, skull_w=-0.04, skull_l=0.02, face_len=0.06, face_w=-0.08, vline=0.03, chin_y=0.004, chin_z=0.003,
-         chin_w=0.10, cheek_x=0.002, cheek_y=0.004, cheek_z=0.005, bridge=0.0015, tip_z=-0.001, nose_w=-0.0018,
+         chin_w=0.10, cheek_x=0.002, cheek_y=0.004, cheek_z=0.005, bridge=0.0015, tip_z=0.0015, nose_w=-0.0030,
          lip_u=0.001, lip_l=0.002, lip_t=0.04, mouth_w=-0.10, eye_s=0.06, slant=0.10, hood=0.0018, epi=0.0010,
          eye_len=0.12, brow_arch=0.0005, brow_t=-0.47, ear_s=-0.08),
     # Face6  Oasis Archer (Turkic Central Asia, ~26): almond eyes long and lifted, a light lid fold,
     #        a straight slightly higher bridge, defined cheekbones, full lips, gently arched brows
     dict(brow_in=0.0045, lash=0.20, skull_w=-0.02, face_len=0.02, face_w=-0.06, vline=0.06, chin_y=0.003, chin_w=0.08, cheek_x=0.003,
-         cheek_z=0.004, bridge=0.004, tip_y=0.001, nose_w=-0.0020, lip_u=0.003, lip_l=0.0035, lip_t=0.15, mouth_w=-0.12,
+         cheek_z=0.004, bridge=0.004, tip_y=0.001, tip_z=0.0025, nose_w=-0.0032, lip_u=0.003, lip_l=0.0035, lip_t=0.15, mouth_w=-0.12,
          eye_s=0.10, slant=0.16, hood=0.0006, epi=0.0006, eye_len=0.16, brow_arch=0.003, brow_t=-0.50, ear_s=-0.08),
     # Face7  Saffron Lancer (Persian / Sogdian, ~28): large open almond eyes lined with kohl, a high
     #        straight nose with a fine bridge, high arched brows, full lips (a classic red lip)
@@ -107,7 +107,7 @@ FACES = [
     #        with a slightly lifted tip, eyes set a little deeper under a straighter brow, a firmer
     #        rounded chin, thinner lips, a few light freckles
     dict(brow_in=0.0045, lash=0.0, skull_w=-0.04, skull_l=0.02, crown=0.02, face_len=0.05, face_w=-0.08, vline=0.04, chin_y=0.005,
-         chin_w=0.10, cheek_z=0.004, mid_y=-0.003, bridge=0.008, tip_y=0.001, tip_z=0.003, nose_w=-0.0026, brow_y=0.004,
+         chin_w=0.10, cheek_z=0.004, mid_y=-0.003, bridge=0.008, tip_y=0.001, tip_z=0.0055, nose_w=-0.0038, brow_y=0.004,
          lip_u=0.0, lip_l=0.001, lip_t=-0.05, mouth_w=-0.10, eye_s=0.06, slant=0.04, hood=-0.0004, eye_len=0.08,
          brow_arch=0.0015, brow_t=-0.50, ear_s=-0.08),
 ]
@@ -701,10 +701,10 @@ def textures(hd, by, out):
     for s_ in (1.0, -1.0):
         c = hd.ec * np.array([s_, 1, 1])
         r = np.linalg.norm(Q - c, axis=1)
-        under = np.maximum(under, smooth(R + 0.028, R + 0.016, r) * smooth(R + 0.0005, R + 0.004, r)
+        under = np.maximum(under, smooth(R + 0.034, R + 0.020, r) * smooth(R + 0.0005, R + 0.004, r)
                            * smooth(0.003, -0.004, Q[:, 2] - c[2]) * (Q[:, 1] < c[1] + 0.006))
-    dk = smooth(1.02, 0.82, lum / max(float(skin.mean()), 1e-4))
-    a_u = (0.8 * under * dk)[:, None]
+    dk = smooth(1.05, 0.85, lum / max(float(skin.mean()), 1e-4))
+    a_u = (0.95 * under * dk)[:, None]
     C0 = C0 * (1 - a_u) + skin * a_u
     clean = clean * (1 - a_u) + skin * a_u
     # nose tip toward the skin colour (same brightness)
