@@ -696,12 +696,19 @@ class _Body:
         return np.array(out)
 
 
+SWEPT_FRONT = 0.070    # the hairline 'front' of the swept-back (tied-up) styles
+
+
 def _hairline(L, P, front=0.048, nape=0.075):
     """Height of the hairline around the head at each point's azimuth (0 = forehead)."""
     th = np.degrees(np.abs(np.arctan2(P[:, 0], -(P[:, 1] - 0.01))))
     ez = L.ez
     f = front - 0.006
     tab_a = [0, 15, 30, 45, 60, 75, 90, 108, 125, 145, 180]
+    if front >= SWEPT_FRONT:     # hair combed back: a natural, high, gently rounded hairline (no fringe)
+        tab_z = [ez + f - 0.002, ez + f - 0.003, ez + f - 0.007, ez + f - 0.014, ez + 0.036, ez + 0.020, ez + 0.010,
+                 ez + 0.003, ez - 0.03, L.neck + nape + 0.012, L.neck + nape]
+        return np.interp(th, tab_a, tab_z)
     tab_z = [ez + f - 0.011, ez + f - 0.005, ez + f + 0.004, ez + f + 0.003, ez + 0.030, ez + 0.019, ez + 0.010, ez + 0.003, ez - 0.03,
              L.neck + nape + 0.012, L.neck + nape]
     return np.interp(th, tab_a, tab_z)
@@ -1015,6 +1022,8 @@ def make_hair(k, by, G=None):
         """Clumps from roots over the scalp. target(p) gives the combing direction (a function)
         or a point (combed to it). swept: combed back from the hairline (full roots on a clean
         curved line, tapering toward the knot) instead of a soft fringe of tips."""
+        if swept:
+            front = SWEPT_FRONT
         roots, row = _roots(head, L, N, rng, front, keep, rowr=rowr)
         out = []
         for r_, is_row in zip(roots, row):
@@ -1108,7 +1117,7 @@ def make_hair(k, by, G=None):
     # 1  high topknot: everything combed up to a rounded wrapped bun with a cloth band, pin, tail
     K = np.array([0.0, 0.012, T + 0.004])
     Bc = K + (0, 0, 0.016)
-    parts = [under('up')]
+    parts = [under('up', front=SWEPT_FRONT + 0.004)]
     parts += scalp(K, n=9, stop_r=0.013, lay=0.004, N=100, swept=True)
     parts += _wrap_bun(Bc, 0.019, 26, rng)
     parts.append(_sweep(G, *_ring(Bc + (0, 0, -0.012), 0.0175, 0.0042), k=0, amp=0, seg=12, mat=1, closed=True)[:6])
@@ -1122,7 +1131,7 @@ def make_hair(k, by, G=None):
 
     # 2  long low ponytail tied with a ribbon
     t0 = back(ez - 0.035, gap=0.010)
-    parts = [under(ez - 0.04)]
+    parts = [under(ez - 0.04, front=SWEPT_FRONT + 0.004)]
     parts += scalp(t0 + (0, -0.006, 0), n=9, stop_r=0.012, lay=0.0035, upfront=1.5, N=100, swept=True)
     parts += hang([t0 + (rng.normal() * 0.007, 0.002, rng.normal() * 0.004) for _ in range(24)], 15, 0.019, 0.0115,
                   (0, 0.2, -1), d0=(0, 0.6, -1), off=0.007)
@@ -1133,7 +1142,7 @@ def make_hair(k, by, G=None):
 
     # 3  slicked back to a small knot held by a small metal crown and a jade pin (the master)
     kc = back(ez + 0.07, gap=0.004)
-    parts = [under(ez + 0.02, front=0.068)]
+    parts = [under(ez + 0.02, front=SWEPT_FRONT + 0.004)]
     parts += scalp(kc + (0, -0.004, 0), n=9, stop_r=0.010, lay=0.0015, w0=0.008, N=140, upfront=1.5, swept=True)
     parts += _wrap_bun(kc + (0, 0.010, 0.002), 0.0115, 14, rng, scale=(1, 0.8, 1), w0=0.0045)
     parts.append(_sweep(G, *_ring(kc + (0, 0.010, 0.002), 0.0125, 0.0022, axis='y'), k=0, amp=0, seg=12, mat=3, closed=True)[:6])
@@ -1143,7 +1152,7 @@ def make_hair(k, by, G=None):
     # 4  half-up: the top combed to a crown bun with a hairpin, the rest falling to the shoulders
     bc = np.array([0.0, 0.045, T - 0.012])
     upper = lambda c: (c[:, 2] > ez + 0.062) | ((c[:, 1] < 0.0) & (c[:, 2] > ez + 0.03))
-    parts = [under('up')]
+    parts = [under('up', front=SWEPT_FRONT + 0.004)]
     parts += scalp(bc, n=9, stop_r=0.012, lay=0.004, keep=upper, N=80, swept=True)
     parts += scalp(lambda p: np.array([np.sign(p[0]) * 0.25, 0.8, -0.6]), n=6, nfree=8, length=0.06, keep=lambda c: ~upper(c),
                    N=40, zfree=ez + 0.01, grav=(0, 0.8, -1), w0=0.016, ratio=0.42, lay=0.004, curl=0.15, step_min=0.012, fstep=0.026, rowr=0.009, pw=3.0)
