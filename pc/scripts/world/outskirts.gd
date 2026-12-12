@@ -781,6 +781,7 @@ func _mountain_path() -> void:
 		put(kind, q.x, q.y, facing(path[i] - q), true, "", NAN, 0.15)
 		landmarks.append([kind, Vector3(q.x, terrain.height_at(q.x, q.y), q.y)])
 		turns += 1
+	_stair()
 	for q: Vector2 in path:
 		_taken.append([q, 4.0])
 
@@ -825,6 +826,72 @@ func _descend(p: Vector2) -> Array:
 		if h < 12.0 or (h < 22.0 and terrain.normal_at(p.x, p.y).y > 0.97):
 			break
 	return pts
+
+
+## The stone stair of the mountain path: a step every 0.7 m along `path`,
+## 2.1 m wide, its tread a hand above the highest ground under it, each block
+## sunk half a metre into the slope. One mesh (world-triplanar stone, so the
+## Unity export bakes it into built.bin). Decoration: people walk on the
+## terrain under it, never more than ~0.3 m below a tread, so client only.
+func _stair() -> void:
+	if not client or path.size() < 2:
+		return
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var steps := 0
+	var along := 0.0
+	for i in path.size() - 1:
+		var a: Vector2 = path[i]
+		var b: Vector2 = path[i + 1]
+		var seg := a.distance_to(b)
+		var d := (b - a) / seg
+		var sd := Vector2(-d.y, d.x)
+		while along < seg:
+			var c := a + d * along
+			along += 0.7
+			var top := -INF
+			for o: Vector2 in [Vector2.ZERO, sd * 1.0, -sd * 1.0, d * 0.35 + sd * 0.9, d * 0.35 - sd * 0.9, d * 0.4]:
+				top = maxf(top, terrain.height_at(c.x + o.x, c.y + o.y))
+			top += 0.1
+			var w := 1.05 + 0.08 * sin(c.x * 1.7 + c.y)
+			_block(st, c, d * 0.42, sd * w, top, top - 0.55)
+			steps += 1
+		along -= seg
+	var mi := MeshInstance3D.new()
+	mi.name = "MountainStair"
+	mi.mesh = st.commit()
+	mi.material_override = Mats.pbr("wallstone", Vector3(0.4, 0.4, 0.4), true, Color(0.92, 0.9, 0.85), true)
+	add_child(mi)
+	stair_steps = steps
+
+
+var stair_steps := 0
+
+
+## A box of stone centred on c (half extents hd along, hs across), from y0
+## down to y1, wound to face outwards.
+func _block(st: SurfaceTool, c: Vector2, hd: Vector2, hs: Vector2, y0: float, y1: float) -> void:
+	var P := func(u: float, v: float, y: float) -> Vector3:
+		var q: Vector2 = c + hd * u + hs * v
+		return Vector3(q.x, y, q.y)
+	var dn := Vector3(hd.x, 0, hd.y).normalized()
+	var sn := Vector3(hs.x, 0, hs.y).normalized()
+	_quad(st, P.call(-1, -1, y0), P.call(1, -1, y0), P.call(1, 1, y0), P.call(-1, 1, y0), Vector3.UP)
+	_quad(st, P.call(-1, -1, y1), P.call(-1, 1, y1), P.call(-1, 1, y0), P.call(-1, -1, y0), -dn)
+	_quad(st, P.call(1, -1, y1), P.call(1, 1, y1), P.call(1, 1, y0), P.call(1, -1, y0), dn)
+	_quad(st, P.call(-1, -1, y1), P.call(1, -1, y1), P.call(1, -1, y0), P.call(-1, -1, y0), -sn)
+	_quad(st, P.call(-1, 1, y1), P.call(1, 1, y1), P.call(1, 1, y0), P.call(-1, 1, y0), sn)
+
+
+func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3) -> void:
+	# Godot's front faces wind clockwise seen from the front
+	if (b - a).cross(c - a).dot(n) > 0.0:
+		var t := b
+		b = d
+		d = t
+	for v: Vector3 in [a, b, c, a, c, d]:
+		st.set_normal(n)
+		st.add_vertex(v)
 
 
 ## Plank walkway pinned along the slope at height y, starting at p and going
