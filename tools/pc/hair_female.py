@@ -323,7 +323,7 @@ def drape(sc, mesh, pole, *, nb=120, clump=5, azim=None, stick_fn=None, margin=0
                 loc, nr = sc.nearest(pp, sc.head)
                 front = max(0.0, -(pp[1] - sc.C[1])) / max(np.linalg.norm(pp[:2] - sc.C[:2]), 1e-6)
                 tl = 0.04 + 0.05 * front                 # a long, gentle rise from the forehead hairline
-                m = 0.0012 + (margin - 0.0012) * _ss(L, L - tl, ss) ** 1.3
+                m = -0.0015 + (margin + 0.0015) * _ss(L, L - tl, ss) ** 1.3   # tucked under the skin at the edge
                 P[j] = loc + nr * m
         if tapered:
             # an up-do strand: the same number of rows whatever its length, so the rows of
@@ -364,7 +364,7 @@ def drape(sc, mesh, pole, *, nb=120, clump=5, azim=None, stick_fn=None, margin=0
                 nrm = -nrm
             s = (L * (j / max(n - 1, 1)) ** 0.9) if tapered else (ROWS[j] if j < n - 1 else L)
             NRM.setdefault(i, []).append(nrm)
-            if clumps and not tapered and s > L - (0.05 if L < 0.3 else 0.035) and j > 0:
+            if clumps and not tapered and s > L - (0.05 if L < 0.3 else 0.13) and j > 0:
                 continue                                  # the clump tips carry the cut ends
             k = i % clump
             c = i // clump
@@ -475,7 +475,7 @@ def _clumps(mesh, strands, NRM, nb, rng, mat, layers=2, wscale=1.0):
             m = int(min(max(L / 0.026 + 4, 6), 14))
             Q, M = _resample_n(R, N, m)
             if not tapered:                              # cut ends: length variety, the ends separate
-                f = rng.uniform(0.72, 1.0) if L < 0.25 else rng.uniform(0.82, 1.0)
+                f = rng.uniform(0.72, 1.0) if L < 0.25 else rng.uniform(0.66, 1.0)
                 S = _arc(Q)
                 keep = S <= S[-1] * f + 1e-9
                 Q, M = _resample_n(Q[keep] if keep.sum() >= 2 else Q, M[keep] if keep.sum() >= 2 else M, m)
@@ -508,25 +508,31 @@ def _clumps(mesh, strands, NRM, nb, rng, mat, layers=2, wscale=1.0):
             bow = rng.uniform(-1, 1) * wob * np.sin(np.pi * t)
             hang = np.array([_ss(rel, rel + 0.06, x) for x in S])
             sc_ = 0.010 * np.sin(2 * np.pi * (S - rel) / 0.26 + rng.uniform(0, 2 * np.pi)) * hang
-            if tapered:                                  # the clumps settle onto the skin at the hairline
-                Lc = S[-1] - rng.uniform(0.008, 0.016)   # and start just behind it (smooth shell edge in front)
-                if Lc > 0.02:
-                    tq = np.linspace(0, Lc, len(Q))
-                    Q, M, B = (np.stack([np.interp(tq, S, X[:, k]) for k in range(3)], 1) for X in (Q, M, B))
-                    bow = np.interp(tq, S, bow)
-                    S = tq
-                edge = np.array([_ss(S[-1], S[-1] - 0.05, x) for x in S])
-                Q = Q + M * ((lift * edge) - 0.0008 * (1 - edge))[:, None] + B * (bow * edge)[:, None]
+            if tapered:
+                # an up-do clump roots just under the skin at the hairline (tucked under the scalp, so
+                # the overlapping clumps meet the skin in one soft continuous edge) and sweeps back,
+                # narrowing toward the gathering point
+                th = w * 0.36
+                Te = _n(Q[-1] - Q[-2])
+                Q = np.vstack([Q, Q[-1] + Te * 0.006])
+                M = np.vstack([M, M[-1]])
+                B = np.vstack([B, B[-1]])
+                bow = np.append(bow, bow[-1])
+                S = _arc(Q)
+                edge = np.array([_ss(S[-2], S[-2] - 0.05, x) for x in S])
+                sink = np.array([_ss(S[-2] - 0.022, S[-2], x) for x in S]) * (th * 0.95 + 0.0012)
+                Q = Q + M * (lift * edge - sink)[:, None] + B * (bow * edge)[:, None]
+                clump_tube(mesh, Q[::-1], M[::-1], w, th, sides=5, twist=rng.uniform(-0.8, 0.8), curl=0.0, mat=mat,
+                           uoff=rng.uniform(0, 8), root=1.0, tipexp=1.4)
             else:
                 Q = Q + M * (lift + 0.004 * layer * Hh)[:, None] + B * (bow + sc_)[:, None]
-            th = w * (0.42 if not tapered else 0.36) * (1.0 + 0.5 * float(hang[-1]))
-            if tapered:
-                # an up-do clump grows from the hairline and narrows toward the gathering point
-                clump_tube(mesh, Q[::-1], M[::-1], w, th, sides=5, twist=rng.uniform(-0.8, 0.8), curl=0.0, mat=mat,
-                           uoff=rng.uniform(0, 8), root=0.25, tipexp=1.4)
-            else:
-                clump_tube(mesh, Q, M, w, th, sides=5, twist=rng.uniform(-0.8, 0.8), curl=rng.uniform(0.003, 0.008),
-                           mat=mat, uoff=rng.uniform(0, 8), root=0.6, tipexp=1.6)
+                hg = float(hang[-1])
+                if hg > 0.5:                              # hanging locks: rounder, not planks
+                    w = min(w, 0.02 + 0.006 * rng.uniform())
+                th = w * (0.42 + 0.38 * hg)
+                clump_tube(mesh, Q, M, w, th, sides=6 if hg > 0.5 else 5, twist=rng.uniform(-0.8, 0.8),
+                           curl=rng.uniform(0.003, 0.008), mat=mat, uoff=rng.uniform(0, 8), root=0.6,
+                           tipexp=1.3 if hg > 0.5 else 1.6)
 
 
 # ------------------------------------------------------------------ tubes, ribbons, ornaments
