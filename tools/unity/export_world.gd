@@ -336,6 +336,14 @@ func _go() -> void:
 		skip.append(n)
 	if w.get("grass"):
 		skip.append(w.grass)
+	# the rock towers and cliffs (Peaks): written apart, as "peaks", for the Unity client's own LOD groups
+	var peaks := []
+	var pk: Node = w.get_node_or_null("Peaks")
+	if pk:
+		skip.append(pk)
+		for e: Dictionary in pk.placed:
+			var x: Transform3D = e.xf
+			peaks.append({"m": String(e.m), "p": _v(x.origin), "q": _q(x.basis), "s": _v(x.basis.get_scale()), "solid": bool(e.solid)})
 	# ---- placed models and the scatter
 	var models := []
 	var built := {}                   # material key -> {c, t, tile, e, v, n, i}
@@ -517,6 +525,7 @@ func _go() -> void:
 		"player": {"look": _look(w.player.avatar), "start": _v(Vector3(0, t.height_at(0, 24), 24)), "yaw": PI,
 			"archetype": String(G.current.get("archetype", "western")), "stats": table},
 		"teleport": {"cities": tp, "fee": TD.DEFAULT_FEE, "range": TD.RANGE, "gate_radius": TD.GATE_RADIUS, "charge": TD.CHARGE_TIME},
+		"peaks": peaks,
 		"walk": {"x_min": T.X_MIN + 36.0, "x_max": T.WALK_X_MAX, "z_min": -T.WALK_LIMIT, "z_max": T.WALK_LIMIT},
 	}
 	world["wardrobe"] = await _wardrobe(w, G)
@@ -524,5 +533,6 @@ func _go() -> void:
 	var jf := FileAccess.open(out_dir.path_join("world.json"), FileAccess.WRITE)
 	jf.store_string(JSON.stringify(world))
 	jf.close()
+	print("EXPORT peaks ", peaks.size())
 	print("EXPORT ", stats, " looks=", looks.size(), " trunks=", trunks.size(), " -> ", out_dir)
 	quit(0)

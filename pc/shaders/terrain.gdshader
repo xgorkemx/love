@@ -91,7 +91,9 @@ void fragment() {
 		vec3 c = mix(a1, mix(a1, a2, 0.5), far_mix) * layer_tint[k];
 		if (k == 3) {
 			// the ranges' rock: the sandstone greyed to cool ink tones away from the desert
-			c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))) * vec3(0.9, 0.98, 1.1), c, 0.25 + 0.75 * warm_v);
+			c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))) * vec3(0.9, 0.98, 1.1), c * mix(vec3(1.0), vec3(1.08, 0.95, 0.82), warm_v), 0.25 + 0.75 * warm_v);
+			// moss and grass on the ledges' tops
+			c = mix(c, vec3(0.2, 0.28, 0.13), smoothstep(0.78, 0.93, wnorm.y) * 0.55 * (1.0 - warm_v * 0.6));
 		}
 		alb += c * wk;
 		nrm += n1 * wk;

@@ -564,17 +564,103 @@ def wtower(M, v):
 
 
 # ------------------------------------------------------------------ gates
-GW_, GD_, GH_ = 30.0, 18.0, 10.5           # gate platform: width along the wall, depth, floor height
-PW, PS, PT, PH = 7.0, 5.6, 5.2, 7.3        # passage: width, height of its upright sides, top width, crown
+GW_, GD_, GH_ = 30.0, 18.0, 12.0           # gate platform: width along the wall, depth, floor height
+PW, PS, PT, PH = 7.0, 7.0, 5.4, 9.0        # passage: width, height of its upright sides, top width, crown
+FR = 0.85                                  # the stone surround of the passage mouths
+
+
+def _yf(z):
+    """y of the platform's battered field face at height z (plinth_frustum, batter 0.05)."""
+    return -GD_ / 2 + 0.05 * (z + 0.6)
+
+
+def gate_face(M, v):
+    """What makes a gate platform's face read as the gate of a city rather
+    than a plain brick slab (in a frame whose -y is the face): a stone
+    surround round the passage mouth with a name tablet over it, battered
+    brick buttresses, stone string courses and a stepped corbel cornice
+    under the parapet, stone spouts, long banners hung from the parapet and
+    lanterns on brackets either side of the mouth."""
+    zt = GH_ - 0.45                                   # under the brick band at the top
+    # the surround: a vertical stone frame round the trapezoid (the face batters behind it)
+    o = [(-PW / 2 - FR, -0.6), (-PW / 2 - FR, PS + 0.25), (-PT / 2 - FR * 0.7, PH + FR), (PT / 2 + FR * 0.7, PH + FR),
+         (PW / 2 + FR, PS + 0.25), (PW / 2 + FR, -0.6)]
+    i = [(PW / 2 - 0.12, -0.6), (PW / 2 - 0.12, PS - 0.05), (PT / 2 - 0.1, PH - 0.1), (-PT / 2 + 0.1, PH - 0.1),
+         (-PW / 2 + 0.12, PS - 0.05), (-PW / 2 + 0.12, -0.6)]
+    M.prism(o + i, -GD_ / 2 - 0.4, -GD_ / 2 + 1.3, 't_stone', axis='y')
+    # a moulding round its outer edge and a keystone block at the crown
+    o2 = [(-PW / 2 - FR - 0.22, -0.6), (-PW / 2 - FR - 0.22, PS + 0.3), (-PT / 2 - FR * 0.7 - 0.2, PH + FR + 0.22),
+          (PT / 2 + FR * 0.7 + 0.2, PH + FR + 0.22), (PW / 2 + FR + 0.22, PS + 0.3), (PW / 2 + FR + 0.22, -0.6)]
+    M.prism(o2 + [(PW / 2 + FR - 0.1, -0.6), (PW / 2 + FR - 0.1, PS + 0.2), (PT / 2 + FR * 0.7 - 0.1, PH + FR - 0.1),
+                  (-PT / 2 - FR * 0.7 + 0.1, PH + FR - 0.1), (-PW / 2 - FR + 0.1, PS + 0.2), (-PW / 2 - FR + 0.1, -0.6)],
+            -GD_ / 2 - 0.28, -GD_ / 2 + 1.0, 't_stone_grey', axis='y')
+    M.prism([(-0.75, PH - 0.12), (0.75, PH - 0.12), (0.95, PH + FR + 0.35), (-0.95, PH + FR + 0.35)],
+            -GD_ / 2 - 0.55, -GD_ / 2 + 1.0, 't_stone_grey', axis='y')
+    # the gate's name over the mouth: a lacquered tablet in a red frame on a stone back
+    zb = PH + FR + 0.45
+    th = min(1.25, zt - 0.5 - zb)
+    M.box(0, _yf(zb) + 0.32, zb - 0.22, 5.2, 0.8, th + 0.5, 't_stone_grey')
+    with M.at(0, _yf(zb) - 0.08, 0):
+        T.signboard(M, 0, zb, 4.3, th - 0.16, r=random.Random(31 + v), frame='t_red', chars=3)
+    # battered buttresses (they follow the face, standing 0.4 proud of it)
+    bxs = [s * x for x in (PW / 2 + FR + 2.6, 11.3) for s in (-1, 1)]
+    with batch(M):
+        for x in bxs:
+            M.prism([(_yf(-0.6) - 0.4, -0.6), (_yf(-0.6) + 0.6, -0.6), (_yf(zt) + 0.6, zt + 0.4), (_yf(zt) - 0.4, zt + 0.4)],
+                    x - 0.75, x + 0.75, 't_brick_grey', axis='x', mt='t_stone_grey')
+    # their stone feet
+    with batch(M):
+        for x in bxs:
+            M.box(x, _yf(1.4) - 0.2, 1.38, 1.9, 1.3, 0.3, 't_stone_grey')
+    # stone string courses across the bays (not across the mouth or the buttresses)
+    x0 = PW / 2 + FR + 0.1
+    with batch(M):
+        for z in (4.2, 8.1):
+            hw = GW_ / 2 - 0.05 * (z + 0.6) - 0.05
+            for s in (-1, 1):
+                for a, b in ((x0, bxs[0 if s < 0 else 1] * s - 0.8), (bxs[0 if s < 0 else 1] * s + 0.8, 11.3 - 0.8),
+                             (11.3 + 0.8, hw)):
+                    if b - a > 0.3:
+                        M.box(s * (a + b) / 2, _yf(z) + 0.1, z, b - a, 0.5, 0.24, 't_stone_grey')
+    # a stepped corbel cornice under the parapet band, across the whole face
+    for j, (z, out) in enumerate(((zt - 0.62, 0.12), (zt - 0.34, 0.26))):
+        w = GW_ - 0.1 * (z + 0.6)
+        M.box(0, _yf(z) + 0.4 - out, z, w + 2 * out, 0.8, 0.26, 't_brick_grey' if j else 't_stone_grey')
+    # stone rain spouts through the cornice
+    with batch(M):
+        for x in (-13.0, -9.2, 9.2, 13.0):
+            M.box(x, _yf(zt) - 0.35, zt - 0.95, 0.3, 1.2, 0.26, 't_stone_grey')
+    # banners hung from the parapet in the bays between the buttresses: a bracket
+    # into the parapet, a cross-bar, the cloth with a dark hem and two tails
+    cloth = 't_cloth_red' if v == 0 else 't_cloth_ochre'
+    yb = -(GD_ - 2 * 0.05 * (GH_ + 0.15) + 0.4) / 2 - 0.32       # in front of the parapet's face
+    for x in (-9.0, 9.0, -13.4, 13.4):
+        zc = GH_ + 0.75
+        hang = 5.4 if abs(x) < 10 else 4.2
+        M.box(x, yb + 0.5, zc - 0.1, 0.16, 1.2, 0.16, 't_timber_dark')
+        M.box(x, yb, zc - 0.06, 1.9, 0.12, 0.12, 't_timber_dark')
+        M.box(x, yb + 0.06, zc - hang, 1.5, 0.05, hang - 0.02, cloth)
+        M.box(x, yb + 0.06, zc - hang - 0.02, 1.56, 0.08, 0.3, 't_cloth_indigo')
+        for s in (-1, 1):
+            M.box(x + s * 0.5, yb + 0.06, zc - hang - 0.7, 0.24, 0.04, 0.72, cloth)
+        M.box(x, yb + 0.02, zc - hang * 0.45, 0.9, 0.05, 0.9, 't_cloth_white' if v == 0 else 't_cloth_red')
+    # lanterns on brackets either side of the mouth
+    for s in (-1, 1):
+        with M.at(s * (PW / 2 + FR + 1.15), _yf(5.6) + 0.02, 0):
+            M.box(0, 0.3, 5.45, 0.5, 0.7, 0.5, 't_stone_grey')
+            T.wall_lantern(M, 0, 5.75, r=0.32, out=0.75)
 
 
 def gate_platform(M, v):
     """The brick gate platform with its trapezoidal timber-lined passage
-    (open: the colliders leave it free), parapets.  Returns (floor z, top
-    width, top depth)."""
+    (open: the colliders leave it free), its two faces dressed (gate_face),
+    parapets.  Returns (floor z, top width, top depth)."""
     zf = plinth_frustum(M, GW_, GD_, GH_, 't_brick_grey')
     k = 0.05 * (GH_ + 0.15)
     Wt, Dt = GW_ - 2 * k + 0.4, GD_ - 2 * k + 0.4
+    for yaw in (0.0, math.pi):
+        with M.at(0, 0, 0, yaw):
+            gate_face(M, v)
     trap = [(-PW / 2, -0.9), (PW / 2, -0.9), (PW / 2, PS), (PT / 2, PH), (-PT / 2, PH), (-PW / 2, PS)]
     M.prism(trap, -GD_ / 2 - 0.6, GD_ / 2 + 0.6, 't_earth', k='cut')
     # timber lining: posts, raking struts and lintels in frames, beams along the heads

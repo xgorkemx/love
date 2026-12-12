@@ -18,9 +18,9 @@ const C := Vector2((Terrain.X_MIN + Terrain.X_MAX) / 2.0, (Terrain.Z_MIN + Terra
 ## rows across, crest height low..high, colour (sRGB), pointed-peak height,
 ## noise frequency of its crests]
 const ROWS := [
-	[0.0, 820.0, 16, 170.0, 330.0, Color(0.25, 0.31, 0.33), 110.0, 0.0024],
-	[650.0, 1500.0, 12, 250.0, 450.0, Color(0.40, 0.47, 0.55), 170.0, 0.0017],
-	[1300.0, 2300.0, 12, 320.0, 560.0, Color(0.57, 0.64, 0.73), 260.0, 0.0012],
+	[0.0, 820.0, 16, 170.0, 330.0, Color(0.27, 0.32, 0.40), 110.0, 0.0024],
+	[650.0, 1500.0, 12, 250.0, 450.0, Color(0.43, 0.50, 0.61), 170.0, 0.0017],
+	[1300.0, 2300.0, 12, 320.0, 560.0, Color(0.61, 0.68, 0.80), 260.0, 0.0012],
 ]
 const SNOW_H := 760.0       # only the far row's few tallest peaks reach it
 

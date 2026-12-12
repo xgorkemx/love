@@ -455,6 +455,10 @@ def _resample_n(P, N, m):
     return Q, M
 
 
+def hanging_pre(L, rel, tapered):
+    return (not tapered) and L > rel + 0.10
+
+
 def _clumps(mesh, strands, NRM, nb, rng, mat, layers=2, wscale=1.0):
     """The outer layer: one clump along every other strand of the sheet, a second layer
     between them; widths from the local strand spacing so neighbouring clumps overlap."""
@@ -482,6 +486,14 @@ def _clumps(mesh, strands, NRM, nb, rng, mat, layers=2, wscale=1.0):
                 S = _arc(Q)
                 keep = S <= S[-1] * f + 1e-9
                 Q, M = _resample_n(Q[keep] if keep.sum() >= 2 else Q, M[keep] if keep.sum() >= 2 else M, m)
+            if hanging_pre(L, rel, tapered):            # smooth kinks from the body push-off: no odd angles
+                Sq = _arc(Q)
+                wgt = np.array([_ss(rel, rel + 0.05, x) for x in Sq])
+                for _ in range(8):
+                    Qs = Q.copy()
+                    Qs[1:-1] = 0.5 * Q[1:-1] + 0.25 * (Q[:-2] + Q[2:])
+                    Qs[-1] = Q[-1] + 0.5 * ((2 * Q[-2] - Q[-3]) - Q[-1]) if len(Q) > 2 else Q[-1]
+                    Q = Q + (Qs - Q) * wgt[:, None]
             # local spacing to the neighbour strands, at mid length
             j = len(a[0]) // 2
             sp = []

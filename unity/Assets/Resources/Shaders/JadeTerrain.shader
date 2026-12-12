@@ -61,6 +61,23 @@ Shader "Jade/Terrain"
             return n;
         }
 
+        // how warm the bare rock is (Terrain.rock_warmth, in Godot's x = -Unity x):
+        // sandstone and loess in the west, ochre round the ravine, east and south,
+        // cool blue-grey limestone in the northern range
+        float Warmth (float3 P)
+        {
+            float gx = -P.x, gz = P.z;
+            float w = max(smoothstep(-340.0, -460.0, gx), 0.62 * smoothstep(420.0, 620.0, gx));
+            w = max(w, 0.45 * smoothstep(150.0, 450.0, gz));
+            return w * (1.0 - 0.8 * smoothstep(-260.0, -420.0, gz) * (1.0 - smoothstep(-460.0, -560.0, gx)));
+        }
+
+        float3 RockTone (float3 c, float warm)
+        {
+            float3 grey = dot(c, float3(0.3, 0.59, 0.11)) * float3(0.88, 0.97, 1.1);
+            return lerp(grey, c * float3(1.08, 0.95, 0.82), 0.25 + 0.75 * warm);
+        }
+
         void surf (Input IN, inout SurfaceOutputStandard o)
         {
             float3 N = normalize(WorldNormalVector(IN, float3(0, 0, 1)));
@@ -87,6 +104,7 @@ Shader "Jade/Terrain"
                     float3 m = UNITY_SAMPLE_TEX2DARRAY_LOD(_Alb, float3(0.5, 0.5, i), 12).rgb;
                     // near: the map itself; far: the larger copy, kept at the map's own average
                     float3 c = lerp(a, lerp(a, aF, 0.75), far) * _Tint[i].rgb;
+                    if (abs(i - _Rock) < 0.5) c = RockTone(c, Warmth(P));
                     float h = dot(a, float3(0.3, 0.5, 0.2));
                     float ww = w[i] * (0.3 + 1.6 * h);
                     ww = ww * ww;
@@ -144,8 +162,13 @@ Shader "Jade/Terrain"
                            + ARR_GRAD(_Alb, float3(uzF, _Rock), dxz * 0.23, dyz * 0.23).rgb * bz;
                 ra = lerp(ra, lerp(ra, raF, 0.7), far);
                 ra *= lerp(float3(1, 1, 1), mean / max(rm, 0.04), 0.55);
-                // strata: faint darker bands along the height
-                ra *= lerp(0.82, 1.08, band);
+                // the region's stone: warm sandstone or cool limestone
+                float warm = Warmth(P);
+                ra = RockTone(ra, warm);
+                // strata: bands along the height, strongest in the sandstone
+                ra *= lerp(lerp(0.84, 0.66, warm), lerp(1.06, 1.14, warm), band);
+                // moss on the shelves of the cliffs
+                ra = lerp(ra, float3(0.16, 0.22, 0.10), smoothstep(0.66, 0.79, N.y) * 0.5 * (1.0 - warm * 0.6));
                 alb = lerp(alb, ra, steep);
                 arm = lerp(arm, rr, steep);
                 wn = normalize(lerp(wn, rn, steep));

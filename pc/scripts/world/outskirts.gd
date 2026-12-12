@@ -618,8 +618,8 @@ func _ridge_walk(p: Vector2, dir: Vector2, steps: int, top: float, avoid := []) 
 				if (pts[j] as Vector2).distance_to(q) < 11.0:
 					back = true
 					break
-			for j in range(0, avoid.size() - 2):
-				if (avoid[j] as Vector2).distance_to(q) < 14.0:
+			for j in avoid.size():
+				if (avoid[j] as Vector2).distance_to(q) < 12.0:
 					back = true
 					break
 			if back:
@@ -657,17 +657,16 @@ func _frontier_wall() -> void:
 				continue
 			var side := Vector2(-p.y, p.x).normalized()            # along the front ridge
 			var east := _ridge_walk(p, side, 22, c.y)
-			var west := _ridge_walk(p, -side, 22, c.y)
+			var west := _ridge_walk(p, -side, 22, c.y, east.slice(2))
 			west.reverse()
 			var line: Array = west + east.slice(1)
-			print("WALLDBG ", p, " ", c.y, " e ", east.size(), " w ", west.size())
 			if line.size() < 16:
 				continue
 			# on from the end deeper in the range, up into the mountains
 			var e: Vector2 = line[-1]
 			var f: Vector2 = line[0]
 			var deep := e if e.dot(inland) > f.dot(inland) else f
-			var into := _ridge_walk(deep, (inland * 1.5 + (deep - p).normalized()).normalized(), 26, terrain.height_at(deep.x, deep.y), line)
+			var into := _ridge_walk(deep, (inland * 1.5 + (deep - p).normalized()).normalized(), 26, terrain.height_at(deep.x, deep.y), line.slice(2, -2) if deep == e else line.slice(2, -2))
 			if deep == f:
 				line.reverse()
 			line += into.slice(1)

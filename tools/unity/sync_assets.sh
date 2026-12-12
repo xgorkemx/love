@@ -22,7 +22,7 @@ def copy(folder, only=None, base=src):
             if not os.path.exists(t) or os.path.getmtime(s) > os.path.getmtime(t) or os.path.getsize(s) != os.path.getsize(t):
                 shutil.copy2(s, t)
             n += 1
-for folder in ["architecture", "nature", "creatures", "characters", "animations", "npcs", "weapons", "audio", os.path.join("ui", "teleport")]:
+for folder in ["architecture", "nature", "peaks", "creatures", "characters", "animations", "npcs", "weapons", "audio", os.path.join("ui", "teleport")]:
     copy(folder)
 # pets and mounts: the models named in the baked pets.json alone (their
 # textures are inside the .glb; the loose .jpg files are Godot's copies)
