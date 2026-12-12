@@ -489,6 +489,10 @@ def _clumps(mesh, strands, NRM, nb, rng, mat, layers=2, wscale=1.0):
             spacing = min(sp) if sp else 0.006
             # irregular: broad merged locks, ordinary clumps, thin strands, a few loose ones
             kind = rng.uniform()
+            hanging = (not tapered) and L > rel + 0.10
+            if hanging:                                  # long hanging hair: only full locks, merged tips
+                kind = rng.uniform(0.0, 0.45)
+                kind = kind if kind < 0.22 else 0.6
             mult, extra, wob = 1.0, 0.0, (0.006 if tapered else 0.002)
             if kind < 0.22:
                 mult = rng.uniform(1.9, 2.8) if not tapered else rng.uniform(1.4, 1.8)   # a broad lock
@@ -521,7 +525,7 @@ def _clumps(mesh, strands, NRM, nb, rng, mat, layers=2, wscale=1.0):
                 bow = np.append(bow, bow[-1])
                 S = _arc(Q)
                 edge = np.array([_ss(S[-2], S[-2] - 0.05, x) for x in S])
-                sink = np.array([_ss(S[-2] - 0.022, S[-2], x) for x in S]) * (th * 0.95 + 0.0012)
+                sink = np.array([_ss(S[-2] - 0.04, S[-2] - 0.01, x) for x in S]) * (th * 0.95 + 0.0035)
                 Q = Q + M * (lift * edge - sink)[:, None] + B * (bow * edge)[:, None]
                 clump_tube(mesh, Q[::-1], M[::-1], w, th, sides=5, twist=rng.uniform(-0.8, 0.8), curl=0.0, mat=mat,
                            uoff=rng.uniform(0, 8), root=1.0, tipexp=1.4)
@@ -530,12 +534,11 @@ def _clumps(mesh, strands, NRM, nb, rng, mat, layers=2, wscale=1.0):
                 hg = float(hang[-1])
                 if hg > 0.5:                              # hanging locks: rounder, not planks
                     w = min(w, 0.02 + 0.006 * rng.uniform())
-                    if len(a) > 3 and a[3] == 'front':    # locks in front of the shoulder: full, not stringy
-                        w = max(w, rng.uniform(0.012, 0.018))
+                    w = max(w, rng.uniform(0.012, 0.018))  # full, not stringy
                 th = w * (0.42 + 0.38 * hg)
                 clump_tube(mesh, Q, M, w, th, sides=6 if hg > 0.5 else 5, twist=rng.uniform(-0.8, 0.8),
                            curl=rng.uniform(0.003, 0.008), mat=mat, uoff=rng.uniform(0, 8), root=0.6,
-                           tipexp=1.3 if hg > 0.5 else 1.6)
+                           tipexp=2.4 if hg > 0.5 else 1.6)
 
 
 # ------------------------------------------------------------------ tubes, ribbons, ornaments
@@ -653,7 +656,7 @@ def fringe(sc, mesh, locks, seed=1, mat=0, m=12):
                    uoff=rng.uniform(0, 8), root=0.85, tipexp=1.35)
 
 
-def strip(mesh, P, width, thick=0.0012, mat=2, side=None):
+def strip(mesh, P, width, thick=0.0012, mat=2, side=None, twist=0.0):
     """A thin flat ribbon along P; side: the direction of its width (default the frame normal)."""
     P = np.asarray(P, float)
     T, N, B = _frames(P)
@@ -661,6 +664,9 @@ def strip(mesh, P, width, thick=0.0012, mat=2, side=None):
     for i, p in enumerate(P):
         w = width(i / (len(P) - 1)) if callable(width) else width
         sd = _n(side - T[i] * np.dot(side, T[i])) if side is not None else N[i]
+        if twist:
+            a_ = twist * i / (len(P) - 1)
+            sd = _n(math.cos(a_) * sd + math.sin(a_) * np.cross(T[i], sd))
         nn = np.cross(T[i], sd)
         rings.append([mesh.add(p + sd * w * a + nn * thick * b, (0.5 + a, i * 0.1)) for a, b in ((-0.5, 1), (0.5, 1), (0.5, -1), (-0.5, -1))])
     for i in range(len(rings) - 1):
@@ -903,9 +909,12 @@ def style_highponytail(sc, m):
     ring_torus(m, st + np.array([0, 0.008, 0.018]), _n([0, 0.4, 0.9]), 0.0165, 0.0045, mat=3)
     for sx in (-1, 1):
         a = st + np.array([sx * 0.012, 0.02, 0.012])
-        Q = fall(sc, a, _n([sx * 0.35, 0.7, -0.2]), 0.30 + 0.05 * (sx > 0), grav=0.14, margin=0.018)
+        Q = fall(sc, a, _n([sx * 0.35, 0.7, -0.2]), 0.19 + 0.04 * (sx > 0), grav=0.14, margin=0.018)
         if len(Q) > 2:
-            strip(m, Q, lambda t: 0.022 * (1 - 0.2 * t), mat=3, side=np.array([1.0, 0.0, 0.0]))
+            tt = np.linspace(0, 1, len(Q))
+            Q[:, 0] += sx * 0.012 * np.sin(np.pi * tt) * tt
+            Q[:, 1] += 0.008 * np.sin(1.5 * np.pi * tt)
+            strip(m, Q, lambda t: 0.018 * (1 - 0.25 * t), mat=3, side=np.array([1.0, 0.0, 0.0]), twist=sx * 2.2)
 
 
 def style_sideswept(sc, m):

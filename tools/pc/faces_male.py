@@ -1151,14 +1151,15 @@ def make_hair(k, by, G=None):
 
     # 5  short neat warrior cut: combed back, the tips lifting a little, short side locks
     parts = [under(ez - 0.01, front=0.050)]
-    parts += scalp(lambda p: np.array([0.0, 0.18, ez + 0.02]) - p, n=8, length=0.075, lay=0.002, lift=0.0005, N=150, w0=0.0085)
+    parts += scalp(lambda p: np.array([0.0, 0.18, ez + 0.06]) - p, n=8, length=0.075, lay=0.002, lift=0.0005, N=150, w0=0.0085)
     for sx in (-1, 1):
         parts += lockset(sx, nz - 0.03, 3, 0.004)
     styles['Hair_WarriorCut'] = parts
 
     # 6  long straight hair swept back, falling behind the shoulders, locks framing the face
     parts = [under('up', front=0.062)]
-    parts += scalp(lambda p: np.array([np.sign(p[0] + 1e-6) * 0.3 * (1 - _ss(0.03, 0.07, abs(p[0]))), 0.9, -0.3]), n=7, nfree=9, length=0.08, N=100,
+    parts += scalp(lambda p: np.array([np.sign(p[0] + 1e-6) * 0.3 * (1 - _ss(0.03, 0.07, abs(p[0]))) * _ss(-0.06, -0.02, p[1]), 0.9, -0.3])
+                   + 1.6 * np.array([0, 0.4, 1.0]) * (1 - _ss(-0.04, 0.0, p[1])), n=7, nfree=9, length=0.08, N=100,
                    zfree=ez + 0.015, grav=(0, 1.3, -1), w0=0.012, ratio=0.35, lay=0.0045, curl=0.12, step_min=0.013, fstep=0.038,
                    rowr=0.009, pw=3.0)
     # the mass behind the shoulders: broad thick locks from the back of the head

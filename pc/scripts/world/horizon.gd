@@ -12,17 +12,17 @@ extends MeshInstance3D
 ## (0 near, 1 middle, 2 far); the Unity client draws the same rows from the
 ## baked mesh (tools/unity/export_world.gd -> horizon.bin).
 
-const SEGMENTS := 480      # around
+const SEGMENTS := 720      # around
 const C := Vector2((Terrain.X_MIN + Terrain.X_MAX) / 2.0, (Terrain.Z_MIN + Terrain.Z_MAX) / 2.0)
 ## Each row: [inner edge and outer edge (metres out from the land's border),
 ## rows across, crest height low..high, colour (sRGB), pointed-peak height,
 ## noise frequency of its crests]
 const ROWS := [
-	[0.0, 820.0, 12, 170.0, 330.0, Color(0.27, 0.32, 0.31), 90.0, 0.0021],
-	[650.0, 1500.0, 10, 260.0, 470.0, Color(0.42, 0.48, 0.53), 150.0, 0.0015],
-	[1300.0, 2300.0, 10, 340.0, 600.0, Color(0.6, 0.66, 0.73), 230.0, 0.0011],
+	[0.0, 820.0, 16, 170.0, 330.0, Color(0.25, 0.31, 0.33), 110.0, 0.0024],
+	[650.0, 1500.0, 12, 250.0, 450.0, Color(0.40, 0.47, 0.55), 170.0, 0.0017],
+	[1300.0, 2300.0, 12, 320.0, 560.0, Color(0.57, 0.64, 0.73), 260.0, 0.0012],
 ]
-const SNOW_H := 640.0       # only the far row's tallest peaks reach it
+const SNOW_H := 760.0       # only the far row's few tallest peaks reach it
 
 
 ## Distance from C to the land's border along the bearing `d`.
@@ -59,11 +59,13 @@ func build(t: Terrain) -> void:
 			var h0 := t.height_at(clampf(e.x, Terrain.X_MIN, Terrain.X_MAX), clampf(e.y, Terrain.Z_MIN, Terrain.Z_MAX))
 			# this bearing's crest: where across the row, how tall, a pointed peak or not
 			var cp := C + d * (r0 + lerpf(row[0], row[1], 0.4))
-			var sc := 0.32 + 0.22 * (lump.get_noise_2d(cp.x + 500.0 * ri, cp.y) * 0.5 + 0.5)
+			var sc := 0.3 + 0.22 * (lump.get_noise_2d(cp.x + 500.0 * ri, cp.y) * 0.5 + 0.5)
 			var rn := ridge.get_noise_2d(cp.x, cp.y) * 0.5 + 0.5
 			var crest: float = lerpf(row[3], row[4], rn * rn * 0.8 + (lump.get_noise_2d(cp.x, cp.y) * 0.5 + 0.5) * 0.2)
 			var sp := maxf(spike.get_noise_2d(cp.x * (1.0 + ri * 0.4), cp.y * (1.0 + ri * 0.4)), 0.0)
-			crest += pow(clampf(sp * 1.8, 0.0, 1.0), 3.0) * float(row[6])
+			crest += pow(clampf(sp * 1.8, 0.0, 1.0), 2.5) * float(row[6])
+			# jagged: small sharp teeth along every crest
+			crest *= 0.86 + 0.28 * absf(spike.get_noise_2d(cp.x * 5.0 + 77.0, cp.y * 5.0))
 			for k in rows + 1:
 				var f := float(k) / rows
 				var p := C + d * (r0 + lerpf(row[0], row[1], f))
@@ -71,20 +73,21 @@ func build(t: Terrain) -> void:
 				if f <= sc:
 					# the face towards the land: steep high up, a long foot in the mist
 					var u := f / sc
-					h = crest * pow(u, 1.6)
+					h = crest * pow(u, 1.8)
 				else:
 					var u := (f - sc) / (1.0 - sc)
-					h = crest * (1.0 - 0.75 * u * u)
-				# shoulders and gullies across the faces
-				h *= 0.85 + 0.15 * (ridge.get_noise_2d(p.x * 2.1, p.y * 2.1) * 0.5 + 0.5)
+					h = crest * (1.0 - 0.8 * u * u)
+				# spurs and gullies down the faces
+				var g := ridge.get_noise_2d(p.x * 3.0, p.y * 3.0) * 0.5 + 0.5
+				h *= 0.78 + 0.3 * g * g
 				if ri == 0:
 					# the near row grows out of the land's own border mountains
 					h = lerpf(h0 - 0.5, maxf(h, h0), smoothstep(0.0, 0.25, f))
 				else:
 					# the further rows' feet sink below the row in front
 					h -= 120.0 * (1.0 - smoothstep(0.0, sc, f))
-				var c := col.lightened(0.12 * smoothstep(0.5, 1.0, h / maxf(crest, 1.0)))
-				c = c.lerp(Color(0.9, 0.92, 0.95), smoothstep(SNOW_H - 40.0, SNOW_H + 60.0, h) * 0.85)
+				var c := col.darkened(0.14 * smoothstep(0.45, 1.0, h / maxf(crest, 1.0)))
+				c = c.lerp(Color(0.9, 0.92, 0.95), smoothstep(SNOW_H, SNOW_H + 20.0, h) * 0.8)
 				c.a = float(ri) / 2.0          # which row (the shader's haze and mist)
 				st.set_color(c)
 				st.set_uv(Vector2(float(i) / SEGMENTS, f))
