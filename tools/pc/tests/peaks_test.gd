@@ -210,6 +210,22 @@ func _go() -> void:
 			if not e.solid:
 				loose.append([e.cluster, e.piece, "reachable"])
 	print("REACH %d of %d cells (4 m) reachable; %d pieces touch reachable ground" % [reach_cells, nx * nz, on_reach])
+	# what the Unity walk's peak views see (Godot coordinates; 100 degree wide view, 1100 m far plane)
+	for v: Array in [["north_gate", Vector2(-5, -200), Vector2(0, -1)], ["south_road", Vector2(25, 400), Vector2(0, 1)],
+			["west_desert", Vector2(-400, -5), Vector2(-1, 0)], ["ravine", Vector2(470, -20), Vector2(1, 0)],
+			["plains", Vector2(1300, -230), Vector2(0, -1)]]:
+		var n := 0
+		var vt := 0
+		for e: Dictionary in placed:
+			var x: Transform3D = e.xf
+			var d: Vector2 = Vector2(x.origin.x, x.origin.z) - v[1]
+			var r: float = float(kit[e.piece].foot.r) * x.basis.get_scale().x
+			if d.length() - r > 1100.0 or (d.length() > r and d.normalized().dot(v[2]) < cos(deg_to_rad(50.0))):
+				continue
+			n += 1
+			var sw := clampf(520.0 * float(kit[e.piece].height) * x.basis.get_scale().x / 100.0, 160.0, 900.0)
+			vt += int(kit[e.piece].tris[0 if d.length() < sw else 1])
+		print("VIEW %s: %d pieces in view (%d draw calls before instancing), %d triangles" % [v[0], n, n, vt])
 	check("every piece a walker can reach has colliders", loose.is_empty(), str(loose))
 	print("PEAKS TEST: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)

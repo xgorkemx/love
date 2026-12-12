@@ -257,15 +257,21 @@ def lathe(H, R0, prof, seg=96, rings=110, under=25.0, flutes=12, flute_d=0.08, l
         f.append(((i + 1) % seg, i, bot))
     m = M(v, f)
     # chunks broken out of the walls: flat fracture faces between two joints
-    joints = sorted(BEDS[seed])
-    for _ in range(chips if len(joints) > 3 else 0):
+    chip(m, rng, sorted(BEDS[seed]), chips, centre)
+    return m
+
+
+def chip(m, rng, joints, n, centre=lambda z: (0.0, 0.0)):
+    """Break n chunks out of a form: each a flat fracture face cut between two joints
+    (heights), on one side, 14-28% in from the outermost point there."""
+    for _ in range(n if len(joints) > 3 else 0):
         k = rng.randrange(len(joints) - 2)
         z0, z1 = joints[k], joints[min(len(joints) - 1, k + rng.randint(1, 3))]
         a = rng.uniform(0, 2 * math.pi)
         d = np.array([math.cos(a), math.sin(a), rng.uniform(-0.15, 0.25)])
         d /= np.linalg.norm(d)
-        cz = np.array([centre(z)[0] for z in m.v[:, 2]]), np.array([centre(z)[1] for z in m.v[:, 2]])
-        rel = m.v - np.stack([cz[0], cz[1], np.zeros(len(m.v))], axis=1)
+        cs = np.array([centre(z) for z in m.v[:, 2]])
+        rel = m.v - np.stack([cs[:, 0], cs[:, 1], np.zeros(len(m.v))], axis=1)
         band = (m.v[:, 2] > z0) & (m.v[:, 2] < z1)
         if not band.any():
             continue
@@ -590,7 +596,15 @@ def plant(rock_mesh, rng, spots, lod):
     """The pines and shrubs at the chosen spots [(kind, point, size, lean)]."""
     m = M()
     npine = 0
+    # the spots were found on the near model: set them onto this model's own surface
+    bvh = BVHTree.FromPolygons([Vector(q) for q in rock_mesh.v], rock_mesh.f)
+    moved = []
     for kind, p, size, lean in spots:
+        co, nrm, _, d = bvh.find_nearest(Vector(p))
+        if co is not None and d > 0.05:
+            p = tuple(co - nrm * 0.4)
+        moved.append((kind, p, size, lean))
+    for kind, p, size, lean in moved:
         r2 = random.Random(hash((round(p[0], 2), round(p[1], 2))) & 0xFFFF)
         if kind == "pine":
             npine += 1
@@ -836,10 +850,20 @@ def column_wall(seed, length, heights, depth, r_range, n):
         prof = (lambda a, b: (lambda t: 1.15 - 0.4 * t + a * bump(t, 0.55, 0.12) + b * bump(t, 0.9, 0.07)))(
             rng.uniform(0.0, 0.2), rng.uniform(0.1, 0.3))
         c = lathe(h, r, prof, seg=40, rings=int(30 + h * 0.4), flutes=rng.randint(7, 11), flute_d=0.1,
-                  lean=(rng.uniform(-4, 4), rng.uniform(-3, 2)), seed=seed * 10 + k, cross=0.3, dome=0.5,
-                  notches=3, under=25.0)
-        c.v += np.array([x, rng.uniform(-3.0, 3.0) + (abs(u - 0.5) * 6.0), 0.0])
+                  lean=(rng.uniform(-4, 4), rng.uniform(-3, 2)), seed=seed * 10 + k, cross=0.3,
+                  dome=rng.uniform(0.7, 1.1), notches=3, under=25.0, chips=3,
+                  steps=[(rng.uniform(0.3, 0.7), rng.uniform(0.05, 0.1))])
+        # depth: every other column stands back (a gully), some come forward as buttresses
+        dy = rng.uniform(4.0, 9.0) if k % 2 else -rng.uniform(0.0, 5.0)
+        c.v += np.array([x, dy + abs(u - 0.5) * 6.0, 0.0])
         m.add(c)
+    # a skirt of scree along the foot of the face
+    for k in range(int(length / 9)):
+        sx = -length / 2 + length * (k + rng.uniform(0.1, 0.9)) / int(length / 9)
+        sz = rng.uniform(2.5, 5.0)
+        b = boulder_mesh((rng.uniform(4.0, 7.0), rng.uniform(3.0, 5.0), sz), seed * 7 + k, 7)
+        b.v += np.array([sx, -r_range[1] * rng.uniform(0.9, 1.3), rng.uniform(-1.0, 1.0)])
+        m.add(b)
     # behind: the mountain the wall belongs to (low, broad, buried in the slope)
     for k in range(3):
         b, q = blob(16, (length * 0.22, depth, heights(0.2 + 0.3 * k) * 0.35), -25.0, 0.8, seed + k)
@@ -853,7 +877,7 @@ def cliff_slab_a():
     """A cliff face 140 m long of fused columns, 60-90 m high, highest left
     of the middle; its face looks along -y, its back goes into the mountain."""
     hi = column_wall(21, 120.0, lambda u: 62.0 + 26.0 * bump(u, 0.35, 0.3), 14.0, (10.0, 15.0), 9)
-    hi = remesh(hi, 1.1)
+    hi = remesh(hi, 0.75)
     H = float(hi.v[:, 2].max())
     col = lambda mm: colour_karst(mm, H, 21, moss=1.1)
     return H, finish(hi, H, 21, col, 4000, 440,
@@ -864,14 +888,14 @@ def cliff_slab_a():
 def cliff_slab_b():
     """A taller face, 90 m long, stepping up from 50 m to a 115 m horn at one end."""
     hi = column_wall(31, 75.0, lambda u: 48.0 + 68.0 * u ** 1.6, 12.0, (9.0, 13.0), 7)
-    hi = remesh(hi, 1.0)
+    hi = remesh(hi, 0.7)
     H = float(hi.v[:, 2].max())
     col = lambda mm: colour_karst(mm, H, 31)
     return H, finish(hi, H, 31, col, 4100, 480,
                      lambda rock, rng: find_spots(rock, rng, H, 10, 14, 0.35, (8, 13), side_pines=4))
 
 
-def danxia(W, D, H, seed, band, steps, round_=0.5, n=52):
+def danxia(W, D, H, seed, band, steps, round_=0.5, n=52, step_w=0.06, lean=(0.0, 0.0), chips=0):
     """Red sandstone: a rounded block stepping in by its beds in soft, rounded
     terraces, thin wavy strata with the soft beds weathered back."""
     m, q = blob(n, (W, D, H / 2 + 12.5), -25.0, round_, seed)
@@ -889,7 +913,7 @@ def danxia(W, D, H, seed, band, steps, round_=0.5, n=52):
         inset = 0.0
         for k, at in enumerate(terr):
             at += 0.06 * fbm(u[0] * 1.3, u[1] * 1.3, k * 2.7, 2, seed + k)
-            inset += (0.05 + 0.07 * hash01(k, seed + 5)) * smooth(at - 0.06, at + 0.06, t)
+            inset += (0.05 + 0.07 * hash01(k, seed + 5)) * smooth(at - step_w, at + step_w, t)
         # thin wavy beds; the soft ones weathered back into rounded grooves
         zz = z + 2.5 * fbm(x * 0.012, y * 0.012, 0.3, 2, seed) + 0.8 * fbm(x * 0.05, y * 0.05, 0.9, 2, seed + 1)
         k = math.floor(zz / band)
@@ -900,10 +924,14 @@ def danxia(W, D, H, seed, band, steps, round_=0.5, n=52):
         # a few alcoves (honeycomb weathering) in the soft beds
         alc = 0.05 * smooth(0.55, 0.8, fbm(x * 0.06, y * 0.06, z * 0.09, 2, seed + 4)) * soft
         sc = 1.0 - inset - rec - alc + 0.03 * fbm(x * 0.04, y * 0.04, z * 0.04, 3, seed + 2) - 0.12 * t * t
+        lx, ly = lean[0] * t * t, lean[1] * t * t
         if hd > 1e-3 and abs(u[2]) < 0.999:
-            v[i] = (x * sc, y * sc, z)
+            v[i] = (x * sc + lx, y * sc + ly, z)
         else:
-            v[i] = (x, y, z)
+            v[i] = (x + lx, y + ly, z)
+    if chips:
+        joints = [H * at for at in terr] + [H * rng.uniform(0.1, 0.9) for _ in range(4)]
+        chip(m, rng, sorted(joints), chips, lambda z: (lean[0] * (max(z, 0) / H) ** 2, lean[1] * (max(z, 0) / H) ** 2))
     return m
 
 
@@ -921,7 +949,7 @@ def danxia_buttress_a():
 def danxia_buttress_b():
     """A Danxia tower: 85 m high, sheer, banded, round-headed."""
     H = 85.0
-    m = danxia(19.0, 17.0, H, 43, 2.6, 3, 0.72)
+    m = danxia(19.0, 17.0, H, 43, 2.6, 4, 0.6, step_w=0.018, lean=(7.0, -3.0), chips=4)
     return H, finish(m, H, 43, lambda mm: colour_danxia(mm, H, 43, 2.6), 4800, 640,
                      lambda rock, rng: find_spots(rock, rng, H, 4, 12, 0.78, (5, 9), shrub_s=(1.8, 3.5)))
 
