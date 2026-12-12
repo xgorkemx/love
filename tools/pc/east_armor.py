@@ -58,6 +58,58 @@ def strap_over(k, s, z_front, z_back, w, mat, x=0.1, out=0.045, top=0.035):
     return [strip(k, f, t0, w, 0.01, mat, 'spine_03'), strip(k, t0, t1, w, 0.01, mat, 'spine_03'), strip(k, t1, b, w, 0.01, mat, 'spine_03')]
 
 
+def lace(objs, mat, z_top, period, frac=0.25, cols=0.0, shell=False, k=None):
+    """Colour the lacing of lamellae: the lower `frac` of every row of plates
+    (rows `period` high, counted down from z_top) and, with `cols` (radians),
+    staggered seams between the plates of a row, take `mat` (added to the
+    piece). shell: the piece is cut from the body (its coordinates are the body's)."""
+    for o in flat(objs):
+        me = o.data
+        if mat.name not in [m_.name for m_ in me.materials if m_]:
+            me.materials.append(mat)
+        idx = [m_.name if m_ else '' for m_ in me.materials].index(mat.name)
+        mw = k.mw if shell else None
+        for pg in me.polygons:
+            c = mw @ pg.center if shell else pg.center.copy()
+            if pg.material_index != 0:
+                continue
+            v = (z_top - c.z) / period
+            row = math.floor(v)
+            f = v - row
+            hit = f > 1.0 - frac
+            if cols and not hit:
+                u = ang(c) / cols + 0.5 * row
+                hit = (u - math.floor(u)) < 0.16 and f > 0.1
+            if hit:
+                pg.material_index = idx
+    return objs
+
+
+def foot_box(k, s):
+    """The extent of one foot below the ankle: x min/max, toe y, heel y, sole z."""
+    ps = [p for p in _pts(k) if p.z < k.FO + 0.0 and s * p.x > 0.02]
+    return (min(p.x for p in ps), max(p.x for p in ps), min(p.y for p in ps), max(p.y for p in ps), min(p.z for p in ps))
+
+
+def boot(k, A, top, off_leg, mats=None, cap=None, sole=None, upturn=0.0, smooth=14):
+    """Footwear: a boot shell washed smooth over the toes, a rounded toe cap,
+    a sole standing out round the foot; `upturn` raises the toe into a curl."""
+    mats = mats or [A['main'], A['trim']]
+    o = [shell(k, A, lambda c, r: r == 'Feet' or (r == 'Calves' and c.z < top), lambda p, r: 0.016 + 0.01 * smoothstep(k.FO - 0.02, k.FO - 0.07, p.z) if r == 'Feet' else off_leg(p),
+               1, smooth, Z(top), mats)]
+    for s in (1, -1):
+        x0, x1, ty, hy, zs = foot_box(k, s)
+        cx, w = (x0 + x1) / 2, (x1 - x0) / 2
+        fb, bb = 'foot_' + side(s), 'ball_' + side(s)
+        L = hy - ty
+        o.append(soft(prim(k, N, 'cube', (cx, (ty + hy) / 2 - 0.006, zs + 0.006), sole or A['trim'], fb, scale=(w + 0.016, L / 2 + 0.018, 0.011)), {fb: 0.6, bb: 0.4}))
+        o.append(soft(ball(k, N, (cx, ty + 0.055, zs + 0.034), 1.0, cap or mats[0], bb, sc=(w + 0.017, 0.075, 0.04)), {bb: 0.8, fb: 0.2}))
+        if upturn:
+            t_, _ = bent(k, N, (cx, ty + 0.0, zs + 0.035), (0, -1, 0.5), [(0.03, 0.024, 0.018, -0.6, 0), (0.035, 0.018, 0.006, -0.8, 0)], cap or mats[0], bb, 10)
+            o.append(t_)
+    return o
+
+
 def toe_y(k, s):
     fx = k.b['foot_l'].x * s
     return min(p.y for p in _pts(k) if p.z < k.FO - 0.02 and abs(p.x - fx) < 0.04)
@@ -68,8 +120,8 @@ def beast(k, s, mats, x_mouth):
     of its open jaws (a ring round the upper arm at x_mouth)."""
     t, a = mats
     bone = 'upperarm_' + side(s)
-    c = shoulder(k, s, 0.035, 0.06)
-    o = [ball(k, N, c, 0.064, t, bone, sc=(1.05, 0.95, 0.72)),                                    # the brow and skull
+    c = shoulder(k, s, 0.0, 0.085)
+    o = [ball(k, N, c, 0.072, t, bone, sc=(1.05, 0.95, 0.72)),                                    # the brow and skull
          ball(k, N, c + Vector((s * 0.058, 0, -0.022)), 0.046, t, bone, sc=(1.05, 0.9, 0.55)),       # the upper jaw over the arm
          ball(k, N, c + Vector((s * 0.1, 0, -0.03)), 0.018, a, bone, sc=(0.8, 1.3, 0.8)),            # the nose
          [ball(k, N, c + Vector((s * 0.05, e * 0.038, 0.022)), 0.014, a, bone) for e in (1, -1)],    # the eyes
@@ -100,8 +152,9 @@ def armor1(k, A):
     zb = k.P + 0.075
     S['chest'] = [chest_shell(k, A, 'armor', lambda p, r: 0.022 + quilt(p), trim=1, smooth=8, mats=[a, t]),
                   # the two panels: lamellae in rows, front and back
-                  breast(k, [m, t], k.Nc - 0.07, k.Wst + 0.04, half=1.02, bulge=0.016, lame=6, pad=0.032, nv=12),
-                  breast(k, [m, t], k.Nc - 0.06, k.Wst + 0.05, half=1.0, bulge=0.012, lame=6, pad=0.032, nv=12, back=True),
+                  lace([breast(k, [m, t], k.Nc - 0.07, k.Wst + 0.04, half=1.02, bulge=0.016, lame=6, pad=0.032, nu=24, nv=24),
+                        breast(k, [m, t], k.Nc - 0.06, k.Wst + 0.04, half=1.0, bulge=0.012, lame=6, pad=0.032, nu=24, nv=24, back=True)],
+                       a, k.Nc - 0.07, (k.Nc - 0.07 - k.Wst - 0.04) / 6, frac=0.2, cols=0.17),
                   [strap_over(k, s, k.Nc - 0.075, k.Nc - 0.07, 0.04, a, x=0.095, out=0.05) for s in (1, -1)],
                   [ball(k, N, chest_pt(k, k.Nc - 0.075, 0.058, s * 0.095), 0.011, t, 'spine_03') for s in (1, -1)],
                   # the padded collar
@@ -111,8 +164,9 @@ def armor1(k, A):
                   hang(k, [a, t], k.P + 0.03, k.TH - 0.2, 0.2, 0.27, split=True, band=0.03, stiff=0.6)]
     # the skirt: four lamellar flaps, parted at the front, the back and the hips
     for s in (1, -1):
-        S['chest'] += [tasset(k, [m, t], s * 0.1, s * 1.5, zb - 0.02, 0.24, lame=3, pad=0.06, flare=0.07, point=0.0),
-                       tasset(k, [m, t], s * 1.62, s * 3.06, zb - 0.02, 0.25, lame=3, pad=0.06, flare=0.07, point=0.0)]
+        S['chest'] += lace([tasset(k, [m, t], s * 0.1, s * 1.5, zb - 0.02, 0.24, lame=3, pad=0.06, flare=0.07, point=0.0, nu=12, nv=12),
+                            tasset(k, [m, t], s * 1.62, s * 3.06, zb - 0.02, 0.24, lame=3, pad=0.06, flare=0.07, point=0.0, nu=12, nv=12)],
+                           a, zb - 0.02, 0.08, frac=0.25, cols=0.2)
     top = Vector((0, hd.cy, k.T + 0.03))
     S['head'] = [helm(k, A, 0.035, -0.12, 0.03, smooth=10),
                  head_band(k, N, k.EY + 0.05, 0.012, t, pad=0.04),
@@ -124,7 +178,7 @@ def armor1(k, A):
                  seg(k, N, top, top + Vector((0, 0, 0.05)), 0.014, 0.006, m, 'Head', 8),
                  ball(k, N, top + Vector((0, 0, 0.055)), 0.016, t, 'Head'),
                  # the lamellar curtain round the sides and back
-                 neck_guard(k, [m, t], drop=0.13, flare=0.05, start=0.32, lame=3, pad=0.04)]
+                 lace(neck_guard(k, [m, t], drop=0.13, flare=0.05, start=0.32, lame=3, pad=0.04), a, k.EY, 0.13 / 3, frac=0.25)]
     S['shoulders'] = []
     for s in (1, -1):
         S['shoulders'] += pauldron(k, s, [m, t], n=2, w=0.1, d=0.108, h=0.098, step=0.04, drop=0.035, grow=0.04, arm=0.45, nu=10, nv=4)
@@ -140,9 +194,9 @@ def armor1(k, A):
         # iron splints laced over the leather bracer
         for d in (-0.024, 0.0, 0.024):
             S['hands'].append(strip(k, forearm(k, s, 0.2, up=0.036, front=d), forearm(k, s, 0.78, up=0.03, front=d), 0.018, 0.008, m, 'lowerarm_' + side(s), wd=(0, 1, 0)))
-    S['feet'] = [feet_shell(k, A, 'armor', lambda p, r: 0.016 if r == 'Feet' else 0.026 + 0.004 * abs(math.sin(p.z * 70)), top=k.CA - 0.05, mats=[a, t]),
+    S['feet'] = [boot(k, A, k.CA - 0.05, lambda p: 0.026 + 0.004 * abs(math.sin(p.z * 70)), mats=[a, t], cap=a, sole=m),
                  leg_ring(k, N, k.CA - 0.08, 0.01, t, pad=0.03),
-                 leg_ring(k, N, k.FO + 0.1, 0.01, t, pad=0.03)]
+                 leg_ring(k, N, k.FO + 0.075, 0.012, t, pad=0.032)]
     return S
 
 
@@ -155,7 +209,7 @@ def armor2(k, A):
     S = {}
     zb = k.P + 0.08
     zr = k.S3 - 0.06
-    S['chest'] = [chest_shell(k, A, 'armor', lambda p, r: 0.026 + scales(p, 0.016, 0.045, 11), trim=1, smooth=8, subdiv=1),
+    S['chest'] = [lace(chest_shell(k, A, 'armor', lambda p, r: 0.026 + scales(p, 0.016, 0.045, 11), trim=1, smooth=16, subdiv=1), t, 0.0, 0.045, frac=0.3, shell=True, k=k),
                   # the cord: down from the collar, knotted, then round the ribs
                   strip(k, chest_pt(k, k.Nc - 0.03, 0.05), chest_pt(k, zr, 0.052), 0.022, 0.01, t, 'spine_03'),
                   body_ring(k, N, zr, 0.012, t, 'spine_03', pad=0.05),
@@ -169,8 +223,9 @@ def armor2(k, A):
                    for b in (-1.1, -0.65, -0.22, 0.22, 0.65, 1.1)],
                   hang(k, [a, t], k.P + 0.03, k.CA - 0.12, 0.2, 0.3, split=True, band=0.04, stiff=0.6)]
     for s in (1, -1):
-        S['chest'] += [tasset(k, [m, t], s * 0.08, s * 1.55, zb - 0.025, 0.36, lame=5, pad=0.065, flare=0.09, point=0.02),
-                       tasset(k, [m, t], s * 1.6, s * 3.08, zb - 0.025, 0.37, lame=5, pad=0.065, flare=0.09, point=0.0)]
+        S['chest'] += lace([tasset(k, [m, t], s * 0.08, s * 1.55, zb - 0.025, 0.36, lame=5, pad=0.065, flare=0.09, point=0.0, nu=10, nv=20),
+                            tasset(k, [m, t], s * 1.6, s * 3.08, zb - 0.025, 0.36, lame=5, pad=0.065, flare=0.09, point=0.0, nu=10, nv=20)],
+                           t, zb - 0.025, 0.072, frac=0.3)
     # the helmet: a round bowl, ear flaps turned up against its sides, a neck curtain, a tassel
     flaps = []
     for s in (1, -1):
@@ -194,7 +249,7 @@ def armor2(k, A):
     # the shoulders: a lacquer neck guard lying on them, and layered sleeves of scale
     S['shoulders'] = [capelet(k, [t, m], 0.2, 0.07, rows=4, y_scale=0.72, clear=0.05)]
     for s in (1, -1):
-        S['shoulders'] += pauldron(k, s, [m, t], n=3, w=0.11, d=0.112, h=0.1, step=0.038, drop=0.04, grow=0.05, sq=1.15, arm=0.5, nu=12, nv=4)
+        S['shoulders'] += pauldron(k, s, [m, t], n=3, w=0.11, d=0.112, h=0.1, step=0.038, drop=0.04, grow=0.05, sq=1.0, arm=0.5, nu=12, nv=4)
     S['legs'] = [legs_shell(k, A, 'armor', lambda p, r: 0.022 + (0.01 * smoothstep(0.1, 0.0, abs(p.z - k.CA)) if r == 'Calves' else 0.004), smooth=8)]
     for s in (1, -1):
         kn = knee(k, s, 0.03)
@@ -206,7 +261,7 @@ def armor2(k, A):
                   [cuff(k, s, [m, t], k.LA + 0.09, k.LA - 0.005, 0.06, 0.082, 'lowerarm_' + side(s)) for s in (1, -1)]]
     for s in (1, -1):
         S['hands'].append(strip(k, forearm(k, s, 0.25, up=0.04), forearm(k, s, 0.8, up=0.033), 0.03, 0.01, t, 'lowerarm_' + side(s), wd=(0, 1, 0)))
-    S['feet'] = [feet_shell(k, A, 'armor', lambda p, r: 0.016 if r == 'Feet' else 0.028, top=k.CA - 0.04),
+    S['feet'] = [boot(k, A, k.CA - 0.04, lambda p: 0.028, cap=t, sole=a),
                  [boot_cuff(k, s, [m, t], k.CA - 0.12, k.CA - 0.04, 0.03, 0.06, peak=0.05) for s in (1, -1)],
                  leg_ring(k, N, k.FO + 0.09, 0.011, t, pad=0.032)]
     for s in (1, -1):
@@ -227,12 +282,13 @@ def armor3(k, A):
     zb = k.P + 0.08
     zm = k.S3 + 0.02
     zr = k.S3 - 0.085
-    mx = 0.088 * k.w
+    mx = 0.09 * k.w
     mirrors = []
     for s in (1, -1):
         c = chest_pt(k, zm, 0.058, s * mx)
-        mirrors += [disc(k, N, c, 0.068, 0.012, t, 'spine_03', rot=(math.pi / 2, 0, 0), verts=24),
-                    disc(k, N, c + Vector((0, -0.008, 0)), 0.052, 0.008, m, 'spine_03', rot=(math.pi / 2, 0, 0), verts=24),
+        mirrors += [disc(k, N, c, 0.074, 0.012, t, 'spine_03', rot=(math.pi / 2, 0, 0), verts=28),
+                    disc(k, N, c + Vector((0, -0.008, 0)), 0.058, 0.008, m, 'spine_03', rot=(math.pi / 2, 0, 0), verts=28),
+                    torus(k, N, c + Vector((0, -0.013, 0)), 0.04, 0.004, t, 'spine_03', rot=(math.pi / 2, 0, 0)),
                     ball(k, N, c + Vector((0, -0.012, 0)), 0.018, t, 'spine_03', sc=(1, 0.5, 1))]
     bc = back_pt(k, zm, 0.05)
     mirrors += [disc(k, N, bc, 0.085, 0.012, t, 'spine_03', rot=(math.pi / 2, 0, 0), verts=24),
@@ -263,8 +319,9 @@ def armor3(k, A):
                   hang(k, [a, t], k.P + 0.03, k.CA - 0.1, 0.2, 0.3, split=True, band=0.04, stiff=0.6)]
     # the skirt: long lamellar panels at the sides and behind, gilt-edged
     for s in (1, -1):
-        S['chest'] += [tasset(k, [m, t], s * 0.42, s * 1.75, zb - 0.03, 0.4, lame=6, pad=0.07, flare=0.1, point=0.03),
-                       tasset(k, [m, t], s * 1.8, s * 3.06, zb - 0.03, 0.38, lame=6, pad=0.07, flare=0.1, point=0.0)]
+        S['chest'] += lace([tasset(k, [m, t], s * 0.42, s * 1.75, zb - 0.03, 0.4, lame=6, pad=0.07, flare=0.1, point=0.0, nu=12, nv=24),
+                            tasset(k, [m, t], s * 1.8, s * 3.06, zb - 0.03, 0.4, lame=6, pad=0.07, flare=0.1, point=0.0, nu=12, nv=24)],
+                           a, zb - 0.03, 0.4 / 6, frac=0.2, cols=0.16)
     # the helmet: phoenix wings swept up from the ear flaps, a spike with a tassel
     wings = []
     for s in (1, -1):
@@ -296,8 +353,9 @@ def armor3(k, A):
     S['shoulders'] = []
     for s in (1, -1):
         # a lamellar sleeve to mid arm, out of a beast's mouth
-        S['shoulders'] += pauldron(k, s, [m, t], n=3, w=0.1, d=0.115, h=0.104, step=0.045, drop=0.04, grow=0.05, sq=1.1, dx=0.02, dz=-0.01, arm=0.6, nu=12, nv=4)
+        S['shoulders'] += pauldron(k, s, [m, t], n=3, w=0.09, d=0.1, h=0.092, step=0.04, drop=0.035, grow=0.05, dx=0.075, dz=-0.03, arm=0.7, nu=12, nv=4)
         S['shoulders'] += beast(k, s, (t, a), k.UA + 0.1)
+    S['shoulders'].append(arm_ring(k, N, k.UA + 0.085, 0.016, t, pad=0.05))
     S['legs'] = [legs_shell(k, A, 'armor', lambda p, r: 0.022 + (lamellar(p, 0.04, 22, 0.008) if r == 'Thighs' else 0.004), smooth=8)]
     for s in (1, -1):
         kn = knee(k, s, 0.032)
@@ -312,13 +370,7 @@ def armor3(k, A):
                   arm_ring(k, N, k.LA + 0.14, 0.009, t, pad=0.025, bones=('lowerarm_l', 'lowerarm_r'))]
     for s in (1, -1):
         S['hands'].append(ball(k, N, forearm(k, s, 0.5, up=0.042), 0.016, a, 'lowerarm_' + side(s), sc=(1.2, 1, 0.7)))
-    S['feet'] = [feet_shell(k, A, 'armor', lambda p, r: 0.016 if r == 'Feet' else 0.03, top=k.CA - 0.04),
+    S['feet'] = [boot(k, A, k.CA - 0.04, lambda p: 0.03, cap=t, sole=a, upturn=1.0),
                  [boot_cuff(k, s, [t, t], k.CA - 0.11, k.CA - 0.03, 0.03, 0.07, peak=0.07) for s in (1, -1)],
                  leg_ring(k, N, k.FO + 0.09, 0.012, t, pad=0.034)]
-    for s in (1, -1):
-        x = s * k.b['foot_l'].x
-        ty = toe_y(k, s)
-        # the upturned "cloud" toe
-        S['feet'] += [ball(k, N, (x, ty + 0.012, k.FO - 0.045), 0.03, t, 'foot_' + side(s), sc=(1.1, 0.8, 0.9)),
-                      seg(k, N, (x, ty + 0.005, k.FO - 0.04), (x, ty - 0.012, k.FO - 0.005), 0.016, 0.006, t, 'foot_' + side(s), 8)]
     return S
