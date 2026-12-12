@@ -859,9 +859,9 @@ def shopfront(M, x, w, kind, r, zp, wall_m, post_m='t_timber_dark', front='awnin
     if 'board' in sign:
         T.signboard(M, x, zt + 0.04, min(2.2, w - 1.4), 0.5, r=r, chars=2 + (w > 5))
     if 'hang' in sign:
-        hanging_sign(M, x + w / 2 - 0.05, zt + (0.1 if front == 'eave' else 0.4), SIGN_OF[kind], out=1.0, w=0.5, h=0.85)
+        hanging_sign(M, x + w / 2 - 0.3, zt + (0.1 if front == 'eave' else 0.4), SIGN_OF[kind], out=1.0, w=0.5, h=0.85)
     if 'banner' in sign:
-        hanging_sign(M, x + w / 2 - 0.05, zt + 0.45, SIGN_OF[kind], out=1.0, w=0.5, h=1.5, cloth=r.choice(CLOTHS),
+        hanging_sign(M, x + w / 2 - 0.3, zt + 0.45, SIGN_OF[kind], out=1.0, w=0.5, h=1.5, cloth=r.choice(CLOTHS),
                      tassel=False)
     return zt
 
@@ -891,6 +891,9 @@ def shoprow(M, k):
     units = sum(u for u, *_ in cfg['segs'])
     uw = L_ / units
     M.box(0, yc - 0.3, -0.5, L_ + 0.5, D + 1.1, zp + 0.5, 't_stone', mt='t_paving')               # plinth and kerb
+    # one ground-storey block and one dado for the whole row (no coplanar seams between segments)
+    M.box(0, yc, zp - 0.05, L_ + 0.02, D, 3.55 + 0.08, cfg['wall'])
+    M.box(0, yc, zp - 0.05, L_ + 0.1, D + 0.08, 0.7, 't_brick_grey')
     xs = -L_ / 2
     ui = 0
     covers = ['awning', 'none']
@@ -900,8 +903,8 @@ def shoprow(M, k):
         H = 3.55 if st == 1 else 6.3
         zw = zp + H
         wall = cfg['wall'] if st == 1 else ('t_plaster_white' if cfg['wall'] != 't_plaster_white' else 't_plaster_ochre')
-        M.box(sx, yc, zp - 0.05, sw + 0.02, D, H + 0.08, wall)
-        M.box(sx, yc, zp - 0.05, sw + 0.1, D + 0.08, 0.7, 't_brick_grey')                      # dado
+        if st == 2:                                                  # the upper storey on the row block
+            M.box(sx, yc, zp + 3.3, sw + 0.02, D, H - 3.3 + 0.08, wall)
         with M.at(sx, yc, 0):
             with M.side(sw, D, 0):
                 for j in range(nu):

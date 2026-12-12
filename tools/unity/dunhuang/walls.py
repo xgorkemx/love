@@ -90,7 +90,7 @@ def roof(M, *a, **kw):
 
 
 # ------------------------------------------------------------------ small parts
-def columns(M, pts, z, h, r=0.24, m='t_red', base='t_stone', n=12):
+def columns(M, pts, z, h, r=0.24, m='t_red', base='t_stone', n=10):
     """Round columns (slight entasis) on octagonal stone bases; tops at z + h."""
     with batch(M):
         for x, y in pts:
@@ -210,13 +210,13 @@ def facade(M, ln, z0, h, xs, kinds, frame='t_red_dull', leaf='t_red', paper='t_p
         for k, c, w, hh, zs in bays:
             if k == 'door':
                 for s in (-1, 1):
-                    nr = max(1, min(5, int(hh / 0.5)))
+                    nr = max(1, min(4, int(hh / 0.6)))
                     for row in range(nr):
                         for j in range(3):
                             M.box(c + s * w / 4 + (j - 1) * w * 0.13, dep - 0.02, zs + hh * (row + 1) / (nr + 1), 0.07, 0.06, 0.07,
                                   't_gild', k='ins')
             else:
-                nb = max(3, int(w / 0.16))
+                nb = max(3, int(w / 0.2))
                 for i in range(nb):
                     M.box(c - w / 2 + w * (i + 0.5) / nb, dep * 0.45, zs - 0.03, 0.055, 0.055, hh + 0.06, frame, k='ins')
 
@@ -578,7 +578,7 @@ def gate_platform(M, v):
     trap = [(-PW / 2, -0.9), (PW / 2, -0.9), (PW / 2, PS), (PT / 2, PH), (-PT / 2, PH), (-PW / 2, PS)]
     M.prism(trap, -GD_ / 2 - 0.6, GD_ / 2 + 0.6, 't_earth', k='cut')
     # timber lining: posts, raking struts and lintels in frames, beams along the heads
-    ribs = [-GD_ / 2 + 0.75 + (GD_ - 1.5) * i / 12 for i in range(13)]
+    ribs = [-GD_ / 2 + 0.75 + (GD_ - 1.5) * i / 8 for i in range(9)]
     xp = PW / 2 - 0.14
     with batch(M):
         for y in ribs:
@@ -633,29 +633,30 @@ def gate_platform(M, v):
 
 def gate(M, v):
     zf, Wt, Dt = gate_platform(M, v)
-    for x in (-12.5, -7.5, 7.5, 12.5):
-        flag(M, x, -Dt / 2 + 0.31, zf + 1.3, 6.6, 't_cloth_red' if v == 0 else 't_cloth_ochre')
+    for sx in (-1, 1):                           # banners on the end parapets, clear of the eaves
+        for y in (-5.6, -2.6):
+            flag(M, sx * (Wt / 2 - 0.31), y, zf + 1.3, 6.6, 't_cloth_red' if v == 0 else 't_cloth_ochre', yaw=math.pi / 2)
     if v == 0:                                     # seven bays, two storeys, hip roof
-        BW, BD, G = 7 * 3.2, 3 * 3.2, 2.0
-        bxs, bys = grid(7, 3.2), grid(3, 3.2)
+        BW, BD, G = 5 * 3.8, 3 * 3.2, 2.0
+        bxs, bys = grid(5, 3.8), grid(3, 3.2)
         z1 = terrace(M, BW + 2 * G + 1.6, BD + 2 * G + 1.4, zf, 0.5)
         hD = (BD + 2 * G + 3.4) / 2
-        sk, br, OW, OD = storey(M, BW, BD, z1, 5.2, bxs, bys, ['win', 'win', 'win', 'door', 'win', 'win', 'win'],
-                                ['win', 'win', 'door', 'door', 'door', 'win', 'win'], ['win', 'win', 'win'], 'skirt',
+        sk, br, OW, OD = storey(M, BW, BD, z1, 5.2, bxs, bys, ['win', 'win', 'door', 'win', 'win'],
+                                ['win', 'door', 'door', 'door', 'win'], ['win', 'win', 'win'], 'skirt',
                                 over=1.7, rh=5.6, tile='t_tile_dark', out=1.0, gallery=G, r=0.24,
                                 u_top=1 - (BD / 2 + 0.6) / hD)
-        eave_lanterns(M, br, OW, OD, (-4.8, 4.8), r=0.27)
+        eave_lanterns(M, br, OW, OD, (-5.7, 5.7), r=0.27)
         cw, cd, cz = sk['cap']
         M.box(0, 0, cz - 0.25, BW + 1.8, BD + 1.8, 0.4, 't_timber_dark')
         e1, e2 = (BW + 1.8) / 2 - 0.12, (BD + 1.8) / 2 - 0.12
         rail(M, [(-e1, -e2), (e1, -e2), (e1, e2), (-e1, e2)], cz + 0.15, h=1.0)
         z2 = cz + 0.15
-        mr, b2, _, _ = storey(M, BW, BD, z2, 4.7, bxs, bys, ['tall', 'tall', 'tall', 'door', 'tall', 'tall', 'tall'],
-                              ['tall', 'tall', 'tall', 'door', 'tall', 'tall', 'tall'], ['tall', 'tall', 'tall'], 'hip',
+        mr, b2, _, _ = storey(M, BW, BD, z2, 4.7, bxs, bys, ['tall', 'tall', 'door', 'tall', 'tall'],
+                              ['tall', 'tall', 'door', 'tall', 'tall'], ['tall', None, 'tall'], 'hip',
                               over=2.3, rh=5.4, tile='t_tile_dark', out=1.1, lit=True, r=0.24)
         with M.side(BW, BD, 0):                    # the gate's name board under the eave
             T.signboard(M, 0, b2['foot'] - 2.05, 1.15, 1.8, r=random.Random(11), vertical=True, chars=3)
-        eave_lanterns(M, b2, BW, BD, (-6.4, 6.4), r=0.24)
+        eave_lanterns(M, b2, BW, BD, (-5.7, 5.7), r=0.24)
         M.collide(0, 0, zf, OW + 1.0, OD + 1.0, mr['top'] - zf)
     else:                                          # five bays, one tall storey, double-eaved xieshan roof
         BW, BD, G = 5 * 3.4, 3 * 3.0, 1.9
@@ -681,11 +682,17 @@ def gate(M, v):
                 for sx in (-1, 1):
                     M.cyl(sx * BW / 2, y, cz - 0.3, 0.24, hc + 0.35, 't_red', n=12)
         hop = b2['foot'] - cz - 0.1
-        if hop > 0.6:
+        if hop > 0.6:                              # lit paper panels in red frames between the columns
+            zs, hh = cz + 0.45, min(1.3, hop - 0.75)
             for s in range(4):
                 with M.side(BW, BD, s):
                     cs = bxs if s % 2 == 0 else bys
-                    facade(M, M.side_len(BW, BD, s), cz - 0.5, hop + 0.5, cs, ['win'] * (len(cs) - 1), lit=True)
+                    with batch(M):
+                        for a, b in zip(cs, cs[1:]):
+                            M.box((a + b) / 2, -0.04, zs - 0.12, b - a - 0.9, 0.12, hh + 0.24, 't_red_dull')
+                    with batch(M):
+                        for a, b in zip(cs, cs[1:]):
+                            M.box((a + b) / 2, -0.07, zs, b - a - 1.2, 0.1, hh, 't_paper_lit')
         with M.side(BW, BD, 0):
             T.signboard(M, 0, b2['foot'] - 1.15, 2.6, 1.0, r=random.Random(23), chars=3)
         # watch boxes on the two field-side corners of the platform
