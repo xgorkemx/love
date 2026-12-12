@@ -23,7 +23,7 @@ A.FLAT.update({            # linear colours (glTF base colours are linear)
     'wheat': ((0.42, 0.3, 0.08), 0.9, 0.0), 'date': ((0.17, 0.02, 0.004), 0.5, 0.0),
     'moon': ((0.53, 0.7, 1.0), 0.3, 0.0), 'water': ((0.03, 0.08, 0.09), 0.1, 0.0),
     'ash': ((0.02, 0.017, 0.015), 0.95, 0.0), 'rust': ((0.1, 0.03, 0.01), 0.8, 0.6),
-    'web': ((0.5, 0.5, 0.45), 0.6, 0.0),
+    'web': ((0.5, 0.5, 0.45), 0.6, 0.0), 'moss': ((0.05, 0.075, 0.02), 0.95, 0.0),
 })
 
 
@@ -1102,65 +1102,107 @@ def frontier_wall_low(b):
     b.collider(2.6, 0, -4.5, 3.4, 2.4, 4.5 + 1.2)
 
 
-def _stone_roof(b, W, D, z, h, m='granite'):
-    """A little roof carved from stone: a slab with a gentle hip and a ridge."""
-    b.box(0, 0, z, W + 0.5, D + 0.5, 0.18, m)
-    b.face([(-W / 2 - 0.25, -D / 2 - 0.25, z + 0.18), (W / 2 + 0.25, -D / 2 - 0.25, z + 0.18), (W / 2 - 0.2, 0, z + h), (-W / 2 + 0.2, 0, z + h)], m)
-    b.face([(W / 2 + 0.25, D / 2 + 0.25, z + 0.18), (-W / 2 - 0.25, D / 2 + 0.25, z + 0.18), (-W / 2 + 0.2, 0, z + h), (W / 2 - 0.2, 0, z + h)], m)
-    for s in (-1, 1):
-        b.face([(s * (W / 2 + 0.25), -s * (D / 2 + 0.25), z + 0.18), (s * (W / 2 + 0.25), s * (D / 2 + 0.25), z + 0.18), (s * (W / 2 - 0.2), 0, z + h)], m)
-    b.box(0, 0, z + h - 0.06, W - 0.2, 0.26, 0.24, m)
-    for s in (-1, 1):                                  # the ridge ends curl up
-        b.box(s * (W / 2 - 0.1), 0, z + h - 0.06, 0.24, 0.32, 0.5, m)
+def _stone_roof(b, W, D, z, h, m='castle', rng=None):
+    """A little roof carved from stone: a corbelled cornice of bracket
+    blocks, then a hipped roof whose eaves overhang and lift at the corners,
+    a thick fascia, and a ridge with curled ends."""
+    o = 0.38                                           # eave overhang
+    b.box(0, 0, z - 0.16, W, D, 0.16, m)               # the cornice slab under the eaves
+    for s_ in (-1, 1):                                 # bracket blocks under the long eaves
+        n = max(2, int(W / 0.42))
+        for k in range(n):
+            x = -W / 2 + 0.15 + k * (W - 0.3) / (n - 1)
+            b.box(x, s_ * (D / 2 + 0.06), z - 0.3, 0.14, 0.12, 0.3, m)
+    ex, ey, lift, th = W / 2 + o, D / 2 + o, 0.2, 0.14
+    top_c = {(sx, sy): (sx * ex, sy * ey, z + th + lift) for sx in (-1, 1) for sy in (-1, 1)}
+    bot_c = {(sx, sy): (sx * (ex - 0.03), sy * (ey - 0.03), z + lift * 0.8) for sx in (-1, 1) for sy in (-1, 1)}
+    top_m = {('y', sy): (0, sy * ey, z + th) for sy in (-1, 1)}
+    top_m.update({('x', sx): (sx * ex, 0, z + th + lift * 0.4) for sx in (-1, 1)})
+    bot_m = {('y', sy): (0, sy * (ey - 0.03), z) for sy in (-1, 1)}
+    bot_m.update({('x', sx): (sx * (ex - 0.03), 0, z + lift * 0.3) for sx in (-1, 1)})
+    r = {sx: (sx * (W / 2 - 0.2), 0, z + h) for sx in (-1, 1)}
+    # the roof planes (front/back are -y/+y, ends are -x/+x), outward-facing
+    for sy in (-1, 1):
+        cA, cB, mm = top_c[(-sy, sy)], top_c[(sy, sy)], top_m[('y', sy)]
+        rA, rB = r[-sy], r[sy]
+        b.face([cA, mm, rA], m); b.face([mm, cB, rB], m); b.face([mm, rB, rA], m)
+    for sx in (-1, 1):
+        cA, cB, mm = top_c[(sx, sx)], top_c[(sx, -sx)], top_m[('x', sx)]
+        b.face([cA, mm, r[sx]], m); b.face([mm, cB, r[sx]], m)
+    # the fascia and the soffit, closing the overhang down to the cornice
+    ring_t = [top_c[(-1, -1)], top_m[('y', -1)], top_c[(1, -1)], top_m[('x', 1)], top_c[(1, 1)], top_m[('y', 1)], top_c[(-1, 1)], top_m[('x', -1)]]
+    ring_b = [bot_c[(-1, -1)], bot_m[('y', -1)], bot_c[(1, -1)], bot_m[('x', 1)], bot_c[(1, 1)], bot_m[('y', 1)], bot_c[(-1, 1)], bot_m[('x', -1)]]
+    ring_i = [(-W / 2, -D / 2, z), (0, -D / 2, z), (W / 2, -D / 2, z), (W / 2, 0, z), (W / 2, D / 2, z), (0, D / 2, z), (-W / 2, D / 2, z), (-W / 2, 0, z)]
+    for i in range(8):
+        j = (i + 1) % 8
+        b.face([ring_b[i], ring_b[j], ring_t[j], ring_t[i]], m)
+        b.face([ring_i[i], ring_i[j], ring_b[j], ring_b[i]], m)
+    b.box(0, 0, z + h - 0.08, W - 0.35, 0.26, 0.24, m)     # the ridge
+    for sx in (-1, 1):                                       # its ends curl up
+        b.box(sx * (W / 2 - 0.1), 0, z + h - 0.08, 0.24, 0.32, 0.5, m)
+
+
+def moss(b, rng, spots, m='moss'):
+    """Thin cushions of moss on the tops of stones: (x, y, z_top, rx, ry)."""
+    for (x, y, z, rx, ry) in spots:
+        lump(b, x, y, z - 0.03, rx, ry, rng.uniform(0.07, 0.12), m, 6, rng, taper=0.75, jag=0.3)
 
 
 def stone_gate(b):
     """A weathered stone gateway at the foot of a mountain path: three bays
-    of square granite pillars braced by drum stones, two lintels, a
-    tablet for the path's name and small carved stone roofs."""
+    of square pillars braced by drum stones, moulded lintels, a tablet for
+    the path's name and small carved stone roofs, moss in the joints."""
     rng = random.Random(420)
     xs = (-3.7, -1.6, 1.6, 3.7)
     for k, x in enumerate(xs):
         tall = 5.2 if k in (1, 2) else 4.0
-        b.box(x, 0, -0.5, 0.9, 1.0, 0.75, 'granite')                    # plinth
-        b.box(x, 0, 0.25, 0.56, 0.56, tall - 0.25, 'granite')
+        b.box(x, 0, -0.5, 0.9, 1.0, 0.75, 'wallstone')                  # plinth
+        b.box(x, 0, 0.25, 0.56, 0.56, 0.2, 'castle')                     # a moulded collar
+        b.box(x, 0, 0.45, 0.5, 0.5, tall - 0.45, 'castle')
         if k in (1, 2):
             for s in (-1, 1):                                            # drum stones both ways
-                b.box(x, s * 0.75, -0.5, 0.5, 0.9, 1.0, 'granite')
+                b.box(x, s * 0.75, -0.5, 0.5, 0.9, 1.0, 'wallstone')
                 with b.at(x, s * 0.82, 0.95, 0):
                     with tilt(b, 0, 0, 0, 0, 0, math.pi / 2):
-                        b.cyl(0, 0, -0.22, 0.42, 0.42, 0.44, 'granite', 10)
+                        b.cyl(0, 0, -0.22, 0.42, 0.42, 0.44, 'castle', 12)
         b.collider(x, 0, -0.5, 0.9, 1.0, tall + 0.5)
     for (x0, x1, z) in ((-1.6, 1.6, 5.2), (-3.7, -1.6, 4.0), (1.6, 3.7, 4.0)):
         cx, L = (x0 + x1) / 2, x1 - x0 + 0.7
-        b.box(cx, 0, z - 1.45, L - 0.2, 0.42, 0.42, 'granite')            # lower lintel
-        b.box(cx, 0, z - 0.4, L, 0.5, 0.45, 'granite')                   # upper lintel
-        b.box(cx, 0, z - 1.03, L - 0.5, 0.3, 0.6, 'granite')              # frieze panel
+        b.box(cx, 0, z - 1.45, L - 0.2, 0.42, 0.36, 'castle')            # lower lintel
+        b.box(cx, 0, z - 1.55, L - 0.5, 0.34, 0.1, 'castle')             # its moulding
+        b.box(cx, 0, z - 1.09, L - 0.5, 0.3, 0.6, 'castle')              # frieze panel
+        b.box(cx, 0, z - 0.49, L - 0.1, 0.48, 0.09, 'castle')            # a step under the upper lintel
+        b.box(cx, 0, z - 0.4, L, 0.56, 0.4, 'castle')                    # upper lintel
         with b.at(cx, 0, 0):
-            _stone_roof(b, L - 0.1, 0.9, z + 0.05, 0.55)
+            _stone_roof(b, L - 0.25, 0.75, z + 0.16, 0.6)
     b.box(0, -0.16, 4.15, 1.4, 0.04, 0.62, 'black')                      # the name tablet
     for k in range(3):
         b.box(-0.4 + k * 0.4, -0.185, 4.27, 0.22, 0.02, 0.36, 'gold')
-    for k in range(5):                                                   # moss and fallen chips
-        lump(b, rng.uniform(-4.5, 4.5), rng.uniform(-1.8, 1.8), -0.1, rng.uniform(0.15, 0.3), rng.uniform(0.15, 0.3), rng.uniform(0.1, 0.25), 'granite', 5, rng)
+    spots = [(x, rng.uniform(-0.2, 0.2), 0.25, 0.36, 0.38) for x in xs]
+    for (x0, x1, z) in ((-1.6, 1.6, 5.2), (-3.7, -1.6, 4.0), (1.6, 3.7, 4.0)):
+        spots.append(((x0 + x1) / 2 + rng.uniform(-0.6, 0.6), 0.0, z - 1.09, 0.5, 0.14))   # on the lower lintels
+    moss(b, rng, spots)
+    for k in range(5):                                                   # fallen chips
+        lump(b, rng.uniform(-4.5, 4.5), rng.uniform(-1.8, 1.8), -0.1, rng.uniform(0.15, 0.3), rng.uniform(0.15, 0.3), rng.uniform(0.1, 0.25), 'wallstone', 5, rng)
 
 
 def stele(b):
     """A memorial stele by the path: a tall slab with a carved crown on a
-    crouching stone tortoise, the inscription worn dark."""
+    crouching stone tortoise, the inscription worn dark, moss on the shell."""
     rng = random.Random(430)
-    b.box(0, 0, -0.4, 2.0, 2.8, 0.55, 'granite')                         # the base slab
-    lump(b, 0, 0.1, 0.1, 0.9, 1.25, 0.75, 'granite', 10, rng, taper=0.75, jag=0.06, rings=2)    # the shell
+    b.box(0, 0, -0.4, 2.0, 2.8, 0.55, 'wallstone')                       # the base slab
+    lump(b, 0, 0.1, 0.1, 0.9, 1.25, 0.75, 'castle', 10, rng, taper=0.75, jag=0.06, rings=2)    # the shell
     with tilt(b, 0, -1.3, 0.35, 0, 0.25, 0):
-        lump(b, 0, 0, -0.15, 0.3, 0.32, 0.5, 'granite', 8, rng, taper=0.7, jag=0.05)            # the head
+        lump(b, 0, 0, -0.15, 0.3, 0.32, 0.5, 'castle', 8, rng, taper=0.7, jag=0.05)            # the head
     for sx in (-1, 1):
         for sy in (-1, 1):
-            lump(b, sx * 0.85, sy * 0.95, 0.1, 0.22, 0.25, 0.35, 'granite', 6, rng, taper=0.8, jag=0.1)
-    b.box(0, 0, 0.6, 1.0, 0.34, 2.6, 'granite')                          # the slab
-    b.box(0, 0, 3.2, 1.12, 0.42, 0.25, 'granite')                        # its crown
-    lump(b, 0, 0, 3.45, 0.55, 0.2, 0.45, 'granite', 8, rng, taper=0.5, jag=0.04)
+            lump(b, sx * 0.85, sy * 0.95, 0.1, 0.22, 0.25, 0.35, 'castle', 6, rng, taper=0.8, jag=0.1)
+    b.box(0, 0, 0.6, 1.0, 0.34, 2.6, 'castle')                           # the slab
+    b.box(0, 0, 3.2, 1.12, 0.42, 0.25, 'castle')                         # its crown
+    lump(b, 0, 0, 3.45, 0.55, 0.2, 0.45, 'castle', 8, rng, taper=0.5, jag=0.04)
     for k in range(4):                                                   # columns of characters
         b.box(-0.3 + k * 0.2, -0.18, 0.95, 0.08, 0.02, 1.9, 'black')
+    moss(b, rng, [(0.5, 0.7, 0.15, 0.4, 0.5), (-0.7, -0.9, 0.15, 0.3, 0.35), (0.3, 0.0, 3.45, 0.3, 0.12)])
     b.collider(0, 0, -0.4, 2.0, 2.8, 1.3)
     b.collider(0, 0, 0.6, 1.1, 0.45, 3.0)
 
@@ -1168,16 +1210,17 @@ def stele(b):
 def wayside_shrine(b):
     """A little stone shrine at a turn of the path: a niche under a carved
     roof, a small gilded figure inside, an offering bowl and incense."""
-    b.box(0, 0, -0.3, 1.2, 1.0, 0.75, 'granite')
-    b.box(0, 0.05, 0.45, 0.95, 0.75, 1.05, 'granite')
+    b.box(0, 0, -0.3, 1.2, 1.0, 0.75, 'wallstone')
+    b.box(0, 0.05, 0.45, 0.95, 0.75, 1.05, 'castle')
     b.box(0, -0.31, 0.55, 0.6, 0.04, 0.8, 'black')                       # the niche
     rng = random.Random(440)
     lump(b, 0, -0.18, 0.55, 0.16, 0.12, 0.5, 'gold', 7, rng, taper=0.45, jag=0.05)
-    _stone_roof(b, 1.1, 0.95, 1.5, 0.45)
+    _stone_roof(b, 0.95, 0.75, 1.66, 0.45)
+    moss(b, rng, [(0.35, -0.3, 0.45, 0.18, 0.12), (-0.4, 0.3, 0.45, 0.16, 0.12)])
     b.cyl(0, -0.62, 0.45, 0.13, 0.18, 0.1, 'clay', 8)
     for k in range(3):
         b.cyl(-0.06 + k * 0.06, -0.62, 0.52, 0.008, 0.008, 0.28, 'red', 4)
-    b.collider(0, 0, -0.3, 1.2, 1.0, 2.2)
+    b.collider(0, 0, -0.3, 1.2, 1.0, 2.4)
 
 
 def cliff_temple(b):
