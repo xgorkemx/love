@@ -23,6 +23,33 @@ Conventions are citylib's: 1 unit = 1 m, z up, front of a model is -y; a
 y = 0 and -y pointing out of it.  Everything made here is a closed solid that
 the exact boolean unions with the rest, so parts must overlap what carries
 them (QA rejects floating pieces).
+
+API (stable; keyword arguments may be added, none removed):
+  roof(M, kind, x, y, z, W, D, h, tile='t_tile_grey', over=1.1, t=0.3, lift=None, flare=None, sweep_len=None,
+       under='t_timber_dark', ridge='t_ridge', ornament='chiwei', orn_m=None, gablem='t_red_dull', yaw=0.0,
+       u_gable=0.5, u_top=0.55, body=None, res=1, hips=True, ridge_h=None) -> dict(top, eave, inner, slope, cap)
+       kinds 'hip' 'xieshan' 'gable' 'pyramid' 'skirt' 'shed'; z = wall plate, W x D incl. eaves, walls are
+       info['inner'] = (W - 2 over, D - 2 over); upturned, out-flared corners; ridge, hip ridges, chiwei/finial.
+  ridge_end(M, x, y, z, s=1.0, kind='chiwei'|'simple', m='t_ridge', side=1)    finial(M, x, y, z, s=1.0, m='t_gild')
+  platform(M, x, y, W, D, h, m='t_stone', top=None, steps=((side, pos, width),), step_m=None, coping='t_stone', yaw=0) -> h
+  column(M, x, y, z, h, r=0.17, m='t_red', base='t_stone', cap='t_timber_dark') -> top z
+  bracket_band(M, w, d, z, step=1.8, out=0.5, slope=0.5, hb=0.6, m=, paint='t_green_lac', beam='t_red', sides=(0,1,2,3))
+  timber_frame(M, w, d, z0, z1, m='t_timber_dark', bays=None, post=0.22, sides=(0,1,2,3), rail=None)
+  flat_roof(M, w, d, z, m='t_earth', parapet=0.6, t=0.3, top='t_earth_light', spouts=True) -> roof floor z
+  -- in a wall frame (M.side / M.at; x along the wall, face at y=0, -y out):
+  lattice_window(M, x, z, w, h, kind='bars'|'grid'|'cross', frame='t_timber_dark', paper='t_paper', depth=0.2, lit=False)
+  door(M, x, w, h, leaf='t_red_dull', frame='t_timber_dark', z=0, depth=0.25, studs=0, pins=True, knockers=True,
+       step=None, open=False)
+  signboard(M, x, z, w, h, r=None, m='t_black_lac', glyph='t_gild', frame='t_red', vertical=False, chars=None)
+  awning(M, x, z, w, d=1.4, cloth='t_cloth_indigo', poles=True, drop=0.5)
+  wall_lantern(M, x, z, r=0.2, m='t_lantern_red', out=0.55, light=True)
+  railing(M, x0, x1, y, z, h=0.85, m='t_red', post=0.11, step=1.2, rails=2)
+  -- free standing:
+  lantern(M, x, y, z, r=0.22, m='t_lantern_red', light=True, ...)  hangs from (x, y, z); emissive + M.light
+  stair(M, x, y, z0, z1, w, m='t_stone', run=0.3, yaw=0.0)
+  sweep(M, pts, w, h, m, sink=0.1)   a bar along a 3D polyline
+  spread(length, n, margin)
+  Lists: ROOF_TILES GLAZED EARTH PLASTER CLOTH PAINT.  Materials: TMATS (all prefixed t_), registered in citylib.MATS.
 """
 import math, os, sys, random
 import bmesh
