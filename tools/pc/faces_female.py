@@ -65,7 +65,7 @@ FACES = [
     #        firm wide jaw, straight brows
     dict(skull_w=0.05, skull_l=-0.06, crown=-0.02, face_w=0.17, jaw_w=0.006, chin_w=0.20, cheek_x=0.009, cheek_y=0.011,
          cheek_z=0.006, mid_y=0.008, bridge=-0.012, tip_y=-0.008, nose_w=0.003, brow_y=-0.006, lip_t=-0.10, mouth_w=0.05,
-         eye_s=-0.06, eye_x=0.003, eye_z=0.0015, slant=0.24, hood=0.0038, lower=0.002, epi=0.0035, eye_len=-0.05,
+         eye_s=-0.03, eye_x=0.003, eye_z=0.0015, slant=0.24, hood=0.0028, lower=0.0016, epi=0.0028, eye_len=-0.05,
          brow_arch=-0.003, brow_t=-0.10, ear_out=0.002),
     # Face4  Pearl Coast Acrobat (Lingnan): heart face with a high round forehead, short face,
     #        wide cheeks to a small pointed chin, broad low nose, big round open eyes tilted down at
@@ -577,7 +577,7 @@ def textures(hd, by, out):
             pet = sum(_g(Q, ctr + np.array([dx, 0, dz]), (0.0016, 0.01, 0.0024)) for dx, dz in ((0, 0.002), (-0.0024, -0.0012), (0.0024, -0.0012)))
             C = C * (1 - 0.8 * np.clip(pet, 0, 1)[:, None]) + np.array([0.55, 0.05, 0.06]) * 0.8 * np.clip(pet, 0, 1)[:, None]
         if L.get('mole'):
-            m = _g(Q, np.array([0.021, hd.lipu[1] + 0.012, hd.mouth[2] + 0.012]), (0.0011, 0.02, 0.0011))
+            m = _g1(Q, np.array([0.021, hd.lipu[1] + 0.012, hd.mouth[2] + 0.012]), (0.0011, 0.02, 0.0011))   # one side only
             C = C * (1 - 0.65 * m[:, None])
         if L.get('freckles'):
             region = (_g(Q, hd.cheek + np.array([-0.012, -0.01, 0.0]), (0.022, 0.04, 0.016)) + _g(Q, hd.tip + np.array([0, 0.01, 0.012]), (0.014, 0.03, 0.012))) > 0.35
