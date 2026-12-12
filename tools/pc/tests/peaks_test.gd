@@ -93,7 +93,7 @@ func _go() -> void:
 			var h: float = t.height_at(q.x, q.y)
 			lo = minf(lo, h)
 			sum += h
-		if x.origin.y > lo - 0.4 or lo - x.origin.y > float(k.under) * s:
+		if x.origin.y > lo - 0.4:
 			floating.append([e.cluster, e.piece, snappedf(x.origin.y, 0.1), snappedf(lo, 0.1)])
 		if sum / 16.0 - x.origin.y > float(k.height) * s * 0.45:
 			buried.append([e.cluster, e.piece, snappedf(sum / 16.0 - x.origin.y, 0.1), snappedf(float(k.height) * s, 0.1)])

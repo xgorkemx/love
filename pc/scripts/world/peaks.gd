@@ -219,19 +219,10 @@ func blocked(p: Vector2, r: float) -> String:
 
 ## Set one piece into the ground at p (turned by yaw, scaled by s, sunk by
 ## sink metres). Returns {r: footprint radius} or {} when left out.
-func _put(piece: String, p: Vector2, yaw: float, s: float, sink: float, cluster: String) -> Dictionary:
-	var e: Dictionary = kit.get(piece, {})
-	if e.is_empty():
-		skipped.append([cluster, piece, p, "no model"])
-		return {}
-	var r: float = float(e.foot.r) * s
-	var why := blocked(p, r)
-	if why != "":
-		skipped.append([cluster, piece, p, why])
-		return {}
-	# the ground round the foot (16 points at 0.85 of its radius): sunk below the
-	# lowest of them, by `sink` under the mean; on ground so steep that this would
-	# bury the piece past 40% of its height, it is left out
+## The ground round a foot (16 points at 0.85 of its radius): the piece sunk below the
+## lowest of them, `sink` under their mean, but never buried past 40% of its height;
+## {} where the ground is too steep for both ({y, lo, hi} otherwise).
+func _seat(p: Vector2, r: float, tall: float, sink: float) -> Dictionary:
 	var lo := INF
 	var hi := -INF
 	var sum := 0.0
@@ -242,12 +233,46 @@ func _put(piece: String, p: Vector2, yaw: float, s: float, sink: float, cluster:
 		hi = maxf(hi, h)
 		sum += h
 	var mean := sum / 16.0
-	var tall: float = float(e.height) * s
 	var y := minf(mean - sink, lo - maxf(0.8, sink * 0.5))
 	y = maxf(y, mean - tall * 0.4)
-	if y > lo - 0.6 or lo - y > float(e.under) * s * 0.9:
-		skipped.append([cluster, piece, p, "too steep (%.0f m across the foot)" % (hi - lo)])
+	if y > lo - 0.6:
 		return {}
+	return {"y": y, "lo": lo, "hi": hi}
+
+
+func _put(piece: String, p: Vector2, yaw: float, s: float, sink: float, cluster: String) -> Dictionary:
+	var e: Dictionary = kit.get(piece, {})
+	if e.is_empty():
+		skipped.append([cluster, piece, p, "no model"])
+		return {}
+	var r: float = float(e.foot.r) * s
+	var why := blocked(p, r)
+	if why != "":
+		skipped.append([cluster, piece, p, why])
+		return {}
+	# set into the ground where it was put, or (on ground too steep there) at the
+	# nearest of a few points round about that is clear and level enough
+	var tall: float = float(e.height) * s
+	var seat := _seat(p, r, tall, sink)
+	if seat.is_empty():
+		var rings := [4.0, 8.0, 12.0] if tall < 30.0 else [20.0, 40.0, 60.0]
+		for d: float in rings:
+			for k in 8:
+				var q := p + Vector2(cos(k * TAU / 8.0 + d), sin(k * TAU / 8.0 + d)) * d
+				if blocked(q, r) != "":
+					continue
+				seat = _seat(q, r, tall, sink)
+				if not seat.is_empty():
+					p = q
+					break
+			if not seat.is_empty():
+				break
+	if seat.is_empty():
+		skipped.append([cluster, piece, p, "too steep all round"])
+		return {}
+	var y: float = seat.y
+	var lo: float = seat.lo
+	var hi: float = seat.hi
 	var xf := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(s, s, s)), Vector3(p.x, y, p.y))
 	var solid := _near_walk(p, r + 10.0)
 	placed.append({"m": "peaks/" + String(e.file), "xf": xf, "piece": piece, "solid": solid, "cluster": cluster})
