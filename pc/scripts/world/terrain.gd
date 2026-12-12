@@ -607,7 +607,7 @@ func _relief(x: float, z: float, wx: float, road: float, old_mt: float) -> Vecto
 			var cv := _cellv.get_noise_2d(x, z)
 			if cv > -0.15:
 				var cd := (_cell.get_noise_2d(x, z) + 1.0) / TOWER_FREQ
-				var tr := 36.0 + 26.0 * fposmod(cv * 7.0, 1.0)
+				var tr := 44.0 + 30.0 * fposmod(cv * 7.0, 1.0)
 				# the way out from the tower's axis (the distance's slope), for
 				# buttresses and fluting round it
 				var gx := (_cell.get_noise_2d(x + 1.0, z) + 1.0) / TOWER_FREQ - cd
@@ -617,7 +617,7 @@ func _relief(x: float, z: float, wx: float, road: float, old_mt: float) -> Vecto
 				tr *= 1.0 + 0.2 * sin(ang * lobes + cv * 17.0) + 0.06 * sin(ang * 19.0 + cv * 5.0)
 				var t := cd / tr
 				if t < 1.7:
-					var th := (140.0 + 120.0 * fposmod(cv * 13.0, 1.0)) * tg
+					var th := (115.0 + 105.0 * fposmod(cv * 13.0, 1.0)) * tg
 					# a broken crown: crags and notches on top, not a dome
 					var crown := 1.0 - 0.22 * minf(t / 0.72, 1.0) * minf(t / 0.72, 1.0) - 0.16 * (sharp - 0.5) - 0.12 * pow(v, 3.0)
 					var tower := th * crown * pow(1.0 - smoothstep(0.66, 1.0, t), 0.4) + th * 0.14 * (1.0 - smoothstep(0.95, 1.7, t))
