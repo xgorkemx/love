@@ -305,7 +305,9 @@ def house_1(M, seed, W, D, tall):
 
 # ---------------------------------------------------------------- 2
 def house_2(M, seed, W, D, tall):
-    """A town house: plinth, red columns, upper floor behind a railed balcony."""
+    """A town house on a plinth with red columns: either an upper floor set
+    back behind a railed balcony, or an upper floor rising out of a pent
+    roof (a skirt of tiles round the ground floor)."""
     r = rnd(seed, 2)
     pad(M, r, W, D)
     over = r.uniform(0.9, 1.1)
@@ -316,14 +318,13 @@ def house_2(M, seed, W, D, tall):
     pl = r.choice(T.PLASTER)
     paint = r.choice(['t_red', 't_red', 't_red_dull'])
     frame = r.choice(['t_timber_dark', paint])
+    tile = r.choice(T.ROOF_TILES)
+    variant = r.choice(['balcony', 'pent', 'balcony'])
     f1 = r.uniform(3.0, 3.3) + (0.3 if tall else 0.0)
     f2 = r.uniform(2.5, 2.8) + (0.4 if tall else 0.0)
-    bal = r.uniform(1.0, 1.3)
+    gap = 0.26
     z1 = ph + f1
-    H = z1 + f2
     M.box(0, 0, ph - 0.05, w, d, f1 + 0.1, pl)
-    M.box(0, bal / 2, z1 - 0.05, w, d - bal, f2 + 0.1, pl)
-    M.box(0, 0, z1 - 0.18, w + 0.2, d + 0.2, 0.22, 't_timber_dark')              # the floor beams
     T.timber_frame(M, w, d, ph, z1 - 0.15, frame, bays=3 if w > 8 else 2, sides=(1, 2, 3))
     with M.side(w, d, 0):
         n = 3 if w > 8 else 2
@@ -336,33 +337,63 @@ def house_2(M, seed, W, D, tall):
         for i in range(n):
             x = (xs[i] + xs[i + 1]) / 2
             if abs(x - dx) > 1.0:
-                T.lattice_window(M, x, ph + 0.95, min(1.4, w / n - 0.8), 1.35, r.choice(['bars', 'grid']), gap=0.22,
+                T.lattice_window(M, x, ph + 0.95, min(1.4, w / n - 0.8), 1.35, r.choice(['bars', 'grid']), gap=gap,
                                  lit=r.random() < 0.25)
-        T.signboard(M, dx, ph + 2.62, 1.3, 0.36, r, chars=2) if r.random() < 0.5 else None
+        if r.random() < 0.5:
+            T.signboard(M, dx, ph + 2.62, 1.3, 0.36, r, chars=2)
         street_props(M, r, w, 0, r.choice([0, 1]))
-        # the balcony on the ground floor's ceiling
-        M.box(0, bal / 2 - 0.35, z1 - 0.05, w + 0.1, bal + 0.7, 0.12, 't_timber_pale')
-        T.railing(M, -w / 2 - 0.0, w / 2 + 0.0, -0.6, z1 + 0.07, r.uniform(0.75, 0.9), r.choice([paint, 't_timber_dark']),
-                  step=w / (2 * n))
-        if r.random() < 0.7:
-            for x in (-w / 2 + 0.4, w / 2 - 0.4):
-                T.lantern(M, x, -0.3, z1 + f2 - 0.1, 0.2)
-    with M.at(0, bal / 2):
-        with M.side(w, d - bal, 0):
-            ux = T.spread(w, 3, 0.5)
-            T.door(M, ux[1] * 0.0, 1.1, 2.0, z=z1 + 0.07, leaf=r.choice(['t_timber', 't_red_dull']), pins=False, knockers=False)
-            for x in (ux[0], ux[2]):
-                T.lattice_window(M, x, z1 + 0.8, 1.0, 1.1, r.choice(['bars', 'grid', 'cross']), gap=0.22, lit=r.random() < 0.3)
     for s in (1, 3):
         with M.side(w, d, s):
-            T.lattice_window(M, r.uniform(-0.5, 0.5), ph + 1.1, 0.9, 1.0, 'bars', gap=0.22)
-            T.lattice_window(M, d / 2 - 1.5 - bal / 2, z1 + 0.8, 0.8, 0.9, 'grid', gap=0.22)
-    kind = r.choice(['xieshan', 'hip', 'xieshan'])
-    T.roof(M, kind, 0, 0, H, w + 2 * over, d + 2 * over, r.uniform(2.1, 2.6) + (0.4 if tall else 0.0),
-           tile=r.choice(T.ROOF_TILES), over=over, res=0, gablem=r.choice(['t_red_dull', 't_plaster_white', paint]))
-    if tall and r.random() < 0.5:
+            T.lattice_window(M, r.uniform(-0.5, 0.5), ph + 1.1, 0.9, 1.0, 'bars', gap=gap)
+    if variant == 'balcony':
+        bal = r.uniform(1.0, 1.3)
+        H = z1 + f2
+        uw, ud, uy = w - 0.2, d - bal - 0.1, bal / 2 - 0.05       # inset: no faces shared with the ground floor
+        M.box(0, uy, z1 - 0.05, uw, ud, f2 + 0.1, pl)
+        M.box(0, 0, z1 - 0.18, w + 0.2, d + 0.2, 0.22, 't_timber_dark')              # the floor beams
+        with M.side(w, d, 0):
+            M.box(0, bal / 2 - 0.35, z1 - 0.05, w + 0.1, bal + 0.7, 0.12, 't_timber_pale')
+            T.railing(M, -w / 2, w / 2, -0.6, z1 + 0.07, r.uniform(0.75, 0.9), r.choice([paint, 't_timber_dark']),
+                      step=w / n)
+            if r.random() < 0.7:
+                for x in (-w / 2 + 0.4, w / 2 - 0.4):
+                    T.lantern(M, x, -0.3, z1 + f2 - 0.1, 0.2)
+        kind = r.choice(['xieshan', 'hip', 'xieshan'])
+        T.roof(M, kind, 0, 0, H, w + 2 * over, d + 2 * over, r.uniform(2.1, 2.6) + (0.4 if tall else 0.0),
+               tile=tile, over=over, res=0, gablem=r.choice(['t_red_dull', 't_plaster_white', paint]))
+    else:
+        so = over
+        info = T.roof(M, 'skirt', 0, 0, z1, w + 2 * so, d + 2 * so, 2.6, tile=tile, over=so, res=0, u_top=0.6)
+        cw, cd, cz = info['cap']
+        uw, ud, uy = cw - 0.5, cd - 0.5, 0.0
+        H = cz + f2 - 0.3
+        M.box(0, 0, cz - 0.1, uw, ud, H - cz + 0.15, pl)
+        T.timber_frame(M, uw, ud, cz, H, frame, bays=2, sides=(0, 1, 2, 3))
+        if r.random() < 0.7:
+            with M.side(w, d, 0):
+                for x in (-w / 2 + 0.5, w / 2 - 0.5):
+                    T.lantern(M, x, -0.35, z1 - 0.02, 0.2)
+        o2 = min(over + 0.2, (W - 0.4 - uw) / 2)
+        kind = r.choice(['xieshan', 'hip', 'pyramid' if abs(uw - ud) < 1.5 else 'hip'])
+        T.roof(M, kind, 0, 0, H, uw + 2 * o2, ud + 2 * o2, r.uniform(1.9, 2.4) + (0.3 if tall else 0.0), tile=tile,
+               over=o2, res=0, gablem=r.choice(['t_red_dull', 't_plaster_white']))
+    with M.at(0, uy):
+        with M.side(uw, ud, 0):
+            zz = z1 + 0.07 if variant == 'balcony' else H - f2 + 0.3
+            if variant == 'balcony':
+                T.door(M, 0, 1.1, 2.0, z=zz, leaf=r.choice(['t_timber', 't_red_dull']), pins=False, knockers=False)
+                xs2 = (-uw / 3, uw / 3)
+            else:
+                xs2 = (-uw / 4, uw / 4)
+            for x in xs2:
+                T.lattice_window(M, x, zz + 0.7, 1.0, 1.0, r.choice(['bars', 'grid', 'cross']), gap=gap, lit=r.random() < 0.3)
+        for s in (1, 3):
+            with M.side(uw, ud, s):
+                T.lattice_window(M, 0, (z1 + 0.8) if variant == 'balcony' else H - f2 + 1.0, 0.8, 0.9, 'grid', gap=gap)
+    if tall and variant == 'balcony' and r.random() < 0.5:
         T.bracket_band(M, w, d, H, step=2.4, out=0.45, slope=0.5, hb=0.45, sides=(0,), corners=False)
-    M.collide(0, 0, 0, w, d, H + 1.5)
+    M.collide(0, 0, 0, w, d, z1 + 1.0)
+    M.collide(0, uy, z1, uw, ud, H - z1 + 1.5)
 
 
 # ---------------------------------------------------------------- 3

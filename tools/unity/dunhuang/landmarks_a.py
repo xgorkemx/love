@@ -613,4 +613,166 @@ def hall(M):
 hall.ao = 1024
 
 
-BUILDERS = {'hall': hall}
+# ------------------------------------------------------------------ the palace
+def corridor(M, x0, y0, x1, y1, w=3.0, z=0.0, h=2.9, tile='t_tile_green', step=2.7, ends=(True, True)):
+    """A covered walk on red columns from (x0, y0) to (x1, y1), w wide, its
+    floor a low stone kerb on z, a gabled roof along it."""
+    ln = math.hypot(x1 - x0, y1 - y0)
+    a = math.atan2(y1 - y0, x1 - x0)
+    with M.at((x0 + x1) / 2, (y0 + y1) / 2, 0, a):
+        M.box(0, 0, z - 0.4, ln + 0.4, w + 0.4, 0.62, 't_stone', mt='t_paving')
+        zf = z + 0.22
+        n = max(1, int(round(ln / step)))
+        c = w / 2 - 0.25
+        for i in range(n + 1):
+            if (i == 0 and not ends[0]) or (i == n and not ends[1]):
+                continue
+            px = -ln / 2 + ln * i / n
+            for sy in (-1, 1):
+                T.column(M, px, sy * c, zf, h, r=0.14, base='t_stone', cap='t_timber_dark')
+        for sy in (-1, 1):
+            M.box(0, sy * c, zf + h - 0.3, ln + 0.3, 0.2, 0.32, 't_red')
+            M.box(0, sy * c, zf + h - 0.62, ln, 0.12, 0.14, 't_green_lac')
+            M.box(0, sy * c, zf + 0.35, ln, 0.1, 0.1, 't_red')                       # seat rail
+        for i in range(n + 1):
+            px = -ln / 2 + ln * i / n
+            M.box(px, 0, zf + h - 0.04, 0.2, 2 * c + 0.2, 0.26, 't_red')              # cross beams
+        zc = zf + h + 0.2
+        hw = w / 2 + 0.75
+        M.prism([(-hw, zc - 0.25), (hw, zc - 0.25), (hw, zc - 0.1), (0.0, zc + 1.05), (-hw, zc - 0.1)],
+                -ln / 2 - 0.6, ln / 2 + 0.6, tile, axis='x', mb='t_timber_dark', mend='t_red_dull')
+        M.box(0, 0, zc + 0.92, ln + 1.3, 0.26, 0.26, 't_ridge')
+        for sx in (-1, 1):
+            T.ridge_end(M, sx * (ln / 2 + 0.6), 0, zc + 1.1, 0.55, 'simple', 't_ridge', sx)
+        T.lantern(M, 0, 0, zf + h - 0.02, r=0.18)
+
+
+def palace(M):
+    """The governor's palace: a walled court (corner watch pavilions, a gate
+    hall over a wide passage, lions outside), two side halls on their own
+    platforms joined to the terrace by covered walks, bronze cauldrons, and
+    the great hall: a nine-bay, double-eaved hip-roofed hall on a three-tier
+    marble-railed terrace with a carved ramp up the middle of its stair."""
+    # court floor, processional way, apron before the gate
+    M.box(0, 0, -0.6, 63.0, 55.0, 0.65, 't_paving')
+    M.box(0, -17.6, -0.1, 6.2, 20.9, 0.2, 't_marble')
+    M.box(0, -31.6, -0.3, 13.0, 6.5, 0.38, 't_paving')
+    # compound walls and corner pavilions
+    WH = 4.6
+    wkw = dict(t=1.1, m='t_red_dull', base='t_stone_grey', tile='t_tile_grey', eave=0.5, piers=5.6)
+    wall_run(M, -32.0, 32.0, 28.0, WH, **wkw)
+    for s in (-1, 1):
+        wall_run(M, *sorted((s * 6.4, s * 32.0)), -28.0, WH, **wkw)
+        with M.at(s * 32.0, 0, 0, math.pi / 2):
+            wall_run(M, -28.0, 28.0, 0, WH, **wkw)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            corner_tower(M, sx * 32.0, sy * 28.0, 5.4, s=3.0)
+    # the gate: two piers, a deck on lintels, a gate hall on it
+    for s in (-1, 1):
+        M.box(s * 6.0, -28.0, -0.8, 0.8, 5.4, 5.85, 't_brick_grey')
+        M.box(s * 6.0, -28.0, -0.8, 1.0, 5.6, 1.3, 't_stone_grey')
+        # a door leaf folded back against each pier, studded
+        lx = s * (5.6 - 0.07)
+        M.box(lx, -26.9, 0.05, 0.12, 2.6, 4.2, 't_red')
+        for row in range(5):
+            for c in range(4):
+                M.box(lx - s * 0.07, -26.9 - 0.9 + 0.6 * c, 0.6 + 0.75 * row, 0.06, 0.1, 0.1, 't_gild')
+        M.box(lx - s * 0.07, -27.4, 1.9, 0.08, 0.2, 0.2, 't_bronze')
+    M.box(0, -28.0, 5.0, 14.6, 5.9, 0.5, 't_stone', mt='t_paving')
+    for y in (-30.45, -25.55):
+        M.box(0, y, 4.35, 12.4, 0.5, 0.7, 't_red')
+        M.box(0, y + (-0.27 if y < -28 else 0.27), 4.55, 11.2, 0.06, 0.3, 't_green_lac')
+    for y in (-29.0, -27.0):
+        M.box(0, y, 4.55, 11.5, 0.35, 0.5, 't_timber_dark')
+    with M.at(0, -30.72, 0):
+        plaque(M, 0, 3.55, 3.0, 0.95, seed=21, chars=4)
+    for x in (-3.6, 3.6):
+        T.lantern(M, x, -30.45, 4.4, r=0.34)
+        T.lantern(M, x, -25.55, 4.4, r=0.3)
+    gxs = [-6.4, -2.2, 2.2, 6.4]
+    gys = [-30.3, -29.2, -25.8]
+    gz = 5.5
+    gplate = gz + 3.0 + 0.95
+    columned_hall(M, gxs, gys, gz, gplate, wall='t_plaster_white', door_bays=(1,), dado=None, sill=0.6, hb=0.75)
+    eaves(M, 0, -28.05, 12.8 + 0.3, 4.5 + 0.3, gplate, 'xieshan', 1.9, 3.1, 't_tile_green', step=1.4, out=0.5)
+    goulan_rect(M, 0, -28.0, 14.6, 5.9, gz, inset=0.22, m='t_red', h=0.75, step=1.5, vases=False)
+    # guardian lions outside the gate
+    for s in (-1, 1):
+        lion_pedestal(M, s * 4.2, -33.0, 1.2, 1.8, 1.2)
+        lion(M, s * 4.2, -33.0, 1.2, s=1.05, paw=s)
+    # the three-tier terrace
+    TY = 9.0
+    sk = [(0, -3.9, 3.9)]
+    sumeru(M, 0, TY, 36.0, 24.0, 1.2, m='t_stone', band='t_marble', top='t_paving', skip=sk)
+    sumeru(M, 0, TY, 34.0, 22.0, 1.05, m='t_stone', band='t_marble', top='t_paving', skip=sk, z0=1.2, sink=0.3)
+    sumeru(M, 0, TY, 32.0, 20.0, 1.05, m='t_stone', band='t_marble', top='t_paving', skip=sk, z0=2.25, sink=0.3)
+    gap = {0: [(-3.75, 3.75)]}
+    goulan_rect(M, 0, TY, 36.0, 24.0, 1.2, gaps=gap, inset=0.25, h=0.8, step=2.2, vases=False)
+    goulan_rect(M, 0, TY, 34.0, 22.0, 2.25, gaps=gap, inset=0.25, h=0.8, step=2.2, vases=False)
+    goulan_rect(M, 0, TY, 32.0, 20.0, 3.3, gaps=gap, inset=0.25, h=0.95, step=1.9)
+    for (W, D, z) in ((36.0, 24.0, 1.2), (34.0, 22.0, 2.25), (32.0, 20.0, 3.3)):        # dragon-head spouts
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                M.box(sx * (W / 2 - 0.05), TY + sy * (D / 2 - 0.05), z - 0.3, 0.26, 0.9, 0.22, 't_marble',
+                      yaw=sx * sy * math.pi / 4)
+    flight(M, 0, -1.0, 0.0, 3.3, 6.4, 0.365, m='t_marble', cheek='t_marble', cheek_w=0.3, rail='t_marble', rail_h=0.9,
+           ramp=(2.0, 't_marble'))
+    for s in (-1, 1):
+        flagpole(M, s * 17.3, -2.35, 1.2, h=13.0, face=0.0 if s < 0 else math.pi)
+        stone_lantern(M, s * 4.6, -2.0, 3.3, s=0.85)
+    # the great hall
+    xs = [-11.1, -8.7, -6.3, -3.9, -1.5, 1.5, 3.9, 6.3, 8.7, 11.1]
+    ys = [4.9, 7.4, 10.0, 12.55, 15.1]
+    z0, plate = 3.3, 9.4
+    columned_hall(M, xs, ys, z0, plate, wall='t_plaster_white', door_bays=(2, 3, 4, 5, 6), lit=True, col_r=0.24)
+    hc = (ys[0] + ys[-1]) / 2
+    w, d = xs[-1] - xs[0] + 0.3, ys[-1] - ys[0] + 0.3
+    low = eaves(M, 0, hc, w, d, plate, 'skirt', 2.4, 3.0, 't_tile_amber', step=1.25, out=0.62, u_top=0.5)
+    cw, cd, cz = low['cap']
+    uw, ud = cw - 1.3, cd - 1.2
+    n2 = 8
+    xs2 = [-uw / 2 + uw * i / n2 for i in range(n2 + 1)]
+    ys2 = [hc - ud / 2, hc + ud / 2]
+    plate2 = cz + 3.6
+    columned_hall(M, xs2, ys2, cz - 0.05, plate2, wall='t_plaster_white', porch=False, dado=None, sill=0.35,
+                  col_r=0.2, back_windows=True)
+    up = eaves(M, 0, hc, uw + 0.3, ud + 0.3, plate2, 'hip', 2.1, 4.7, 't_tile_amber', step=1.25, out=0.62, orn='t_gild')
+    with M.at(0, hc):
+        with M.side(uw + 0.3, ud + 0.3, 0):
+            T.signboard(M, 0, cz + 0.55, 1.15, 1.9, r=random.Random(8), m='t_blue_lac', glyph='t_gild', frame='t_gild',
+                        vertical=True, chars=3)
+    for x in (-5.1, -2.7, 0.0, 2.7, 5.1):
+        T.lantern(M, x, ys[0] - 0.05, plate - 0.75 - 0.26 + 0.04, r=0.3)
+    # bronze cauldrons before the terrace
+    for s in (-1, 1):
+        sumeru(M, s * 8.0, -10.0, 2.2, 2.2, 0.5, m='t_stone', band='t_stone_grey', top='t_stone', posts=0, sink=0.3,
+               foot=0.08)
+        ding(M, s * 8.0, -10.0, 0.5, r=0.72)
+        stone_lantern(M, s * 4.6, -20.0, 0.05, s=0.85)
+        stone_lantern(M, s * 4.6, -13.5, 0.05, s=0.85)
+    # the side halls (they face the court) and their covered walks to the terrace
+    for s in (-1, 1):
+        with M.at(s * 22.0, -4.0, 0, -s * math.pi / 2):
+            sumeru(M, 0, 0, 18.2, 10.2, 0.9, m='t_stone', band='t_marble', top='t_paving', skip=[(0, -3.3, 3.3)])
+            flight(M, 0, -5.1, 0.0, 0.9, 5.4, 0.28, m='t_stone', cheek='t_marble', cheek_w=0.3)
+            goulan_rect(M, 0, 0, 18.2, 10.2, 0.9, gaps={0: [(-3.1, 3.1)]}, inset=0.22, h=0.75, step=2.2, vases=False)
+            wxs = [-6.9 + 2.76 * i for i in range(6)]
+            wys = [-2.1, -0.6, 3.3]
+            wplate = 0.9 + 3.4 + 0.95
+            columned_hall(M, wxs, wys, 0.9, wplate, wall='t_plaster_white', door_bays=(2,), lit=True)
+            eaves(M, 0, 0.6, 13.8 + 0.3, 5.4 + 0.3, wplate, 'xieshan', 1.7, 3.0, 't_tile_green', step=1.4, out=0.5)
+            for x in (-4.14, 4.14):
+                T.lantern(M, x, -2.15, wplate - 0.75 - 0.26 + 0.04, r=0.24)
+        corridor(M, s * 22.6, 4.9, s * 22.6, 13.4, ends=(False, True))
+        corridor(M, s * 22.6 - s * 1.5, 11.9, s * 17.9, 11.9, ends=(False, False))
+    keep_plan(M, 'palace')
+    for s in (-1, 1):
+        for y in (-20.0, -13.5):
+            M.collide(s * 4.6, y, 0, 0.8, 0.8, 2.2)
+
+
+palace.ao = 1024
+
+
+BUILDERS = {'hall': hall, 'palace': palace}

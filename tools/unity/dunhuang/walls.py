@@ -54,6 +54,41 @@ def batch(M):
         del v[n0[k] + 1:]
 
 
+@contextmanager
+def sub(M, k='add'):
+    """Parts made inside are first resolved among themselves (the first one
+    is the base) and handed on as one solid: a roof with its ridges, a
+    pavilion.  Keeps the solver's work on small meshes, and an awkward
+    meeting inside the group cannot spoil the whole model."""
+    saved = M.parts
+    M.parts = {'add': [], 'cut': [], 'ins': []}
+    try:
+        yield
+    finally:
+        p = M.parts
+        M.parts = saved
+    if not p['add']:
+        return
+    base = p['add'][0]
+    bpy.context.scene.collection.objects.link(base)
+    M._union(base, p['add'][1:], 'UNION')
+    M._union(base, p['cut'], 'DIFFERENCE')
+    M._union(base, p['ins'], 'UNION')
+    bpy.context.scene.collection.objects.unlink(base)
+    bm = bmesh.new()
+    bm.from_mesh(base.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bm.to_mesh(base.data)
+    bm.free()
+    saved[k].append(base)
+
+
+def roof(M, *a, **kw):
+    """tang.roof, resolved on its own first (see sub)."""
+    with sub(M):
+        return T.roof(M, *a, **kw)
+
+
 # ------------------------------------------------------------------ small parts
 def columns(M, pts, z, h, r=0.24, m='t_red', base='t_stone', n=12):
     """Round columns (slight entasis) on octagonal stone bases; tops at z + h."""
@@ -357,7 +392,7 @@ def wall(M, v):
                 T.door(M, 0, 1.0, 1.9, leaf='t_red_dull', studs=0, knockers=False, pins=False, depth=0.2)
             with M.side(hw, hd, 0):
                 facade(M, hw, 0.6, 1.9, [-1.6, 1.6], ['win'])
-            T.roof(M, 'gable', 0, 0, 2.55, hw + 1.2, hd + 1.4, 1.5, tile='t_tile_grey', over=0.7,
+            roof(M, 'gable', 0, 0, 2.55, hw + 1.2, hd + 1.4, 1.5, tile='t_tile_grey', over=0.7,
                    body=(hw, hd, 't_plaster_ochre'), res=0, ornament='simple')
         for x in (4.0, 9.0):
             flag(M, x, -(WT / 2 + 0.2) + 0.32, WALK + 1.0, 5.2, 't_cloth_red' if x < 6 else 't_cloth_ochre')
@@ -375,7 +410,7 @@ def storey(M, W, D, z0, h, xs, ys, front, back, sides, kind='xieshan', over=1.5,
     G = gallery
     OW, OD = W + 2 * G, D + 2 * G
     zp = z0 + h
-    info = T.roof(M, kind, 0, 0, zp, OW + 2 * over, OD + 2 * over, rh or (0.27 * (OD + 2 * over) + 0.6), tile=tile, over=over,
+    info = roof(M, kind, 0, 0, zp, OW + 2 * over, OD + 2 * over, rh or (0.27 * (OD + 2 * over) + 0.6), tile=tile, over=over,
                   ornament=orn, orn_m=orn_m, res=res, u_top=u_top)
     oxs = ([-OW / 2] + xs + [OW / 2]) if G else xs
     oys = ([-OD / 2] + ys + [OD / 2]) if G else ys
@@ -474,8 +509,8 @@ def wtower(M, v):
         U = 6.0
         uxs = grid(2, U / 2)
         zu = cz + 0.15
-        r1 = T.roof(M, 'xieshan', 0, 0, zu + 3.2, U + 3.0, U + 2.0, 3.4, tile='t_tile_grey', over=1.0)
-        T.roof(M, 'xieshan', 0, 0, zu + 3.2, U + 2.0, U + 3.0, 3.4, tile='t_tile_grey', over=1.0)
+        r1 = roof(M, 'xieshan', 0, 0, zu + 3.2, U + 3.0, U + 2.0, 3.4, tile='t_tile_grey', over=1.0)
+        roof(M, 'xieshan', 0, 0, zu + 3.2, U + 2.0, U + 3.0, 3.4, tile='t_tile_grey', over=1.0)
         T.finial(M, 0, 0, r1['top'] - 0.3, 1.4)
         b2 = brackets(M, U, U, zu + 3.2, r1['slope'], out=0.7, xs=uxs, ys=uxs)
         bar_house(M, U, U, zu, 3.2, uxs, uxs, ['tall', 'tall'], ['tall', 'tall'], ['tall', 'tall'], lit=True,
@@ -506,7 +541,7 @@ def wtower(M, v):
                 for s in range(4):
                     with M.side(U - 0.7, U - 0.7, s):
                         M.box(0, -0.02, zu + 0.6, 1.5, 0.1, 1.2, 't_paper_lit')
-            pr = T.roof(M, 'pyramid', 0, 0, zu + 2.9, U + 2.6, U + 2.6, 3.0, tile='t_tile_dark', over=1.3, orn_m='t_gild')
+            pr = roof(M, 'pyramid', 0, 0, zu + 2.9, U + 2.6, U + 2.6, 3.0, tile='t_tile_dark', over=1.3, orn_m='t_gild')
             brackets(M, U, U, zu + 2.9, pr['slope'], out=0.75, xs=[-U / 2, U / 2], ys=[-U / 2, U / 2])
         for sx in (-1, 1):
             flag(M, sx * (Wt / 2 - 0.31), y0 - Dt / 2 + 0.31, zf + 1.3, 5.2, 't_cloth_ochre')
@@ -621,7 +656,7 @@ def gate(M, v):
         # the clerestory between the two eaves, then the upper roof
         hc = 2.4
         z2 = cz + hc
-        mr = T.roof(M, 'xieshan', 0, 0, z2, BW + 4.4, BD + 4.4, 5.0, tile='t_tile_green', over=2.2, orn_m='t_glaze_green')
+        mr = roof(M, 'xieshan', 0, 0, z2, BW + 4.4, BD + 4.4, 5.0, tile='t_tile_green', over=2.2, orn_m='t_glaze_green')
         b2 = brackets(M, BW, BD, z2, mr['slope'], out=1.05, xs=bxs, ys=bys)
         M.box(0, 0, cz - 0.3, BW, BD, hc + 0.35, 't_plaster_white')
         with batch(M):
@@ -647,7 +682,7 @@ def gate(M, v):
                 columns(M, [(a * 1.2, b * 1.2) for a in (-1, 1) for b in (-1, 1)], zf, 2.5, r=0.13)
                 with M.side(2.4, 2.4, 0):
                     M.box(0, -0.02, zf + 1.0, 1.0, 0.1, 0.9, 't_dark')
-                T.roof(M, 'pyramid', 0, 0, zf + 2.5, 3.8, 3.8, 1.7, tile='t_tile_green', over=0.7, res=0)
+                roof(M, 'pyramid', 0, 0, zf + 2.5, 3.8, 3.8, 1.7, tile='t_tile_green', over=0.7, res=0)
         M.collide(0, 0, zf, OW + 1.0, OD + 1.0, mr['top'] - zf)
 
 

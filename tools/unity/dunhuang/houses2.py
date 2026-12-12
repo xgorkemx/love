@@ -75,6 +75,22 @@ def tree(M, r, x, y, h=5.0, spread=1.6):
                                                           (0.0, rr * 0.75)], r.choice(['foliage', 'foliage_d']), n=7, z=z)
 
 
+def rack(M, r, x, y, yaw, ln, h):
+    """A cloth-drying rack ln long, h high, with dyed lengths hanging over it."""
+    cols = ['t_cloth_indigo', 't_cloth_indigo', 't_cloth_red', 't_cloth_ochre', 't_cloth_white', 't_cloth_green']
+    with M.at(x, y, 0, yaw):
+        for px in (-ln / 2 + 0.1, ln / 2 - 0.1):
+            M.box(px, 0, -0.3, 0.16, 0.16, h + 0.35, 't_timber')
+            M.collide(px, 0, 0, 0.3, 0.3, 2.5)
+        M.box(0, 0, h - 0.2, ln + 0.2, 0.14, 0.14, 't_timber')
+        M.box(0, 0, h - 1.3, ln - 0.1, 0.1, 0.1, 't_timber_dark')
+        n = max(2, int((ln - 0.4) / 0.8))
+        for i in range(n):
+            cx = -ln / 2 + 0.35 + (ln - 0.7) * (i + 0.5) / n
+            cl = r.uniform(1.8, 2.4)
+            M.box(cx, 0.06 if i % 2 else -0.06, h - 0.12 - cl, (ln - 0.7) / n - 0.1, 0.04, cl, r.choice(cols))
+
+
 # ------------------------------------------------------------------ parts (in a wall frame)
 def pent(M, x0, x1, zt, out, h, tile='t_tile_grey', under='t_timber_dark', back=0.25, t=0.16, lift=None, flare=0.12,
          ridge='t_ridge', cap=True):
@@ -260,12 +276,12 @@ def house_5(M, seed, W, D, tall):
     foot = r.choice(['t_earth_red', 't_stone', 't_mudbrick'])
     tile = r.choice(T.ROOF_TILES)
     cap = r.choice(['t_tile_grey', 't_tile_dark'])
-    ex, ey = W / 2 - 0.45, D / 2 - 0.45          # the enclosure's half extents
+    ex, ey = W / 2 - 0.6, D / 2 - 0.5            # the enclosure's half extents
     wt = 0.6
     hw = r.uniform(3.3, 3.6) + (0.3 if tall else 0.0)
     s = r.choice([-1, 1])                        # the tower's corner
     ts = r.uniform(3.1, 3.5)
-    tx, ty = s * (ex - ts / 2 + 0.25), -ey + ts / 2 - 0.25
+    tx, ty = s * (ex - ts / 2 - 0.1), -ey + ts / 2 - 0.1
     crenel = r.random() < 0.7
     # walls, battered at the foot
     walls = [(0, -ey + wt / 2, 2 * ex, wt, 0), (0, ey - wt / 2, 2 * ex, wt, 2),
@@ -360,13 +376,13 @@ def house_5(M, seed, W, D, tall):
         cs = ts / 2 - 0.1
         for px in (-cs, cs):
             for py in (-cs, cs):
-                T.column(M, px, py, th + 0.15, lh, r=0.13, m=r.choice(['t_red', 't_red_dull']), base=None)
+                T.column(M, px, py, th + 0.08, lh + 0.07, r=0.13, m=r.choice(['t_red', 't_red_dull']), base=None)
         for i in range(4):
             with M.side(lw - 0.1, lw - 0.1, i):
-                T.railing(M, -lw / 2 + 0.1, lw / 2 - 0.1, 0.06, th + 0.17, 0.8, 't_red_dull', step=1.0)
-        T.roof(M, r.choice(['pyramid', 'pyramid', 'hip']), 0, 0, th + 0.15 + lh, ts + 1.9, ts + 1.9, 1.7, tile=tile, over=0.95,
-               res=0, orn_m='t_gild')
-        T.lantern(M, 0, 0, th + 0.15 + lh + 0.02, 0.2)
+                T.railing(M, -lw / 2 + 0.1, lw / 2 - 0.1, 0.06, th + 0.12, 0.85, 't_red_dull', step=1.0)
+        T.roof(M, r.choice(['pyramid', 'pyramid', 'hip']), 0, 0, th + 0.15 + lh, ts + 1.5, ts + 1.5, 1.6, tile=tile, over=0.75,
+               res=0, orn_m='t_gild', flare=0.15, lift=0.32)
+        T.lantern(M, 0, 0, th + 0.15 + lh + 0.3, 0.2, cord=0.5)
         M.collide(0, 0, 0, ts + 0.3, ts + 0.3, th + 0.2)
     M.collide(0, 0, 0, 2 * ex + 0.2, 2 * ey + 0.2, hw + 0.6)
     with M.at(0, -ey - 0.15):
@@ -445,24 +461,15 @@ def house_6(M, seed, W, D, tall):
     for i in range(3):
         M.box(xs + s * (ws / 2 - 0.7), ys - 0.6 + i * 0.6, 0.84, 0.5, 0.28, 0.18, dyes[(i + 1) % len(dyes)])
     M.collide(xs + s * (ws / 2 - 0.7), ys, 0, 0.8, min(2.4, ls - 0.6), 0.9)
-    # drying racks across the open half
+    # drying racks: one facing the street by the open side, one down the side wall
     rw = W - 0.8 - ws - 0.6
-    rx = -s * (W / 2 - 0.4 - rw / 2)
     rh = r.uniform(3.8, 4.2) + (0.4 if tall else 0.0)
-    cols = ['t_cloth_indigo', 't_cloth_indigo', 't_cloth_red', 't_cloth_ochre', 't_cloth_white', 't_cloth_green']
-    nr = 2 if yl > 3.4 else 1
-    for j in range(nr):
-        ry = yf + 0.8 + (yl - 1.9) * j / max(1, nr - 1) if nr > 1 else yf + yl / 2
-        for px in (-rw / 2 + 0.1, rw / 2 - 0.1):
-            M.box(rx + px, ry, -0.3, 0.16, 0.16, rh + 0.35, 't_timber')
-            M.collide(rx + px, ry, 0, 0.3, 0.3, 2.5)
-        M.box(rx, ry, rh - 0.2, rw + 0.2, 0.14, 0.14, 't_timber')
-        M.box(rx, ry, rh - 1.3, rw - 0.1, 0.1, 0.1, 't_timber_dark')
-        n = max(2, int((rw - 0.4) / 0.85))
-        for i in range(n):
-            cx = rx - rw / 2 + 0.35 + (rw - 0.7) * (i + 0.5) / n
-            cl = r.uniform(2.2, 2.9)
-            M.box(cx, ry + (0.06 if i % 2 else -0.06), rh - 0.12 - cl, (rw - 0.7) / n - 0.1, 0.04, cl, r.choice(cols))
+    ra = min(rw, max(2.8, rw * r.uniform(0.55, 0.65)))
+    rack(M, r, -s * (W / 2 - 0.5 - ra / 2), yf + 0.9, 0.0, ra, rh)
+    lb = y1 - 0.4 - (yf + 2.1)
+    if lb > 1.8:
+        rack(M, r, -s * (W / 2 - 1.2), (yf + 2.1 + y1 - 0.4) / 2, math.pi / 2, lb, rh - 0.4)
+    rx = -s * (W / 2 - 0.4 - rw / 2)
     # the shop's banner pole at the street
     bx = rx + s * (rw / 2 - 0.3) * -1
     by = yf + 0.15
@@ -478,7 +485,7 @@ def house_6(M, seed, W, D, tall):
     M.box(wx, yf + wl / 2, -0.4, 0.4, wl, 1.9, e, mt='t_mudbrick')
     M.collide(wx, yf + wl / 2, 0, 0.4, wl, 1.5)
     for i in range(r.choice([1, 2])):
-        jar(M, wx + s * 0.5, yf + 0.5 + i * 0.55 + r.uniform(0, 0.4), 0.04, r.uniform(1.0, 1.3))
+        jar(M, wx + s * (0.55 + 0.6 * i), yf + 1.7 + r.uniform(-0.1, 0.1), 0.04, r.uniform(1.0, 1.2))
 
 
 house_6.ao = 512
@@ -506,6 +513,8 @@ def house_7(M, seed, W, D, tall):
         with M.side(w, d, 0):
             dx = r.uniform(-0.6, 0.6) * w / 4
             T.door(M, dx, 1.15, 2.15, leaf=r.choice(['t_timber', 't_blue_lac', 't_green_lac']), pins=True, knockers=True)
+            M.box(dx, -0.25, -0.3, 1.5, 0.5, 0.42, 't_stone')                         # threshold, top 0.12
+            T.wall_lantern(M, dx + r.choice([-1, 1]) * 1.05, 2.45, r=0.17)
             M.box(dx, -0.12, 2.38, 2.0, 0.34, 0.2, 't_timber_dark')                 # lintel
             for x in (-w / 2 + 1.6, w / 2 - 1.6):
                 T.lattice_window(M, x, 1.15, 0.8, 0.8, r.choice(['grid', 'cross']), gap=0.16, depth=0.25,
@@ -559,18 +568,22 @@ def house_7(M, seed, W, D, tall):
         M.box(x, (yf + y1) / 2 + 0.05, ah + 0.12, 0.08, yl + 0.1, 0.1, pm)            # rafters into the wall
     for i in range(3):
         M.box(0, yf + 0.5 + (yl - 0.9) * (i + 0.5) / 3, ah + 0.2, w - 0.1, 0.06, 0.06, pm)
-    # the vine
+    # the vine: overlapping clumps of leaves over most of the rafters, bunches hanging
     leaf = ['foliage', 'foliage_d', 'foliage']
-    for i in range(r.choice([6, 7, 8])):
-        cx = r.uniform(-w / 2 + 0.8, w / 2 - 0.8)
-        cy = r.uniform(yf + 0.6, y1 - 0.6)
-        rr = r.uniform(0.8, 1.2)
-        M.lathe(cx, cy, [(0.0, 0.0), (rr, 0.12), (rr * 0.8, 0.3), (0.0, 0.42)], r.choice(leaf), n=7, z=ah + 0.12, sx=1.3,
-                sy=r.uniform(0.8, 1.1))
-        for g in range(r.choice([1, 2])):
-            gx, gy = cx + r.uniform(-0.3, 0.3), cy + r.uniform(-0.25, 0.25)
-            M.lathe(gx, gy, [(0.0, -0.32), (0.09, -0.16), (0.1, -0.04), (0.06, 0.06)],
-                    r.choice(['t_glaze_green', 't_cloth_indigo', 't_glaze_green']), n=6, z=ah + 0.16)
+    nx, ny = max(4, int(w / 1.25)), max(2, int(yl / 1.2))
+    for i in range(nx):
+        for j in range(ny):
+            if r.random() < 0.22:
+                continue
+            cx = -w / 2 + w * (i + 0.5) / nx + r.uniform(-0.25, 0.25)
+            cy = yf + 0.3 + (yl - 0.5) * (j + 0.5) / ny + r.uniform(-0.2, 0.2)
+            rr = r.uniform(0.55, 0.8)
+            M.lathe(cx, cy, [(0.0, 0.0), (rr * 0.8, 0.07), (rr, 0.18), (rr * 0.7, 0.32), (0.0, 0.38 + rr * 0.1)], r.choice(leaf),
+                    n=7, z=ah + 0.12, a0=r.uniform(0, 1), sx=r.uniform(1.0, 1.3), sy=r.uniform(0.8, 1.1))
+            if r.random() < 0.55:
+                gx, gy = cx + r.uniform(-0.25, 0.25), cy + r.uniform(-0.2, 0.2)
+                M.lathe(gx, gy, [(0.0, -0.3), (0.09, -0.15), (0.1, -0.04), (0.06, 0.06)],
+                        r.choice(['t_glaze_green', 't_cloth_indigo', 't_glaze_green']), n=6, z=ah + 0.15)
     for px in (pxs[0], pxs[-1]):
         M.lathe(px + 0.12, yf + 0.3, [(0.07, -0.2), (0.05, ah + 0.25)], 'bark', n=5)    # the vine's stems
     # a carpeted day bed under the arbor and a low table on it

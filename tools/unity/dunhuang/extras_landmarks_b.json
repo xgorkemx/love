@@ -1,0 +1,7 @@
+{
+  "_note": "agent F (landmarks_b.py). The pagodas, drum tower, caravanserai, pavilions, paifang and plaza are placed by layout.py's ONE/MANY tables at the old positions, so no models are listed here. The water is the plaza's reflecting pool (plaza at Godot (0, 4.0, 0), yaw 0): basin inner 6.8 x 8.8 m centred on Godot (0, 10.2), dark floor at +0.18, rim at +0.55, surface at +0.43.",
+  "water": [
+    {"c": [0.0, 10.2], "size": [6.86, 8.86], "y": 4.43, "yaw": 0}
+  ],
+  "models": []
+}
