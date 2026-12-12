@@ -259,11 +259,11 @@ def field(P, L, f, eyeball=False, brows=False):
     rigid = c + t + np.c_[rx2, rl[:, 1] * s, rz2]
     w = np.ones((len(P), 1)) if eyeball else (1.0 - _ss(er + 0.005, er + 0.016, dist))[:, None]
     out = w * rigid + (1 - w) * (Pl + D)
-    if brows:
+    if brows is not False:
         # the brow hair itself (not the lashes below it): thicker / thinner about its centre
         # line, outer ends up or down, the whole brow up or down
         zc = L.bz0 + L.bz2 * (ax - 0.035) ** 2
-        m = _ss(ez + 0.006, ez + 0.009, P[:, 2])
+        m = brows if isinstance(brows, np.ndarray) else _ss(ez + 0.006, ez + 0.009, P[:, 2])
         dz = a('browT') * (P[:, 2] - zc) + a('browA') * (ax - 0.03) + a('browZ')
         out[:, 2] += m * dz
     return out - P
@@ -430,6 +430,30 @@ def _add_keys(o, disp):
         kb.value = 0.0
 
 
+def _brow_hair(o, P, L):
+    """1 on the brow-hair islands of the Brows mesh, 0 on the lashes (islands around the eyes)."""
+    me = o.data
+    ev = np.empty(len(me.edges) * 2, int)
+    me.edges.foreach_get('vertices', ev)
+    par = np.arange(len(P))
+
+    def root(i):
+        while par[i] != i:
+            par[i] = par[par[i]]
+            i = par[i]
+        return i
+    for a, b in ev.reshape(-1, 2):
+        ra, rb = root(a), root(b)
+        if ra != rb:
+            par[ra] = rb
+    r = np.array([root(i) for i in range(len(P))])
+    out = np.zeros(len(P))
+    for g in np.unique(r):
+        sel = r == g
+        out[sel] = 1.0 if P[sel, 2].mean() > L.ez + 0.008 else 0.0
+    return out
+
+
 def follow(o, kd, P, Dh, L, k=8):
     """Displacement of a garment's vertices: the skin displacement at the nearest points of
     Body_Head (inverse-distance weights over k neighbours), so a helmet keeps its gap."""
@@ -466,12 +490,12 @@ def build(k, meshes, G=None):
         if o.name == 'Brows':
             # the brow hair moves with the skin right under it (all its layers alike, so it
             # stays whole), plus its own shape; the lashes below it follow the lids (the field)
-            m = _ss(L.ez + 0.006, L.ez + 0.009, P[:, 2])[:, None]
+            m = _brow_hair(o, P, L)[:, None]
             skin = follow(o, kd, Ph, Dh, L, k=4)
             d = {}
             for n, f in FACES.items():
                 plain = field(P, L, f)
-                d[n] = (1 - m) * plain + m * skin[n] + (field(P, L, f, brows=True) - plain)
+                d[n] = (1 - m) * plain + m * skin[n] + (field(P, L, f, brows=m[:, 0]) - plain)
             _add_keys(o, d)
             continue
         _add_keys(o, {n: field(P, L, f, eyeball=(o.name == 'Eyes')) for n, f in FACES.items()})
