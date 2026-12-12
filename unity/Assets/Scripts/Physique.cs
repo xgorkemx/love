@@ -16,7 +16,9 @@ namespace Jade
         public class Preset
         {
             public string Name = "", Face = "", Note = "";
-            public int Hair, HairColour = 1, Skin = 1;
+            public string HairName = "", FacialHair = "";     // the hairstyle's part ("Hair_Topknot"), a beard worn with it ("" none)
+            public string FaceTex = "", EyeTex = "";          // the head's texture with the face painted, the eyes' texture (characters/textures/)
+            public int Hair, HairColour = 1, Skin = 1;        // Hair: the index of HairName in Looks.HairsOf (0 when this client lacks it)
             public bool Beard;
             public readonly Dictionary<string, float> Build = new Dictionary<string, float>();
         }
@@ -50,8 +52,18 @@ namespace Jade
                         var p = new Preset
                         {
                             Name = J.S(o, "name"), Face = J.S(o, "face"), Note = J.S(o, "note"),
-                            Hair = J.I(o, "hair", 0), HairColour = J.I(o, "hairColour", 1), Skin = J.I(o, "skin", 1), Beard = J.B(o, "beard"),
+                            FaceTex = J.S(o, "faceTex"), EyeTex = J.S(o, "eyeTex"), FacialHair = J.S(o, "facialHair"),
+                            HairColour = J.I(o, "hairColour", 1), Skin = J.I(o, "skin", 1), Beard = J.B(o, "beard"),
                         };
+                        // the hairstyle is named by its part ("Hair_Topknot"); an older file gave an index
+                        object hair = J.Get(o, "hair");
+                        if (hair is string hs)
+                        {
+                            p.HairName = hs;
+                            var styles = Looks.HairsOf(g);
+                            for (int i = 0; i < styles.Length; i++) if (styles[i].Hex == hs) p.Hair = i;
+                        }
+                        else p.Hair = J.I(o, "hair", 0);
                         foreach (var kv in J.D(J.Get(o, "build")))
                             if (Params.ContainsKey(kv.Key)) p.Build[kv.Key] = Mathf.Clamp(J.F(kv.Value), 0.85f, 1.15f);
                         list.Add(p);
@@ -72,6 +84,23 @@ namespace Jade
         }
 
         public static string NameOf(int gender, int index) => Get(gender, index)?.Name ?? "Plain";
+
+        /// <summary>The facial hair a preset wears with its hair ("Hair_MoustacheGoatee"), or "".</summary>
+        public static string FacialHair(int gender, int index) => Get(gender, index)?.FacialHair ?? "";
+
+        /// <summary>The head's texture with the preset's face painted (on Body_Head), or null for the plain one.</summary>
+        public static Texture FaceTexture(int gender, int index)
+        {
+            var p = Get(gender, index);
+            return p != null && p.FaceTex != "" ? G.Tex("characters/textures/" + p.FaceTex) : null;
+        }
+
+        /// <summary>The preset's eye texture (its iris colour), or null for the plain one.</summary>
+        public static Texture EyeTexture(int gender, int index)
+        {
+            var p = Get(gender, index);
+            return p != null && p.EyeTex != "" ? G.Tex("characters/textures/" + p.EyeTex) : null;
+        }
 
         /// <summary>Give a built body the face and the build of a preset (-1: the plain body).</summary>
         public static void Apply(GameObject body, int gender, int index)

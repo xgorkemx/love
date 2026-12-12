@@ -112,12 +112,47 @@ namespace Jade
             new Named("Grey", "9aa6b4"), new Named("Blue", "3a7ae0"), new Named("Violet", "8a5ad8"),
         };
 
+        // the kit's four first (saved designs keep their index), then the sculpted styles of the
+        // preset characters (tools/pc/hair_<gender>.py), at the same places as in the Godot client
         static readonly Named[][] hairs =
         {
-            new[] { new Named("Parted", "Hair_SimpleParted"), new Named("Long", "Hair_Long"), new Named("Cropped", "Hair_Buzzed"), new Named("Shaved", "") },
-            new[] { new Named("Twin Buns", "Hair_Buns"), new Named("Long", "Hair_Long"), new Named("Parted", "Hair_SimpleParted"), new Named("Cropped", "Hair_BuzzedFemale") },
+            new[]
+            {
+                new Named("Parted", "Hair_SimpleParted"), new Named("Long", "Hair_Long"), new Named("Cropped", "Hair_Buzzed"), new Named("Shaved", ""),
+                new Named("Topknot", "Hair_Topknot"), new Named("Low Ponytail", "Hair_LowPonytail"), new Named("Slicked Knot", "Hair_SlickedKnot"),
+                new Named("Crown Bun", "Hair_CrownBun"), new Named("Warrior Cut", "Hair_WarriorCut"), new Named("Flowing Mane", "Hair_LongFlowing"),
+            },
+            new[]
+            {
+                new Named("Twin Buns", "Hair_Buns"), new Named("Long", "Hair_Long"), new Named("Parted", "Hair_SimpleParted"), new Named("Cropped", "Hair_BuzzedFemale"),
+                new Named("Chignon", "Hair_Chignon"), new Named("Double Buns", "Hair_TwinBuns"), new Named("Straight Bangs", "Hair_StraightBangs"),
+                new Named("High Ponytail", "Hair_HighPonytail"), new Named("Side Swept", "Hair_SideSwept"), new Named("Half Up", "Hair_HalfUp"),
+                new Named("Side Braid", "Hair_SideBraid"),
+            },
         };
         public static Named[] Hairs => hairs[Mathf.Clamp(Gender, 0, 1)];
+
+        /// <summary>Facial hair, worn with a hairstyle: a helmet leaves it, only a mask-like hat hides it.</summary>
+        public static bool FacialHair(string part) => part == "Hair_Beard" || part == "Hair_MoustacheGoatee";
+
+        /// <summary>
+        /// Styles that come through the straw hat, hidden under it: the kit's long hair, the looped
+        /// chignon and the high ponytail (every other style, the men's topknot and crown bun too, sits inside its cone).
+        /// </summary>
+        public static readonly HashSet<string> HatHides = new HashSet<string> { "Hair_Long", "Hair_Chignon", "Hair_HighPonytail" };
+
+        /// <summary>
+        /// The sculpted styles bring their own knot, band, pins and ribbons: the cloth topknot
+        /// wrap (L_Topknot) and the hair ornament (L_Ornament), made for the kit's hair, are not put over them.
+        /// </summary>
+        public static readonly HashSet<string> OwnKnot = new HashSet<string>
+        {
+            "Hair_Topknot", "Hair_LowPonytail", "Hair_SlickedKnot", "Hair_CrownBun", "Hair_WarriorCut", "Hair_LongFlowing",
+            "Hair_Chignon", "Hair_TwinBuns", "Hair_StraightBangs", "Hair_HighPonytail", "Hair_SideSwept", "Hair_HalfUp", "Hair_SideBraid",
+        };
+
+        /// <summary>The gold, jade and ribbon of the sculpted hair (M_Orn_*): they keep their own colours, the hair colour is not laid on them.</summary>
+        public static bool Ornament(string materialName) => CharMat.Clean(materialName).StartsWith("M_Orn_");
 
         // Headwear: name, the parts it shows ("|"-separated), their colours
         static readonly string[][][] headwear =

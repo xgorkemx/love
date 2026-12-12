@@ -316,12 +316,22 @@ namespace Jade
             }
         }
 
-        // the server keeps hair 0-3, hair colour 0-15, skin 0-3, clothes 0-2: the sliders offer what both sides know
-        static int HairCount => Mathf.Min(4, Looks.HairsOf(Gender).Length);
+        // the server keeps hair 0-15, hair colour 0-15, skin 0-3, clothes 0-2: the sliders offer what both sides know
+        static int HairCount => Mathf.Min(16, Looks.HairsOf(Gender).Length);
         static int HairColours => Mathf.Min(16, Looks.HairColours.Length);
         static int SkinCount => Mathf.Min(4, Looks.Skins.Length);
         static int OutfitCount => Mathf.Min(3, Looks.OutfitsOf(Gender).Length);
         static int PresetCount => Mathf.Min(8, Physique.Count(Gender));
+
+        /// <summary>For the test walk: a body and one of its preset characters, as the rows would choose them.</summary>
+        public static void ChoosePreset(int gender, int preset)
+        {
+            Gender = Mathf.Clamp(gender, 0, 1);
+            Hair = Mathf.Clamp(Hair, 0, HairCount - 1);
+            Outfit = Mathf.Clamp(Outfit, 0, OutfitCount - 1);
+            Preset = PresetCount > 0 ? Mathf.Clamp(preset, 0, PresetCount - 1) : -1;
+            TakePreset();
+        }
 
         /// <summary>A preset chosen: its hair, hair colour and skin become the design's (they can be changed after).</summary>
         static void TakePreset()

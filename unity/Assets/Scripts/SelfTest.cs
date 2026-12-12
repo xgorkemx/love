@@ -53,6 +53,17 @@ namespace Jade
             int netArg = Array.IndexOf(cmd, "-jadenet");
             string netWhere = netArg >= 0 && netArg + 1 < cmd.Length ? cmd[netArg + 1] : "";
             // -jadeall: every walk, and the online one too when a server is named
+            int presetsArg = Array.IndexOf(cmd, "-jadepresets");
+            string presetsWhere = presetsArg >= 0 && presetsArg + 1 < cmd.Length ? cmd[presetsArg + 1] : "";
+            if (presetsWhere != "")
+            {
+                // -jadepresets host:port: the preset characters on the design screen alone
+                yield return PresetsWalk(p, presetsWhere);
+                Note("errors " + errors + "  fps " + (1f / Mathf.Max(Time.smoothDeltaTime, 0.0001f)).ToString("0.0"));
+                File.WriteAllLines(Path.Combine(dir, "report.txt"), report.ToArray());
+                Application.Quit(errors > 0 ? 1 : 0);
+                yield break;
+            }
             if (Array.IndexOf(cmd, "-jadeall") < 0 && (Array.IndexOf(cmd, "-jadeskills") >= 0 || Array.IndexOf(cmd, "-jadearms") >= 0 || Array.IndexOf(cmd, "-jadelook") >= 0 || Array.IndexOf(cmd, "-jadequest") >= 0 || Array.IndexOf(cmd, "-jadepets") >= 0 || Array.IndexOf(cmd, "-jademall") >= 0 || Array.IndexOf(cmd, "-jadestatus") >= 0 || Array.IndexOf(cmd, "-jadebag") >= 0 || Array.IndexOf(cmd, "-jadeicons") >= 0 || Array.IndexOf(cmd, "-jadecity") >= 0 || Array.IndexOf(cmd, "-jadedh") >= 0 || Array.IndexOf(cmd, "-jadebridge") >= 0 || Array.IndexOf(cmd, "-jadeoptions") >= 0 || Array.IndexOf(cmd, "-jadescene") >= 0 || Array.IndexOf(cmd, "-jaderealm") >= 0 || netWhere != ""))
             {
                 // only some of the walks (a short run, for working on them)
@@ -2122,6 +2133,89 @@ namespace Jade
         {
             d.y = 0f;
             return d.magnitude;
+        }
+
+        /// <summary>
+        /// The preset characters on CHARACTER CUSTOMIZE (a real game server at
+        /// `where`, host:port, with a data folder of its own): a new account, the
+        /// design screen, every preset of both bodies at the face and two of each
+        /// whole; each must show its face (blend shape), its face texture and its
+        /// hairstyle with its facial hair. Nothing is made: Cancel, and out.
+        /// </summary>
+        IEnumerator PresetsWalk(Player p, string where)
+        {
+            Note("PRESETS (" + where + ")");
+            string host = where;
+            int port = 24600;
+            int colon = where.LastIndexOf(':');
+            if (colon > 0)
+            {
+                host = where.Substring(0, colon);
+                int.TryParse(where.Substring(colon + 1), out port);
+            }
+            LoginUi.Open = true;
+            LoginUi.Registering = false;
+            LoginUi.ServerText = host + ":" + port;
+            yield return WaitFor(() => LoginUi.Showing == LoginUi.Page.Connect, 6f);
+            var rnd = new System.Random();
+            string user = "unity_" + rnd.Next(100000, 999999), secret = Guid.NewGuid().ToString("N");
+            LoginUi.UserText = user;
+            LoginUi.TypePassword(secret);
+            LoginUi.PressConnect();
+            yield return WaitFor(() => (Online.At == Online.Step.Login && Online.Note != "") || Online.At == Online.Step.Off || Online.At == Online.Step.Chars, 30f);
+            yield return Frames(3);
+            Check(Online.At == Online.Step.Chars && !Online.Local, "no game server answered at " + where + ": " + Online.Note);
+            if (Online.At != Online.Step.Chars || Online.Local)
+            {
+                Online.Close();
+                TestHero.End(p);
+                TestHero.Forget(user);
+                LoginUi.TypePassword("");
+                LoginUi.Open = false;
+                yield break;
+            }
+            yield return WaitFor(() => LoginUi.Showing == LoginUi.Page.Select, 6f);
+            LoginUi.PressCreate();
+            yield return WaitFor(() => LoginUi.Showing == LoginUi.Page.Design, 6f);
+            Check(LoginUi.Showing == LoginUi.Page.Design && Stage.I.Showing == Stage.View.Design, "Create did not open the design screen");
+            for (int g = 0; g < 2 && LoginUi.Showing == LoginUi.Page.Design; g++)
+            {
+                int n = Physique.Count(g);
+                Check(n == 8, (g == 0 ? "men" : "women") + ": " + n + " presets, not 8");
+                for (int i = 0; i < n; i++)
+                {
+                    LoginUi.ChoosePreset(g, i);
+                    Stage.I.Turn = 0f;
+                    Stage.I.Near = true;
+                    yield return Seconds(1.2f);
+                    var pr = Physique.Get(g, i);
+                    string head = Stage.I.HeadOf(-1);
+                    Note("  " + (g == 0 ? "man" : "woman") + " " + (i + 1) + " " + pr.Name + ": " + head + "  (" + Stage.I.Describe(-1) + ")");
+                    string[] part = head.Split('|');
+                    var hairs = new List<string>(part[0].Trim().Split(' '));
+                    var want = new List<string> { pr.HairName };
+                    if (pr.FacialHair != "") want.Add(pr.FacialHair);
+                    want.Sort(StringComparer.Ordinal);
+                    Check(string.Join(" ", hairs.ToArray()) == string.Join(" ", want.ToArray()), pr.Name + " shows the hair " + part[0].Trim() + ", not " + string.Join(" ", want.ToArray()));
+                    Check(part.Length > 2 && part[1].Contains(pr.Face) && !part[1].Contains(","), pr.Name + " does not show its face " + pr.Face + " alone: " + (part.Length > 1 ? part[1] : ""));
+                    Check(part.Length > 2 && pr.FaceTex != "" && part[2].Trim() == System.IO.Path.GetFileNameWithoutExtension(pr.FaceTex), pr.Name + " has the head texture " + (part.Length > 2 ? part[2] : "") + ", not " + pr.FaceTex);
+                    yield return Shot("98_preset_" + (g == 0 ? "m" : "f") + (i + 1) + "_face", 3);
+                    if (i == 0 || i == 5)
+                    {
+                        Stage.I.Near = false;
+                        Stage.I.Turn = i == 0 ? 0f : -30f;
+                        yield return Seconds(1.2f);
+                        yield return Shot("98_preset_" + (g == 0 ? "m" : "f") + (i + 1) + "_whole", 3);
+                    }
+                }
+            }
+            LoginUi.PressCancel();
+            yield return Frames(4);
+            Online.Close();
+            yield return WaitFor(() => LoginUi.Showing == LoginUi.Page.Connect, 6f);
+            LoginUi.TypePassword("");
+            LoginUi.Open = false;
+            Check(!LoginUi.HoldsPassword, "the password is still held after the walk");
         }
 
         /// <summary>

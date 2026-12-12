@@ -62,6 +62,7 @@ namespace Jade
             {"M_Silk", "silk"}, {"M_Silk2", "silk"}, {"M_Trim", "trim"}, {"M_Cloth", "cloth"}, {"M_Cloth2", "cloth"}, {"M_Tattoo", "ink"},
             {"M_Gem", "gem"}, {"M_Fur", "fur"}, {"M_Jade", "jade"}, {"M_Glow", "glow"}, {"M_Diamond", "pattern"}, {"M_Stars", "pattern"},
             {"M_Veil", "veil"}, {"M_Ice", "ice"}, {"AM_main", "plates"}, {"AM_trim", "trim"}, {"AM_accent", "leather"},
+            {"M_HairSculpt", "hair"}, {"M_Orn_Gold", "metal"}, {"M_Orn_Jade", "jade"}, {"M_Orn_Ribbon", "silk"},
         };
         static readonly Dictionary<string, Material> cache = new Dictionary<string, Material>();
 

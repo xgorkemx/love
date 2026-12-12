@@ -298,6 +298,45 @@ func _build_mist() -> void:
 			chosen.append(c)
 		if chosen.size() >= 18:
 			break
+	# and the near valleys: the folds of the foothills that open towards the
+	# plain, where a walker on the plain sees the mist lie between the ridges
+	var near := []
+	z = -Terrain.HALF + 30.0
+	while z < Terrain.HALF - 30.0:
+		var x := Terrain.X_MIN + 30.0
+		while x < 600.0:
+			var p := Vector2(x, z)
+			x += 24.0
+			var d := maxf(absf(p.x), absf(p.y))
+			if d < 250.0 or d > 560.0 or Terrain.in_city2(p.x, p.y, 120.0) or Terrain.PLAINS.grow(60.0).has_point(p):
+				continue
+			var h := terrain.height_at(p.x, p.y)
+			if h < 8.0 or h > 70.0 or Terrain.ravine_at(p.x, p.y) > 0.05:
+				continue
+			var ring := 0.0
+			for i in 8:
+				var a := TAU * i / 8.0
+				ring += terrain.height_at(p.x + cos(a) * 50.0, p.y + sin(a) * 50.0)
+			# lower than its ring, and the way out of the fold leads down to the plain
+			var toward := -p.normalized()
+			var depth := ring / 8.0 - h
+			if depth > 6.0 and terrain.height_at(p.x + toward.x * 90.0, p.y + toward.y * 90.0) < h + 4.0:
+				near.append([depth, Vector3(p.x, h, p.y)])
+		z += 24.0
+	near.sort_custom(func(a, b): return a[0] > b[0])
+	var n_near := 0
+	for s: Array in near:
+		var c: Vector3 = s[1]
+		var ok := true
+		for q: Vector3 in chosen:
+			if Vector2(q.x - c.x, q.z - c.z).length() < 90.0:
+				ok = false
+				break
+		if ok:
+			chosen.append(c)
+			n_near += 1
+		if n_near >= 16:
+			break
 	var tex := _mist_texture()
 	for k in 2:
 		var m := StandardMaterial3D.new()

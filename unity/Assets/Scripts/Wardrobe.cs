@@ -235,6 +235,9 @@ namespace Jade
                     covered.Add(J.S(r));
             if (Looks.Tattoo && Looks.Male && dress == "" && !worn.ContainsKey("chest") && !covered.Contains("Torso")) cloth["L_Tattoo"] = new[] { "ffffff" };
             string hair = Looks.Hairs[Mathf.Clamp(Looks.Hair, 0, Looks.Hairs.Length - 1)].Hex;
+            // the preset's face: its facial hair, and its face and eye textures
+            string facial = Looks.Male ? Physique.FacialHair(Looks.Gender, Looks.Preset) : "";
+            Texture faceTex = Physique.FaceTexture(Looks.Gender, Looks.Preset), eyeTex = Physique.EyeTexture(Looks.Gender, Looks.Preset);
 
             Color skin = Looks.SkinTint;
             Color hairCol = Looks.HairTint;
@@ -252,8 +255,9 @@ namespace Jade
                 Dictionary<string, Color> costume = null;
                 if (n == "Eyes" || n == "Brows") show = true;
                 else if (n.StartsWith("Body_")) show = !covered.Contains(n.Substring(5));
-                else if (n == "Hair_Beard") show = Looks.Beard && Looks.Male && !hideBeard;
-                else if (n.StartsWith("Hair_")) show = n == hair && !hideHair && !(strawHat && n == "Hair_Long");
+                else if (Looks.FacialHair(n)) show = Looks.Male && !hideBeard && ((n == "Hair_Beard" && Looks.Beard) || n == facial || n == hair);
+                else if (n.StartsWith("Hair_")) show = n == hair && !hideHair && !(strawHat && Looks.HatHides.Contains(n));
+                else if (n == "L_Topknot" || n == "L_Ornament") show = !Looks.OwnKnot.Contains(hair) && cloth.TryGetValue(n, out specs);
                 else if (n.StartsWith("L_") || n == "East_StrawHat") show = cloth.TryGetValue(n, out specs);
                 else if (n.StartsWith("A_"))
                 {
@@ -282,8 +286,9 @@ namespace Jade
                     string name = CharMat.Clean(src.name), kind = CharMat.KindOf(name), over;
                     Texture tex = CharMat.SourceTexture(src);
                     Material made;
-                    if (n == "Eyes") made = CharMat.Make("eyes", Color.white, tex, Looks.Eyes > 0, eye.Colour);
-                    else if (n.StartsWith("Body_")) made = CharMat.Make(kind = "skin", skin, tex);
+                    if (n == "Eyes") made = CharMat.Make("eyes", Color.white, eyeTex != null ? eyeTex : tex, Looks.Eyes > 0, eye.Colour);
+                    else if (n.StartsWith("Body_")) made = CharMat.Make(kind = "skin", skin, n == "Body_Head" && faceTex != null ? faceTex : tex);
+                    else if (Looks.Ornament(name)) made = CharMat.Make(kind, CharMat.SourceColour(src));
                     else if (n == "Brows" || n.StartsWith("Hair_")) made = CharMat.Make(kind = "hair", hairCol, tex);
                     else if (specs != null)
                     {

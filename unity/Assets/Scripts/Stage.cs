@@ -341,6 +341,32 @@ namespace Jade
             return string.Join(" ", new List<string>(seen).ToArray());
         }
 
+        /// <summary>
+        /// For the test walk: the head of figure `i` (-1: the design): the hair parts
+        /// shown, the face blend shapes at full, and the head's texture
+        /// ("Hair_Topknot | Face1 | T_Face_M1").
+        /// </summary>
+        public string HeadOf(int i)
+        {
+            Figure f = i < 0 ? design : i < figures.Count ? figures[i] : null;
+            if (f == null || f.Body == null) return "";
+            var hair = new SortedSet<string>(System.StringComparer.Ordinal);
+            string faces = "", tex = "";
+            foreach (var r in f.Body.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (!r.enabled) continue;
+                Transform t = r.transform;
+                string n = t.parent != null && t.parent.GetComponent<Renderer>() != null ? t.parent.name : t.name;
+                if (n.StartsWith("Hair_")) hair.Add(n);
+                if (n != "Body_Head" || r.sharedMesh == null) continue;
+                for (int k = 0; k < r.sharedMesh.blendShapeCount; k++)
+                    if (r.GetBlendShapeWeight(k) > 50f) faces += (faces != "" ? "," : "") + r.sharedMesh.GetBlendShapeName(k);
+                var m = r.sharedMaterial;
+                if (m != null && m.HasProperty("_MainTex") && m.GetTexture("_MainTex") != null) tex = m.GetTexture("_MainTex").name;
+            }
+            return string.Join(" ", new List<string>(hair).ToArray()) + " | " + faces + " | " + tex;
+        }
+
         public Vector3 SizeOf(int i)
         {
             Figure f = i < 0 ? design : i < figures.Count ? figures[i] : null;
