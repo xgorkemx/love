@@ -476,9 +476,10 @@ def ridge_end(M, x, y, z, s=1.0, kind='chiwei', m='t_chiwei', side=1):
             # the fin of feathers down the horn's outer back
             M.prism([(px * s, pz * s) for px, pz in [(0.1, 0.0), (0.5, 0.18), (0.46, 0.4), (0.3, 0.62), (0.2, 0.55)]],
                     -0.035 * s, 0.035 * s, m)
-        else:
-            M.prism([(px * s, pz * s) for px, pz in [(-0.4, -0.1), (0.2, -0.1), (0.3, 0.45), (0.12, 0.42), (-0.1, 0.18)]],
-                    -0.16 * s, 0.16 * s, m)
+        else:                       # a short upturned beak
+            sp = [(-0.3, -0.08), (-0.05, 0.08), (0.14, 0.24), (0.24, 0.42), (0.2, 0.55)]
+            rd = [(0.2, 0.15), (0.17, 0.13), (0.13, 0.1), (0.09, 0.075), (0.04, 0.04)]
+            _horn(M, [(px * s, pz * s) for px, pz in sp], [(a * s, b * s) for a, b in rd], m)
 
 
 def finial(M, x, y, z, s=1.0, m='t_gild'):
@@ -532,6 +533,9 @@ def _gable(M, W, D, h, ze, z, t, over, u_w, lift, flare, S, tile, under, ridge, 
             if u < 0.999 and -yy < bd / 2 - 1e-4:
                 prof.append((yy, ze + h * _f(u) - t + 0.05))
         M.prism(prof, -bw / 2, bw / 2, bm, axis='x')
+        for sx in (-1, 1):                            # the gable's tie beam and king post, proud of the infill
+            M.box(sx * bw / 2, 0, z - 0.02, 0.14, bd + 0.1, 0.2, under)
+            M.box(sx * bw / 2, 0, z + 0.1, 0.14, 0.18, ze + h - t - z - 0.12, under)
     rw, rh = 0.22 * sc, (ridge_h or 0.32 * sc)
     zt = ze + h
     M.box(0, 0, zt - 0.18, W + 0.1, rw, rh + 0.18, ridge)

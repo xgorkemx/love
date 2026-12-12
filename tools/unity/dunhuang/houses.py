@@ -136,7 +136,7 @@ def house_0(M, seed, W, D, tall):
             M.box(dx, -0.12, 2.45, 2.2, 0.36, 0.2, 't_timber_dark')                # lintel beam
             porch = r.choice(['awning', 'shed', 'none'])
             if porch == 'awning':
-                T.awning(M, dx, 2.9, 2.4, d=1.3, cloth=r.choice(T.CLOTH))
+                T.awning(M, dx, 2.9, 2.4, d=1.3, cloth=r.choice(T.AWNING))
             elif porch == 'shed':
                 with M.at(dx, -0.7):
                     for s in (-1, 1):
@@ -176,7 +176,14 @@ def house_0(M, seed, W, D, tall):
             for px in (-1, 1):
                 for py in (-1, 1):
                     M.box(sh_x + px * (sw / 2 - 0.1), sy + py * (sd / 2 - 0.1), zr - 0.05, 0.12, 0.12, 2.15, 't_timber')
-            M.box(sh_x, sy, zr + 2.05, sw + 0.3, sd + 0.3, 0.12, 't_straw')
+            for py in (-1, 1):                      # two beams and a row of slats, a cloth thrown over part
+                M.box(sh_x, sy + py * (sd / 2 - 0.1), zr + 2.0, sw + 0.3, 0.14, 0.14, 't_timber')
+            ns = max(4, int((sw + 0.2) / 0.32))
+            for i in range(ns):
+                M.box(sh_x - sw / 2 - 0.05 + (sw + 0.1) * (i + 0.5) / ns, sy, zr + 2.12, 0.1, sd + 0.3, 0.06, 't_timber_pale')
+            if r.random() < 0.6:
+                cw = sw * r.uniform(0.4, 0.6)
+                M.box(sh_x + r.choice([-1, 1]) * (sw - cw) / 2 * 0.8, sy, zr + 2.16, cw, sd + 0.1, 0.03, r.choice(T.AWNING))
         for i in range(r.choice([1, 2, 3])):
             jar(M, r.uniform(-w / 2 + 0.7, w / 2 - 0.7), r.uniform(-d / 2 + 0.7, -d / 2 + 1.4), zr, r.uniform(0.9, 1.3))
         if r.random() < 0.6:
@@ -208,7 +215,7 @@ def house_1(M, seed, W, D, tall):
     e = r.choice(T.EARTH)
     pl = r.choice(T.PLASTER)
     frame = r.choice(['t_timber_dark', 't_red_dull', 't_timber_dark'])
-    tile = r.choice(T.ROOF_TILES)
+    tile = T.roof_tile(r)
     wt = 0.45
     fy = -D / 2 + 0.45
     wh = r.uniform(2.5, 2.9)
@@ -242,7 +249,7 @@ def house_1(M, seed, W, D, tall):
                     M.prism([(0.05, zp - 0.9), (-1.05, zp - 0.15), (0.05, zp - 0.1)], x - 0.07, x + 0.07, 't_timber_dark', axis='x')
         if kind == 'gable':
             T.roof(M, 'gable', 0, 0, H, hw + 1.0, hd + 2 * over, r.uniform(1.8, 2.3), tile=tile, over=over,
-                   body=(hw, hd, pl), res=0, ornament=r.choice(['chiwei', 'simple']))
+                   body=(hw, hd, r.choice(['t_red_dull', 't_timber_dark', 't_plaster_ochre'])), res=0, ornament=r.choice(['chiwei', 'simple']))
         else:
             T.roof(M, kind, 0, 0, H, hw + 2 * over, hd + 2 * over, r.uniform(2.0, 2.5), tile=tile, over=over, res=0)
         M.collide(0, 0, 0, hw, hd, H + 1.5)
@@ -318,7 +325,7 @@ def house_2(M, seed, W, D, tall):
     pl = r.choice(T.PLASTER)
     paint = r.choice(['t_red', 't_red', 't_red_dull'])
     frame = r.choice(['t_timber_dark', paint])
-    tile = r.choice(T.ROOF_TILES)
+    tile = T.roof_tile(r)
     variant = r.choice(['balcony', 'pent', 'balcony'])
     f1 = r.uniform(3.0, 3.3) + (0.3 if tall else 0.0)
     f2 = r.uniform(2.5, 2.8) + (0.4 if tall else 0.0)
@@ -360,7 +367,7 @@ def house_2(M, seed, W, D, tall):
                     T.lantern(M, x, -0.3, z1 + f2 - 0.1, 0.2)
         kind = r.choice(['xieshan', 'hip', 'xieshan'])
         T.roof(M, kind, 0, 0, H, w + 2 * over, d + 2 * over, r.uniform(2.1, 2.6) + (0.4 if tall else 0.0),
-               tile=tile, over=over, res=0, gablem=r.choice(['t_red_dull', 't_plaster_white', paint]))
+               tile=tile, over=over, res=0, gablem=r.choice(['t_red_dull', 't_timber_dark', paint]))
     else:
         so = over
         info = T.roof(M, 'skirt', 0, 0, z1, w + 2 * so, d + 2 * so, 2.6, tile=tile, over=so, res=0, u_top=0.6)
@@ -376,7 +383,7 @@ def house_2(M, seed, W, D, tall):
         o2 = min(over + 0.2, (W - 0.4 - uw) / 2)
         kind = r.choice(['xieshan', 'hip', 'pyramid' if abs(uw - ud) < 1.5 else 'hip'])
         T.roof(M, kind, 0, 0, H, uw + 2 * o2, ud + 2 * o2, r.uniform(1.9, 2.4) + (0.3 if tall else 0.0), tile=tile,
-               over=o2, res=0, gablem=r.choice(['t_red_dull', 't_plaster_white']))
+               over=o2, res=0, gablem=r.choice(['t_red_dull', 't_timber_dark']))
     with M.at(0, uy):
         with M.side(uw, ud, 0):
             zz = z1 + 0.07 if variant == 'balcony' else H - f2 + 0.3
@@ -432,7 +439,7 @@ def house_3(M, seed, W, D, tall):
                 k='ins')
         ddx = -sgn_ * (w / 2 - (w - sw) * 0.4)    # a narrow door beside the shop
         T.door(M, ddx, 0.9, 2.1, leaf=r.choice(['t_timber', 't_red_dull']), pins=False, knockers=False)
-        T.awning(M, sx, f1 - 0.15, sw + 0.4, d=r.uniform(1.2, 1.5), cloth=r.choice(T.CLOTH), drop=0.45)
+        T.awning(M, sx, f1 - 0.15, sw + 0.4, d=r.uniform(1.2, 1.5), cloth=r.choice(T.AWNING), drop=0.45)
         T.signboard(M, sx, f1 + 0.02, min(2.4, sw * 0.55), 0.42, r, chars=3)
         T.wall_lantern(M, sx + sgn_ * (sw / 2 + 0.35), f1 - 0.6, r=0.2)
         if tall:
@@ -448,7 +455,7 @@ def house_3(M, seed, W, D, tall):
     with M.side(w, d, 2):
         T.lattice_window(M, r.uniform(-1.5, 1.5), 1.6, 0.9, 0.8, 'bars', gap=0.22, depth=0.3)
     rh = r.uniform(2.0, 2.5) + (0.3 if tall else 0.0)
-    T.roof(M, 'gable', 0, 0, H, w + 2 * oe, d + 2 * ov, rh, tile=r.choice(T.ROOF_TILES), over=ov, body=(w, d, side_m),
+    T.roof(M, 'gable', 0, 0, H, w + 2 * oe, d + 2 * ov, rh, tile=T.roof_tile(r), over=ov, body=(w, d, side_m),
            res=0, ornament=r.choice(['chiwei', 'simple', 'simple']))
     M.collide(0, 0.0, 0, w, d, H + rh)
 

@@ -512,7 +512,7 @@ def banner_3(M):
     za = 6.6
     with frame(M, 0, 0, za, roll=PI / 2):
         M.lathe(0, 0, [(0.05, -0.1), (0.045, 1.7)], 't_timber_pale', n=8)
-    M.prism([(0.04, za - 0.8), (0.04, za - 0.55), (0.75, za + 0.02), (0.55, za + 0.02)], -0.03, 0.03, 't_timber_pale')
+    M.prism([(0.04, za - 0.8), (0.04, za - 0.55), (0.55, za + 0.02), (0.75, za + 0.02)], -0.03, 0.03, 't_timber_pale')
     c = Cloth(0.18, 1.55, za + 0.0, 4.55, amp=0.07, waves=1.3, sway=0.12, phase=0.2,
               bottom=lambda u: -0.16 * abs(math.sin(u * PI * 5)))
     c.sheet(M, 't_cloth_white', u0=0.07, u1=0.93, v0=0.07, v1=0.93, nx=14, nz=6)
