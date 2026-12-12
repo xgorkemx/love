@@ -807,7 +807,7 @@ def _ring(c, R, r, axis='z', seg=32, k=0, amp=0.0):
 NB = 16     # brightness bands in the hair texture (u); each clump picks one, so strands read apart
 
 
-def _strand(path, w0, thin, ratio=0.38, sides=4, twist=0.0, band=0, mat=0, wprof=None, pw=1.6):
+def _strand(path, w0, thin, ratio=0.38, sides=4, twist=0.0, band=0, mat=0, wprof=None, pw=1.6, r0=0.5):
     """A clump along path (n x 3): a flattened tube (sides 4-6) of half-width w0*wprof, thin along
     `thin` (n x 3, e.g. the scalp normal), twisted by `twist` radians root to tip. UV: u inside the
     clump's brightness band, v root (0) to tip (1)."""
@@ -821,7 +821,7 @@ def _strand(path, w0, thin, ratio=0.38, sides=4, twist=0.0, band=0, mat=0, wprof
     wd = np.cross(T, th)
     t = np.linspace(0, 1, n)
     if wprof is None:
-        wprof = (0.5 + 0.5 * _ss(0, 0.22, t)) * (1 - 0.93 * t ** pw)
+        wprof = (r0 + (1 - r0) * _ss(0, 0.3, t)) * (1 - 0.93 * t ** pw)
     w = w0 * np.asarray(wprof)
     a0 = np.arange(sides) / sides * 2 * np.pi
     V, UV = [], []
@@ -907,7 +907,7 @@ class _Grower:
 def _hairline_soft(L, P, front=0.048):
     """The hairline with a soft irregular wobble (a few mm) so no edge reads straight."""
     az = np.arctan2(P[:, 0], -(P[:, 1] - 0.01))
-    return _hairline(L, P, front) + 0.0018 * np.sin(az * 17 + 0.7) + 0.0012 * np.sin(az * 31 + 2.1)
+    return _hairline(L, P, front) + 0.0028 * np.sin(az * 13 + 0.7) + 0.0016 * np.sin(az * 29 + 2.1) - 0.004 * np.exp(-0.5 * (az / 0.12) ** 2)
 
 
 def _roots(head, L, N, rng, front=0.048, keep=None, rmin=None, rowr=0.0065):
@@ -1042,6 +1042,8 @@ def make_hair(k, by, G=None):
             az = abs(np.arctan2(r_[0], -(r_[1] - 0.01)))
             w = w0 * (0.75 if is_row else rng.uniform(0.8, 1.15)) * (0.7 if 0.8 < az < 1.9 and r_[2] < ez + 0.03 else 1.0)
             nn = n + nfree
+            if is_row:   # the hairline row: roots staggered a few mm down, starting as fine points
+                r_ = r_ + np.array([0.0, 0.0, -rng.uniform(0.0, 0.005)])
             ly = (0.3 if is_row else rng.uniform(0.15, 1.0)) * lay
             off = _offsets(nn, w, ratio, ly, lift=lift, pw=pw)
             step = max(step_min, dist / (n - 1))
@@ -1051,7 +1053,8 @@ def make_hair(k, by, G=None):
                 pass
             if len(path) < 3:
                 continue
-            out.append(_strand(path, w, th, ratio, sides, rng.normal() * 0.5, int(rng.integers(NB)), 0, pw=pw))
+            out.append(_strand(path, w, th, ratio, sides, rng.normal() * 0.5, int(rng.integers(NB)), 0, pw=pw,
+                               r0=0.1 if is_row else 0.5))
         return out
 
     def hang(starts, n, step, w0, grav, sides=4, ratio=0.4, off=0.006, curl=0.25, inertia=0.6, d0=None, pw=2.5):
