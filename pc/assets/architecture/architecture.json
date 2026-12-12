@@ -5175,11 +5175,11 @@
  "bamboo": {
   "file": "bamboo.glb",
   "size": [
-   4.3,
-   8.0,
-   3.6
+   4.0,
+   7.9,
+   3.0
   ],
-  "tris": 1224,
+  "tris": 1972,
   "colliders": [
    {
     "pos": [

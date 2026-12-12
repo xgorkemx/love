@@ -321,7 +321,9 @@ def drape(sc, mesh, pole, *, nb=120, clump=5, azim=None, stick_fn=None, margin=0
             L = S[-1]
             for j, (pp, ss) in enumerate(zip(P, S)):
                 loc, nr = sc.nearest(pp, sc.head)
-                m = 0.0012 + (margin - 0.0012) * _ss(L, L - 0.04, ss)
+                front = max(0.0, -(pp[1] - sc.C[1])) / max(np.linalg.norm(pp[:2] - sc.C[:2]), 1e-6)
+                tl = 0.04 + 0.05 * front                 # a long, gentle rise from the forehead hairline
+                m = 0.0012 + (margin - 0.0012) * _ss(L, L - tl, ss) ** 1.3
                 P[j] = loc + nr * m
         if tapered:
             # an up-do strand: the same number of rows whatever its length, so the rows of
@@ -507,7 +509,13 @@ def _clumps(mesh, strands, NRM, nb, rng, mat, layers=2, wscale=1.0):
             hang = np.array([_ss(rel, rel + 0.06, x) for x in S])
             sc_ = 0.010 * np.sin(2 * np.pi * (S - rel) / 0.26 + rng.uniform(0, 2 * np.pi)) * hang
             if tapered:                                  # the clumps settle onto the skin at the hairline
-                edge = np.array([_ss(S[-1], S[-1] - 0.035, x) for x in S])
+                Lc = S[-1] - rng.uniform(0.008, 0.016)   # and start just behind it (smooth shell edge in front)
+                if Lc > 0.02:
+                    tq = np.linspace(0, Lc, len(Q))
+                    Q, M, B = (np.stack([np.interp(tq, S, X[:, k]) for k in range(3)], 1) for X in (Q, M, B))
+                    bow = np.interp(tq, S, bow)
+                    S = tq
+                edge = np.array([_ss(S[-1], S[-1] - 0.05, x) for x in S])
                 Q = Q + M * ((lift * edge) - 0.0008 * (1 - edge))[:, None] + B * (bow * edge)[:, None]
             else:
                 Q = Q + M * (lift + 0.004 * layer * Hh)[:, None] + B * (bow + sc_)[:, None]
@@ -819,7 +827,7 @@ def style_chignon(sc, m):
 
 
 def style_twinbuns(sc, m):
-    """Two coiled buns high on the head, each ringed in gold, with ribbons falling behind."""
+    """Two coiled buns high on the head, each ringed in gold, with jade beads hanging behind."""
     top = sc.top
     _gather(sc, m, np.array([0.0, 0.02, 1.0]), seed=21)
     wisps(sc, m, seed=24)
@@ -830,13 +838,12 @@ def style_twinbuns(sc, m):
         tube(m, coil(c, ax, 0.029, 0.007, 2.4, 0.036, n=110, start=0.3 * sx), lambda t: 0.016 * (1 - 0.35 * t) + 0.003,
              clumps=8, per=4, depth=0.30, seed=22 + sx)
         ring_torus(m, c + ax * 0.002, ax, 0.044, 0.0026, mat=1)
-        # ribbons: two tails from under each bun
-        for k, ang in enumerate((-0.25, 0.25)):
-            st = c + np.array([sx * 0.5 * ang * 0.02, 0.036, -0.008])
-            P = fall(sc, st, _n([sx * 0.08, 0.95, -0.25]), 0.20 + 0.04 * k, grav=0.12, margin=0.02)
-            P[:, 0] += 0.006 * np.sin(np.linspace(0, 3 * math.pi, len(P))) * np.linspace(0, 1, len(P))
-            if len(P) > 2:
-                strip(m, P, lambda t: 0.014 * (1 - 0.3 * t), mat=3, side=np.array([1.0, 0.0, 0.0]))
+        # a short string of jade beads hanging behind each bun
+        p0 = c + ax * 0.006 + np.array([0.0, 0.03, -0.006])
+        P = [p0 + np.array([0.0, 0.004 * t, -0.035 * t]) for t in np.linspace(0, 1, 5)]
+        tube(m, P, lambda t: 0.0007, clumps=6, per=1, depth=0.0, mat=1)
+        for q in (P[2], P[-1]):
+            bead(m, q, 0.0032, mat=2)
 
 
 def style_straightbangs(sc, m):
@@ -916,11 +923,11 @@ def style_sideswept(sc, m):
         locks.append((a0, ez + 0.105 - 0.002 * k, a1, z1, rng.uniform(0.012, 0.022)))
     fringe(sc, m, locks, seed=54, m=16)
     for sx, ln in ((-1, 0.24), (1, 0.17)):
-        st = np.array([sx * 0.066, sc.hd.ec[1] + 0.018, ez + 0.035])
+        st = np.array([sx * 0.068, sc.hd.ec[1] + 0.03, ez + 0.035])
         P = fall(sc, st, _n([sx * 0.2, -0.2, -1.0]), ln, grav=0.2, margin=0.007, h=0.005)
         if len(P) > 3:
             tt = np.linspace(0, 1, len(P))
-            P[:, 0] += sx * 0.008 * np.sin(2 * math.pi * tt) * tt
+            P[:, 0] += sx * 0.004 * np.sin(2 * math.pi * tt) * tt
             P[:, 1] -= 0.004 * np.sin(math.pi * tt)
             tube(m, P, lambda t: 0.0075 * (1 - 0.65 * t ** 1.5), clumps=5, per=4, depth=0.30, twist=3.0, flat=0.6, seed=52 + sx,
                  clumped_tip=0.6)

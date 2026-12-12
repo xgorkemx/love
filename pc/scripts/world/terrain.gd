@@ -92,7 +92,22 @@ var _noise := FastNoiseLite.new()
 var _ridge := FastNoiseLite.new()
 var _detail := FastNoiseLite.new()
 var _warp := FastNoiseLite.new()   # bends the region borders so none runs straight
+var _hill := FastNoiseLite.new()   # rounded foothills; peaks and saddles along the crests
+var _vall := FastNoiseLite.new()   # (ridged) the V valleys and canyons that cut the ranges
+var _cell := FastNoiseLite.new()   # (cellular distance) where the karst towers and buttes stand
+var _cellv := FastNoiseLite.new()  # (cellular value) which cells hold one, and how tall
+var _knoll := FastNoiseLite.new()  # (cellular distance) small rocky knolls in the foothills
+var _knollv := FastNoiseLite.new()
 var _site_h := PackedFloat32Array()  # pad height of each Outskirts site
+## The relief's coarse maps (GRID m cells, bilinear): how far each point lies
+## into the mountains from the nearest open land, how far out from them, and
+## where the old ground must stay as it was (sites, monster grounds).
+const GRID := 8.0
+const GNX := int(WIDTH / GRID) + 1
+const GNZ := int(DEPTH / GRID) + 1
+var _depth := PackedFloat32Array()
+var _foot := PackedFloat32Array()
+var _keep := PackedFloat32Array()
 ## Places the rim mountains must leave open (Vector3(x, z, radius)): monster
 ## grounds and outskirts sites. Set before build(); the same on client and server.
 var clearings: Array = []
@@ -139,6 +154,31 @@ func build() -> void:
 	_warp.seed = 19
 	_warp.frequency = 0.0032
 	_warp.fractal_octaves = 3
+	_hill.seed = 23
+	_hill.frequency = 0.006
+	_hill.fractal_octaves = 3
+	_vall.seed = 29
+	_vall.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	_vall.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	_vall.frequency = 0.0042
+	_vall.fractal_octaves = 2
+	for c: FastNoiseLite in [_cell, _cellv, _knoll, _knollv]:
+		c.noise_type = FastNoiseLite.TYPE_CELLULAR
+		c.fractal_type = FastNoiseLite.FRACTAL_NONE
+		c.cellular_jitter = 0.75
+	_cell.seed = 31
+	_cellv.seed = 31
+	_cell.frequency = TOWER_FREQ
+	_cellv.frequency = TOWER_FREQ
+	_knoll.seed = 37
+	_knollv.seed = 37
+	_knoll.frequency = KNOLL_FREQ
+	_knollv.frequency = KNOLL_FREQ
+	for c: FastNoiseLite in [_cell, _knoll]:
+		c.cellular_return_type = FastNoiseLite.RETURN_DISTANCE
+	for c: FastNoiseLite in [_cellv, _knollv]:
+		c.cellular_return_type = FastNoiseLite.RETURN_CELL_VALUE
+	_relief_maps()
 	_site_pads()
 	_bake()
 	print("terrain bake ", Time.get_ticks_msec() - t0, " ms")

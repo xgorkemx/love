@@ -1,0 +1,450 @@
+{
+ "boulder_a": {
+  "file": "boulder_a.glb",
+  "foot": {
+   "r": 6.52,
+   "x": [
+    -6.52,
+    6.49
+   ],
+   "z": [
+    -4.83,
+    4.97
+   ]
+  },
+  "height": 6.0,
+  "kind": "boulder",
+  "license": "project-original",
+  "size": [
+   13.0,
+   6.0,
+   9.8
+  ],
+  "source": "tools/pc/build_peaks.py",
+  "tris": [
+   1300,
+   260
+  ],
+  "under": 2.1
+ },
+ "boulder_b": {
+  "file": "boulder_b.glb",
+  "foot": {
+   "r": 4.24,
+   "x": [
+    -3.89,
+    4.23
+   ],
+   "z": [
+    -3.17,
+    3.64
+   ]
+  },
+  "height": 8.3,
+  "kind": "boulder",
+  "license": "project-original",
+  "size": [
+   8.1,
+   8.3,
+   6.8
+  ],
+  "source": "tools/pc/build_peaks.py",
+  "tris": [
+   1200,
+   240
+  ],
+  "under": 2.7
+ },
+ "boulder_c": {
+  "file": "boulder_c.glb",
+  "foot": {
+   "r": 5.52,
+   "x": [
+    -5.01,
+    5.48
+   ],
+   "z": [
+    -4.49,
+    4.53
+   ]
+  },
+  "height": 4.8,
+  "kind": "boulder",
+  "license": "project-original",
+  "size": [
+   10.5,
+   4.8,
+   9.0
+  ],
+  "source": "tools/pc/build_peaks.py",
+  "tris": [
+   1200,
+   240
+  ],
+  "under": 1.6
+ },
+ "cliff_slab_a": {
+  "file": "cliff_slab_a.glb",
+  "foot": {
+   "r": 67.42,
+   "x": [
+    -67.4,
+    67.31
+   ],
+   "z": [
+    -16.68,
+    15.3
+   ]
+  },
+  "height": 79.0,
+  "kind": "cliff",
+  "license": "project-original",
+  "size": [
+   140.1,
+   79.0,
+   38.8
+  ],
+  "source": "tools/pc/build_peaks.py",
+  "tris": [
+   5680,
+   770
+  ],
+  "under": 25.0
+ },
+ "cliff_slab_b": {
+  "file": "cliff_slab_b.glb",
+  "foot": {
+   "r": 42.44,
+   "x": [
+    -41.74,
+    42.44
+   ],
+   "z": [
+    -14.68,
+    14.78
+   ]
+  },
+  "height": 108.9,
+  "kind": "cliff",
+  "license": "project-original",
+  "size": [
+   90.8,
+   108.9,
+   32.7
+  ],
+  "source": "tools/pc/build_peaks.py",
+  "tris": [
+   5016,
+   684
+  ],
+  "under": 25.0
+ },
+ "crag_balanced": {
+  "file": "crag_balanced.glb",
+  "foot": {
+   "r": 7.6,
+   "x": [
+    -6.82,
+    7.51
+   ],
+   "z": [
+    -7.49,
+    6.92
+   ]
+  },
+  "height": 41.9,
+  "kind": "crag",
+  "license": "project-original",
+  "size": [
+   20.0,
+   41.9,
+   16.9
+  ],
+  "source": "tools/pc/build_peaks.py",
+  "tris": [
+   2804,
+   456
+  ],
+  "under": 15.0
+ },
+ "crag_overhang": {
+  "file": "crag_overhang.glb",
+  "foot": {
+   "r": 8.18,
+   "x": [
+    -8.05,
+    7.83
+   ],
+   "z": [
+    -7.58,
+    7.33
+   ]
+  },
+  "height": 47.8,
+  "kind": "crag",
+  "license": "project-original",
+  "size": [
+   35.2,
+   47.8,
+   23.6
+  ],
+  "source": "tools/pc/build_peaks.py",
+  "tris": [
+   3702,
+   544
+  ],
+  "under": 25.0
+ },
+ "danxia_buttress_a": {
+  "file": "danxia_buttress_a.glb",
+  "foot": {
+   "r": 34.88,
+   "x": [
+    -34.88,
+    34.37
+   ],
+   "z": [
+    -21.21,
+    20.86
+   ]
+  },
+  "height": 60.7,
+  "kind": "danxia",
+  "license": "project-original",
+  "size": [
+   70.6,
+   60.7,
+   43.0
+  ],
+  "source": "tools/pc/build_peaks.py",
+  "tris": [
+   5480,
+   712
+  ],
+  "under": 25.0
+ },
+ "danxia_buttress_b": {
+  "file": "danxia_buttress_b.glb",
+  "foot": {
+   "r": 19.22,
+   "x": [
+    -17.15,
+    17.08
+   ],
+   "z": [
+    -15.42,
+    15.26
+   ]
+  },
+  "height": 89.1,
+  "kind": "danxia",
+  "license": "project-original",
+  "size": [
+   37.7,
+   89.1,
+   33.7
+  ],
+  "source": "tools/pc/build_peaks.py",
+  "tris": [
+   4896,
+   656
+  ],
+  "under": 25.0
+ },
+ "karst_tower_a": {
+  "file": "karst_tower_a.glb",
+  "foot": {
+   "r": 16.43,
+   "x": [
+    -15.96,
+    14.84
+   ],
+   "z": [
+    -15.01,
+    14.89
+   ]
+  },
+  "height": 129.0,
+  "kind": "karst",
+  "license": "project-original",
+  "size": [
+   36.2,
+   129.0,
+   33.3
+  ],
+  "source": "tools/pc/build_peaks.py",
+  "tris": [
+   5488,
+   678
+  ],
+  "under": 25.0
+ },
+ "karst_tower_b": {
+  "file": "karst_tower_b.glb",
+  "foot": {
+   "r": 23.1,
+   "x": [
+    -22.08,
+    23.05
+   ],
+   "z": [
+    -19.16,
+    20.53
+   ]
+  },
+  "height": 90.2,
+  "kind": "karst",
+  "license": "project-original",
+  "size": [
+   49.8,
+   90.2,
+   45.2
+  ],
+  "source": "tools/pc/build_peaks.py",
+  "tris": [
+   5328,
+   708
+  ],
+  "under": 25.0
+ },
+ "karst_tower_c": {
+  "file": "karst_tower_c.glb",
+  "foot": {
+   "r": 13.2,
+   "x": [
+    -12.49,
+    12.76
+   ],
+   "z": [
+    -12.6,
+    11.97
+   ]
+  },
+  "height": 172.6,
+  "kind": "karst",
+  "license": "project-original",
+  "size": [
+   30.6,
+   172.6,
+   28.7
+  ],
+  "source": "tools/pc/build_peaks.py",
+  "tris": [
+   5308,
+   682
+  ],
+  "under": 25.0
+ },
+ "karst_tower_d": {
+  "file": "karst_tower_d.glb",
+  "foot": {
+   "r": 27.16,
+   "x": [
+    -26.7,
+    26.07
+   ],
+   "z": [
+    -24.87,
+    26.99
+   ]
+  },
+  "height": 64.6,
+  "kind": "karst",
+  "license": "project-original",
+  "size": [
+   59.2,
+   64.6,
+   58.7
+  ],
+  "source": "tools/pc/build_peaks.py",
+  "tris": [
+   4328,
+   608
+  ],
+  "under": 25.0
+ },
+ "karst_twin": {
+  "file": "karst_twin.glb",
+  "foot": {
+   "r": 34.81,
+   "x": [
+    -11.99,
+    33.88
+   ],
+   "z": [
+    -18.76,
+    12.71
+   ]
+  },
+  "height": 103.5,
+  "kind": "karst",
+  "license": "project-original",
+  "size": [
+   50.1,
+   103.5,
+   34.6
+  ],
+  "source": "tools/pc/build_peaks.py",
+  "tris": [
+   6128,
+   828
+  ],
+  "under": 25.0
+ },
+ "scree_pile": {
+  "file": "scree_pile.glb",
+  "foot": {
+   "r": 12.5,
+   "x": [
+    -7.13,
+    6.06
+   ],
+   "z": [
+    -1.65,
+    12.39
+   ]
+  },
+  "height": 6.8,
+  "kind": "scree",
+  "license": "project-original",
+  "size": [
+   13.2,
+   6.8,
+   14.0
+  ],
+  "source": "tools/pc/build_peaks.py",
+  "tris": [
+   2200,
+   480
+  ],
+  "under": 0.8
+ },
+ "stone_arch": {
+  "file": "stone_arch.glb",
+  "foot": {
+   "r": 40.82,
+   "x": [
+    -40.81,
+    40.67
+   ],
+   "z": [
+    -11.84,
+    11.76
+   ]
+  },
+  "height": 57.2,
+  "kind": "stone",
+  "license": "project-original",
+  "size": [
+   82.3,
+   57.2,
+   26.3
+  ],
+  "source": "tools/pc/build_peaks.py",
+  "tris": [
+   5680,
+   802
+  ],
+  "under": 22.5
+ }
+}

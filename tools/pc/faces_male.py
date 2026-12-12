@@ -1026,14 +1026,16 @@ def make_hair(k, by, G=None):
                 dist = np.linalg.norm(K - r_) * 1.2
                 stop = (lambda p, K=K: np.linalg.norm(p - K) < stop_r) if stop_r else None
             az = abs(np.arctan2(r_[0], -(r_[1] - 0.01)))
-            w = w0 * (0.75 if is_row else rng.uniform(0.8, 1.15)) * (0.7 if 0.8 < az < 1.9 and r_[2] < ez + 0.03 else 1.0)
-            nn = n + nfree
+            w = w0 * (rng.uniform(0.45, 1.0) if is_row else rng.uniform(0.75, 1.2)) * (0.7 if 0.8 < az < 1.9 and r_[2] < ez + 0.03 else 1.0)
+            nn = n + nfree - (int(rng.integers(0, 3)) if n > 6 else 0)   # lengths vary a little
             # near the hairline the roots are staggered a few mm down and every clump starts as a
             # fine point, so the front edge is a soft zigzag of tips, never a straight line
             near = r_[2] < _hairline_soft(L, r_[None], front)[0] + 0.014
             if is_row or near:
                 r_ = r_ + np.array([0.0, 0.0, -rng.uniform(0.0, 0.008 if is_row else 0.005)])
             ly = (0.3 if is_row else rng.uniform(0.15, 1.0)) * lay * (1 + 2.0 * _ss(ez + 0.04, ez + 0.10, r_[2]))
+            # clumps from the hairline lie flat (no tufts standing off the forehead)
+            ly *= 0.25 + 0.75 * _ss(0.008, 0.035, r_[2] - _hairline_soft(L, r_[None], front)[0])
             off = _offsets(nn, w, ratio, ly, lift=lift, pw=pw)
             step = max(step_min, dist / (n - 1))
             path, th = gr.grow(r_, dirf, nn, step, off, zfree=zfree, grav=grav, stop=stop, curl=curl, rng=rng,
@@ -1043,7 +1045,7 @@ def make_hair(k, by, G=None):
             if len(path) < 3:
                 continue
             out.append(_strand(path, w, th, ratio, sides, rng.normal() * 0.5, int(rng.integers(NB)), 0, pw=pw,
-                               r0=0.08 if is_row else 0.15))
+                               r0=rng.uniform(0.05, 0.35) if (is_row or near) else 0.3))
         return out
 
     def hang(starts, n, step, w0, grav, sides=4, ratio=0.4, off=0.006, curl=0.25, inertia=0.6, d0=None, pw=2.5):
@@ -1155,7 +1157,7 @@ def make_hair(k, by, G=None):
 
     # 6  long straight hair swept back, falling behind the shoulders, locks framing the face
     parts = [under('up', front=0.050)]
-    parts += scalp(lambda p: np.array([np.sign(p[0] + 1e-6) * 0.45, 0.85, -0.3]), n=7, nfree=9, length=0.08, N=60,
+    parts += scalp(lambda p: np.array([np.sign(p[0] + 1e-6) * 0.3 * (1 - _ss(0.03, 0.07, abs(p[0]))), 0.9, -0.3]), n=7, nfree=9, length=0.08, N=70,
                    zfree=ez + 0.015, grav=(0, 0.9, -1), w0=0.017, ratio=0.42, lay=0.005, curl=0.15, step_min=0.013, fstep=0.038,
                    rowr=0.009, pw=3.0)
     # the mass behind the shoulders: broad thick locks from the back of the head
@@ -1163,13 +1165,13 @@ def make_hair(k, by, G=None):
     parts += hang([p_ + (rng.normal() * 0.004, 0, rng.normal() * 0.004) for p_ in starts], 13, 0.026, 0.020,
                   (0, 0.5, -1), d0=(0, 1, -0.4), off=0.010, ratio=0.45, curl=0.12, pw=3.0)
     for sx in (-1, 1):
-        for j in range(4):
+        for j in range(3):
             s = (sx * (0.058 + 0.004 * j), -0.040 + 0.003 * j, ez + 0.046 - 0.003 * j)
             c = _spline([s, (sx * (0.078 + 0.002 * j), -0.030 + 0.003 * j, ez), (sx * (0.086 + 0.003 * j), -0.026, nz - 0.04),
                          (sx * (0.095 + 0.004 * j), -0.05 + 0.004 * j, 1.52), (sx * (0.10 + 0.005 * j), -0.075 + 0.006 * j, 1.44 - 0.006 * j)], 13)
             c = body.keep_out(c, np.full(len(c), 0.002), 0.003)
             th = np.c_[np.full(len(c), sx), np.full(len(c), -0.5), np.zeros(len(c))]
-            parts.append(_strand(c, 0.0068 * rng.uniform(0.85, 1.15), th, 0.45, 5, rng.normal() * 0.5, int(rng.integers(NB)), 0))
+            parts.append(_strand(c, 0.0105 * rng.uniform(0.85, 1.15), th, 0.45, 5, rng.normal() * 0.5, int(rng.integers(NB)), 0, pw=2.5))
     styles['Hair_LongFlowing'] = parts
 
     # 7  a thin long moustache and a small goatee (the master), lying on the skin
