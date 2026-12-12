@@ -17,7 +17,7 @@ from build_outskirts import tilt, lump, arc
 
 A.FLAT.update({            # linear colours
     'bark': ((0.09, 0.07, 0.05), 0.95, 0.0), 'barkpale': ((0.3, 0.27, 0.22), 0.9, 0.0),
-    'poplarleaf': ((0.03, 0.075, 0.018), 0.8, 0.0), 'willowleaf': ((0.07, 0.11, 0.025), 0.75, 0.0),
+    'poplarleaf': ((0.03, 0.075, 0.018), 0.8, 0.0), 'poplarleaf2': ((0.05, 0.09, 0.025), 0.8, 0.0), 'willowleaf': ((0.07, 0.11, 0.025), 0.75, 0.0),
     'tamarisk': ((0.13, 0.15, 0.08), 0.9, 0.0), 'tamariskpink': ((0.42, 0.17, 0.22), 0.85, 0.0),
     'reed': ((0.22, 0.2, 0.07), 0.85, 0.0), 'reedgreen': ((0.07, 0.13, 0.03), 0.8, 0.0),
     'cattail': ((0.1, 0.05, 0.02), 0.9, 0.0),
@@ -98,19 +98,43 @@ def tamarisk(b):
 
 
 # ------------------------------------------------------------------ river
+def tuft(b, cx, cy, cz, rx, ry, rz, m, rng, n=9):
+    """A soft leaf tuft: a jittered ellipsoid of three latitude rings."""
+    lats = [(-0.55, 0.78), (0.05, 1.0), (0.6, 0.72)]
+    rings = []
+    for zf, rf in lats:
+        ring = []
+        for i in range(n):
+            a = (i + rng.uniform(-0.2, 0.2)) / n * 2 * math.pi
+            k = rf * rng.uniform(0.82, 1.12)
+            ring.append((cx + math.cos(a) * rx * k, cy + math.sin(a) * ry * k, cz + zf * rz + rng.uniform(-0.08, 0.08) * rz))
+        rings.append(ring)
+    bot, top = (cx, cy, cz - rz), (cx + rng.uniform(-0.1, 0.1) * rx, cy, cz + rz)
+    for i in range(n):
+        j = (i + 1) % n
+        b.face([rings[0][j], rings[0][i], bot], m)
+        for lo, hi in zip(rings, rings[1:]):
+            b.face([lo[i], lo[j], hi[j], hi[i]], m)
+        b.face([rings[-1][i], rings[-1][j], top], m)
+
+
 def poplar(b):
     """A Lombardy-like poplar of the river banks: a straight pale trunk and a
     tall narrow crown of leaf masses, about 13 m high."""
     rng = random.Random(230)
     b.cyl(0, 0, -0.3, 0.32, 0.12, 9.0, 'barkpale', 8)
-    for k in range(16):
-        t = k / 15
-        z = 2.2 + t * 9.5 + rng.uniform(-0.3, 0.3)
-        r = 1.25 * math.sin(math.pi * (0.1 + 0.85 * t)) ** 0.8 + 0.2
-        a = rng.uniform(0, 2 * math.pi)
-        o = rng.uniform(0.1, 0.45) * r
-        lump(b, math.cos(a) * o, math.sin(a) * o, z, r * rng.uniform(0.75, 1.0), r * rng.uniform(0.7, 0.95), rng.uniform(1.8, 2.6),
-             'poplarleaf', 8, rng, taper=0.55, jag=0.3, rings=2)
+    # the crown is a spindle of many small leaf tufts (soft ellipsoids),
+    # widest at a third of its height and drawn to a point at the top, so it
+    # never reads as a stack of drums
+    for k in range(34):
+        t = (k + rng.uniform(0.0, 0.8)) / 34
+        z = 2.4 + t * 10.2
+        r = 1.35 * math.sin(math.pi * min(1.0, 0.12 + 1.05 * t ** 0.85)) ** 0.9 * (1.0 - 0.55 * t) + 0.25
+        a = k * 2.4 + rng.uniform(-0.4, 0.4)
+        o = rng.uniform(0.35, 0.8) * r
+        s_ = rng.uniform(0.55, 0.8) * (0.55 + r * 0.45)
+        tuft(b, math.cos(a) * o, math.sin(a) * o, z, s_, s_ * rng.uniform(0.85, 1.05), s_ * rng.uniform(1.3, 1.8),
+             'poplarleaf' if k % 3 else 'poplarleaf2', rng)
     b.collider(0, 0, 0, 0.6, 0.6, 4.0)
 
 
@@ -260,8 +284,8 @@ def tube(b, pts, radii, m, n=7):
 def pad(b, cx, cy, z, rx, ry, h, m, rng, n=9):
     """A flat cloud of needles: a jagged lens, domed on top, shallow below (the
     tiered crowns of cliff pines), closed all round."""
-    rim = [(math.cos(i / n * 2 * math.pi) * rx * rng.uniform(0.75, 1.15), math.sin(i / n * 2 * math.pi) * ry * rng.uniform(0.75, 1.15)) for i in range(n)]
-    lo = [(cx + x, cy + y, z + rng.uniform(-0.08, 0.08) * h) for x, y in rim]
+    rim = [(math.cos(i / n * 2 * math.pi) * rx * rng.uniform(0.62, 1.18), math.sin(i / n * 2 * math.pi) * ry * rng.uniform(0.62, 1.18)) for i in range(n)]
+    lo = [(cx + x, cy + y, z + rng.uniform(-0.25, 0.12) * h) for x, y in rim]
     mid = [(cx + x * 0.72, cy + y * 0.72, z + h * rng.uniform(0.55, 0.75)) for x, y in rim]
     top = (cx, cy, z + h)
     bot = (cx, cy, z - h * 0.22)
@@ -306,10 +330,24 @@ def _pine(b, seed, lean, reach, H):
         tiers.append((e, L))
     tiers.append((pts[-1], reach * 0.6))
     for k, (e, L) in enumerate(tiers):
-        rx = 1.0 + L * 0.42
-        pad(b, e[0], e[1], e[2] - 0.15, rx, rx * rng.uniform(0.7, 0.9), rng.uniform(0.75, 1.05), 'pineneedle' if k % 2 else 'pineneedle2', rng)
-        if L > 2.0:                                               # a smaller tier on top, inboard
-            pad(b, e[0] - (e[0] - pts[4][0]) * 0.3, e[1], e[2] + 0.5, rx * 0.62, rx * 0.5, 0.6, 'pineneedle', rng, 7)
+        # each tier is a cluster of small needle clouds round the bough end,
+        # spread along the bough, so the crown breaks up into soft tufts
+        # instead of one flat slab
+        o = pts[4]
+        ax, ay = e[0] - o[0], e[1] - o[1]
+        al = max(0.3, math.hypot(ax, ay))
+        ax, ay = ax / al, ay / al
+        span = 0.7 + L * 0.35
+        nt = 3 + int(L > 1.6) + int(L > 2.8)
+        for j in range(nt):
+            f = (j / max(1, nt - 1) - 0.65) * span
+            sx = e[0] + ax * f + rng.uniform(-0.45, 0.45) * ay
+            sy = e[1] + ay * f + rng.uniform(-0.45, 0.45) * ax
+            rr = rng.uniform(0.62, 1.0) * (0.75 + L * 0.12)
+            pad(b, sx, sy, e[2] - 0.1 + rng.uniform(-0.25, 0.3), rr, rr * rng.uniform(0.65, 0.9), rng.uniform(0.45, 0.7),
+                'pineneedle' if (j + k) % 2 else 'pineneedle2', rng, 8)
+        if L > 2.0:                                               # a smaller tuft on top, inboard
+            pad(b, e[0] - ax * span * 0.35, e[1] - ay * span * 0.35, e[2] + 0.45, 0.6, 0.48, 0.45, 'pineneedle', rng, 7)
     b.collider(0, 0, 0, 0.8, 0.8, 4.0)
 
 
