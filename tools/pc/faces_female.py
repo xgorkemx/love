@@ -1,27 +1,37 @@
-"""The eight preset faces of the female body: shape keys Face1..Face8.
+"""The eight preset faces of the female body: shape keys Face1..Face8, plus their skin and eye textures.
 
 Called by build_characters.build() after split_body(): build(k, meshes, G).
-Every face is ONE displacement field d(p) in rest-pose world space (metres,
-+x = the character's left, -y = forward, +z = up). The same field moves
-Body_Head, Brows and every Hair_* mesh, so brows and hair follow the face; each
-eyeball (Eyes) moves rigidly with the field at its centre, and the lids of
-Body_Head are re-seated on the moved eyeball (they keep their distance to the
-eye centre), so they neither open a gap nor let the eyeball poke through.
+Every face is ONE displacement field d(p) of the head skin, in rest-pose world space
+(metres, +x = the character's left, -y = forward, +z = up):
 
-Every face gets a key on every head piece (zero where nothing moves) so the game
-can drive them by name. The field is
+  * face features (jaw, chin, cheekbones, nose, brows, lips, eye sockets) as smooth
+    gaussian bumps mirrored left/right, faded out over the back of the head;
+  * whole-head proportions (head width, back of the head, crown/forehead height, face
+    length, ears), the cranium included;
+  * lid shaping (slant, hood, lower lid, epicanthic cover, length, eye size): the lid skin
+    slides over the eyeball and is re-seated at its old distance from the (moved, scaled)
+    eye centre, so the lids neither gap nor let the eyeball through;
+  * exactly 0 at and just above the neck cut (seam with Body_Torso): nothing below it moves.
 
-  * exactly 0 on and just above the neck cut (seam with Body_Torso),
-  * faded out above the brow ridge and over the back of the head (helmets,
-    hats and hoods are cut from the original cranium),
-  * built from smooth gaussian bumps, mirrored left/right.
+Body_Head takes the field; each eyeball (Eyes) moves rigidly with the field at its centre
+and is scaled by eye_s; the brows ride on the skin (nearest-polygon binding, height over
+the skin kept) and the lash pieces of the Brows mesh ride on the lids (lash style per face).
+Every other mesh that reaches above the neck cut - hair, helmets, hats, hoods, ornaments,
+collars, the tops of chest garments - takes the skin displacement carried out to it
+(gaussian-weighted over the nearest skin vertices), so it keeps fitting the new head.
+Each of those meshes gets all eight keys under the same names; meshes the face never
+reaches get none.
 
-Landmarks are measured from the meshes themselves (eye centres from Eyes, the
-nose tip from Body_Head), the rest are offsets from them taken off the CC0
-Universal Base Characters female head.
+textures() writes T_FaceF<n>.jpg (the body texture with the face painted: lash line
+softened or kept, lip tint, blush, lid shadow, freckles, beauty mark, Tang huadian) and
+T_Eye_<colour>.png (iris colours) next to the body's textures; presets_female.json names
+them per preset (faceTex, eyeTex).
 
-Run check(...) (or build with FACES_QA=1) for the numbers: max |d| on the
-seam, on the cranium and overall, and the eyeball-vs-lid check.
+Landmarks are measured from the meshes (eye centres from Eyes, nose tip from Body_Head);
+the rest are offsets from them taken off the CC0 Universal Base Characters female head.
+Run check(...) (or build with FACES_QA=1) for the numbers: max |d| on the seam, on the
+cranium and overall, the smallest Jacobian determinant of the field, pieces sunk under the
+skin, and the eyeball-vs-lid check.
 """
 import math
 import os
