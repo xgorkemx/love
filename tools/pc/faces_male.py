@@ -1059,7 +1059,7 @@ def make_hair(k, by, G=None):
             if len(path) < 3:
                 continue
             out.append(_strand(path, w, th, ratio, sides, rng.normal() * 0.12, int(rng.integers(NB)), 0, pw=pw,
-                               r0=rng.uniform(0.8, 1.0) if swept else (rng.uniform(0.3, 0.6) if (is_row or near) else 0.4),
+                               r0=rng.uniform(0.45, 0.7) if swept else (rng.uniform(0.3, 0.6) if (is_row or near) else 0.4),
                                flat0=0.1 if swept else 1.0))
         return out
 

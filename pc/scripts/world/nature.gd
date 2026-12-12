@@ -167,7 +167,11 @@ func _regional() -> void:
 ## colour (poppies, buttercups, chamomile, irises), a multimesh of tiny crossed
 ## blossoms whose colour rides in the instance data.
 func _flower_fields(rng: RandomNumberGenerator) -> void:
-	const HUES := [Color(0.75, 0.08, 0.05), Color(0.9, 0.72, 0.1), Color(0.92, 0.9, 0.82), Color(0.45, 0.25, 0.7), Color(0.85, 0.42, 0.55)]
+	# softened field colours: poppy, buttercup, chamomile, iris, pink, pale
+	# blue (flax) and a cream; a patch mixes its own hue with a second one and
+	# a scatter of the rest, and thins out and pales towards its edge
+	const HUES := [Color(0.66, 0.16, 0.1), Color(0.86, 0.72, 0.22), Color(0.9, 0.88, 0.8), Color(0.48, 0.34, 0.68),
+		Color(0.8, 0.5, 0.6), Color(0.5, 0.62, 0.82), Color(0.88, 0.8, 0.6)]
 	var mesh := _blossom_mesh()
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/blossom.gdshader")
@@ -195,6 +199,7 @@ func _flower_fields(rng: RandomNumberGenerator) -> void:
 			continue
 		patches += 1
 		var hue: Color = HUES[rng.randi() % HUES.size()]
+		var hue2: Color = HUES[rng.randi() % HUES.size()]
 		var rad := rng.randf_range(7.0, 18.0) if not hills else rng.randf_range(6.0, 13.0)
 		for k in int(rad * rad * 4.0):
 			var o := Vector2(rng.randfn(0.0, rad * 0.5), rng.randfn(0.0, rad * 0.5))
@@ -202,8 +207,13 @@ func _flower_fields(rng: RandomNumberGenerator) -> void:
 			var lay := terrain.layer_at(p.x, p.y)
 			if lay != 0 and not (hills and (lay == 1 or lay == 7)):
 				continue
-			var col: Color = hue if rng.randf() < 0.85 else HUES[rng.randi() % HUES.size()]
-			col = col.lightened(rng.randf_range(0.0, 0.15)).darkened(rng.randf_range(0.0, 0.12))
+			var edge := clampf(o.length() / rad, 0.0, 1.6)
+			if edge > 0.9 and rng.randf() < (edge - 0.9) * 0.9:
+				continue                                           # thinning out at the rim
+			var pick := rng.randf()
+			var col: Color = hue if pick < 0.58 - edge * 0.18 else (hue2 if pick < 0.82 else HUES[rng.randi() % HUES.size()])
+			col = col.lerp(Color(0.55, 0.6, 0.4), rng.randf_range(0.0, 0.2) + edge * 0.15)
+			col = col.lightened(rng.randf_range(0.0, 0.12)).darkened(rng.randf_range(0.0, 0.15))
 			var key := Vector2i(floori(p.x / 64.0), floori(p.y / 64.0))
 			if not cells.has(key):
 				cells[key] = []
