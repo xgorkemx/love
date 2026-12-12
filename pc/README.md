@@ -96,7 +96,7 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
     golems in the north-east, magma scorpions in the south-east, and in the
     far north-east the **Sun Altar** (`Outskirts._sun_altar`): a ring of
     standing stones and broken columns with a gate to the north-west, an
-    altar and a fire light, where Sun Guardians keep the **Sun Colossus**,
+    altar and a fire light, where Sun Guardians keep the **Celestial Colossus**,
     the Lv 60 world boss. A monster may name its own `respawn` seconds in
     the data: the Colossus wakes two minutes after it falls
     (`export_logic.mjs`), everything else after the usual few seconds.

@@ -556,14 +556,14 @@ stand at their posts.
   sparks from +7, and at +10 a wide halo, a rainbow sheen and a burst of
   sparks.
 
-## The far plains and the Sun Colossus
+## The far plains and the Celestial Colossus
 
 Past the eleven monster groups of Constantinople's plains (Lv 30 to 58) lie
 three new grounds from the Godot world: the **corsairs' landing** in the
 north (corsairs, gunners and Captain Vane), the **frost and ember fields**
 in the north-east (ice golems, flame golems, and magma scorpions in the
 south-east) and the **Sun Altar** in the far north-east, a ring of standing
-stones where Sun Guardians keep the **Sun Colossus**, the Lv 60 world boss.
+stones where Sun Guardians keep the **Celestial Colossus**, the Lv 60 world boss.
 The Colossus wakes again two minutes after it falls (`respawn` in the
 monster data); everything else keeps the usual few seconds.
 

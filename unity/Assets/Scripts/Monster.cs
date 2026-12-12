@@ -282,7 +282,11 @@ namespace Jade
                         {
                             var mats = r.sharedMaterials;
                             for (int i = 0; i < mats.Length; i++)
-                                if (mats[i] != null && mats[i].name.StartsWith("Fur")) mats[i] = Fur(mats[i], pal, tint);
+                                if (mats[i] != null && mats[i].name.StartsWith("Fur"))
+                                {
+                                    mats[i] = Fur(mats[i], pal, tint);
+                                    if (family == "golem" && Ember.TryGetValue(pal, out var ember)) Smoulder(mats[i], ember);
+                                }
                             r.sharedMaterials = mats;
                         }
                     }
@@ -293,8 +297,29 @@ namespace Jade
                 model = new GameObject("Missing");
                 model.transform.SetParent(transform, false);
             }
+            else if (!human && family == "golem" && Ember.TryGetValue(J.S(def, "pal"), out var glow) && col != null)
+            {
+                // embers, frost or sun motes rise off the stone
+                var motes = Fx.Sparkles(transform, new Vector3(0f, col.height * 0.55f, 0f), new Vector3(col.radius * 2.6f, col.height * 0.8f, col.radius * 2.6f),
+                    new Color(glow.r, glow.g, glow.b, 0.95f), 16f, 2.4f * Mathf.Max(1f, col.height / 2.4f));
+                motes.transform.SetParent(model.transform, true);
+            }
             foreach (var t in model.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = G.ActorLayer;
             Play("Idle");
+        }
+
+        /// The golems of ice, fire and the sun: the light that comes off the stone.
+        static readonly Dictionary<string, Color> Ember = new Dictionary<string, Color>
+        {
+            {"ice", new Color(0.4f, 0.8f, 1f)}, {"flame", new Color(1f, 0.45f, 0.1f)}, {"sun", new Color(1f, 0.85f, 0.4f)},
+        };
+
+        static void Smoulder(Material m, Color c)
+        {
+            if (m.HasProperty("_RimColor")) m.SetColor("_RimColor", c);
+            if (m.HasProperty("_Rim")) m.SetFloat("_Rim", 1.6f);
+            if (m.HasProperty("_RimPower")) m.SetFloat("_RimPower", 1.8f);
+            if (m.HasProperty("_Scatter")) m.SetColor("_Scatter", new Color(c.r * 0.5f, c.g * 0.5f, c.b * 0.5f, 1f));
         }
 
         static Material Fur(Material source, string pal, Color tint)
