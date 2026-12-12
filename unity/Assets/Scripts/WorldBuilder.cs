@@ -114,6 +114,8 @@ namespace Jade
                 }
                 groupNo++;
             }
+            // the valley mist of the mountains (decoration, after the plants)
+            try { Mist.Create(parent); } catch (System.Exception e) { Debug.LogException(e); }
         }
 
         /// <summary>

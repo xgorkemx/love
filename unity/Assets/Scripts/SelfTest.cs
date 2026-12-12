@@ -4964,11 +4964,11 @@ namespace Jade
             {
                 // the ranges (TERRAIN): from the plain, the foothills, toward the mesas, the karst, the far rows
                 ("mtn_north_plain", 0f, -170f, 180f, 4f, 10f),
-                ("mtn_foothills", 60f, -330f, 200f, 6f, 10f),
+                ("mtn_foothills", 100f, -280f, 200f, 6f, 10f),
                 ("mtn_mesas", 330f, 60f, 90f, 5f, 10f),
                 ("mtn_mesas_sw", 300f, 250f, 45f, 5f, 10f),
                 ("mtn_south", -60f, 330f, 0f, 5f, 10f),
-                ("mtn_east_karst", -420f, 0f, 270f, 6f, 10f),
+                ("mtn_east_karst", -250f, -60f, 280f, 8f, 10f),
                 ("mtn_plains_far", -1300f, -200f, 180f, 4f, 10f),
                 ("plain", -1500f, 400f, 200f, 10f, 9f),
                 ("plain_near", -1500f, 400f, 60f, 24f, 6f),
@@ -5015,6 +5015,78 @@ namespace Jade
                 CameraRig.I.Snap();
                 yield return Shot("scene_" + v.name, 14);
                 Note("scene " + v.name + " at " + at + " patches " + (GrassField.I != null ? GrassField.I.PatchCount : 0));
+            }
+            // the heights (LANDMARKS): the frontier wall on its ridge, a ruined watchtower, the cliff
+            // temple and its stair, the stone gate at the foot of the path, a shrine, the pine slopes
+            // and the valley mist, each looked at from the plain's side of it
+            Vector3 LmStand(float x, float z)
+            {
+                for (int r = 0; r < 30; r++)
+                    for (int k = 0; k < 16; k++)
+                    {
+                        float ang = k * Mathf.PI / 8f;
+                        float tx = x + Mathf.Cos(ang) * r * 2f, tz = z + Mathf.Sin(ang) * r * 2f;
+                        float ty = G.TerrainAt(tx, tz);
+                        if (ty > G.WaterY + 0.15f && Mathf.Abs(G.TerrainAt(tx + 2f, tz) - ty) < 1.4f && Mathf.Abs(G.TerrainAt(tx, tz + 2f) - ty) < 1.4f)
+                            return new Vector3(tx, ty + 0.05f, tz);
+                    }
+                return new Vector3(x, G.TerrainAt(x, z) + 0.05f, z);
+            }
+            var lmMarks = J.L(J.Get(G.World, "landmarks"));
+            Note("scene: landmarks " + lmMarks.Count + ", mist cards " + Mist.Cards);
+            Check(lmMarks.Count > 10, "only " + lmMarks.Count + " landmarks stand on the heights");
+            Check(Mist.Cards > 10, "only " + Mist.Cards + " mist cards lie in the valleys");
+            var lmLooks = new (string name, string kind, float back, float pitch, float dist)[]
+            {
+                ("lm_wall", "frontier_wall", 70f, 4f, 12f), ("lm_tower", "watchtower_ruin", 40f, 4f, 10f),
+                ("lm_temple", "cliff_temple", 50f, 2f, 12f), ("lm_gate", "stone_gate", 18f, 6f, 8f),
+                ("lm_shrine", "wayside_shrine", 9f, 10f, 5f), ("lm_pine_slopes", "frontier_wall", 220f, 3f, 12f),
+            };
+            foreach (var lmK in lmLooks)
+            {
+                Vector3 lmTarget = Vector3.zero;
+                bool lmHave = false;
+                foreach (object lmO in lmMarks)
+                {
+                    var lmL = J.L(lmO);
+                    if (lmL.Count < 4 || J.S(lmL[0]) != lmK.kind) continue;
+                    lmTarget = G.P(J.F(lmL[1]), J.F(lmL[2]), J.F(lmL[3]));
+                    lmHave = true;
+                    break;
+                }
+                if (!lmHave) { Note("scene " + lmK.name + ": no " + lmK.kind); continue; }
+                Vector2 lmHome = -new Vector2(lmTarget.x, lmTarget.z).normalized;
+                Vector3 lmAt = LmStand(lmTarget.x + lmHome.x * lmK.back, lmTarget.z + lmHome.y * lmK.back);
+                float lmYaw = Mathf.Atan2(lmTarget.x - lmAt.x, lmTarget.z - lmAt.z) * Mathf.Rad2Deg;
+                p.Place(lmAt, Quaternion.Euler(0f, lmYaw, 0f));
+                CameraRig.I.SetView(lmYaw, lmK.pitch, lmK.dist);
+                CameraRig.I.Snap();
+                yield return Shot("scene_" + lmK.name, 14);
+                Note("scene " + lmK.name + " at " + lmAt + " looking at " + lmTarget);
+            }
+            {
+                // the mist: the card nearest the plain, from 160 m off on the plain's side
+                Vector3 lmBest = Vector3.zero;
+                float lmLeast = float.MaxValue;
+                foreach (object lmO in J.L(J.Get(G.World, "mist")))
+                {
+                    var lmL = J.L(lmO);
+                    if (lmL.Count < 6) continue;
+                    var lmC = G.P(J.F(lmL[0]), J.F(lmL[1]), J.F(lmL[2]));
+                    float lmD = new Vector2(lmC.x, lmC.z).magnitude;
+                    if (lmD < lmLeast) { lmLeast = lmD; lmBest = lmC; }
+                }
+                if (lmLeast < float.MaxValue)
+                {
+                    Vector2 lmHome = -new Vector2(lmBest.x, lmBest.z).normalized;
+                    Vector3 lmAt = LmStand(lmBest.x + lmHome.x * 160f, lmBest.z + lmHome.y * 160f);
+                    float lmYaw = Mathf.Atan2(lmBest.x - lmAt.x, lmBest.z - lmAt.z) * Mathf.Rad2Deg;
+                    p.Place(lmAt, Quaternion.Euler(0f, lmYaw, 0f));
+                    CameraRig.I.SetView(lmYaw, 3f, 12f);
+                    CameraRig.I.Snap();
+                    yield return Shot("scene_lm_mist", 14);
+                    Note("scene lm_mist at " + lmAt + " looking at " + lmBest);
+                }
             }
             Note("scene: peaks " + Peaks.Placed + " placed, " + Peaks.Solid + " solid, from " + Peaks.Templates + " models");
             Check(Peaks.Placed > 60, "only " + Peaks.Placed + " rock towers and cliffs stand round the region");
@@ -5193,6 +5265,20 @@ namespace Jade
                 Camera.main.transform.LookAt(at);
                 yield return Shot(e.Item1, 14);
                 CameraRig.Free = false;
+            }
+            // the four gates: through each passage from the road outside to the street inside
+            // (the gate guards stand 4.6 m off the middle line, the way between them stays clear)
+            foreach (var (gx, gz) in new[] { (0f, -1f), (0f, 1f), (1f, 0f), (-1f, 0f) })
+            {
+                Vector3 from = G.OnGround(G.P(gx * 150f, 0f, gz * 150f)), to = G.OnGround(G.P(gx * 110f, 0f, gz * 110f));
+                p.Place(from, Quaternion.LookRotation(Vector3.ProjectOnPlane(to - from, Vector3.up)));
+                yield return null;
+                p.WalkTo(to);
+                float limit = Time.time + 30f;
+                while (p.HasGoal && Time.time < limit) yield return null;
+                float off = Vector2.Distance(new Vector2(p.transform.position.x, p.transform.position.z), new Vector2(to.x, to.z));
+                Note("gate walk (" + gx * 130f + ", " + gz * 130f + "): ended " + off.ToString("0.00") + " m from the street inside");
+                Check(off < 1f, "the way through the gate at (" + gx * 130f + ", " + gz * 130f + ") is shut: the walk stopped " + off.ToString("0.0") + " m short");
             }
         }
 

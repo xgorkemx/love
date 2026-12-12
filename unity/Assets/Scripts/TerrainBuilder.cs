@@ -59,8 +59,8 @@ namespace Jade
         /// The distant ranges round the land, baked from Godot's Horizon
         /// (horizon.bin: the rows near, middle and far, each its vertices in
         /// Godot's coordinates, their normals, sRGB colours with the row in
-        /// alpha, and triangles outer to inner). Drawn before the ground, far
-        /// row first (Jade/Horizon).
+        /// alpha, and triangles outer to inner). Drawn after the sky and the
+        /// ground, only where the sky shows, far row first (Jade/Horizon).
         /// </summary>
         static void BuildHorizon(Transform parent)
         {
@@ -95,7 +95,7 @@ namespace Jade
                     go.transform.SetParent(root, false);
                     go.AddComponent<MeshFilter>().sharedMesh = mesh;
                     var mr = go.AddComponent<MeshRenderer>();
-                    var m = new Material(shader) { renderQueue = 1992 - row };     // the far row first
+                    var m = new Material(shader) { renderQueue = 2503 - row };     // after the sky, the far row first
                     mr.sharedMaterial = m;
                     mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                     mr.receiveShadows = false;

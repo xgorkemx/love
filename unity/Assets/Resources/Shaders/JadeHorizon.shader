@@ -1,10 +1,10 @@
 // The distant ranges round the land (TerrainBuilder.BuildHorizon, baked from
 // Godot's Horizon): three rows of mountains, each paler and bluer than the one
 // in front, mist at the foot of every row. They stand far past the camera's
-// far plane, so every vertex is given a depth just short of it: the rows are
-// drawn before the ground (queue 1990-1992, far row first, each row's
-// triangles outer to inner), the ground then covers them wherever it stands,
-// and the sky is not drawn over them. The scene fog would turn them to one
+// far plane, so every vertex is given a depth just short of it. They are drawn
+// after the sky and the ground (queue 2501-2503, far row first, each row's
+// triangles outer to inner): the depth test leaves them only where nothing
+// but sky stands, and the sky cannot be drawn over them. The scene fog would turn them to one
 // flat colour: the haze here is their own, towards the fog's colour.
 Shader "Jade/Horizon"
 {
@@ -15,7 +15,7 @@ Shader "Jade/Horizon"
     }
     SubShader
     {
-        Tags { "Queue" = "Geometry-10" "RenderType" = "Opaque" "IgnoreProjector" = "True" }
+        Tags { "Queue" = "Geometry+501" "RenderType" = "Opaque" "IgnoreProjector" = "True" }
         Cull Off
         ZWrite On
         ZTest LEqual

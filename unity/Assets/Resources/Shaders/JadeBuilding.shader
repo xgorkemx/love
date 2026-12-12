@@ -36,19 +36,34 @@ Shader "Jade/Building"
         // Standard shading whose highlights roll off instead of burning out: a
         // polished stone way or lacquer at the mirror angle to the sun (or the
         // sky in a probe) would reach ten or twenty times white and bloom into
-        // a white sheet.  Up to about a sunlit white wall nothing changes; above
-        // it the light is eased towards a ceiling (higher for metal, so gilding
-        // still sparkles), the hue kept.  Emission (lamps) is added after this.
+        // a white sheet.  The diffuse light is left as it is; the specular part
+        // (what is left over) is eased towards a ceiling above a knee, low for
+        // stone, tiles and lacquer, high for metal so gilding still sparkles,
+        // the hue kept.  Then the whole is kept a little under the bloom's
+        // reach.  Emission (lamps, lit paper) is added after this.
         inline half4 LightingStone (SurfaceOutputStandard s, half3 viewDir, UnityGI gi)
         {
             half4 c = LightingStandard(s, viewDir, gi);
-            half m = max(c.r, max(c.g, c.b));
-            const half knee = 1.45;
-            half top = lerp(1.65, 2.6, s.Metallic);
+            half3 specColor;
+            half oneMinusReflectivity;
+            half3 dif = DiffuseAndSpecularFromMetallic(s.Albedo, s.Metallic, specColor, oneMinusReflectivity);
+            half3 diffuse = dif * (gi.indirect.diffuse + gi.light.color * saturate(dot(s.Normal, gi.light.dir)));
+            half3 spec = max(c.rgb - diffuse, 0.0);
+            half m = max(spec.r, max(spec.g, spec.b));
+            half knee = lerp(0.3, 0.9, s.Metallic), top = lerp(0.55, 2.2, s.Metallic);
             if (m > knee)
             {
                 half over = m - knee;
-                c.rgb *= (knee + over / (1.0 + over / (top - knee))) / m;
+                spec *= (knee + over / (1.0 + over / (top - knee))) / m;
+                c.rgb = min(c.rgb, diffuse + spec);
+            }
+            m = max(c.r, max(c.g, c.b));
+            const half k2 = 1.45;
+            half top2 = lerp(1.65, 2.6, s.Metallic);
+            if (m > k2)
+            {
+                half over = m - k2;
+                c.rgb *= (k2 + over / (1.0 + over / (top2 - k2))) / m;
             }
             return c;
         }
