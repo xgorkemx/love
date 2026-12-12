@@ -707,8 +707,10 @@ def _hairline(L, P, front=0.048, nape=0.075):
     """Height of the hairline around the head at each point's azimuth (0 = forehead)."""
     th = np.degrees(np.abs(np.arctan2(P[:, 0], -(P[:, 1] - 0.01))))
     ez = L.ez
-    tab_a = [0, 30, 55, 75, 95, 108, 125, 145, 180]
-    tab_z = [ez + front, ez + front - 0.004, ez + 0.032, ez + 0.022, ez + 0.020, ez + 0.006, ez - 0.03, L.neck + nape + 0.012, L.neck + nape]
+    f = front - 0.006
+    tab_a = [0, 12, 30, 45, 60, 75, 90, 108, 125, 145, 180]
+    tab_z = [ez + f - 0.002, ez + f, ez + f - 0.001, ez + f - 0.008, ez + 0.020, ez + 0.010, ez + 0.004, ez + 0.002, ez - 0.03,
+             L.neck + nape + 0.012, L.neck + nape]
     return np.interp(th, tab_a, tab_z)
 
 
@@ -726,23 +728,44 @@ def _shell(G, L, head, flow, t0, t1, grooves=40, amp=0.0008, front=0.048, nape=0
     kill = []
     for f in bm.faces:
         c = np.array(f.calc_center_median())
-        if c[2] < hl(c) or np.linalg.norm(np.abs(c) * [1, 0, 0] + c * [0, 1, 1] - ear) < 0.028 or abs(c[0]) > 0.12:
+        if c[2] < hl(c) - 0.02 or np.linalg.norm(np.abs(c) * [1, 0, 0] + c * [0, 1, 1] - ear) < 0.026 or abs(c[0]) > 0.12:
             kill.append(f)
     bmesh.ops.delete(bm, geom=kill, context='FACES')
     bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=cuts, use_grid_fill=True, smooth=1.0)
+    # a clean hairline: cut the fine faces again along the line
+    kill = []
+    for f in bm.faces:
+        c = np.array(f.calc_center_median())
+        if c[2] < hl(c) - 0.002:
+            kill.append(f)
+    bmesh.ops.delete(bm, geom=kill, context='FACES')
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+    # put the boundary exactly on the hairline curve, back on the skin: a clean, soft edge
+    from mathutils.bvhtree import BVHTree
+    hb = bmesh.new(); hb.from_mesh(head.data); hb.transform(mw)
+    hbvh = BVHTree.FromBMesh(hb)
+    for _ in range(2):
+        for v in [v for v in bm.verts if v.is_boundary]:
+            p = np.array(v.co[:])
+            p[2] = hl(p) if abs(p[0]) < 0.11 and p[2] > L.ez - 0.02 else p[2]
+            loc = hbvh.find_nearest(mathvec(p))[0]
+            if loc is not None:
+                v.co = loc
+        bmesh.ops.smooth_vert(bm, verts=[v for v in bm.verts if v.is_boundary], factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    hb.free()
     inner = [v for v in bm.verts if not v.is_boundary]
     bm.normal_update()
     P = np.array([v.co[:] for v in bm.verts])
     Nn = np.array([v.normal[:] for v in bm.verts])
     h = _hairline(L, P, front, nape)
-    rise = _ss(0.0, 0.025, P[:, 2] - h)
+    rise = _ss(-0.002, 0.02, P[:, 2] - h)
     top = _ss(L.ez + 0.03, L.ez + 0.11, P[:, 2])
     if flow == 'up':
         coord = np.arctan2(P[:, 0], -(P[:, 1] - 0.0))
     else:
         coord = np.arctan2(P[:, 0], P[:, 2] - flow)
     g = 0.5 + 0.5 * np.cos(grooves * coord)
-    t = (t0 + t1 * top) * rise + 0.0004 + amp * (g - 0.5) * 2 * rise
+    t = (t0 + t1 * top) * rise + 0.0003 + amp * (g - 0.5) * 2 * rise
     for v, d, n_ in zip(bm.verts, t, Nn):
         v.co += mathvec(n_ * d)
     for _ in range(1):
@@ -803,24 +826,27 @@ def make_hair(k, by, G=None):
 
     def lock(sx, z0, z1, r0=0.007, r1=0.002, out=0.0):
         """A side lock from the temple down in front of the ear."""
-        c = [(sx * 0.066, -0.046, ez + 0.040), (sx * (0.080 + out), -0.040, ez + 0.005),
-             (sx * (0.084 + out), -0.034, z0 + 0.5 * (z1 - z0) + 0.02), (sx * (0.086 + out), -0.040, z1)]
-        return tail(c, r0, r1, ratio=0.55, k_=6, amp=0.12, side=(sx, -0.3, 0), gap=0.003)
+        c = [(sx * 0.064, -0.040, ez + 0.044), (sx * (0.078 + out), -0.026, ez + 0.006),
+             (sx * (0.081 + out), -0.020, z0 + 0.5 * (z1 - z0) + 0.02), (sx * (0.080 + out), -0.022, z1)]
+        return tail(c, r0, r1, ratio=0.4, k_=5, amp=0.15, side=(0.4 * sx, -1, 0), gap=0.002)
 
     styles = {}
     # 1  high topknot with a cloth band and a long tail
-    sh = _shell(G, L, head, 'up', 0.004, 0.004, grooves=44)
+    sh = _shell(G, L, head, 'up', 0.005, 0.010, grooves=44)
     bun_c = np.array([0.0, 0.012, T + 0.004])
     parts = [sh,
-             tail([bun_c + (0, 0, -0.012), bun_c + (0, 0, 0.004), bun_c + (0, -0.002, 0.020), bun_c + (0, 0.004, 0.034)],
-                  0.017, 0.006, k_=10, amp=0.10, gap=-1, power=0.6),
-             _sweep(G, *_ring(bun_c + (0, 0, -0.002), 0.0165, 0.0035), k=0, amp=0, seg=12, mat=1, closed=True)[:6],
-             tail([bun_c + (0, 0.004, 0.030), bun_c + (0, 0.035, 0.040), bun_c + (0, 0.075, 0.005), back(1.66, gap=0.03),
-                   back(1.52, gap=0.025), back(1.40, gap=0.02), back(1.30, gap=0.02)], 0.015, 0.003, ratio=0.6, k_=12, amp=0.12,
+             tail([bun_c + (0, 0, -0.014), bun_c + (0, 0, 0.004), bun_c + (0, 0.0, 0.020), bun_c + (0, 0.002, 0.036)],
+                  0.021, 0.017, k_=12, amp=0.10, gap=-1, power=2.0),
+             _sweep(G, *_ring(bun_c + (0, 0, 0.0), 0.0205, 0.0045), k=0, amp=0, seg=12, mat=1, closed=True)[:6],
+             tail([bun_c + (0, 0.012, 0.018), bun_c + (0, 0.032, 0.012), bun_c + (0, 0.06, -0.02), back(1.68, gap=0.03),
+                   back(1.55, gap=0.03), back(1.42, gap=0.025), back(1.30, gap=0.025)], 0.016, 0.003, ratio=0.6, k_=12, amp=0.12,
                   side=(0, 1, 0))]
+    for sx in (-1, 1):   # the two ends of the cloth band
+        parts.append(tail([bun_c + (sx * 0.006, 0.02, 0.0), bun_c + (sx * 0.012, 0.04, -0.03), bun_c + (sx * 0.016, 0.05, -0.08)],
+                          0.007, 0.006, ratio=0.15, k_=0, amp=0.0, mat=1, side=(0, 1, 0), gap=0.006))
     styles['Hair_Topknot'] = parts
     # 2  long low ponytail with a ribbon
-    sh = _shell(G, L, head, ez - 0.04, 0.004, 0.005, grooves=46)
+    sh = _shell(G, L, head, ez - 0.04, 0.005, 0.008, grooves=46)
     t0 = back(ez - 0.035, gap=0.012)
     parts = [sh,
              tail([t0 + (0, -0.012, 0.01), t0, back(1.56, gap=0.03), back(1.45, gap=0.025), back(1.33, gap=0.02), back(1.24, gap=0.02)],
@@ -839,11 +865,11 @@ def make_hair(k, by, G=None):
              _sweep(G, *_ring(kc + (0, 0.004, 0.002), 0.0115, 0.0028, axis='y'), k=0, amp=0, seg=12, mat=1, closed=True)[:6]]
     styles['Hair_SlickedKnot'] = parts
     # 4  half-up: a crown bun with a hairpin, the rest falling to the shoulders
-    sh = _shell(G, L, head, 'up', 0.004, 0.004, grooves=44)
+    sh = _shell(G, L, head, 'up', 0.005, 0.010, grooves=44)
     bc = np.array([0.0, 0.045, T - 0.012])
     parts = [sh,
              tail([bc + (0, -0.01, -0.01), bc + (0, 0.0, 0.002), bc + (0, 0.008, 0.012), bc + (0, 0.012, 0.022)],
-                  0.016, 0.005, k_=10, amp=0.10, gap=-1, power=0.6),
+                  0.018, 0.014, k_=10, amp=0.10, gap=-1, power=2.0),
              _sweep(G, np.array([bc + (-0.05, 0.0, 0.006), bc + (0.055, 0.0, 0.006)]), np.array([0.0018, 0.0018]), k=0, amp=0, seg=8, mat=3),
              _sweep(G, np.array([bc + (0.055, 0, 0.006), bc + (0.060, 0, 0.006), bc + (0.066, 0, 0.006)]), np.array([0.004, 0.006, 0.001]), k=6, amp=0.2, seg=12, mat=2)]
     for i, a in enumerate(np.radians([125, 150, 180, 210, 235])):
@@ -852,14 +878,14 @@ def make_hair(k, by, G=None):
         parts.append(tail([p0, p0 * [1.05, 1.05, 1] + (0, 0.01, -0.05), back(1.53, x=x * 1.2, gap=0.02) + (0, 0, 0), back(1.47, x=x * 1.3, gap=0.02)],
                           0.012, 0.004, ratio=0.5, k_=8, amp=0.12, side=(x, y - 0.01, 0)))
     for sx in (-1, 1):
-        parts.append(lock(sx, ez - 0.02, zc - 0.005, 0.006, 0.0018))
+        parts.append(lock(sx, ez - 0.02, zc - 0.005, 0.010, 0.003))
     styles['Hair_CrownBun'] = parts
     # 5  short neat warrior cut with side locks
-    sh = _shell(G, L, head, ez - 0.01, 0.005, 0.004, grooves=48)
-    parts = [sh] + [lock(sx, ez - 0.03, nz - 0.03, 0.006, 0.0018) for sx in (-1, 1)]
+    sh = _shell(G, L, head, ez - 0.01, 0.006, 0.008, grooves=48)
+    parts = [sh] + [lock(sx, ez - 0.03, nz - 0.03, 0.010, 0.003) for sx in (-1, 1)]
     styles['Hair_WarriorCut'] = parts
     # 6  long straight hair past the shoulders, long side locks framing the face
-    sh = _shell(G, L, head, 'up', 0.005, 0.005, grooves=44)
+    sh = _shell(G, L, head, 'up', 0.006, 0.010, grooves=44)
     parts = [sh]
     for a in np.radians(np.linspace(112, 248, 9)):
         x, y = 0.08 * np.sin(a), 0.01 - 0.095 * np.cos(a)
@@ -867,20 +893,20 @@ def make_hair(k, by, G=None):
         parts.append(tail([p0, p0 * [1.08, 1.08, 1] + (0, 0.005, -0.06), back(1.52, x=x * 1.25, gap=0.02), back(1.40, x=x * 1.35, gap=0.02),
                            back(1.30, x=x * 1.4, gap=0.02)], 0.015, 0.004, ratio=0.45, k_=8, amp=0.12, side=(x, y - 0.01, 0)))
     for sx in (-1, 1):
-        parts.append(tail([(sx * 0.066, -0.046, ez + 0.040), (sx * 0.082, -0.040, ez + 0.0), (sx * 0.085, -0.040, nz - 0.04),
-                           (sx * 0.09, -0.07, 1.52), (sx * 0.10, -0.11, 1.42)], 0.008, 0.002, ratio=0.5, k_=6, amp=0.12,
-                          side=(sx, -0.3, 0), gap=0.004))
+        parts.append(tail([(sx * 0.064, -0.040, ez + 0.044), (sx * 0.080, -0.026, ez + 0.0), (sx * 0.084, -0.022, nz - 0.04),
+                           (sx * 0.09, -0.05, 1.52), (sx * 0.10, -0.08, 1.44)], 0.013, 0.007, ratio=0.4, k_=5, amp=0.15,
+                          side=(0.4 * sx, -1, 0), gap=0.003))
     styles['Hair_LongFlowing'] = parts
     # 7  a thin long moustache and a small goatee (the mature master)
     parts = []
     for sx in (-1, 1):
         c = body.snap(_spline([(sx * 0.003, ny + 0.013, nz - 0.012), (sx * 0.014, ny + 0.017, nz - 0.017),
-                               (sx * 0.024, yf + 0.004, zm + 0.001), (sx * 0.028, yf + 0.012, zm - 0.014)], 16), 0.0016)
+                               (sx * 0.024, yf + 0.004, zm + 0.001), (sx * 0.028, yf + 0.012, zm - 0.014)], 16), 0.0026)
         c = np.vstack([c, c[-1] + (sx * 0.002, 0.0, -0.018), c[-1] + (sx * 0.003, -0.002, -0.032)])
-        parts.append(_sweep(G, c, np.linspace(0.0016, 0.0006, len(c)), 1.0, 4, 0.15, seg=10))
-    g = body.snap(_spline([(0, yf + 0.0, zm - 0.012), (0, yf + 0.001, zc + 0.006), (0, yf + 0.004, zc - 0.006)], 12), 0.002)
+        parts.append(_sweep(G, c, np.linspace(0.0026, 0.0009, len(c)), 0.8, 4, 0.15, seg=10))
+    g = body.snap(_spline([(0, yf + 0.0, zm - 0.012), (0, yf + 0.001, zc + 0.006), (0, yf + 0.004, zc - 0.006)], 12), 0.0035)
     g = np.vstack([g, g[-1] + (0, -0.003, -0.014)])
-    parts.append(_sweep(G, g, np.linspace(0.005, 0.0012, len(g)), 0.55, 6, 0.15, seg=14, side=(0, -1, 0)))
+    parts.append(_sweep(G, g, np.linspace(0.0075, 0.0015, len(g)), 0.55, 6, 0.15, seg=14, side=(0, -1, 0)))
     styles['Hair_MoustacheGoatee'] = parts
 
     mats = [hm, cm, gm, pm]

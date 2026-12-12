@@ -1,0 +1,836 @@
+"""Sculpted hairstyles of the female body (Hair_<Name>), built procedurally in Blender.
+
+Called from faces_female.build() before the face keys are made, so every style takes the
+Face1..Face8 keys like the kit's Hair_* meshes (and is hidden under helmets the same way:
+the game hides every Hair_* mesh when a head piece is worn).
+
+Style: solid stylised hair, as in a painted game portrait - a closed sculpted mass with
+clear strand-clump grooves and a soft sheen (no hair cards). Every style is assembled from
+four generators:
+
+  drape()   a sheet of strands that starts at a whorl / gathering point on the scalp and
+            either hugs the skull up to the hairline (an up-do) or falls under gravity and
+            slides off the head and shoulders (collision with Body_Head and Body_Torso);
+            the strands are resampled into one quad grid, grooved per clump, and the cut
+            ends are folded back in so they read as a thick blunt cut
+  tube()    a grooved tube along a path (ponytail, locks, buns coiled as a spiral, the
+            three strands of a braid, hair loops of a chignon), tapering into a clumped tip
+  strip()   a thin flat ribbon along a path
+  bead() / pin()   ornaments (hairpins, beads, a flower, rings)
+
+Materials: M_HairSculpt (the hair: a grey strand texture the game tints with the hair
+colour, like the kit's hair), M_Orn_Gold, M_Orn_Jade, M_Orn_Ribbon (ornaments; the game
+should leave M_Orn_* untinted). Weights: Head, fading to neck_01 and spine_03 down the
+back for long hair, so hanging hair follows the upper body.
+
+STYLES lists the names in the order the game should append them to its female hair list.
+"""
+import math
+import os
+import numpy as np
+
+STYLES = ['Hair_Chignon', 'Hair_TwinBuns', 'Hair_StraightBangs', 'Hair_HighPonytail',
+          'Hair_SideSwept', 'Hair_HalfUp', 'Hair_SideBraid']
+
+UP = np.array([0.0, 0.0, 1.0])
+
+
+def _n(v):
+    v = np.asarray(v, float)
+    l = np.linalg.norm(v)
+    return v / l if l > 1e-12 else v
+
+
+def _ss(a, b, t):
+    t = min(max((t - a) / (b - a), 0.0), 1.0)
+    return t * t * (3 - 2 * t)
+
+
+def _world(o):
+    a = np.empty(len(o.data.vertices) * 3)
+    o.data.vertices.foreach_get('co', a)
+    M = np.array(o.matrix_world)
+    return a.reshape(-1, 3) @ M[:3, :3].T + M[:3, 3]
+
+
+class Mesh:
+    """A growing vertex / face / uv / material-index list."""
+
+    def __init__(self):
+        self.V, self.F, self.UV, self.M = [], [], [], []
+
+    def add(self, p, uv=(0.0, 0.0)):
+        self.V.append(tuple(float(c) for c in p))
+        self.UV.append(uv)
+        return len(self.V) - 1
+
+    def face(self, idx, mat=0):
+        if len(set(idx)) >= 3:
+            self.F.append(tuple(idx))
+            self.M.append(mat)
+
+
+class Scene:
+    """Collision surfaces and the hair region of the base head."""
+
+    def __init__(self, by, hd):
+        from mathutils import Vector
+        from mathutils.bvhtree import BVHTree
+        self.hd = hd
+        h = by['Body_Head']
+        H = _world(h)
+        self.H = H
+        polys = [tuple(p.vertices) for p in h.data.polygons]
+        self.head = BVHTree.FromPolygons([Vector(v) for v in H], polys)
+        V, P = list(H), list(polys)
+        t = by.get('Body_Torso')
+        if t is not None:
+            T = _world(t)
+            off = len(V)
+            V += list(T)
+            P += [tuple(i + off for i in p.vertices) for p in t.data.polygons]
+        self.body = BVHTree.FromPolygons([Vector(v) for v in V], P)
+        ref = by.get('Hair_Buns')                       # the kit's pulled-back cap: our hairline
+        self.cap = None
+        if ref is not None:
+            R = _world(ref)
+            self.cap = BVHTree.FromPolygons([Vector(v) for v in R], [tuple(p.vertices) for p in ref.data.polygons])
+        self.C = np.array([0.0, hd.ec[1] + 0.065, hd.ec[2] + 0.01])
+        self.top = float(H[:, 2].max())
+        self.ez = float(hd.ec[2])
+        self.V = Vector
+
+    def nearest(self, p, tree=None):
+        loc, nrm, _, _ = (tree or self.body).find_nearest(self.V(p))
+        loc, nrm = np.array(loc), np.array(nrm)
+        if np.dot(nrm, p - loc) < 0 and np.dot(nrm, loc - self.C) < 0:
+            nrm = -nrm
+        return loc, nrm
+
+    def surface(self, d):
+        """The outermost head point along direction d from the head centre."""
+        o = self.C + d * 0.4
+        loc, nrm, _, _ = self.head.ray_cast(self.V(o), self.V(-d))
+        if loc is None:
+            return self.C + d * 0.09, d
+        return np.array(loc), np.array(nrm)
+
+    # the hairline: height above the eye line by azimuth around the head (0 = front, pi = back);
+    # a smooth closed curve: forehead, temples, sideburn, over the ear, behind it, the nape
+    HAIRLINE = [(0.0, 0.066), (0.40, 0.062), (0.78, 0.044), (1.02, 0.020), (1.17, 0.004), (1.32, 0.022),
+                (1.62, 0.026), (1.95, 0.002), (2.30, -0.050), (2.75, -0.078), (math.pi, -0.084)]
+
+    def hairline_z(self, x, y):
+        a = abs(math.atan2(x, -(y - self.C[1])))
+        H = self.HAIRLINE
+        for (a0, z0), (a1, z1) in zip(H[:-1], H[1:]):
+            if a <= a1:
+                t = (a - a0) / (a1 - a0)
+                t = t * t * (3 - 2 * t)
+                return self.ez + z0 + (z1 - z0) * t
+        return self.ez + H[-1][1]
+
+    def in_hair(self, q, n=None):
+        return q[2] > self.hairline_z(q[0], q[1])
+
+
+# ------------------------------------------------------------------ strands
+def strand(sc, start, d0, *, plane=None, stick=False, grav=0.0, margin=0.010, h=0.004, max_len=0.6,
+           stop=None, drift=None):
+    """Walk one strand from start (on the scalp) in direction d0. stick: hug the skull at
+    margin (an up-do); else fall under gravity and slide off head and shoulders.
+    Returns (points, reason) with reason 'hairline', 'stop' or 'len'."""
+    p = np.array(start, float)
+    d = _n(d0)
+    pts = [p.copy()]
+    s = 0.0
+    reason = 'len'
+    it = 0
+    while s < max_len and it < int(max_len / h * 2) + 10:
+        it += 1
+        d = d - UP * grav
+        if drift is not None:
+            d = d + drift(p, s)
+        if plane is not None:
+            d = d - plane * np.dot(d, plane)
+        d = _n(d)
+        q = p + d * h
+        loc, nrm = sc.nearest(q)
+        m = margin(q, s) if callable(margin) else margin
+        sd = np.dot(q - loc, nrm)
+        if stick or sd < m:
+            q = loc + nrm * m
+        if stick and not sc.in_hair(loc, nrm):
+            reason = 'hairline'
+            break
+        s += np.linalg.norm(q - p)
+        d = _n(q - p)
+        p = q
+        pts.append(p.copy())
+        if stop is not None and stop(p, s):
+            reason = 'stop'
+            break
+    return np.array(pts), reason
+
+
+def _resample(P, rows):
+    seg = np.linalg.norm(np.diff(P, axis=0), axis=1)
+    S = np.concatenate([[0.0], np.cumsum(seg)])
+    L = S[-1]
+    out = []
+    for r in rows:
+        if r >= L:
+            break
+        out.append([np.interp(r, S, P[:, k]) for k in range(3)])
+    out.append(P[-1])
+    return np.array(out), L
+
+
+ROWS = np.concatenate([np.arange(0.0, 0.16, 0.0055), np.arange(0.16, 1.2, 0.013)])
+
+
+def back_y(sc, x, z):
+    """The body's back surface (largest y) at (x, z), by a ray from behind."""
+    loc, _, _, _ = sc.body.ray_cast(sc.V((x, 0.6, z)), sc.V((0.0, -1.0, 0.0)))
+    return loc[1] if loc is not None else 0.03
+
+
+def front_y(sc, x, z):
+    loc, _, _, _ = sc.body.ray_cast(sc.V((x, -0.6, z)), sc.V((0.0, 1.0, 0.0)))
+    return loc[1] if loc is not None else -0.05
+
+
+def hang_strand(sc, start, d0, plane, *, margin=0.010, h=0.004, stop=None, updo=False, max_len=1.0, front_max=0.95):
+    """One strand: it hugs the skull from the whorl (phase 1) until it reaches the hairline
+    (an up-do), a stop rule (a cut), or the underside of the skull, where it is released and
+    falls (phase 2): side and back strands slide behind the shoulders onto the back, strands
+    from the face side fall in front of the shoulders. Returns (points, reason, class, release length)."""
+    p = np.array(start, float)
+    d = _n(d0)
+    pts = [p.copy()]
+    s = 0.0
+    it = 0
+    while s < max_len and it < 400:
+        it += 1
+        d = d - plane * np.dot(d, plane)
+        d = _n(d)
+        q = p + d * h
+        loc, nrm = sc.nearest(q, sc.head)
+        if updo and not sc.in_hair(loc):
+            return np.array(pts), 'hairline', 'cap', s
+        q = loc + nrm * margin
+        s += np.linalg.norm(q - p)
+        d = _n(q - p)
+        p = q
+        pts.append(p.copy())
+        if stop is not None and stop(p, s):
+            return np.array(pts), 'stop', 'cap', s
+        if abs(p[0]) < 0.064 and p[1] < -0.03 and sc.ez - 0.08 < p[2] < sc.ez + 0.026:
+            return np.array(pts), 'stop', 'cap', s          # never over the eyes and face
+        if not updo and (nrm[2] < -0.2 or loc[2] < 1.575):
+            break
+    else:
+        return np.array(pts), 'len', 'cap', s
+    rel = s
+    th = math.atan2(p[0], -(p[1] - sc.C[1]))
+    cls = 'front' if abs(th) < front_max else 'back'
+    x0, y0, z0 = p
+    if cls == 'back':
+        xt = math.copysign(0.115 * max(0.0, (math.pi - abs(th)) / (math.pi - front_max)) ** 0.85, p[0])
+    while s < max_len and it < 800:
+        it += 1
+        z = p[2] - 0.006
+        w = _ss(0.0, 0.17, z0 - z)
+        if cls == 'back':
+            x = x0 + (xt - x0) * w
+            yt = back_y(sc, x, z) + 0.016 if z < 1.53 else y0
+            y = y0 + (max(yt, y0) - y0) * w
+            if z < 1.53:
+                y = max(y, back_y(sc, x, z) + 0.013)
+        else:
+            x, y = p[0], p[1]
+            q = np.array([x, y, z])
+            loc, nrm = sc.nearest(q, sc.head)
+            if np.dot(q - loc, nrm) < 0.007:
+                q = loc + nrm * 0.007
+                x, y = q[0], q[1]
+            if z < 1.50:
+                y = min(y, front_y(sc, x, z) - 0.012)
+        q = np.array([x, y, z])
+        s += np.linalg.norm(q - p)
+        p = q
+        pts.append(p.copy())
+        if stop is not None and stop(p, s):
+            return np.array(pts), 'stop', cls, rel
+    return np.array(pts), 'len', cls, rel
+
+
+def drape(sc, mesh, pole, *, nb=120, clump=5, azim=None, stick_fn=None, margin=0.010,
+          max_len=None, stop=None, depth=0.0026, taper_hairline=True, rim=0.006, seed=1, mat=0,
+          a0=0.06, front_max=0.95):
+    """A sheet of nb strands around a whorl / gathering point 'pole' (a direction from the head
+    centre). azim(beta) -> True to grow that strand; stick_fn(beta) -> an up-do strand (ends at
+    the hairline); max_len(beta); stop(beta) -> stop(p, s)."""
+    rng = np.random.default_rng(seed)
+    dp = _n(pole)
+    fwd = np.array([0.0, -1.0, 0.0])
+    e1 = _n(fwd - dp * np.dot(fwd, dp))
+    e2 = np.cross(dp, e1)
+    strands = []
+    for i in range(nb):
+        b = 2 * math.pi * i / nb
+        if azim is not None and not azim(b):
+            strands.append(None)
+            continue
+        e = math.cos(b) * e1 + math.sin(b) * e2
+        dirn = math.cos(a0) * dp + math.sin(a0) * e
+        q, nrm = sc.surface(dirn)
+        updo = stick_fn(b) if stick_fn else False
+        start = q + nrm * margin
+        t0 = e - nrm * np.dot(e, nrm)
+        P, why, cls, rel = hang_strand(sc, start, t0, np.cross(dp, e), margin=margin, stop=stop(b) if stop else None,
+                                       updo=updo, max_len=max_len(b) if max_len else 0.6, front_max=front_max)
+        tapered = why == 'hairline'
+        if tapered and taper_hairline and len(P) > 3:
+            seg = np.linalg.norm(np.diff(P, axis=0), axis=1)
+            S = np.concatenate([[0.0], np.cumsum(seg)])
+            L = S[-1]
+            for j, (pp, ss) in enumerate(zip(P, S)):
+                loc, nr = sc.nearest(pp, sc.head)
+                m = 0.0012 + (margin - 0.0012) * _ss(L, L - 0.02, ss)
+                P[j] = loc + nr * m
+        R, L = _resample(P, ROWS)
+        strands.append((R, L, tapered, cls, rel))
+    # clump grooves: ridge profile per strand, random lift per clump
+    nclump = nb // clump
+    lift = rng.uniform(0.0, 1.0, nclump + 1)
+    prof = [math.sin(math.pi * (k + 0.5) / clump) ** 0.7 for k in range(clump)]
+    ids = {}
+    for i, st in enumerate(strands):
+        if st is None:
+            continue
+        n = len(st[0])
+    # normals and positions
+    for i, st in enumerate(strands):
+        if st is None:
+            continue
+        R, L, tapered = st[:3]
+        n = len(R)
+        il, ir = (i - 1) % nb, (i + 1) % nb
+        for j in range(n):
+            p = R[j]
+            ts = R[min(j + 1, n - 1)] - R[max(j - 1, 0)]
+            nb_l = strands[il][0][min(j, len(strands[il][0]) - 1)] if strands[il] is not None else p
+            nb_r = strands[ir][0][min(j, len(strands[ir][0]) - 1)] if strands[ir] is not None else p
+            tb = nb_r - nb_l
+            nrm = np.cross(tb, ts)
+            if np.linalg.norm(nrm) < 1e-10:
+                nrm = p - sc.C
+            nrm = _n(nrm)
+            ax = np.array([0.0, sc.C[1], min(p[2], sc.C[2])])
+            if np.dot(nrm, p - ax) < 0:
+                nrm = -nrm
+            s = ROWS[j] if j < n - 1 else L
+            k = i % clump
+            c = i // clump
+            fade = _ss(0.0, 0.03, s) * (1.0 if not tapered else _ss(L, L - 0.012, s))
+            g = depth * (prof[k] - 1.0 + 0.45 * lift[c]) * fade
+            q = p + nrm * g
+            ids[(i, j)] = mesh.add(q, ((i % clump + 0.5) / clump + c, s * 5.0))
+        # blunt cut folded back in: two extra rows
+        if not tapered and rim > 0 and n >= 2:
+            p = R[-1]
+            ts = _n(R[-1] - R[-2])
+            inward = _n(np.array([0.0, sc.C[1], p[2]]) - p)
+            inward = _n(inward - ts * np.dot(inward, ts))
+            k = i % clump
+            g = depth * (prof[k] - 1.0 + 0.45 * lift[i // clump])
+            ids[(i, n)] = mesh.add(p + inward * (rim * 0.55 - g) - ts * 0.0015, ((i % clump + 0.5) / clump + i // clump, L * 5 + 0.1))
+            ids[(i, n + 1)] = mesh.add(p + inward * rim - ts * rim, ((i % clump + 0.5) / clump + i // clump, L * 5 + 0.2))
+    for i in range(nb):
+        a, b = i, (i + 1) % nb
+        if strands[a] is None or strands[b] is None:
+            continue
+        sa, sb = strands[a], strands[b]
+        j = 0
+        while (a, j + 1) in ids and (b, j + 1) in ids:
+            r = ROWS[j + 1] if j + 1 < len(ROWS) else 9.0
+            if sa[3] != sb[3] and (r > sa[4] - 0.004 or r > sb[4] - 0.004) and j + 1 < min(len(sa[0]), len(sb[0])):
+                break
+            mesh.face((ids[(a, j)], ids[(b, j)], ids[(b, j + 1)], ids[(a, j + 1)]), mat)
+            j += 1
+    return strands
+
+
+# ------------------------------------------------------------------ tubes, ribbons, ornaments
+def _frames(P):
+    T = np.array([_n(P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]) for i in range(len(P))])
+    ref = np.array([0.0, 0.0, 1.0]) if abs(T[0][2]) < 0.9 else np.array([1.0, 0.0, 0.0])
+    N = [_n(np.cross(T[0], ref))]
+    for i in range(1, len(P)):
+        n = N[-1] - T[i] * np.dot(N[-1], T[i])
+        N.append(_n(n))
+    N = np.array(N)
+    B = np.cross(T, N)
+    return T, N, B
+
+
+def tube(mesh, P, radius, *, clumps=10, per=4, depth=0.28, twist=0.0, flat=1.0, cap0=True, tip=True, mat=0,
+         seed=3, clumped_tip=0.0):
+    """A grooved tube along path P (n x 3); radius(t) with t in 0..1 along the path."""
+    P = np.asarray(P, float)
+    rng = np.random.default_rng(seed)
+    T, N, B = _frames(P)
+    K = clumps * per
+    prof = [math.sin(math.pi * (k + 0.5) / per) ** 0.7 for k in range(per)]
+    lift = rng.uniform(0.0, 1.0, clumps)
+    seg = np.linalg.norm(np.diff(P, axis=0), axis=1)
+    S = np.concatenate([[0.0], np.cumsum(seg)])
+    L = S[-1]
+    rings = []
+    for i, p in enumerate(P):
+        t = S[i] / L if L > 0 else 0
+        r = radius(t)
+        ring = []
+        for k in range(K):
+            a = 2 * math.pi * k / K + twist * S[i]
+            c = k // per
+            g = 1.0 - depth * (1.0 - prof[k % per]) + 0.12 * depth * lift[c]
+            if clumped_tip > 0:               # clumps pinch into separate points toward the tip
+                g *= 1.0 - clumped_tip * _ss(0.7, 1.0, t) * (1.0 - prof[k % per])
+            v = p + r * g * (math.cos(a) * N[i] + flat * math.sin(a) * B[i])
+            ring.append(mesh.add(v, (k / per, S[i] * 5.0)))
+        rings.append(ring)
+    for i in range(len(rings) - 1):
+        for k in range(K):
+            mesh.face((rings[i][k], rings[i][(k + 1) % K], rings[i + 1][(k + 1) % K], rings[i + 1][k]), mat)
+    for end, ring, sgn in ((cap0, rings[0], -1), (tip, rings[-1], 1)):
+        if end:
+            p = P[0] if sgn < 0 else P[-1]
+            c = mesh.add(p + (T[0] if sgn < 0 else T[-1]) * sgn * 0.002, (0.5, 0.0))
+            for k in range(K):
+                f = (ring[k], ring[(k + 1) % K], c) if sgn > 0 else (ring[(k + 1) % K], ring[k], c)
+                mesh.face(f, mat)
+    return rings
+
+
+def strip(mesh, P, width, thick=0.0012, mat=2, side=None):
+    """A thin flat ribbon along P; side: the direction of its width (default the frame normal)."""
+    P = np.asarray(P, float)
+    T, N, B = _frames(P)
+    rings = []
+    for i, p in enumerate(P):
+        w = width(i / (len(P) - 1)) if callable(width) else width
+        sd = _n(side - T[i] * np.dot(side, T[i])) if side is not None else N[i]
+        nn = np.cross(T[i], sd)
+        rings.append([mesh.add(p + sd * w * a + nn * thick * b, (0.5 + a, i * 0.1)) for a, b in ((-0.5, 1), (0.5, 1), (0.5, -1), (-0.5, -1))])
+    for i in range(len(rings) - 1):
+        for k in range(4):
+            mesh.face((rings[i][k], rings[i][(k + 1) % 4], rings[i + 1][(k + 1) % 4], rings[i + 1][k]), mat)
+    for r, rev in ((rings[0], True), (rings[-1], False)):
+        mesh.face(tuple(reversed(r)) if rev else tuple(r), mat)
+
+
+def bead(mesh, c, r, mat=1, scale=(1, 1, 1), rot=None, seg=10):
+    c = np.asarray(c, float)
+    rows = []
+    for i in range(seg // 2 + 1):
+        th = math.pi * i / (seg // 2)
+        row = []
+        for k in range(seg):
+            ph = 2 * math.pi * k / seg
+            v = np.array([math.sin(th) * math.cos(ph), math.sin(th) * math.sin(ph), math.cos(th)]) * r * np.array(scale)
+            if rot is not None:
+                v = rot @ v
+            row.append(mesh.add(c + v, (k / seg, i / seg)))
+        rows.append(row)
+    for i in range(len(rows) - 1):
+        for k in range(seg):
+            mesh.face((rows[i][k], rows[i + 1][k], rows[i + 1][(k + 1) % seg], rows[i][(k + 1) % seg]), mat)
+
+
+def pin(mesh, a, b, r=0.0014, mat=1):
+    P = [np.asarray(a, float) + (np.asarray(b, float) - np.asarray(a, float)) * t for t in np.linspace(0, 1, 6)]
+    tube(mesh, P, lambda t: r * (1.0 - 0.6 * t), clumps=8, per=1, depth=0.0, mat=mat)
+
+
+def ring_torus(mesh, c, axis, R, r, mat=1, seg=20):
+    axis = _n(axis)
+    u = _n(np.cross(axis, [0.0, 1.0, 0.0] if abs(axis[1]) < 0.9 else [1.0, 0.0, 0.0]))
+    v = np.cross(axis, u)
+    P = [np.asarray(c) + R * (math.cos(a) * u + math.sin(a) * v) for a in np.linspace(0, 2 * math.pi, seg + 1)]
+    tube(mesh, P, lambda t: r, clumps=8, per=1, depth=0.0, cap0=False, tip=False, mat=mat)
+
+
+def flower(mesh, c, normal, r=0.011, petals=5, mat=1, centre_mat=1):
+    normal = _n(normal)
+    u = _n(np.cross(normal, [0.0, 0.0, 1.0] if abs(normal[2]) < 0.9 else [1.0, 0.0, 0.0]))
+    v = np.cross(normal, u)
+    for k in range(petals):
+        a = 2 * math.pi * k / petals
+        d = math.cos(a) * u + math.sin(a) * v
+        rot = np.stack([d, np.cross(normal, d), normal], 1)
+        bead(mesh, np.asarray(c) + d * r * 0.55, r * 0.55, mat, scale=(1.0, 0.6, 0.28), rot=rot, seg=8)
+    bead(mesh, np.asarray(c) + normal * 0.002, r * 0.28, centre_mat, seg=8)
+
+
+def coil(c, axis, R0, R1, turns, rise, n=60, start=0.0):
+    """A spiral path (a coiled bun) around axis at c."""
+    axis = _n(axis)
+    u = _n(np.cross(axis, [0.0, 1.0, 0.0] if abs(axis[1]) < 0.9 else [1.0, 0.0, 0.0]))
+    v = np.cross(axis, u)
+    P = []
+    for t in np.linspace(0, 1, n):
+        a = start + 2 * math.pi * turns * t
+        R = R0 + (R1 - R0) * t
+        P.append(np.asarray(c) + R * (math.cos(a) * u + math.sin(a) * v) + axis * rise * t)
+    return np.array(P)
+
+
+def hang(sc, start, length, dx=0.0, dy=0.0, h=0.006, margin=0.008, back=False):
+    """A path hanging straight down from start (drifting dx, dy per metre), kept off the head
+    and, below the neck, off the back (back=True) or the chest."""
+    p = np.array(start, float)
+    P = [p.copy()]
+    s = 0.0
+    while s < length:
+        q = p + np.array([dx * h, dy * h, -h])
+        loc, nrm = sc.nearest(q, sc.head)
+        if np.dot(q - loc, nrm) < margin and q[2] > 1.47:
+            q = loc + nrm * margin
+        if q[2] < 1.52:
+            if back:
+                q[1] = max(q[1], back_y(sc, q[0], q[2]) + margin)
+            elif q[1] < 0.03:
+                q[1] = min(q[1], front_y(sc, q[0], q[2]) - margin)
+        s += np.linalg.norm(q - p)
+        p = q
+        P.append(p.copy())
+    return np.array(P)
+
+
+def fall(sc, start, d0, length, h=0.006, grav=0.18, margin=0.012, drift=None):
+    """A path that falls from start under gravity and slides off the head and body."""
+    P, _ = strand(sc, start, d0, grav=grav, margin=margin, h=h, max_len=length, drift=drift)
+    return P
+
+
+# ------------------------------------------------------------------ the seven styles
+def _sph(sc, x, y, z):
+    """Direction from the head centre to a point given relative to the head centre."""
+    return _n(np.array([x, y, z]))
+
+
+def _gather(sc, mesh, pole, depth=0.0024, nb=120, margin=0.009, seed=1):
+    """An up-do cap: every strand from the gathering point to the hairline, hugging the skull."""
+    return drape(sc, mesh, pole, nb=nb, stick_fn=lambda b: True, margin=margin, depth=depth, seed=seed, a0=0.12)
+
+
+def _behind(beta, gather=0.6):
+    """Drift for hanging hair at the sides and back: slide back behind the shoulders."""
+    side = abs(math.sin(beta))
+    back = -math.cos(beta)
+    def f(p, s):
+        d = np.zeros(3)
+        if p[2] < 1.53:
+            d[1] += gather * 0.35 * max(side, 0.0) * _ss(1.53, 1.45, p[2]) * (1.0 if p[1] < 0.15 else 0.0)
+            if abs(p[0]) > 0.105:
+                d[0] -= math.copysign(0.25, p[0])
+        return d
+    return f
+
+
+def style_chignon(sc, m):
+    """Tang court chignon: hair swept up from every side to a tall double loop on the crown,
+    held by two gold hairpins and a jade flower with three hanging beads."""
+    top = sc.top
+    g = np.array([0.0, sc.C[1] + 0.02, top - 0.012])
+    _gather(sc, m, g - sc.C, seed=11)
+    # base coil
+    tube(m, coil(g + np.array([0, 0, -0.004]), [0, 0.25, 1], 0.026, 0.012, 1.6, 0.03, n=70), lambda t: 0.013 * (1 - 0.35 * t) + 0.004,
+         clumps=8, per=4, depth=0.30, seed=12, cap0=True)
+    # two tall loops leaning back, side by side
+    for sx in (-1, 1):
+        base = g + np.array([sx * 0.012, 0.0, 0.02])
+        P = []
+        for t in np.linspace(0, 1, 46):
+            a = 2 * math.pi * t
+            P.append(base + np.array([sx * (0.022 * math.sin(a)) + sx * 0.012 * math.sin(a / 2), 0.03 * (1 - math.cos(a)) * 0.5 + 0.012 * math.sin(a), 0.085 * math.sin(a / 2) ** 1.4]))
+        tube(m, P, lambda t: 0.0115 - 0.003 * math.sin(math.pi * t), clumps=7, per=4, depth=0.32, twist=4.0, seed=13 + sx)
+    # hairpins and the flower
+    for sx in (-1, 1):
+        a = g + np.array([sx * 0.05, -0.02, 0.012])
+        b = g + np.array([-sx * 0.03, 0.05, 0.03])
+        pin(m, a, b, mat=1)
+        bead(m, a, 0.0045, mat=1)
+    fc = g + np.array([0.034, -0.016, 0.018])
+    flower(m, fc, _n([0.7, -0.6, 0.35]), r=0.013, mat=2, centre_mat=1)
+    for k in range(3):
+        p0 = fc + np.array([0.004 + 0.004 * k, -0.002, -0.006])
+        P = [p0 + np.array([0.004 * t, 0, -0.05 * t - 0.01 * k * t]) for t in np.linspace(0, 1, 5)]
+        tube(m, P, lambda t: 0.0007, clumps=6, per=1, depth=0.0, mat=1)
+        bead(m, P[-1], 0.0028, mat=2)
+
+
+def style_twinbuns(sc, m):
+    """Two coiled buns high on the head, each ringed in gold, with ribbons falling behind."""
+    top = sc.top
+    _gather(sc, m, np.array([0.0, 0.02, 1.0]), seed=21)
+    for sx in (-1, 1):
+        c = np.array([sx * 0.052, sc.C[1] + 0.012, top - 0.024])
+        ax = _n([sx * 0.75, 0.15, 0.65])
+        tube(m, coil(c, ax, 0.024, 0.006, 2.2, 0.026, n=90, start=0.3 * sx), lambda t: 0.0115 * (1 - 0.4 * t) + 0.003,
+             clumps=8, per=4, depth=0.30, seed=22 + sx)
+        ring_torus(m, c + ax * 0.004, ax, 0.029, 0.0022, mat=1)
+        # ribbons: two tails from under each bun
+        for k, ang in enumerate((-0.25, 0.25)):
+            st = c + np.array([sx * 0.012, 0.022, -0.012])
+            P = hang(sc, st, 0.15 + 0.03 * k, dx=sx * (0.12 + ang * 0.3), dy=0.25, margin=0.01, back=True)
+            if len(P) > 2:
+                strip(m, P, lambda t: 0.014 * (1 - 0.3 * t), mat=3, side=np.array([1.0, 0.0, 0.0]))
+
+
+def style_straightbangs(sc, m):
+    """Very long straight hair from a crown whorl, blunt bangs to the brows and chin-length
+    side locks framing the face (the classic straight 'princess' cut)."""
+    ez = sc.ez
+    pole = _sph(sc, 0.0, 0.025, 1.0)
+
+    def max_len(b):
+        return 0.95
+
+    def stop(b):
+        a = abs(math.atan2(math.sin(b), math.cos(b)))
+        if a < 0.62:          # bangs: cut straight at the brows
+            return lambda p, s: p[2] < ez + 0.028 and p[1] < -0.04
+        if a < 1.05:          # side locks: cut at the jaw line
+            return lambda p, s: p[2] < 1.535
+        return lambda p, s: p[2] < 1.02 + 0.03 * math.cos(b)
+    drape(sc, m, pole, nb=130, clump=5, margin=0.011, max_len=max_len, stop=stop, depth=0.0028, seed=31, a0=0.05)
+
+
+def style_highponytail(sc, m):
+    """Hair gathered to a high ponytail at the back of the crown, tied with a long ribbon."""
+    top = sc.top
+    g = np.array([0.0, sc.C[1] + 0.062, top - 0.028])
+    _gather(sc, m, g - sc.C, seed=41)
+    st = g + np.array([0.0, 0.012, 0.004])
+    P = [st + np.array([0, 0.012 * t, 0.016 * t]) for t in np.linspace(0, 1, 4)]
+    rest = fall(sc, P[-1], _n([0.0, 0.85, 0.25]), 0.42, grav=0.09, margin=0.02)
+    P = np.vstack([P[:-1], rest])
+    tube(m, P, lambda t: 0.012 + 0.016 * math.sin(math.pi * min(t * 1.6, 1.0) * 0.5) * (1 - t) ** 0.6 + 0.004 * (1 - t),
+         clumps=11, per=4, depth=0.32, twist=1.5, seed=42, clumped_tip=0.8)
+    # the tie: a band and two long ribbon tails
+    ring_torus(m, st + np.array([0, 0.012, 0.012]), _n([0, 0.6, 0.8]), 0.0135, 0.004, mat=3)
+    for sx in (-1, 1):
+        a = st + np.array([sx * 0.012, 0.02, 0.012])
+        Q = fall(sc, a, _n([sx * 0.35, 0.7, -0.2]), 0.30 + 0.05 * (sx > 0), grav=0.14, margin=0.018)
+        if len(Q) > 2:
+            strip(m, Q, lambda t: 0.022 * (1 - 0.2 * t), mat=3, side=np.array([1.0, 0.0, 0.0]))
+
+
+def style_sideswept(sc, m):
+    """Long hair parted high on the left, swept across the forehead and falling past the
+    shoulders, with a face-framing lock on each side."""
+    ez = sc.ez
+    pole = _sph(sc, 0.38, -0.12, 1.0)
+
+    def stop(b):
+        def f(p, s):
+            if p[1] < -0.045 and p[2] < ez + 0.03 + 0.25 * max(0.0, p[0]) and p[0] > -0.05:
+                return True                       # the sweep stays above the eyes
+            return p[2] < 1.13
+        return f
+    drape(sc, m, pole, nb=130, clump=5, margin=0.011, max_len=lambda b: 0.8, stop=stop, depth=0.0028, seed=51, a0=0.05)
+    for sx, ln in ((-1, 0.24), (1, 0.17)):
+        st = np.array([sx * 0.066, sc.hd.ec[1] + 0.018, ez + 0.035])
+        P = fall(sc, st, _n([sx * 0.2, -0.2, -1.0]), ln, grav=0.2, margin=0.007, h=0.005)
+        if len(P) > 3:
+            tube(m, P, lambda t: 0.0075 * (1 - 0.65 * t ** 1.5), clumps=5, per=4, depth=0.30, twist=3.0, flat=0.6, seed=52 + sx,
+                 clumped_tip=0.6)
+
+
+def style_halfup(sc, m):
+    """Half-up: the top hair gathered back into a small crown bun with a jade pin, the rest
+    falling long and straight down the back."""
+    ez = sc.ez
+    pole = _sph(sc, 0.0, 0.32, 1.0)
+
+    def stop(b):
+        a = abs(math.atan2(math.sin(b), math.cos(b)))
+        if a < 0.9:           # front: no fringe, the hair is combed back from the hairline
+            return lambda p, s: p[2] < ez + 0.04 and p[1] < -0.02
+        return lambda p, s: p[2] < 1.10 + 0.03 * math.cos(b)
+
+    def stick(b):
+        return abs(math.atan2(math.sin(b), math.cos(b))) < 0.9
+    drape(sc, m, pole, nb=130, clump=5, margin=0.011, max_len=lambda b: 0.85, stop=stop, stick_fn=stick, depth=0.0028, seed=61, a0=0.06)
+    c = sc.C + _n(pole) * 0.0 + np.array([0.0, 0.04, sc.top - sc.C[2] - 0.006])
+    tube(m, coil(c, [0, 0.55, 0.85], 0.017, 0.005, 1.8, 0.02, n=60), lambda t: 0.009 * (1 - 0.4 * t) + 0.002,
+         clumps=7, per=4, depth=0.30, seed=62)
+    a = c + np.array([-0.045, 0.012, 0.008])
+    b = c + np.array([0.04, 0.0, 0.02])
+    pin(m, a, b, r=0.0016, mat=1)
+    bead(m, b, 0.0055, mat=2, scale=(1, 1, 1.3))
+    for sx in (-1, 1):                       # fine locks left loose in front of the ears
+        st = np.array([sx * 0.064, sc.hd.ec[1] + 0.03, ez + 0.03])
+        P = fall(sc, st, _n([sx * 0.15, -0.1, -1.0]), 0.15, grav=0.2, margin=0.006, h=0.005)
+        if len(P) > 3:
+            tube(m, P, lambda t: 0.005 * (1 - 0.6 * t ** 1.5), clumps=4, per=4, depth=0.3, twist=4.0, flat=0.6, seed=63 + sx,
+                 clumped_tip=0.6)
+
+
+def style_sidebraid(sc, m):
+    """Hair gathered low behind the right ear into one thick braid over the right shoulder,
+    tied with a ribbon and ending in a loose tuft."""
+    g = np.array([-0.056, sc.C[1] + 0.05, 1.618])
+    _gather(sc, m, g - sc.C, seed=71)
+    ctrl = [g + np.array([-0.006, -0.004, -0.01]), np.array([-0.078, 0.02, 1.53]), np.array([-0.095, -0.03, 1.455]),
+            np.array([-0.098, -0.09, 1.39]), np.array([-0.096, -0.11, 1.30]), np.array([-0.092, -0.105, 1.20])]
+    path = []
+    pts = np.array(ctrl)
+    for i in range(len(pts) - 1):                          # Catmull-Rom through the control points
+        p0, p1, p2, p3 = pts[max(i - 1, 0)], pts[i], pts[i + 1], pts[min(i + 2, len(pts) - 1)]
+        for t in np.linspace(0, 1, 10, endpoint=False):
+            path.append(0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t ** 3))
+    path.append(pts[-1])
+    path = np.array(path)
+    for i, q in enumerate(path):                           # keep it off the neck, shoulder and chest
+        loc, nrm = sc.nearest(q)
+        if np.dot(q - loc, nrm) < 0.016:
+            path[i] = loc + nrm * 0.016
+    if len(path) < 6:
+        return
+    T, N, B = _frames(path)
+    seg = np.linalg.norm(np.diff(path, axis=0), axis=1)
+    S = np.concatenate([[0.0], np.cumsum(seg)])
+    L = S[-1]
+    end = L - 0.06
+    w = 2 * math.pi / 0.045
+    for k in range(3):
+        P = []
+        for i in range(len(path)):
+            if S[i] > end:
+                break
+            ph = w * S[i] + 2 * math.pi * k / 3
+            amp = 0.0085 * (1 - 0.35 * S[i] / L)
+            P.append(path[i] + B[i] * amp * math.sin(ph) + N[i] * amp * 0.5 * math.sin(2 * ph))
+        P = np.array(P)
+        # densify along the braid so the lobes stay round
+        Q = [P[0]]
+        for a, b in zip(P[:-1], P[1:]):
+            Q += [a + (b - a) * t for t in (0.5, 1.0)]
+        tube(m, np.array(Q), lambda t: 0.0105 * (1 - 0.3 * t), clumps=5, per=4, depth=0.30, twist=2.0, flat=0.85, seed=72 + k)
+    i0 = int(np.searchsorted(S, end))
+    tail = path[max(i0 - 2, 0):]
+    tube(m, tail, lambda t: 0.009 + 0.004 * math.sin(math.pi * t) * (1 - t), clumps=6, per=4, depth=0.32, seed=75, clumped_tip=0.9)
+    ring_torus(m, path[i0], T[i0], 0.0095, 0.0035, mat=3)
+    for sx in (-1, 1):
+        Q = fall(sc, path[i0] + N[i0] * 0.008 * sx, _n(T[i0] + N[i0] * 0.4 * sx), 0.09, grav=0.2, margin=0.012, h=0.005)
+        if len(Q) > 2:
+            strip(m, Q, lambda t: 0.011 * (1 - 0.3 * t), mat=3)
+
+
+BUILDERS = {'Hair_Chignon': style_chignon, 'Hair_TwinBuns': style_twinbuns, 'Hair_StraightBangs': style_straightbangs,
+            'Hair_HighPonytail': style_highponytail, 'Hair_SideSwept': style_sideswept, 'Hair_HalfUp': style_halfup,
+            'Hair_SideBraid': style_sidebraid}
+
+
+# ------------------------------------------------------------------ Blender objects
+def _strand_png(path):
+    """Grey strand texture (fine lighter / darker strands along v), mean about 0.45 like the
+    kit's hair textures, so the game's hair tint gives the same brightness."""
+    import bpy
+    W = H = 128
+    rng = np.random.default_rng(5)
+    u = np.arange(W) / W
+    col = 0.45 + 0.06 * np.sin(2 * math.pi * u * 7 + 1.3) + 0.05 * np.sin(2 * math.pi * u * 19) + rng.normal(0, 0.035, W)
+    col = np.convolve(np.r_[col[-2:], col, col[:2]], np.ones(3) / 3, 'valid')[1:-1]
+    img = np.tile(col[None, :], (H, 1))
+    img = img * (1 + 0.04 * np.sin(2 * math.pi * np.arange(H)[:, None] / H))
+    arr = np.ones((H, W, 4), np.float32)
+    arr[..., :3] = np.clip(img, 0, 1)[..., None]
+    im = bpy.data.images.new('T_HairSculpt', W, H, alpha=False)
+    im.pixels.foreach_set(arr.ravel())
+    im.filepath_raw = path
+    im.file_format = 'PNG'
+    im.save()
+    return im
+
+
+def _materials(G, tex_dir):
+    import bpy
+    mk = G['material'] if G and 'material' in G else None
+    os.makedirs(tex_dir, exist_ok=True)
+    tp = os.path.join(tex_dir, 'T_HairSculpt.png')
+    _strand_png(tp)
+
+    def make(name, col, rough, metal=0.0, tex=None):
+        if mk is not None:
+            m = mk(name, col, rough, metal, tex=tex)
+        else:
+            m = bpy.data.materials.new(name)
+            m.use_nodes = True
+            b = m.node_tree.nodes['Principled BSDF']
+            b.inputs['Base Color'].default_value = (*col, 1)
+            b.inputs['Roughness'].default_value = rough
+            b.inputs['Metallic'].default_value = metal
+            if tex:
+                n = m.node_tree.nodes.new('ShaderNodeTexImage')
+                n.image = bpy.data.images.load(tex, check_existing=True)
+                m.node_tree.links.new(n.outputs['Color'], b.inputs['Base Color'])
+        m.diffuse_color = (*col, 1)
+        m.use_backface_culling = False
+        return m
+    return [make('M_HairSculpt', (0.45, 0.45, 0.45), 0.42, tex=tp),
+            make('M_Orn_Gold', (0.83, 0.62, 0.26), 0.3, 0.9),
+            make('M_Orn_Jade', (0.36, 0.62, 0.48), 0.18),
+            make('M_Orn_Ribbon', (0.62, 0.08, 0.10), 0.5)]
+
+
+def _object(name, mesh, mats, arm, G):
+    import bpy
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(mesh.V, [], mesh.F)
+    me.update()
+    uv = me.uv_layers.new(name='UVMap')
+    for poly in me.polygons:
+        for li, vi in zip(poly.loop_indices, poly.vertices):
+            uv.data[li].uv = mesh.UV[vi]
+    for m in mats:
+        me.materials.append(m)
+    me.polygons.foreach_set('material_index', mesh.M)
+    me.polygons.foreach_set('use_smooth', [True] * len(me.polygons))
+    o = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(o)
+    if arm is not None:
+        o.parent = arm
+        gs = {b: o.vertex_groups.new(name=b) for b in ('Head', 'neck_01', 'spine_03')}
+        Z = np.array([v[2] for v in mesh.V])
+        wh = np.clip((Z - 1.44) / 0.07, 0, 1)
+        wn = np.clip(1 - wh, 0, 1) * np.clip((Z - 1.33) / 0.08, 0, 1)
+        ws = np.clip(1 - wh - wn, 0, 1)
+        for g, W in ((gs['Head'], wh), (gs['neck_01'], wn), (gs['spine_03'], ws)):
+            for i, w in enumerate(W):
+                if w > 1e-4:
+                    g.add([i], float(w), 'REPLACE')
+        mod = o.modifiers.new('Armature', 'ARMATURE')
+        mod.object = arm
+    return o
+
+
+def build(k, by, hd, G=None, names=None):
+    """Make the Hair_<Name> objects; returns them."""
+    sc = Scene(by, hd)
+    tex = os.path.join(G['OUT'], 'textures') if G and G.get('OUT') else os.environ.get('FACES_TEX_OUT', '/tmp')
+    mats = _materials(G, tex)
+    arm = k.arm if k is not None else None
+    if arm is None:
+        import bpy
+        arm = bpy.data.objects.get('Armature')
+    out = []
+    for name in names or STYLES:
+        m = Mesh()
+        BUILDERS[name](sc, m)
+        out.append(_object(name, m, mats, arm, G))
+    return out
