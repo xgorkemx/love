@@ -660,6 +660,7 @@ func _frontier_wall() -> void:
 			var west := _ridge_walk(p, -side, 22, c.y)
 			west.reverse()
 			var line: Array = west + east.slice(1)
+			print("WALLDBG ", p, " ", c.y, " e ", east.size(), " w ", west.size())
 			if line.size() < 16:
 				continue
 			# on from the end deeper in the range, up into the mountains

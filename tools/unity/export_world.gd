@@ -302,6 +302,30 @@ func _go() -> void:
 	f.store_buffer(hs.to_byte_array())
 	f.store_buffer(ls)
 	f.close()
+	# ---- the distant ranges (Horizon): per row its vertices, normals, colours (row in alpha), triangles
+	if w.get("horizon") and w.horizon.mesh:
+		var hm: ArrayMesh = w.horizon.mesh
+		var hf := FileAccess.open(out_dir.path_join("horizon.bin"), FileAccess.WRITE)
+		hf.store_32(hm.get_surface_count())
+		for s in hm.get_surface_count():
+			var arr := hm.surface_get_arrays(s)
+			var hv: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var hn: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+			var hc: PackedColorArray = arr[Mesh.ARRAY_COLOR]
+			var hi: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+			hf.store_32(hv.size())
+			hf.store_32(hi.size())
+			var fl := PackedFloat32Array()
+			for v in hv:
+				fl.append_array([v.x, v.y, v.z])
+			for v in hn:
+				fl.append_array([v.x, v.y, v.z])
+			for c in hc:
+				fl.append_array([c.r, c.g, c.b, c.a])
+			hf.store_buffer(fl.to_byte_array())
+			hf.store_buffer(hi.to_byte_array())
+		hf.close()
+		print("HORIZON rows ", hm.get_surface_count())
 	# ---- who is who
 	var skip: Array = [w.player, w.hud, t]
 	for m in w.monsters:

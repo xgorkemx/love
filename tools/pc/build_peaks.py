@@ -442,7 +442,7 @@ def find_spots(rock, rng, H, n_pines, n_shrubs, top_frac=0.8, pine_h=(7, 12), sh
             tries += 1
             x, y = rng.uniform(lo[0], hi[0]), rng.uniform(lo[1], hi[1])
             hit, nrm, _, _ = bvh.ray_cast(Vector((x, y, hi[2] + 10)), Vector((0, 0, -1)))
-            if hit is None or nrm.z < min_nz or hit.z < H * top_frac:
+            if hit is None or nrm.z < (min_nz if kind == "pine" else 0.3) or hit.z < H * top_frac:
                 continue
             if any((Vector(s[1]) - hit).length < (4.0 if kind == "pine" else 2.5) for s in spots):
                 continue
@@ -453,7 +453,7 @@ def find_spots(rock, rng, H, n_pines, n_shrubs, top_frac=0.8, pine_h=(7, 12), sh
     got = 0
     while got < side_pines and tries < 8000:
         tries += 1
-        z = rng.uniform(H * 0.45, H * 0.85)
+        z = rng.uniform(H * 0.45, H * 0.97)
         a = rng.uniform(0, 2 * math.pi)
         d = Vector((math.cos(a), math.sin(a), 0))
         org = Vector((0, 0, z)) + d * (max(hi[0] - lo[0], hi[1] - lo[1]) + 20)
@@ -509,9 +509,11 @@ def colour_danxia(m, H, seed, band=4.5):
     c = np.zeros((len(m.v), 4))
     for i, (p, nn) in enumerate(zip(m.v, n)):
         x, y, z = p
-        zz = z + 1.6 * fbm(x * 0.02, y * 0.02, 0.3, 2, seed)
+        zz = z + 2.5 * fbm(x * 0.012, y * 0.012, 0.3, 2, seed) + 0.8 * fbm(x * 0.05, y * 0.05, 0.9, 2, seed + 1)
         k = math.floor(zz / band)
-        col = DANXIA[int(hash01(k, seed) * len(DANXIA)) % len(DANXIA)].copy()
+        # beds come in packages of like colour, each bed a little lighter or darker
+        pk = math.floor(zz / (band * 3.3) + 0.5 * hash01(k // 3, seed + 7))
+        col = DANXIA[int(hash01(pk, seed) * len(DANXIA)) % len(DANXIA)] * (0.88 + 0.24 * hash01(k, seed + 3))
         # thin pale seams between the beds
         fr = zz / band - k
         col = col + (np.array([0.72, 0.6, 0.48]) - col) * (0.6 * smooth(0.86, 0.97, fr))
@@ -555,131 +557,156 @@ def karst_veg(H, pines, shrubs, side=0, pine_h=(9, 15), top_frac=0.82):
     return lambda rock, rng: find_spots(rock, rng, H, pines, shrubs, top_frac, pine_h, side_pines=side)
 
 
+def bump(t, at, w):
+    return math.exp(-((t - at) / w) ** 2)
+
+
+def remesh(m, voxel):
+    """Fuse overlapping forms into one closed surface (voxel remesh)."""
+    ob = to_object(m, "remesh")
+    mod = ob.modifiers.new("rm", 'REMESH')
+    mod.mode = 'VOXEL'
+    mod.voxel_size = voxel
+    mod.adaptivity = 0.0
+    dg = bpy.context.evaluated_depsgraph_get()
+    me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg))
+    out = M(np.array([v.co[:] for v in me.vertices]), [tuple(p.vertices) for p in me.polygons])
+    old = ob.data
+    bpy.data.objects.remove(ob)
+    bpy.data.meshes.remove(old)
+    bpy.data.meshes.remove(me)
+    return out
+
+
 @piece
 def karst_tower_a():
-    """The classic: 120 m, a slender trunk swelling to a rounded head, fluted all round."""
-    H, R = 120.0, 15.0
-    hi = lathe(H, R, lambda t: 1.0 - 0.25 * t + 0.18 * math.sin(t * math.pi * 1.3) + 0.12 * smooth(0.75, 1.0, t),
-               flutes=13, flute_d=0.1, lean=(5.0, -3.0), seed=3, cross=0.2, dome=0.6)
-    return H, finish(hi, H, 3, lambda m: colour_karst(m, H, 3), 4600, 560, karst_veg(H, 9, 8, side=2))
+    """The classic: 125 m, a flared foot, a narrow waist, a bulge, an
+    overhanging brow under a rounded green head; leaning, cleft, fluted."""
+    H, R = 125.0, 14.0
+    prof = lambda t: 1.2 - 0.5 * t + 0.25 * bump(t, 0.58, 0.13) + 0.32 * bump(t, 0.9, 0.06) + 0.25 * bump(t, 0.0, 0.12)
+    hi = lathe(H, R, prof, flutes=13, flute_d=0.1, lean=(10.0, -5.0), seed=3, cross=0.3, dome=0.55, notch_d=0.09)
+    return H, finish(hi, H, 3, lambda m: colour_karst(m, H, 3), 4800, 600, karst_veg(H, 10, 14, side=3))
 
 
 @piece
 def karst_tower_b():
-    """80 m and broad, a flat head with a ledge halfway up."""
-    H, R = 80.0, 21.0
-    hi = lathe(H, R, lambda t: 1.0 - 0.18 * t - 0.12 * smooth(0.45, 0.55, t) + 0.08 * math.sin(t * 7),
-               flutes=16, flute_d=0.07, lean=(-3.0, 2.0), seed=5, cross=0.24, dome=0.35, notches=6)
-    return H, finish(hi, H, 5, lambda m: colour_karst(m, H, 5), 4200, 520, karst_veg(H, 12, 10, side=2, top_frac=0.8))
+    """85 m and broad: tapering in two steps, a notch halfway, a head that hangs over."""
+    H, R = 85.0, 20.0
+    prof = lambda t: 1.15 - 0.42 * t - 0.12 * smooth(0.42, 0.5, t) + 0.1 * bump(t, 0.3, 0.1) + 0.3 * bump(t, 0.88, 0.07)
+    hi = lathe(H, R, prof, flutes=16, flute_d=0.08, lean=(-7.0, 4.0), seed=5, cross=0.32, dome=0.45, notches=6, notch_d=0.1)
+    return H, finish(hi, H, 5, lambda m: colour_karst(m, H, 5), 4500, 560, karst_veg(H, 12, 16, side=3, top_frac=0.8))
 
 
 @piece
 def karst_tower_c():
-    """A 165 m needle, sheer to its narrow head, a few pines clinging to it."""
-    H, R = 165.0, 11.0
-    hi = lathe(H, R, lambda t: 1.15 - 0.4 * t + 0.1 * math.sin(t * 11) + 0.1 * smooth(0.85, 1.0, t),
-               flutes=10, flute_d=0.12, lean=(4.0, 6.0), seed=7, cross=0.26, dome=0.7, notches=6, rings=130)
-    return H, finish(hi, H, 7, lambda m: colour_karst(m, H, 7), 4600, 560, karst_veg(H, 5, 5, side=4, pine_h=(8, 13)))
+    """A 170 m needle, sheer and leaning, swelling twice on its way up, a few pines clinging to it."""
+    H, R = 170.0, 11.0
+    prof = lambda t: 1.3 - 0.62 * t + 0.18 * bump(t, 0.35, 0.08) + 0.2 * bump(t, 0.7, 0.07) + 0.25 * bump(t, 0.93, 0.05)
+    hi = lathe(H, R, prof, flutes=10, flute_d=0.12, lean=(14.0, 8.0), seed=7, cross=0.34, dome=0.65, notches=6, rings=140)
+    return H, finish(hi, H, 7, lambda m: colour_karst(m, H, 7), 4800, 600, karst_veg(H, 6, 8, side=5, pine_h=(8, 13)))
 
 
 @piece
 def karst_tower_d():
-    """A 55 m haystack hill: wide at the foot, a round green head (Guilin)."""
-    H, R = 55.0, 26.0
-    hi = lathe(H, R, lambda t: 1.0 - 0.45 * t ** 1.4, flutes=14, flute_d=0.05, lean=(2.0, 0.0), seed=9,
-               cross=0.16, dome=0.95, notches=2, rings=90)
+    """A 58 m haystack hill: wide at the foot, bulging, a round green head (Guilin)."""
+    H, R = 58.0, 25.0
+    prof = lambda t: 1.05 - 0.5 * t ** 1.3 + 0.1 * bump(t, 0.5, 0.15)
+    hi = lathe(H, R, prof, flutes=14, flute_d=0.06, lean=(4.0, 2.0), seed=9, cross=0.25, dome=0.95, notches=2, rings=90)
     col = lambda m: colour_karst(m, H, 9, moss=1.3)
-    return H, finish(hi, H, 9, col, 3200, 420, karst_veg(H, 14, 10, top_frac=0.62, pine_h=(8, 13)))
+    return H, finish(hi, H, 9, col, 3400, 440, karst_veg(H, 16, 14, top_frac=0.6, pine_h=(8, 13)))
 
 
 @piece
 def karst_twin():
-    """Two towers (95 m and 62 m) grown together at the foot."""
-    H = 95.0
-    a = lathe(95.0, 13.0, lambda t: 1.0 - 0.3 * t + 0.15 * math.sin(t * 5), flutes=12, flute_d=0.1,
-              lean=(-4.0, 2.0), seed=11, cross=0.2, rings=100)
-    b = lathe(62.0, 12.0, lambda t: 1.0 - 0.2 * t + 0.1 * math.sin(t * 6), flutes=11, flute_d=0.09,
-              lean=(6.0, -2.0), seed=12, cross=0.22, rings=80, under=21.0)
-    b.v += np.array([21.0, 6.0, 0.0])
-    hi = a.add(b)
-    return H, finish(hi, H, 11, lambda m: colour_karst(m, H, 11), 5000, 640,
-                     lambda rock, rng: find_spots(rock, rng, H, 12, 10, 0.55, (8, 14), side_pines=2))
+    """Two towers (100 m and 64 m) grown together at the foot, leaning apart."""
+    H = 100.0
+    a = lathe(100.0, 13.0, lambda t: 1.15 - 0.45 * t + 0.2 * bump(t, 0.5, 0.12) + 0.28 * bump(t, 0.9, 0.06),
+              flutes=12, flute_d=0.1, lean=(-9.0, 3.0), seed=11, cross=0.3, rings=100)
+    b = lathe(64.0, 12.0, lambda t: 1.2 - 0.4 * t + 0.25 * bump(t, 0.85, 0.08), flutes=11, flute_d=0.09,
+              lean=(10.0, -3.0), seed=12, cross=0.3, rings=80, under=21.0)
+    b.v += np.array([20.0, 6.0, 0.0])
+    hi = remesh(a.add(b), 0.9)
+    return H, finish(hi, H, 11, lambda m: colour_karst(m, H, 11), 5200, 680,
+                     lambda rock, rng: find_spots(rock, rng, H, 14, 14, 0.55, (8, 14), side_pines=3))
+
+
+def column_wall(seed, length, heights, depth, r_range, n):
+    """A cliff face of fused columns: n towers along x (heights(u) for u in
+    0..1, the face towards -y), and a buried mass behind them."""
+    rng = random.Random(seed)
+    m = M()
+    for k in range(n):
+        u = (k + 0.5) / n
+        x = -length / 2 + length * u + rng.uniform(-0.25, 0.25) * length / n
+        h = heights(u) * rng.uniform(0.85, 1.1)
+        r = rng.uniform(*r_range)
+        prof = (lambda a, b: (lambda t: 1.15 - 0.4 * t + a * bump(t, 0.55, 0.12) + b * bump(t, 0.9, 0.07)))(
+            rng.uniform(0.0, 0.2), rng.uniform(0.1, 0.3))
+        c = lathe(h, r, prof, seg=40, rings=int(30 + h * 0.4), flutes=rng.randint(7, 11), flute_d=0.1,
+                  lean=(rng.uniform(-4, 4), rng.uniform(-3, 2)), seed=seed * 10 + k, cross=0.3, dome=0.5,
+                  notches=3, under=25.0)
+        c.v += np.array([x, rng.uniform(-3.0, 3.0) + (abs(u - 0.5) * 6.0), 0.0])
+        m.add(c)
+    # behind: the mountain the wall belongs to (low, broad, buried in the slope)
+    for k in range(3):
+        b, q = blob(16, (length * 0.22, depth, heights(0.2 + 0.3 * k) * 0.35), -25.0, 0.8, seed + k)
+        b.v += np.array([-length * 0.32 + length * 0.32 * k, depth * 0.9, 0.0])
+        m.add(b)
+    return m
 
 
 @piece
 def cliff_slab_a():
-    """A sheer wall 140 m wide and 90 m high to set into a mountainside (its
-    face looks along -y, its back is buried)."""
-    W, T, H = 70.0, 16.0, 45.0
-    rng = random.Random(21)
-    m, q = blob(48, (W, T, H + 12.5), -25.0, 0.35, 21)
-    v = m.v
-    for i, p in enumerate(v):
-        x, y, z = p
-        u = q[i]
-        top = H * 2 * (0.78 + 0.22 * fbm(x * 0.012, 0.3, 0.2, 3, 21)) - 0.0
-        if z > 0:
-            z = z / (H * 2) * top
-        if u[1] < 0.2:                                    # the face: fluted, sheer
-            g = (0.5 + 0.5 * math.cos(x * 0.33 + 2.0 * fbm(x * 0.01, z * 0.015, 0.1, 2, 22))) ** 3
-            y += (3.2 * g + 4.0 * fbm(x * 0.02, z * 0.02, 0.5, 3, 23)) * (1 - max(u[1], 0) * 4)
-            for hz in (0.32, 0.61, 0.8):
-                y += 2.5 * math.exp(-((z - hz * top) / 2.2) ** 2) * (1 - max(u[1], 0) * 4)
-        else:
-            y += 6.0 * fbm(x * 0.03, z * 0.03, 0.7, 3, 24)
-        x += 3.0 * fbm(y * 0.03, z * 0.03, 0.9, 3, 25) * abs(u[0])
-        v[i] = (x, y, z + 1.5 * fbm(x * 0.05, y * 0.05, 0.1, 2, 26) * smooth(0.6, 1.0, u[2]))
-    H2 = 2 * H
-    col = lambda mm: colour_karst(mm, H2, 21, moss=1.1)
-    return H2, finish(m, H2, 21, col, 4600, 600,
-                      lambda rock, rng: find_spots(rock, rng, H2, 10, 12, 0.6, (8, 14), side_pines=3))
+    """A cliff face 140 m long of fused columns, 60-90 m high, highest left
+    of the middle; its face looks along -y, its back goes into the mountain."""
+    hi = column_wall(21, 120.0, lambda u: 62.0 + 26.0 * bump(u, 0.35, 0.3), 14.0, (10.0, 15.0), 9)
+    hi = remesh(hi, 1.1)
+    H = float(hi.v[:, 2].max())
+    col = lambda mm: colour_karst(mm, H, 21, moss=1.1)
+    return H, finish(hi, H, 21, col, 5600, 760,
+                     lambda rock, rng: find_spots(rock, rng, H, 14, 18, 0.5, (8, 14), side_pines=4))
 
 
 @piece
 def cliff_slab_b():
-    """A narrower, taller wall: 90 m wide, 120 m high, its head broken into teeth."""
-    W, T, H = 45.0, 14.0, 60.0
-    m, q = blob(48, (W, T, H + 12.5), -25.0, 0.3, 31)
-    v = m.v
-    for i, p in enumerate(v):
-        x, y, z = p
-        u = q[i]
-        teeth = 0.72 + 0.22 * (1.0 - abs(fbm(x * 0.022, 0.5, 0.5, 3, 31)) * 2.2) + 0.06 * fbm(x * 0.09, 0.2, 0.1, 2, 35)
-        if z > 0:
-            z = z * teeth
-        if u[1] < 0.2:
-            g = (0.5 + 0.5 * math.cos(x * 0.4 + 2.5 * fbm(x * 0.01, z * 0.01, 0.1, 2, 32))) ** 4
-            y += (3.6 * g + 3.5 * fbm(x * 0.025, z * 0.02, 0.5, 3, 33)) * (1 - max(u[1], 0) * 4)
-        else:
-            y += 5.0 * fbm(x * 0.03, z * 0.03, 0.7, 3, 34)
-        v[i] = (x, y, z)
-    H2 = 2 * H * 0.92
-    col = lambda mm: colour_karst(mm, H2, 31)
-    return H2, finish(m, H2, 31, col, 4200, 560,
-                      lambda rock, rng: find_spots(rock, rng, H2, 7, 8, 0.6, (8, 13), side_pines=3))
+    """A taller face, 90 m long, stepping up from 50 m to a 115 m horn at one end."""
+    hi = column_wall(31, 75.0, lambda u: 48.0 + 68.0 * u ** 1.6, 12.0, (9.0, 13.0), 7)
+    hi = remesh(hi, 1.0)
+    H = float(hi.v[:, 2].max())
+    col = lambda mm: colour_karst(mm, H, 31)
+    return H, finish(hi, H, 31, col, 5200, 700,
+                     lambda rock, rng: find_spots(rock, rng, H, 10, 14, 0.35, (8, 13), side_pines=4))
 
 
-def danxia(W, D, H, seed, band, steps, round_=0.5, n=48):
+def danxia(W, D, H, seed, band, steps, round_=0.5, n=52):
+    """Red sandstone: a rounded block stepping in by its beds in soft, rounded
+    terraces, thin wavy strata with the soft beds weathered back."""
     m, q = blob(n, (W, D, H / 2 + 12.5), -25.0, round_, seed)
     v = m.v
+    rng = random.Random(seed)
+    terr = sorted(rng.uniform(0.2, 0.85) for _ in range(steps))
     for i, p in enumerate(v):
         x, y, z = p
         u = q[i]
         hd = math.hypot(u[0], u[1])
         if z > 0:
-            # the head: a rounded dome, a little higher in the middle
-            z = z * (0.92 + 0.08 * (1 - hd)) * (1 + 0.06 * fbm(x * 0.02, y * 0.02, 0.4, 2, seed))
-        # stepped terraces: each few beds the walls step in
+            z = z * (0.9 + 0.1 * (1 - hd)) * (1 + 0.08 * fbm(x * 0.02, y * 0.02, 0.4, 2, seed))
         t = max(z, 0) / H
+        # rounded terraces: wide soft shoulders, uneven round the block
         inset = 0.0
-        for s in range(1, steps + 1):
-            at = s / (steps + 1) + 0.08 * (hash01(s, seed + 9) - 0.5) + 0.05 * fbm(u[0] * 1.5, u[1] * 1.5, s, 2, seed + s)
-            inset += (0.04 + 0.06 * hash01(s, seed + 5)) * (0.6 + 0.8 * (0.5 + 0.5 * fbm(u[0] * 2, u[1] * 2, s * 3.1, 2, seed))) * smooth(at - 0.025, at + 0.025, t)
-        zz = z + 1.6 * fbm(x * 0.02, y * 0.02, 0.3, 2, seed)
+        for k, at in enumerate(terr):
+            at += 0.06 * fbm(u[0] * 1.3, u[1] * 1.3, k * 2.7, 2, seed + k)
+            inset += (0.05 + 0.07 * hash01(k, seed + 5)) * smooth(at - 0.06, at + 0.06, t)
+        # thin wavy beds; the soft ones weathered back into rounded grooves
+        zz = z + 2.5 * fbm(x * 0.012, y * 0.012, 0.3, 2, seed) + 0.8 * fbm(x * 0.05, y * 0.05, 0.9, 2, seed + 1)
         k = math.floor(zz / band)
+        fr = zz / band - k
         soft = hash01(k, seed + 1)
-        rec = 0.05 * soft * smooth(-2, 4, z) * (0.5 + 0.5 * (1 - abs(zz / band - k - 0.5) * 2))
-        sc = 1.0 - inset - rec + 0.03 * fbm(x * 0.05, y * 0.05, z * 0.05, 3, seed + 2)
+        groove = (0.5 - 0.5 * math.cos(2 * math.pi * fr)) * (0.6 + 0.4 * soft)
+        rec = 0.028 * groove * smooth(-2, 4, z)
+        # a few alcoves (honeycomb weathering) in the soft beds
+        alc = 0.05 * smooth(0.55, 0.8, fbm(x * 0.06, y * 0.06, z * 0.09, 2, seed + 4)) * soft
+        sc = 1.0 - inset - rec - alc + 0.03 * fbm(x * 0.04, y * 0.04, z * 0.04, 3, seed + 2) - 0.12 * t * t
         if hd > 1e-3 and abs(u[2]) < 0.999:
             v[i] = (x * sc, y * sc, z)
         else:
@@ -692,18 +719,18 @@ def danxia_buttress_a():
     """A broad buttress of red sandstone, 70 m wide and 60 m high, stepping
     in by its beds, a green fleece on its head."""
     H = 60.0
-    m = danxia(36.0, 22.0, H, 41, 4.2, 3, 0.55)
-    return H, finish(m, H, 41, lambda mm: colour_danxia(mm, H, 41, 4.2), 5000, 640,
-                     lambda rock, rng: find_spots(rock, rng, H, 4, 16, 0.75, (5, 8), shrub_s=(1.5, 3.0)))
+    m = danxia(36.0, 22.0, H, 41, 2.2, 3, 0.6)
+    return H, finish(m, H, 41, lambda mm: colour_danxia(mm, H, 41, 2.2), 5400, 700,
+                     lambda rock, rng: find_spots(rock, rng, H, 5, 20, 0.72, (5, 9), shrub_s=(1.8, 3.5)))
 
 
 @piece
 def danxia_buttress_b():
     """A Danxia tower: 85 m high, sheer, banded, round-headed."""
     H = 85.0
-    m = danxia(19.0, 17.0, H, 43, 5.0, 2, 0.65)
-    return H, finish(m, H, 43, lambda mm: colour_danxia(mm, H, 43, 5.0), 4500, 600,
-                     lambda rock, rng: find_spots(rock, rng, H, 4, 9, 0.8, (5, 8), shrub_s=(1.5, 3.0)))
+    m = danxia(19.0, 17.0, H, 43, 2.6, 3, 0.72)
+    return H, finish(m, H, 43, lambda mm: colour_danxia(mm, H, 43, 2.6), 4800, 640,
+                     lambda rock, rng: find_spots(rock, rng, H, 4, 12, 0.78, (5, 9), shrub_s=(1.8, 3.5)))
 
 
 @piece
@@ -884,7 +911,7 @@ def colliders(m, H):
     total = inside.sum()
     out = []
     left = inside.copy()
-    while left.sum() > 0.06 * total and len(out) < 24:
+    while left.sum() > 0.2 * total and len(out) < 10:
         # the cell deepest inside what is left: the centre of the next cylinder
         best, bi, bj = -1, 0, 0
         pts = np.argwhere(left)
@@ -893,7 +920,9 @@ def colliders(m, H):
             d = np.min(np.hypot(empty[:, 0] - j, empty[:, 1] - i)) if len(empty) else 99
             if d > best:
                 best, bi, bj = d, i, j
-        r = max(best * step * 0.92, 1.0)
+        r = best * step * 0.92
+        if out and r < max(2.5, out[0][2] * 0.3):
+            break
         cx, cy = xs[bi], ys[bj]
         yy, xx = np.mgrid[0:len(ys), 0:len(xs)]
         left &= np.hypot(xs[xx] - cx, ys[yy] - cy) > r * 1.05

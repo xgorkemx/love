@@ -51,6 +51,56 @@ namespace Jade
                 for (int ci = 0; ci * Chunk < G.NX - 1; ci++)
                     BuildChunk(root, mat, ci, cj);
             BuildWater(parent);
+            try { BuildHorizon(parent); }
+            catch (System.Exception e) { Debug.LogWarning("[Jade] no distant ranges: " + e.Message); }
+        }
+
+        /// <summary>
+        /// The distant ranges round the land, baked from Godot's Horizon
+        /// (horizon.bin: the rows near, middle and far, each its vertices in
+        /// Godot's coordinates, their normals, sRGB colours with the row in
+        /// alpha, and triangles outer to inner). Drawn before the ground, far
+        /// row first (Jade/Horizon).
+        /// </summary>
+        static void BuildHorizon(Transform parent)
+        {
+            string path = System.IO.Path.Combine(Application.streamingAssetsPath, "world", "horizon.bin");
+            if (!System.IO.File.Exists(path)) { Debug.LogWarning("[Jade] horizon.bin missing"); return; }
+            var shader = G.Shader("JadeHorizon");
+            if (shader == null || !shader.isSupported) return;
+            var root = new GameObject("Horizon").transform;
+            root.SetParent(parent, false);
+            using (var r = new System.IO.BinaryReader(System.IO.File.OpenRead(path)))
+            {
+                int rows = r.ReadInt32();
+                for (int row = 0; row < rows; row++)
+                {
+                    int nv = r.ReadInt32(), ni = r.ReadInt32();
+                    var v = new Vector3[nv];
+                    var n = new Vector3[nv];
+                    var c = new Color[nv];
+                    for (int k = 0; k < nv; k++) v[k] = new Vector3(-r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+                    for (int k = 0; k < nv; k++) n[k] = new Vector3(-r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+                    for (int k = 0; k < nv; k++) c[k] = new Color(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+                    var idx = new int[ni];
+                    for (int k = 0; k < ni; k++) idx[k] = r.ReadInt32();
+                    var mesh = new Mesh { name = "horizon_" + row, indexFormat = nv > 65000 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16 };
+                    mesh.vertices = v;
+                    mesh.normals = n;
+                    mesh.colors = c;
+                    mesh.triangles = idx;
+                    // always in view: the camera's own far plane would cull it
+                    mesh.bounds = new Bounds(Vector3.zero, new Vector3(20000f, 4000f, 20000f));
+                    var go = new GameObject(mesh.name);
+                    go.transform.SetParent(root, false);
+                    go.AddComponent<MeshFilter>().sharedMesh = mesh;
+                    var mr = go.AddComponent<MeshRenderer>();
+                    var m = new Material(shader) { renderQueue = 1992 - row };     // the far row first
+                    mr.sharedMaterial = m;
+                    mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    mr.receiveShadows = false;
+                }
+            }
         }
 
         /// <summary>The full ground (texture arrays, bumps, rock on the slopes) or the plain one (colour maps only).</summary>
