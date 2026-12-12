@@ -32,7 +32,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(HERE, '.cache')
 UBC = os.path.join(CACHE, 'universal-base-characters', 'Universal Base Characters[Standard]')
 HAIR = os.path.join(UBC, 'Hairstyles', 'Rigged to Head Bone', 'glTF (Godot -Unreal)')
-OUT = os.path.join(HERE, '..', '..', 'pc', 'assets', 'characters')
+OUT = os.environ.get('CHAR_OUT') or os.path.join(HERE, '..', '..', 'pc', 'assets', 'characters')   # CHAR_OUT: a scratch folder for trial bodies
 
 HAIRS = {
     'male': ['Hair_SimpleParted', 'Hair_Buzzed', 'Hair_Long', 'Hair_Beard'],
@@ -906,10 +906,16 @@ def build(gender):
         M[nm].blend_method = 'BLEND'
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import mall_models
-    parts += mall_models.build(k, M, globals())
-    # the nine Constantinople sets (Lv 32/42/52), each with a mesh of its own per slot
-    import city_armour
-    parts += city_armour.build(k, A, globals(), mall_models)
+    # CHAR_EAST_ONLY=1: a quick body for working on the eastern sets (no mall pieces, no western sets)
+    east_only = os.environ.get('CHAR_EAST_ONLY') == '1'
+    if not east_only:
+        parts += mall_models.build(k, M, globals())
+        # the nine Constantinople sets (Lv 32/42/52), each with a mesh of its own per slot
+        import city_armour
+        parts += city_armour.build(k, A, globals(), mall_models)
+    # the nine Dunhuang sets (Lv 2/12/22), each with a mesh of its own per slot
+    import east_armour
+    parts += east_armour.build(k, A, globals(), mall_models)
     straw = material('M_Straw', (0.78, 0.66, 0.42), 0.85, tex=fabric_png(os.path.join(tex, 'T_Straw.png'), (0.8, 0.68, 0.43), (0.66, 0.54, 0.32), (0.55, 0.42, 0.25), 'stripes'))
     parts.append(straw_hat(arm, 'East_StrawHat', k.Hd, straw))
     parts += split_body(k, skin)
