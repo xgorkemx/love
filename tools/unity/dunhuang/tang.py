@@ -30,7 +30,8 @@ API (stable; keyword arguments may be added, none removed):
        u_gable=0.5, u_top=0.55, body=None, res=1, hips=True, ridge_h=None) -> dict(top, eave, inner, slope, cap)
        kinds 'hip' 'xieshan' 'gable' 'pyramid' 'skirt' 'shed'; z = wall plate, W x D incl. eaves, walls are
        info['inner'] = (W - 2 over, D - 2 over); upturned, out-flared corners; ridge, hip ridges, chiwei/finial.
-  ridge_end(M, x, y, z, s=1.0, kind='chiwei'|'simple', m='t_ridge', side=1)    finial(M, x, y, z, s=1.0, m='t_gild')
+  ridge_end(M, x, y, z, s=1.0, kind='chiwei'|'simple', m='t_chiwei', side=1)
+  ridge_cap(M, ln, z, w, h, m='t_ridge', x=0, y=0)   round capping roll along x    finial(M, x, y, z, s=1.0, m='t_gild')
   platform(M, x, y, W, D, h, m='t_stone', top=None, steps=((side, pos, width),), step_m=None, coping='t_stone', yaw=0) -> h
   column(M, x, y, z, h, r=0.17, m='t_red', base='t_stone', cap='t_timber_dark') -> top z
   bracket_band(M, w, d, z, step=1.8, out=0.5, slope=0.5, hb=0.6, m=, paint='t_green_lac', beam='t_red', sides=(0,1,2,3))
@@ -67,12 +68,15 @@ TAU = 2 * math.pi
 # name: (texture set, tint, metres per repeat, roughness, metallic, emission)
 TMATS = {
     # roofs: grey tiles, glazed tiles (low roughness: Unity's probes reflect them)
-    't_tile_grey':   ('roofgrey', (0.95, 1.00, 1.18), 2.0, 0.72, 0, 0),
-    't_tile_dark':   ('roofgrey', (0.68, 0.72, 0.86), 2.0, 0.72, 0, 0),
-    't_tile_green':  ('roofgrey', (0.48, 1.22, 0.92), 2.0, 0.32, 0, 0),
-    't_tile_blue':   ('roofgrey', (0.40, 0.80, 1.75), 2.0, 0.32, 0, 0),
-    't_tile_amber':  ('roofgrey', (1.55, 1.08, 0.48), 2.0, 0.35, 0, 0),
-    't_ridge':       ('roofgrey', (0.60, 0.62, 0.72), 2.0, 0.7, 0, 0),
+    't_tile_grey':   ('roofgrey', (0.92, 0.95, 1.06), 0.9, 0.72, 0, 0),
+    't_tile_dark':   ('roofgrey', (0.62, 0.64, 0.72), 0.9, 0.72, 0, 0),
+    't_tile_ash':    ('roofgrey', (1.18, 1.14, 1.08), 0.9, 0.75, 0, 0),
+    't_tile_char':   ('roofgrey', (0.44, 0.45, 0.50), 0.9, 0.68, 0, 0),
+    't_tile_green':  ('roofgrey', (0.48, 1.22, 0.92), 0.9, 0.32, 0, 0),
+    't_tile_blue':   ('roofgrey', (0.40, 0.80, 1.75), 0.9, 0.32, 0, 0),
+    't_tile_amber':  ('roofgrey', (1.55, 1.08, 0.48), 0.9, 0.35, 0, 0),
+    't_ridge':       ('roofgrey', (0.50, 0.51, 0.57), 0.9, 0.62, 0, 0),
+    't_chiwei':      ('roofgrey', (0.30, 0.32, 0.38), 0.6, 0.3, 0, 0),     # dark glazed ridge-end fins
     # lacquer and paint
     't_red':         ('lacquer', (3.1, 1.0, 1.1), 1.5, 0.3, 0, 0),
     't_red_dull':    ('planks', (1.6, 0.56, 0.42), 2.0, 0.65, 0, 0),
@@ -142,11 +146,18 @@ def register():
 
 register()
 
-ROOF_TILES = ['t_tile_grey', 't_tile_grey', 't_tile_dark']
+
+def roof_tile(r, glazed=0.12):
+    """A house's tiles: mostly greys, now and then glazed green or blue."""
+    return r.choice(GLAZED) if r.random() < glazed else r.choice(ROOF_TILES)
+
+
+ROOF_TILES = ['t_tile_grey', 't_tile_grey', 't_tile_dark', 't_tile_dark', 't_tile_ash', 't_tile_char']
 GLAZED = ['t_tile_green', 't_tile_blue']
 EARTH = ['t_earth', 't_earth_light', 't_earth_red', 't_mudbrick']
 PLASTER = ['t_plaster_white', 't_plaster_ochre', 't_plaster_rose']
 CLOTH = ['t_cloth_indigo', 't_cloth_red', 't_cloth_ochre', 't_cloth_white', 't_cloth_green']
+AWNING = ['t_cloth_indigo', 't_cloth_red', 't_cloth_ochre', 't_cloth_green']   # no white: it glares
 PAINT = ['t_red', 't_red_dull', 't_green_lac', 't_blue_lac']
 
 
@@ -377,7 +388,7 @@ def roof(M, kind, x, y, z, W, D, h, tile='t_tile_grey', over=1.1, t=0.3, lift=No
             info['top'] = ze + h * _f(u_end)
         emit(M, me)
         # ridges
-        rw, rh = 0.3 * sc, (ridge_h or 0.36 * sc)
+        rw, rh = 0.22 * sc, (ridge_h or 0.32 * sc)
         ztop = ze + h
         if hips:
             hip_top = u_g if kind == 'xieshan' else u_end
@@ -399,28 +410,72 @@ def roof(M, kind, x, y, z, W, D, h, tile='t_tile_grey', over=1.1, t=0.3, lift=No
         if kind in ('hip', 'xieshan') and X(1.0) > 0.2:
             Xr = X(1.0)
             M.box(0, 0, ztop - 0.18, 2 * Xr + 0.2, rw, rh + 0.18, ridge)
-            M.box(0, 0, ztop + rh - 0.04, 2 * Xr + 0.3, rw * 0.6, 0.1 * sc, ridge)
+            ridge_cap(M, 2 * Xr + 0.3, ztop + rh - 0.04, rw * 0.75, 0.12 * sc, ridge)
             for s in (-1, 1):
-                ridge_end(M, s * (Xr + 0.05), 0, ztop + rh - 0.06, sc, ornament, orn_m or ridge, s)
+                ridge_end(M, s * (Xr + 0.05), 0, ztop + rh - 0.06, sc, ornament, orn_m or 't_chiwei', s)
         elif kind in ('pyramid',) or (kind in ('hip',) and X(1.0) <= 0.2):
             finial(M, 0, 0, ztop - 0.2, sc, orn_m or 't_gild')
         info['top'] = info['top'] + (rh if kind in ('hip', 'xieshan') else 0)
     return info
 
 
-def ridge_end(M, x, y, z, s=1.0, kind='chiwei', m='t_ridge', side=1):
+def ridge_cap(M, ln, z, w, h, m='t_ridge', x=0.0, y=0.0):
+    """A round-backed capping roll along x, its flat foot at z (sunk 0.04)."""
+    prof = [(-w / 2, z - 0.04), (w / 2, z - 0.04), (w / 2, z + h * 0.45), (w * 0.3, z + h * 0.9), (0.0, z + h),
+            (-w * 0.3, z + h * 0.9), (-w / 2, z + h * 0.45)]
+    M.prism([(y + py, pz) for py, pz in prof], x - ln / 2, x + ln / 2, m, axis='x')
+
+
+def _horn(M, spine, rad, m):
+    """A tapering curved horn along spine [(x, z)] in the xz plane with
+    section radii rad [(across in xz, across y)], hexagonal section, closed."""
+    me = _Mesh()
+    rings = []
+    n = len(spine)
+    for i, (px, pz) in enumerate(spine):
+        a = spine[max(0, i - 1)]
+        b = spine[min(n - 1, i + 1)]
+        tx, tz = b[0] - a[0], b[1] - a[1]
+        ln = math.hypot(tx, tz) or 1.0
+        nx, nz = -tz / ln, tx / ln                 # normal in the xz plane
+        ra, rb = rad[i]
+        ring = []
+        for k in range(6):
+            t = TAU * k / 6
+            c, sn = math.cos(t), math.sin(t)
+            ring.append((px + nx * ra * c, sn * rb, pz + nz * ra * c))
+        rings.append(ring)
+    for i in range(n - 1):
+        A, B = rings[i], rings[i + 1]
+        for k in range(6):
+            me.face([A[k], A[(k + 1) % 6], B[(k + 1) % 6], B[k]], m)
+    me.face(rings[0], m)
+    me.face(rings[-1][::-1], m)
+    _fix_normals(me)
+    return emit(M, me)
+
+
+def _fix_normals(me):
+    bmesh.ops.recalc_face_normals(me.bm, faces=me.bm.faces[:])
+
+
+def ridge_end(M, x, y, z, s=1.0, kind='chiwei', m='t_chiwei', side=1):
     """The ornament at a ridge end, standing on z: 'chiwei' is a tall owl-tail
-    fin curling in towards the ridge, 'simple' a raised block with an
-    upturned lip.  side = +1 at the +x end."""
+    horn rising from a broad foot that swallows the ridge, tapering and
+    curling back in over it; 'simple' a raised block with an upturned lip.
+    side = +1 at the +x end (local +x points away from the ridge)."""
     if not kind:
         return
     with M.at(x, y, z, 0.0 if side > 0 else math.pi):
         if kind == 'chiwei':
-            o = [(-0.55, -0.12), (0.28, -0.12), (0.34, 0.3), (0.26, 0.7), (0.1, 1.0), (-0.12, 1.12),
-                 (-0.2, 0.98), (-0.08, 0.86), (-0.1, 0.62), (-0.32, 0.38)]
-            M.prism([(px * s, pz * s) for px, pz in o], -0.13 * s, 0.13 * s, m)
-            M.prism([(px * s, pz * s) for px, pz in [(-0.05, 0.5), (0.2, 0.62), (0.16, 0.86), (-0.02, 0.78)]],
-                    -0.17 * s, 0.17 * s, m)
+            sp = [(-0.18, -0.12), (0.0, 0.12), (0.1, 0.38), (0.12, 0.62), (0.05, 0.84), (-0.08, 0.98), (-0.24, 1.04),
+                  (-0.36, 0.98)]
+            rd = [(0.36, 0.17), (0.3, 0.15), (0.24, 0.13), (0.19, 0.11), (0.15, 0.09), (0.11, 0.075), (0.07, 0.06),
+                  (0.035, 0.04)]
+            _horn(M, [(px * s, pz * s) for px, pz in sp], [(a * s, b * s) for a, b in rd], m)
+            # the fin of feathers down the horn's outer back
+            M.prism([(px * s, pz * s) for px, pz in [(0.1, 0.0), (0.5, 0.18), (0.46, 0.4), (0.3, 0.62), (0.2, 0.55)]],
+                    -0.035 * s, 0.035 * s, m)
         else:
             M.prism([(px * s, pz * s) for px, pz in [(-0.4, -0.1), (0.2, -0.1), (0.3, 0.45), (0.12, 0.42), (-0.1, 0.18)]],
                     -0.16 * s, 0.16 * s, m)
@@ -477,10 +532,10 @@ def _gable(M, W, D, h, ze, z, t, over, u_w, lift, flare, S, tile, under, ridge, 
             if u < 0.999 and -yy < bd / 2 - 1e-4:
                 prof.append((yy, ze + h * _f(u) - t + 0.05))
         M.prism(prof, -bw / 2, bw / 2, bm, axis='x')
-    rw, rh = 0.3 * sc, (ridge_h or 0.36 * sc)
+    rw, rh = 0.22 * sc, (ridge_h or 0.32 * sc)
     zt = ze + h
     M.box(0, 0, zt - 0.18, W + 0.1, rw, rh + 0.18, ridge)
-    M.box(0, 0, zt + rh - 0.04, W + 0.2, rw * 0.6, 0.1 * sc, ridge)
+    ridge_cap(M, W + 0.2, zt + rh - 0.04, rw * 0.75, 0.12 * sc, ridge)
     if verges:
         for sx in (-1, 1):
             for sy in (-1, 1):
@@ -489,7 +544,7 @@ def _gable(M, W, D, h, ze, z, t, over, u_w, lift, flare, S, tile, under, ridge, 
                 pts = [(px - sx * 0.12, py, pz) for px, py, pz in pts]
                 sweep(M, pts, rw * 0.75, rh * 0.7, ridge, sink=0.12)
     for s in (-1, 1):
-        ridge_end(M, s * (W / 2 + 0.02), 0, zt + rh - 0.06, sc * 0.9, ornament, orn_m or ridge, s)
+        ridge_end(M, s * (W / 2 + 0.02), 0, zt + rh - 0.06, sc * 0.9, ornament, orn_m or 't_chiwei', s)
 
 
 def _shed(M, x, y, z, W, D, h, tile, t, under, yaw, body):

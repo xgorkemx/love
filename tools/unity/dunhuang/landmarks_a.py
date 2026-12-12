@@ -492,9 +492,9 @@ def wall_run(M, x0, x1, y, h, t=1.0, m='t_plaster_rose', base='t_stone_grey', ti
     zc = h - 0.12
     M.box(mid, y, zc - 0.1, ln + 0.05, t + 0.2, 0.2, 't_timber_dark')
     hw = t / 2 + eave
-    M.prism([(-hw, zc), (hw, zc), (hw, zc + 0.12), (0.0, zc + 0.62), (-hw, zc + 0.12)], x0 - 0.05, x1 + 0.05, tile,
-            axis='x', mb='t_timber_dark', mend='t_ridge')
     with M.at(0, y, 0):
+        M.prism([(-hw, zc), (hw, zc), (hw, zc + 0.12), (0.0, zc + 0.62), (-hw, zc + 0.12)], x0 - 0.05, x1 + 0.05, tile,
+                axis='x', mb='t_timber_dark', mend='t_ridge')
         M.box(mid, 0, zc + 0.5, ln + 0.1, 0.22, 0.24, 't_ridge')
 
 
@@ -572,8 +572,8 @@ def hall(M):
     for s in (-1, 1):
         M.box(s * (dw / 2 + 0.12), ym, gz, 0.24, 0.3, 3.35, 't_timber_dark')           # door posts
         M.box(s * (gw / 2 + dw / 2 + 0.12) / 2 + s * 0.06, ym, gz, gw / 2 - dw / 2 - 0.2, 0.22, 3.3, 't_plaster_rose')
-        lx = s * (dw / 2 - 0.05)
-        M.box(lx, ym + 0.75, gz + 0.02, 0.09, 1.45, 3.0, 't_red_dull')                  # leaf, open
+        lx = s * (dw / 2 + 0.0)
+        M.box(lx, ym + 0.72, gz - 0.02, 0.1, 1.5, 3.05, 't_red_dull')                   # leaf, open
         for row in range(4):
             for c in range(3):
                 M.box(lx - s * 0.06, ym + 0.3 + 0.45 * c, gz + 0.5 + 0.65 * row, 0.05, 0.07, 0.07, 't_gild')
@@ -601,7 +601,8 @@ def hall(M):
             plaque(M, 0, plate - 1.6, 2.6, 0.8, seed=5, chars=4, y=-0.05)
     for x in (-5.98, -3.12, 3.12, 5.98):
         T.lantern(M, x, ys[0] - 0.05, plate - 0.75 - 0.26 + 0.04, r=0.26)
-    # guardian lions at the foot of the steps
+    # guardian lions at the foot of the steps, on a paved apron
+    M.box(0, yf - 1.35, -0.4, 11.4, 2.9, 0.46, 't_stone', mt='t_paving')
     for s in (-1, 1):
         lion_pedestal(M, s * 4.35, yf - 1.45, 1.0, 1.3, 0.9)
         lion(M, s * 4.35, yf - 1.45, 0.9, s=0.95, paw=s)
