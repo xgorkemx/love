@@ -71,6 +71,17 @@ func build(t: Terrain) -> void:
 			var cp := C + d * (r0 + mid)
 			var crest := _crest(peaks, row, arc[i % SEGMENTS], arc[SEGMENTS], ridge, lump, cp, ri)
 			var sc := 0.3 + 0.22 * (lump.get_noise_2d(cp.x + 500.0 * ri, cp.y) * 0.5 + 0.5)
+			# behind the warm sandstone country (the west) the near rows are
+			# lower, flat-topped and stepped like the mesas in front of them,
+			# and tinted the same red-brown under the haze
+			var warm := Terrain.rock_warmth(clampf(e.x, Terrain.X_MIN, Terrain.X_MAX), clampf(e.y, Terrain.Z_MIN, Terrain.Z_MAX)) * (1.0 - 0.5 * ri)
+			if ri < 2 and warm > 0.0:
+				var cw := crest * 0.72
+				var stp := 42.0
+				var kq := floorf(cw / stp)
+				cw = (kq + smoothstep(0.7, 1.0, cw / stp - kq)) * stp
+				crest = lerpf(crest, cw, warm)
+			var rcol := col.lerp(Color(0.55, 0.39, 0.31), warm * 0.75)
 			for k in rows + 1:
 				var f := float(k) / rows
 				# (the near row starts a little inside the border and below the
@@ -87,7 +98,9 @@ func build(t: Terrain) -> void:
 				# spurs and gullies down the faces (not on the crest line itself,
 				# so the skyline stays the massifs' own)
 				var g := ridge.get_noise_2d(p.x * 2.0, p.y * 2.0) * 0.5 + 0.5
-				h *= 1.0 - 0.2 * (1.0 - g * g) * smoothstep(0.03, 0.3, absf(f - sc))
+				var g2 := ridge.get_noise_2d(p.x * 6.0 + 77.0, p.y * 6.0) * 0.5 + 0.5
+				var face := smoothstep(0.0, 0.18, absf(f - sc))
+				h *= 1.0 - (0.24 * (1.0 - g * g) + 0.1 * (1.0 - g2 * g2)) * face
 				if ri == 0:
 					# the near row grows out of the land's own border mountains
 					h = lerpf(h0 - 25.0, maxf(h, h0), smoothstep(0.0, 0.25, f))
@@ -95,7 +108,7 @@ func build(t: Terrain) -> void:
 					# the further rows' feet sink below the row in front
 					h -= 120.0 * (1.0 - smoothstep(0.0, sc, f))
 				# ink: darker towards the crests and down the gullies, paler on the spurs
-				var c := col.darkened(0.14 * smoothstep(0.45, 1.0, h / maxf(crest, 1.0)) + 0.12 * (1.0 - g))
+				var c := rcol.darkened(0.14 * smoothstep(0.45, 1.0, h / maxf(crest, 1.0)) + 0.2 * (1.0 - g) + 0.08 * (1.0 - g2)).lightened(0.1 * g * g)
 				c.a = float(ri) / 2.0          # which row (the shader's haze and mist)
 				st.set_color(c)
 				st.set_uv(Vector2(float(i) / SEGMENTS, f))
@@ -157,7 +170,8 @@ static func _crest(peaks: Array, row: Array, s: float, length: float, ridge: Fas
 		if absf(d) >= w * 1.3:
 			continue
 		var hh: float = pk[1]
-		var t := absf(d) / w
+		# one flank longer than the other (no symmetric cones)
+		var t := absf(d) / (w * (1.0 + 0.3 * float(pk[6]) * signf(d)))
 		var v := 0.0
 		if t < 1.0:
 			# rounded (a bell) or sharp (a cone with concave flanks)
@@ -174,7 +188,8 @@ static func _crest(peaks: Array, row: Array, s: float, length: float, ridge: Fas
 				v += acc * pow(1.0 - ta, 1.4)
 		c = maxf(c, v)
 	# a little roughness, broad enough not to turn into spikes
-	return c * (1.0 + 0.05 * ridge.get_noise_2d(cp.x * 1.5, cp.y * 1.5))
+	# broken crest lines: knobs and notches a few hundred metres across
+	return c * (1.0 + 0.06 * ridge.get_noise_2d(cp.x * 1.5, cp.y * 1.5) + 0.07 * ridge.get_noise_2d(cp.x * 4.0, cp.y * 4.0) + 0.03 * ridge.get_noise_2d(cp.x * 9.0, cp.y * 9.0))
 
 ## Tint the haze with the sky: the world's fog colour of the hour, a little
 ## bluer (aerial perspective).

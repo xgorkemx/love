@@ -99,7 +99,7 @@ TMATS = {
     # stone
     't_stone':       ('sandstone', (1.05, 1.00, 0.92), 3.0, 0.85, 0, 0),
     't_stone_grey':  ('wallstone', (1.0, 1.0, 1.0), 3.0, 0.85, 0, 0),
-    't_marble':      ('marble', (1.06, 1.08, 1.14), 2.5, 0.45, 0, 0),     # polished, not a mirror (sun glare)
+    't_marble':      ('marble', (0.88, 0.89, 0.94), 2.5, 0.6, 0, 0),      # honed, not a mirror: wide floors of it burnt white in the sun
     't_paving':      ('paving', (1.15, 1.10, 1.00), 3.0, 0.8, 0, 0),
     't_jade':        ('marble', (0.45, 0.95, 0.70), 2.0, 0.25, 0, 0),
     # metal
