@@ -13,7 +13,7 @@ from mathutils import Euler, Vector
 
 
 def build(k, M, h):
-    globals().update({n: v for n, v in h.items() if not n.startswith('__')})
+    globals().update({n: v for n, v in h.items() if not n.startswith('__') and n != 'build'})
     fem = k.gender == 'female'
     out = []
     for kind in ('hat', 'dress', 'att'):

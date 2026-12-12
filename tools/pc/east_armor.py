@@ -155,8 +155,10 @@ def limb_hoops(k, axis, at_, r, mat, pad, bones):
 
 
 def uv_box(S, scale=1.6):
-    """Pieces built without UVs (sheets, plates, strips) get a box projection,
-    so the grain textures run over them as over the shells."""
+    """Faces without a usable UV (pieces built without UVs: sheets, plates,
+    strips; collapsed rims of the cloth skirt) get a box projection, so the
+    grain textures run over them as over the shells. Loose vertices go, and
+    no vertex keeps more than four bones."""
     import bmesh
     for objs in S.values():
         for o in flat(objs):
@@ -168,35 +170,40 @@ def uv_box(S, scale=1.6):
                 bmesh.ops.delete(bm, geom=loose, context='VERTS')
                 bm.to_mesh(me)
             bm.free()
+            # at most four bones per vertex (the body's own weights and the decimation give five or six)
+            for v in me.vertices:
+                if len(v.groups) > 4:
+                    gs = sorted(v.groups, key=lambda g_: -g_.weight)
+                    drop_ = [g_.group for g_ in gs[4:]]
+                    tot = sum(g_.weight for g_ in gs[:4]) or 1.0
+                    for g_ in gs[:4]:
+                        g_.weight /= tot
+                    for gi in drop_:
+                        o.vertex_groups[gi].remove([v.index])
             while len(me.uv_layers) > 1:
                 me.uv_layers.remove(me.uv_layers[-1])
-            if me.uv_layers:
-                uvl = me.uv_layers[0]
-                uvl.name = 'UVMap'
-                area = 0.0
-                for pg in me.polygons:
-                    li = list(pg.loop_indices)
-                    p0 = uvl.data[li[0]].uv
-                    for a_, b_ in zip(li[1:-1], li[2:]):
-                        e1, e2 = uvl.data[a_].uv - p0, uvl.data[b_].uv - p0
-                        area += abs(e1.x * e2.y - e1.y * e2.x)
-                    if area > 1e-6:
-                        break
-                if area > 1e-6:
-                    continue
-                uv = uvl
-            else:
-                uv = me.uv_layers.new(name='UVMap')
+            fresh = not me.uv_layers
+            uv = me.uv_layers.new(name='UVMap') if fresh else me.uv_layers[0]
+            uv.name = 'UVMap'
             for pg in me.polygons:
+                li = list(pg.loop_indices)
+                if not fresh:
+                    p0 = uv.data[li[0]].uv
+                    area = 0.0
+                    for a_, b_ in zip(li[1:-1], li[2:]):
+                        e1, e2 = uv.data[a_].uv - p0, uv.data[b_].uv - p0
+                        area += abs(e1.x * e2.y - e1.y * e2.x)
+                    if area > 1e-9:
+                        continue
                 nx, ny, nz = (abs(c) for c in pg.normal)
-                for li in pg.loop_indices:
-                    co = me.vertices[me.loops[li].vertex_index].co
+                for l_ in li:
+                    co = me.vertices[me.loops[l_].vertex_index].co
                     if nz >= nx and nz >= ny:
-                        uv.data[li].uv = (co.x * scale, co.y * scale)
+                        uv.data[l_].uv = (co.x * scale, co.y * scale)
                     elif nx >= ny:
-                        uv.data[li].uv = (co.y * scale, co.z * scale)
+                        uv.data[l_].uv = (co.y * scale, co.z * scale)
                     else:
-                        uv.data[li].uv = (co.x * scale, co.z * scale)
+                        uv.data[l_].uv = (co.x * scale, co.z * scale)
     return S
 
 

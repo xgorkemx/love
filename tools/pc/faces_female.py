@@ -41,47 +41,63 @@ import numpy as np
 #   slant     lid tilt, outer corner up (radians)           hood    upper lid down over the eyeball (m)
 #   lower     lower lid up (m)                               epi     inner-corner (epicanthic) cover (m)
 #   eye_len   lid opening longer (fraction)                 brow_arch  outer brow up (+) / flatter (-)
+#   eye_s     eyeball + lid opening scale (fraction)         brow_t  brow thickness (fraction)
+#   lip_t     lip height (fraction)                          fore_y  forehead fullness (m)
+#   skull_w   head width (fraction)   skull_l  back of the head longer (fraction)   crown  forehead/crown taller
+#   face_len  face below the eyes longer (fraction)          ear_out, ear_s  ears out (m) / bigger (fraction)
 FACES = [
-    # Face1  Han, refined oval: slim V chin, low smooth bridge, almond eyes lifted at the outer
-    #        corners, light epicanthic fold, small full mouth
-    dict(face_w=-0.02, vline=0.18, chin_y=0.002, chin_w=-0.25, cheek_y=0.004,
-         mid_y=0.004, bridge=-0.007, tip_y=-0.006, tip_z=0.002, nose_w=0.0012, brow_y=-0.003,
-         lip_u=0.002, lip_l=0.0025, mouth_w=-0.15, slant=0.16, hood=0.0025, lower=0.0008, epi=0.0025, eye_len=0.08, brow_arch=0.0015),
-    # Face2  Tang court beauty: round full face, soft jaw, short nose, small round chin,
-    #        gentle wide-set round eyes, full lips
-    dict(face_w=0.10, vline=0.02, chin_y=-0.004, chin_z=-0.008, chin_w=0.15, cheek_x=0.002, cheek_y=0.008,
-         mid_y=0.005, bridge=-0.007, tip_y=-0.008, tip_z=0.003, nose_w=0.0018, brow_z=0.0015,
-         lip_u=0.003, lip_l=0.004, mouth_w=-0.15, eye_x=0.002, eye_z=-0.002, hood=0.0015, lower=-0.0008, epi=0.0015, eye_len=-0.05),
-    # Face3  Mongolic steppe: broad face, high wide cheekbones, flat low bridge, narrow hooded
-    #        eyes with a strong epicanthic fold, firm wide jaw
-    dict(face_w=0.12, jaw_w=0.004, chin_w=0.15, cheek_x=0.010, cheek_y=0.010, cheek_z=0.005,
-         mid_y=0.006, bridge=-0.010, tip_y=-0.007, nose_w=0.0022, brow_y=-0.005,
-         lip_u=0.0005, lip_l=0.001, eye_x=0.0015, eye_z=0.001, slant=0.20, hood=0.0036, lower=0.0018, epi=0.0022, eye_len=-0.06, brow_arch=-0.002),
-    # Face4  Southern (Lingnan) coast: heart face, short lower face, broad low nose, round open
-    #        eyes, full wide mouth
-    dict(face_w=0.04, vline=0.12, chin_y=-0.002, chin_z=-0.008, chin_w=-0.15, cheek_x=0.006, cheek_y=0.005,
-         bridge=-0.008, tip_y=-0.004, tip_z=0.004, nose_w=0.006,
-         lip_u=0.005, lip_l=0.0055, mouth_w=0.12, eye_z=-0.001, slant=-0.05, hood=0.0004, lower=-0.0014, eye_len=-0.03, brow_arch=0.001),
-    # Face5  Tibetan highland: long face, strong square jaw and chin, strong high cheekbones,
-    #        straight bridge, level hooded eyes
-    dict(face_w=0.02, jaw_w=0.009, vline=-0.12, chin_y=0.008, chin_z=0.012, chin_w=0.40, cheek_x=0.009, cheek_y=0.007, cheek_z=0.005,
-         bridge=-0.002, tip_z=-0.002, nose_w=0.0015, brow_z=0.001,
-         lip_l=0.0015, eye_z=0.0015, slant=0.08, hood=0.003, lower=0.001, epi=0.002, brow_arch=-0.0015),
-    # Face6  Central Asian (Turkic oasis): angular wide jaw, wide cheekbones, medium bridge, long
-    #        almond eyes with a slight fold, defined chin
-    dict(face_w=0.05, jaw_w=0.007, vline=-0.10, chin_y=0.005, chin_w=0.20, cheek_x=0.008, cheek_y=0.003, cheek_z=0.004,
-         tip_y=0.002, nose_w=0.0005, brow_y=0.0015,
-         lip_u=0.001, lip_l=0.0015, eye_x=0.001, slant=0.13, hood=0.0018, lower=0.0006, epi=0.0012, eye_len=0.12, brow_arch=0.0005),
-    # Face7  Persian / Sogdian: high aquiline nose with a long tip, large open almond eyes,
-    #        arched brows, oval face with a defined chin, very full lips
-    dict(face_w=-0.03, vline=0.06, chin_y=0.006, chin_z=0.006, chin_w=-0.15, cheek_y=0.004, cheek_z=0.002,
-         bridge=0.005, hump=0.0035, tip_y=0.007, tip_z=-0.005, nose_w=-0.0006, brow_y=0.003, brow_z=0.004,
-         lip_u=0.005, lip_l=0.0055, mouth_w=0.06, eye_z=0.001, slant=0.05, hood=-0.0018, lower=-0.0015, epi=-0.0008, eye_len=0.18, brow_arch=0.003),
-    # Face8  Western (Frankish / Byzantine provinces): narrow face, square jaw, chin forward,
-    #        high narrow nose with an up-turned tip, deep-set eyes under a firmer brow, thin lips
-    dict(face_w=-0.10, jaw_w=0.008, vline=-0.10, chin_y=0.009, chin_z=0.004, chin_w=0.12, cheek_x=-0.003, cheek_y=-0.003,
-         mid_y=-0.004, bridge=0.006, tip_y=0.001, tip_z=0.005, nose_w=-0.0018, brow_y=0.0065, brow_z=-0.0015,
-         lip_u=-0.0015, lip_l=-0.001, mouth_w=0.03, eye_x=-0.001, eye_z=0.0005, slant=-0.05, hood=-0.0006, lower=-0.0006, epi=-0.0015, brow_arch=-0.001),
+    # Face1  Jade Swordswoman (Han): refined long oval, high smooth forehead, slim V chin, low
+    #        straight bridge, small nose, long almond eyes lifted at the outer corners with a light
+    #        fold, small full mouth, fine arched brows
+    dict(skull_w=-0.02, crown=0.04, face_len=0.03, face_w=-0.05, vline=0.22, chin_y=0.003, chin_w=-0.30,
+         cheek_y=0.004, mid_y=0.004, bridge=-0.007, tip_y=-0.006, tip_z=0.002, nose_w=0.0008, brow_y=-0.003,
+         lip_u=0.002, lip_l=0.003, lip_t=0.10, mouth_w=-0.18, slant=0.22, hood=0.0025, lower=0.0008, epi=0.0025,
+         eye_len=0.14, brow_arch=0.002, brow_t=-0.20, ear_s=-0.08),
+    # Face2  Peony Blade Dancer (Tang court): round, short, full-cheeked face, low rounded forehead,
+    #        button nose, big gentle round eyes set wide, small rosebud mouth, soft round chin, thick
+    #        short "moth" brows
+    dict(skull_w=0.04, crown=-0.05, face_len=-0.08, face_w=0.15, vline=0.04, chin_y=-0.003, chin_z=-0.006, chin_w=0.20,
+         cheek_x=0.003, cheek_y=0.011, mid_y=0.006, bridge=-0.009, tip_y=-0.010, tip_z=0.005, nose_w=0.0015, brow_z=0.002,
+         lip_u=0.004, lip_l=0.005, lip_t=0.30, mouth_w=-0.24, eye_s=0.12, eye_x=0.0025, eye_z=-0.003, lower=-0.0012,
+         hood=0.0010, epi=0.0012, eye_len=-0.08, brow_t=0.20, brow_arch=-0.001, ear_s=-0.05),
+    # Face3  Steppe Horsewoman (Mongolic): broad round skull, wide flat face with high broad
+    #        cheekbones, flat low bridge, narrow hooded eyes with a strong fold and a steep tilt,
+    #        firm wide jaw, straight brows
+    dict(skull_w=0.05, skull_l=-0.06, crown=-0.02, face_w=0.17, jaw_w=0.006, chin_w=0.20, cheek_x=0.009, cheek_y=0.011,
+         cheek_z=0.006, mid_y=0.008, bridge=-0.012, tip_y=-0.008, nose_w=0.003, brow_y=-0.006, lip_t=-0.10, mouth_w=0.05,
+         eye_s=-0.06, eye_x=0.003, eye_z=0.0015, slant=0.24, hood=0.0038, lower=0.002, epi=0.0035, eye_len=-0.05,
+         brow_arch=-0.003, brow_t=-0.10, ear_out=0.002),
+    # Face4  Pearl Coast Acrobat (Lingnan): heart face with a high round forehead, short face,
+    #        wide cheeks to a small pointed chin, broad low nose, big round open eyes tilted down at
+    #        the corners, wide full mouth
+    dict(skull_w=0.02, crown=0.025, fore_y=0.004, face_len=-0.06, face_w=0.05, cheek_x=0.008, cheek_y=0.004, vline=0.20,
+         chin_z=-0.006, chin_y=0.002, chin_w=-0.30, bridge=-0.009, tip_y=-0.004, tip_z=0.004, nose_w=0.0075,
+         lip_u=0.006, lip_l=0.006, lip_t=0.30, mouth_w=0.20, eye_s=0.10, lower=-0.0018, slant=-0.08, eye_len=-0.04,
+         brow_arch=0.0015, ear_out=0.004, ear_s=0.06),
+    # Face5  Snowpeak Guardian (Tibetan highland): long strong face, broad square jaw and chin,
+    #        high prominent cheekbones, straight bridge, level hooded eyes, thick level brows
+    dict(skull_l=0.03, face_len=0.10, face_w=0.03, jaw_w=0.012, vline=-0.16, chin_y=0.009, chin_z=0.008, chin_w=0.45,
+         cheek_x=0.009, cheek_y=0.008, cheek_z=0.007, bridge=-0.002, tip_z=-0.003, tip_y=0.002, nose_w=0.002,
+         brow_y=0.002, lip_t=-0.05, eye_s=-0.05, slant=0.10, hood=0.003, lower=0.0012, epi=0.002,
+         brow_t=0.20, brow_arch=-0.002),
+    # Face6  Oasis Archer (Turkic Central Asia): angular face, sharp wide jaw, high cheekbones,
+    #        medium straight nose, long almond eyes with a slight fold, thick dark brows
+    dict(face_len=0.03, face_w=0.08, jaw_w=0.011, vline=-0.12, chin_y=0.006, chin_w=0.22, cheek_x=0.009, cheek_z=0.007,
+         bridge=0.0005, hump=0.001, tip_y=0.003, eye_s=0.04, slant=0.17, hood=0.0018, epi=0.0012, eye_len=0.16,
+         brow_arch=0.001, brow_t=0.20, lip_t=0.05),
+    # Face7  Saffron Lancer (Persian / Sogdian): long head and oval face, high aquiline nose with
+    #        a long tip, large open almond eyes, high arched thick brows, full wide lips, defined chin
+    dict(skull_l=0.05, crown=0.02, face_len=0.05, face_w=-0.05, vline=0.10, chin_y=0.007, chin_z=0.006, chin_w=-0.15,
+         bridge=0.007, hump=0.005, tip_y=0.009, tip_z=-0.007, nose_w=-0.0005, brow_y=0.004, brow_z=0.004, brow_arch=0.004,
+         brow_t=0.20, lip_u=0.005, lip_l=0.006, lip_t=0.22, mouth_w=0.08, eye_s=0.12, eye_len=0.20, hood=-0.002,
+         lower=-0.0016, slant=0.05),
+    # Face8  Wandering Knight of the West (Frankish): narrow long face, square jaw with the chin
+    #        forward, high narrow nose with an up-turned tip, deep-set eyes under a strong brow,
+    #        high cheekbones, thin wide lips
+    dict(skull_w=-0.04, skull_l=0.02, crown=0.03, face_len=0.06, face_w=-0.13, jaw_w=0.010, vline=-0.15, chin_y=0.011,
+         chin_z=0.004, chin_w=0.15, cheek_x=-0.003, cheek_z=0.006, mid_y=-0.004, bridge=0.008, tip_y=0.002, tip_z=0.006,
+         nose_w=-0.002, brow_y=0.008, brow_z=-0.002, lip_u=-0.002, lip_l=-0.001, lip_t=-0.25, mouth_w=0.05,
+         eye_x=-0.0015, eye_s=-0.03, slant=-0.06, hood=-0.0006, epi=-0.0015, ear_out=0.003, brow_t=-0.10),
 ]
 
 NAMES = ['Face%d' % (i + 1) for i in range(len(FACES))]
@@ -123,9 +139,57 @@ class Head:
         self.cheek = np.array([0.054, ey + 0.002, ez - 0.028])
         self.mid = np.array([0.0, ty + 0.03, ez - 0.036])
         self.brow_top = ez + 0.040                          # above this: cranium (fades out)
-        self.skin, self.brow_bind = H, None
+        self.ear = np.array([0.074, ey + 0.062, ez - 0.012])
+        self.centre = np.array([0.0, ey + 0.065, ez])
+        self.skin, self.brow_bind, self._dcache, self._bcache = H, None, {}, {}
+        self.head_obj = h
         if 'Brows' in by:
-            self.brow_bind = _bind(h, H, _world(by['Brows']))
+            B = _world(by['Brows'])
+            self.brow_bind = _bind(h, H, B)
+            # the middle line of each brow: mean height of the brow vertices at about the same x
+            # a smooth cubic z(x) per side through the brow vertices
+            self.brow_mid = np.zeros(len(B))
+            for sg in (1.0, -1.0):
+                m = B[:, 0] * sg > 0
+                cf = np.polyfit(np.abs(B[m, 0]), B[m, 2], 3)
+                self.brow_mid[m] = np.polyval(cf, np.abs(B[m, 0]))
+            self.brow_P = B
+        from mathutils.kdtree import KDTree
+        self.kd = KDTree(len(H))
+        for i, v in enumerate(H):
+            self.kd.insert(v, i)
+        self.kd.balance()
+
+    def skin_d(self, f):
+        key = id(f)
+        if key not in self._dcache:
+            self._dcache[key] = full(self.skin, f, self)
+        return self._dcache[key]
+
+    def bind_smooth(self, o, P, k=24):
+        """Vertices of o above the neck cut: the k nearest skin vertices and gaussian weights
+        whose radius grows with the distance to the skin (so far parts move smoothly).
+        Vertices at or below the neck cut get no weight (they never move)."""
+        if o.name in self._bcache:
+            return self._bcache[o.name]
+        idx = np.zeros((len(P), k), int)
+        wts = np.zeros((len(P), k))
+        live = P[:, 2] > self.seam
+        if not live.any():
+            self._bcache[o.name] = (None, None)
+            return None, None
+        for i in np.nonzero(live)[0]:
+            hits = self.kd.find_n(P[i], k)
+            d0 = hits[0][2]
+            sig = max(0.006, 0.6 * d0)
+            for j, (co, vi, d) in enumerate(hits):
+                idx[i, j] = vi
+                wts[i, j] = math.exp(-0.5 * ((d - d0) / sig) ** 2)
+            wts[i] /= wts[i].sum()
+            # fade in above the neck cut so a piece crossing it does not tear
+            wts[i] *= smooth(self.seam, self.seam + 0.01, np.array([P[i, 2]]))[0]
+        self._bcache[o.name] = (idx, wts)
+        return idx, wts
 
 
 def _bind(h, H, Q):
@@ -197,8 +261,8 @@ def field(P, f, hd):
     D[:, 2] -= p('chin_z') * _g(P, hd.chin, (0.03, 0.04, 0.03))
     D[:, 0] += x * p('chin_w') * gc
     # cheekbones
-    gk = _g(P, hd.cheek, (0.018, 0.022, 0.016))
-    D[:, 0] += p('cheek_x') * _gx(P, hd.cheek, (0.018, 0.022, 0.016))
+    gk = _g(P, hd.cheek, (0.022, 0.026, 0.02))
+    D[:, 0] += p('cheek_x') * _gx(P, hd.cheek, (0.022, 0.026, 0.02))
     D[:, 1] -= p('cheek_y') * gk
     D[:, 2] += p('cheek_z') * gk
     # midface forward (flatter / fuller face front)
@@ -225,9 +289,31 @@ def field(P, f, hd):
     ge = _g(P, hd.ec, (0.017, 0.025, 0.015))
     D[:, 0] += p('eye_x') * _gx(P, hd.ec, (0.017, 0.025, 0.015))
     D[:, 2] += p('eye_z') * ge
-    # masks: 0 at the neck seam, fade above the brow ridge and over the back of the head
-    M = smooth(hd.seam + 0.006, hd.seam + 0.06, z) * smooth(hd.brow_top + 0.012, hd.brow_top - 0.008, z) * front
-    return D * M[:, None]
+    # lips: vertical thickness about the mouth line
+    D[:, 2] += (z - hd.mouth[2]) * p('lip_t') * _g(P, hd.mouth, (0.02, 0.015, 0.009))
+    # forehead fullness (rounder / flatter brow-to-hairline curve)
+    D[:, 1] -= p('fore_y') * _g(P, np.array([0.0, hd.nasion[1] + 0.004, ez + 0.05]), (0.035, 0.03, 0.022))
+    # face features: 0 at the neck seam, faded above the brow ridge and over the back of the head
+    neck = smooth(hd.seam + 0.006, hd.seam + 0.06, z)
+    M = neck * smooth(hd.brow_top + 0.012, hd.brow_top - 0.008, z) * front
+    D *= M[:, None]
+    # ---- whole-head proportions (cranium included; every head piece follows these)
+    S = np.zeros_like(P)
+    c = hd.centre
+    up = smooth(hd.seam + 0.03, ez - 0.01, z)               # 0 at the neck, 1 from the eyes up
+    S[:, 0] += x * p('skull_w') * up                         # head width
+    back = smooth(c[1] - 0.02, c[1] + 0.05, y)
+    S[:, 1] += (y - c[1]) * p('skull_l') * back * up         # longer / rounder back of the head
+    S[:, 2] += (z - ez) * p('crown') * smooth(ez, ez + 0.05, z)   # taller / lower crown and forehead
+    # face length: everything below the eyes moves down in proportion (chin most)
+    S[:, 2] += (z - ez) * p('face_len') * smooth(ez + 0.005, ez - 0.02, z) * front
+    # ears: out from the head and bigger / smaller
+    ge = _g(P, hd.ear, (0.012, 0.02, 0.026))
+    S[:, 0] += p('ear_out') * _gx(P, hd.ear, (0.012, 0.02, 0.026))
+    em = np.abs(hd.ear) * np.array([1, 1, 1])
+    rel = P - np.stack([np.sign(x) * em[0], np.full_like(x, em[1]), np.full_like(x, em[2])], 1)
+    S += rel * (p('ear_s') * ge)[:, None]
+    return D + S * neck[:, None]
 
 
 def lids(P, D, f, hd):
@@ -236,6 +322,7 @@ def lids(P, D, f, hd):
     out = P + D
     p = lambda n: f.get(n, 0.0)
     R = hd.er
+    es = 1.0 + p('eye_s')
     for s in (1.0, -1.0):
         c = hd.ec * np.array([s, 1, 1])
         c2 = c + field(c[None, :], f, hd)[0]
@@ -262,10 +349,10 @@ def lids(P, D, f, hd):
         # longer / shorter opening
         q[:, 0] += s * lx * p('eye_len') * w * np.exp(-0.5 * (lz / 0.009) ** 2)
         # re-seat on the moved eyeball: keep the old distance to the centre
-        ws = (1.0 - smooth(R + 0.006, R + 0.014, r0)) * side
+        ws = (1.0 - smooth(R + 0.006, R + 0.016, r0)) * side
         n = np.linalg.norm(q, axis=1)
         n[n < 1e-9] = 1e-9
-        seated = q * (r0 / n)[:, None]
+        seated = q * (r0 * es / n)[:, None]          # eye_s: the eyeball is scaled, the lids with it
         q = q + (seated - q) * ws[:, None]
         new = c2 + q
         sel = (w > 0) | (ws > 0) | (np.abs(a) > 0)
@@ -278,23 +365,50 @@ def full(P, f, hd):
     return lids(P, field(P, f, hd), f, hd)
 
 
+def by_head(hd):
+    return hd.head_obj
+
+
 def displacement(o, f, hd):
     """World-space displacement of every vertex of mesh object o for face parameters f."""
     P = _world(o)
+    p = lambda n: f.get(n, 0.0)
+    if o.name == 'Body_Head':
+        return P, full(P, f, hd)
     if o.name == 'Eyes':
+        # each eyeball as a rigid whole: moved with the field at its centre, scaled by eye_s
         D = np.zeros_like(P)
         for s in (1.0, -1.0):
             c = hd.ec * np.array([s, 1, 1])
-            D[(P[:, 0] * s) > 0] = field(c[None, :], f, hd)[0]
+            m = (P[:, 0] * s) > 0
+            D[m] = field(c[None, :], f, hd)[0] + (P[m] - c) * p('eye_s')
         return P, D
-    if o.name == 'Brows' and hd.skin is not None:
-        # the brows lie on the skin: each brow vertex takes the field of the skin point under it
-        # (interpolated over the nearest Body_Head polygon), so the skin never comes through them
+    DH = hd.skin_d(f)
+    if o.name == 'Brows' and hd.brow_bind is not None:
+        # the brows lie on the skin: each brow vertex takes the displacement of the skin point
+        # under it (interpolated over the nearest Body_Head polygon); brow_t makes them
+        # thicker / thinner about their own middle line
         idx, wts = hd.brow_bind
-        DH = full(hd.skin, f, hd)
         D = np.einsum('nk,nkj->nj', wts, DH[idx])
+        D[:, 2] += (P[:, 2] - hd.brow_mid) * p('brow_t')
+        # keep every brow vertex at its own height over the (moved) skin
+        from mathutils import Vector
+        from mathutils.bvhtree import BVHTree
+        polys = [tuple(q.vertices) for q in by_head(hd).data.polygons]
+        b0 = BVHTree.FromPolygons([Vector(v) for v in hd.skin], polys)
+        b1 = BVHTree.FromPolygons([Vector(v) for v in hd.skin + DH], polys)
+        for i, (q0, q1) in enumerate(zip(P, P + D)):
+            l0, n0, _, _ = b0.find_nearest(Vector(q0))
+            l1, n1, _, _ = b1.find_nearest(Vector(q1))
+            if l0 is None or l1 is None:
+                continue
+            h0 = (Vector(q0) - l0).dot(n0)
+            D[i] = np.array(l1 + n1 * h0) - q0
         return P, D
-    D = full(P, f, hd)           # the lid shaping is part of the field: brows and hair get it too
+    # everything else on the head (hair, helmets, hats, hoods, ornaments, collars): the skin
+    # displacement carried out to the piece, smoothly averaged over the skin near each vertex
+    idx, wts = hd.bind_smooth(o, P)
+    D = np.einsum('nk,nkj->nj', wts, DH[idx]) if idx is not None else np.zeros_like(P)
     return P, D
 
 
@@ -304,24 +418,192 @@ def head_pieces(meshes):
     return by, [by[n] for n in names if n in by]
 
 
+def riders(meshes, hd):
+    """Every other mesh that reaches above the neck cut (helmets, hats, hoods, ornaments, collars...)."""
+    out = []
+    for o in meshes:
+        if o.name.startswith('Body_') or o.name in ('Eyes', 'Brows') or o.name.startswith('Hair_'):
+            continue
+        P = _world(o)
+        if len(P) and (P[:, 2] > hd.seam + 0.006).any():
+            out.append(o)
+    return out
+
+
 def build(k, meshes, G=None):
     by, objs = head_pieces(meshes)
     hd = Head(k, by)
-    for o in objs:
+    extra = riders(meshes, hd)
+    for o in objs + extra:
+        disp = [displacement(o, f, hd)[1] for f in FACES]
+        if o in extra and max(float(np.abs(d).max()) for d in disp) < 1e-6:
+            continue                       # nothing of it moves with the face
         if not o.data.shape_keys:
             o.shape_key_add(name='Basis', from_mix=False)
         Minv = np.array(o.matrix_world.inverted())[:3, :3]
-        for name, f in zip(NAMES, FACES):
-            P, D = displacement(o, f, hd)
+        n = len(o.data.vertices)
+        base = np.empty(n * 3)
+        o.data.vertices.foreach_get('co', base)
+        for name, D in zip(NAMES, disp):
             kb = o.data.shape_keys.key_blocks.get(name) or o.shape_key_add(name=name, from_mix=False)
-            n = len(o.data.vertices)
-            base = np.empty(n * 3)
-            o.data.vertices.foreach_get('co', base)
             kb.data.foreach_set('co', (base.reshape(n, 3) + D @ Minv.T).ravel())
             kb.value = 0.0
+    out = None
+    if G is not None and G.get('OUT'):
+        out = os.path.join(G['OUT'], 'textures')
+    elif os.environ.get('FACES_TEX_OUT'):
+        out = os.environ['FACES_TEX_OUT']
+    if out:
+        textures(hd, by, out)
     if os.environ.get('FACES_QA') == '1':
         check(meshes, hd)
     return hd
+
+
+# ------------------------------------------------------------------ skin and eye textures
+# Per face: lip tint (multiplier, strength), cheek blush (multiplier, strength), lid shadow
+# (multiplier, strength), extra freckles (count), a beauty mark, a Tang forehead flower (huadian)
+# and the iris colour. Written as T_FaceF<n>.jpg (a copy of the body texture with the face
+# painted) and T_Eye_<colour>.png next to the body's textures; presets_female.json names them.
+LOOKS = [
+    dict(lip=((1.05, 0.72, 0.74), 0.55), blush=((1.04, 0.93, 0.93), 0.25), shadow=((0.92, 0.82, 0.84), 0.35), eye='DarkBrown'),
+    dict(lip=((1.10, 0.62, 0.66), 0.75), blush=((1.06, 0.88, 0.90), 0.45), shadow=((1.0, 0.84, 0.80), 0.35), huadian=True, eye='DarkBrown'),
+    dict(lip=((0.98, 0.82, 0.80), 0.35), blush=((1.06, 0.86, 0.82), 0.55), eye='Brown'),
+    dict(lip=((1.06, 0.76, 0.70), 0.55), blush=((1.03, 0.92, 0.88), 0.25), shadow=((0.90, 0.86, 0.80), 0.3), eye='DarkBrown'),
+    dict(lip=((0.96, 0.78, 0.76), 0.45), blush=((1.08, 0.84, 0.80), 0.65), eye='Amber'),
+    dict(lip=((1.0, 0.80, 0.78), 0.45), blush=((1.03, 0.93, 0.90), 0.25), shadow=((0.80, 0.74, 0.70), 0.45), eye='Hazel'),
+    dict(lip=((0.86, 0.58, 0.62), 0.75), blush=((1.02, 0.94, 0.92), 0.2), shadow=((0.72, 0.62, 0.62), 0.55), mole=True, eye='Green'),
+    dict(lip=((1.02, 0.80, 0.80), 0.4), blush=((1.04, 0.90, 0.90), 0.35), freckles=140, eye='Blue'),
+]
+IRIS = {'Brown': None, 'DarkBrown': (0.28, 0.16, 0.09), 'Amber': (0.62, 0.40, 0.14), 'Hazel': (0.45, 0.40, 0.18),
+        'Green': (0.30, 0.44, 0.26), 'Blue': (0.34, 0.48, 0.62)}
+FACE_TEX = ['T_FaceF%d.jpg' % (i + 1) for i in range(len(FACES))]
+
+
+def _img_of(o, key):
+    import bpy
+    for sl in o.material_slots:
+        if sl.material and sl.material.use_nodes:
+            for n in sl.material.node_tree.nodes:
+                if n.type == 'TEX_IMAGE' and n.image and key in n.image.name:
+                    return n.image
+    return None
+
+
+def _pixels(img):
+    w, h = img.size
+    a = np.empty(w * h * 4, np.float32)
+    img.pixels.foreach_get(a)
+    return a.reshape(h, w, 4)
+
+
+def _save(name, arr, path, fmt):
+    import bpy
+    h, w = arr.shape[:2]
+    im = bpy.data.images.new(name, w, h, alpha=True)
+    im.pixels.foreach_set(np.clip(arr, 0, 1).astype(np.float32).ravel())
+    im.filepath_raw = path
+    im.file_format = fmt
+    if fmt == 'JPEG':
+        bpy.context.scene.render.image_settings.quality = 92
+    im.save()
+    bpy.data.images.remove(im)
+
+
+def _position_map(h, H, W, Hh):
+    """World position of every texel of Body_Head's UV islands (NaN elsewhere)."""
+    me = h.data
+    me.calc_loop_triangles()
+    uv = me.uv_layers.active.data
+    pos = np.full((Hh, W, 3), np.nan, np.float32)
+    for t in me.loop_triangles:
+        U = np.array([uv[l].uv[:] for l in t.loops]) * np.array([W, Hh])
+        X = H[list(t.vertices)]
+        x0, y0 = np.floor(U.min(0)).astype(int)
+        x1, y1 = np.ceil(U.max(0)).astype(int)
+        x0, y0 = max(x0, 0), max(y0, 0)
+        x1, y1 = min(x1, W - 1), min(y1, Hh - 1)
+        if x1 < x0 or y1 < y0:
+            continue
+        gx, gy = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
+        (ax, ay), (bx, by_), (cx, cy) = U
+        den = (by_ - cy) * (ax - cx) + (cx - bx) * (ay - cy)
+        if abs(den) < 1e-12:
+            continue
+        l1 = ((by_ - cy) * (gx - cx) + (cx - bx) * (gy - cy)) / den
+        l2 = ((cy - ay) * (gx - cx) + (ax - cx) * (gy - cy)) / den
+        l3 = 1 - l1 - l2
+        ins = (l1 >= -0.01) & (l2 >= -0.01) & (l3 >= -0.01)
+        if not ins.any():
+            continue
+        P = l1[ins, None] * X[0] + l2[ins, None] * X[1] + l3[ins, None] * X[2]
+        pos[gy[ins].astype(int), gx[ins].astype(int)] = P
+    return pos
+
+
+def textures(hd, by, out):
+    """Write the per-face skin textures and the iris colours (see LOOKS)."""
+    os.makedirs(out, exist_ok=True)
+    h = by['Body_Head']
+    img = _img_of(h, 'BaseColor')
+    if img is None:
+        return
+    base = _pixels(img)                          # rows bottom-up, as Blender stores them
+    Hh, W = base.shape[:2]
+    pos = _position_map(h, hd.skin, W, Hh)
+    ok = ~np.isnan(pos[..., 0])
+    Q = pos[ok].astype(np.float64)
+    C0 = base[ok][:, :3].astype(np.float64)
+    ratio = C0[:, 1] / np.maximum(C0[:, 0], 1e-4)
+    skin_ratio = np.median(ratio[_g(Q, hd.cheek, (0.012, 0.02, 0.012)) > 0.5])
+    lipness = smooth(skin_ratio - 0.01, skin_ratio - 0.07, ratio)
+    lips = np.clip(_g(Q, hd.lipu, (0.02, 0.012, 0.007)) + _g(Q, hd.lipl, (0.02, 0.012, 0.008)), 0, 1) * lipness
+    cheeks = _g(Q, hd.cheek + np.array([-0.008, -0.012, -0.004]), (0.016, 0.025, 0.014))
+    R = hd.er
+    shadow = np.zeros(len(Q))
+    for s_ in (1.0, -1.0):
+        c = hd.ec * np.array([s_, 1, 1])
+        r = np.linalg.norm(Q - c, axis=1)
+        shadow += smooth(R + 0.013, R + 0.004, r) * smooth(-0.001, 0.004, Q[:, 2] - c[2]) * (Q[:, 1] < c[1])
+    rng = np.random.default_rng(7)
+    for i, (L, name) in enumerate(zip(LOOKS, FACE_TEX)):
+        C = C0.copy()
+        for key, m in (('lip', lips), ('blush', cheeks), ('shadow', shadow)):
+            if key in L:
+                tint, a = L[key]
+                C = C * (1 + (np.array(tint) - 1) * (a * m)[:, None])
+        if L.get('huadian'):                     # Tang forehead flower: three small red petals
+            ctr = np.array([0.0, hd.nasion[1] - 0.002, hd.ec[2] + 0.034])
+            pet = sum(_g(Q, ctr + np.array([dx, 0, dz]), (0.0016, 0.01, 0.0024)) for dx, dz in ((0, 0.002), (-0.0024, -0.0012), (0.0024, -0.0012)))
+            C = C * (1 - 0.8 * np.clip(pet, 0, 1)[:, None]) + np.array([0.55, 0.05, 0.06]) * 0.8 * np.clip(pet, 0, 1)[:, None]
+        if L.get('mole'):
+            m = _g(Q, np.array([0.021, hd.lipu[1] + 0.012, hd.mouth[2] + 0.012]), (0.0011, 0.02, 0.0011))
+            C = C * (1 - 0.65 * m[:, None])
+        if L.get('freckles'):
+            region = (_g(Q, hd.cheek + np.array([-0.012, -0.01, 0.0]), (0.022, 0.04, 0.016)) + _g(Q, hd.tip + np.array([0, 0.01, 0.012]), (0.014, 0.03, 0.012))) > 0.35
+            pts = Q[region][rng.choice(region.sum(), L['freckles'], replace=False)]
+            f = np.zeros(len(Q))
+            for q in pts:
+                f = np.maximum(f, _g(Q, q, (0.0008, 0.0008, 0.0008)) * rng.uniform(0.3, 0.6))
+            C = C * (1 - f[:, None] * np.array([0.25, 0.4, 0.5]))
+        arr = base.copy()
+        arr[ok, :3] = C
+        _save(name, arr, os.path.join(out, name), 'JPEG')
+    eye = _img_of(by['Eyes'], 'T_Eye_')
+    if eye is not None:
+        E = _pixels(eye)
+        rgb = E[..., :3]
+        mx, mn = rgb.max(-1), rgb.min(-1)
+        sat = (mx - mn) / np.maximum(mx, 1e-4)
+        iris = smooth(0.15, 0.35, sat) * smooth(0.95, 0.75, mx)
+        lum = rgb.mean(-1) / max(float(rgb.mean(-1)[iris > 0.5].mean()) if (iris > 0.5).any() else 1.0, 1e-4)
+        for nm, col in IRIS.items():
+            if col is None:
+                continue
+            arr = E.copy()
+            new = lum[..., None] * np.array(col)
+            arr[..., :3] = rgb * (1 - iris[..., None]) + new * iris[..., None]
+            _save('T_Eye_' + nm, arr, os.path.join(out, 'T_Eye_%s.png' % nm), 'PNG')
 
 
 # ------------------------------------------------------------------ QA
