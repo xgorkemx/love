@@ -54,6 +54,7 @@ func build(t: Terrain, is_client := true) -> void:
 	_moon_circle()
 	_nest()
 	_colossus_arena()
+	_sun_altar()
 
 
 # ------------------------------------------------------------------ placing
@@ -371,6 +372,27 @@ func _nest() -> void:
 	put("bones", c.x + 1.0, c.y + 12.0, 1.0, false)
 	# the stumps of a watch post the spiders took
 	_ring("column_broken", c, 18.0, 4, 0.9, [], 0.0, false)
+
+
+## The Sun Altar in the far south-east of Constantinople's plains: the ground
+## of the Celestial Colossus (Lv 60) and its guardians. Two broken rings open
+## to the north-west, where the hunters come from, and the altar at the back.
+const SUN_ALTAR := Vector2(1476, 462)
+
+func _sun_altar() -> void:
+	var c := SUN_ALTAR
+	var gate := atan2(-1.0, -1.0)                # the way in: north-west
+	_ring("standing_stone", c, 15.0, 10, 0.2, [gate], 0.5, true)
+	_ring("column_broken", c, 24.0, 12, 0.0, [gate], 0.45, false)
+	put("moon_altar", c.x + 6.5, c.y + 7.5, gate + PI, true, "", NAN, 0.15)
+	put("statue_ruin", c.x + 13.0, c.y + 15.0, PI * 1.25)
+	put("column_fallen", c.x - 20.0, c.y + 12.0, 0.6)
+	put("column_fallen", c.x + 9.0, c.y - 21.0, 2.3)
+	put("bones", c.x - 5.0, c.y - 6.0, 0.4, false)
+	put("bones", c.x + 3.0, c.y - 9.0, 2.2, false)
+	put("ribcage", c.x - 9.0, c.y + 2.0, 1.1, false)
+	put("bones", c.x - 12.0, c.y - 12.0, 3.0, false)
+	_fire_light(Vector3(c.x + 6.5, terrain.height_at(c.x + 6.5, c.y + 7.5) + 3.2, c.y + 7.5), Color(1.0, 0.82, 0.4), 16.0)
 
 
 func _colossus_arena() -> void:

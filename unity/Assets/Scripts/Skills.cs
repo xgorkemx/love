@@ -84,7 +84,9 @@ namespace Jade
     /// </summary>
     public static class Skills
     {
-        public const int MaxRank = 10, BarSize = 10, MasteryCap = 24, StartSp = 60, MasteryTotalPerLevel = 3;
+        public const int MaxRank = 20, BarSize = 10, MasteryCap = 60, StartSp = 60, MasteryTotalPerLevel = 3;
+        /// <summary>The first ten levels of a skill ask one mastery level each; every level after them asks three.</summary>
+        public const int QuickRanks = 10, SlowStep = 3;
         public const float GlobalWait = 0.5f;
         public static readonly string[] Elements = { "fire", "cold", "lightning", "force", "poison", "shadow", "blood", "spirit", "dragon" };
         public static readonly List<SkillDef> All = new List<SkillDef>();
@@ -253,10 +255,23 @@ namespace Jade
         // ------------------------------------------------------------ skills
 
         /// <summary>The mastery level a level of a skill asks for.</summary>
-        public static int ReqMastery(SkillDef d, int level) => d.Req + Mathf.Max(1, level) - 1;
+        public static int ReqMastery(SkillDef d, int level)
+        {
+            level = Mathf.Max(1, level);
+            return level <= QuickRanks ? d.Req + level - 1 : d.Req + QuickRanks - 1 + (level - QuickRanks) * SlowStep;
+        }
 
-        /// <summary>The highest level a skill can ever reach (the mastery stops at 24).</summary>
-        public static int TopRank(SkillDef d) => Mathf.Clamp(MasteryCap - d.Req + 1, 1, MaxRank);
+        /// <summary>
+        /// The highest level a skill can ever reach: twenty, or as far as a
+        /// mastery of sixty carries it. (The burning hand stops at ten, where
+        /// its blow is three times a plain one.)
+        /// </summary>
+        public static int TopRank(SkillDef d)
+        {
+            int top = d.Grasp ? QuickRanks : MaxRank;
+            while (top > 1 && ReqMastery(d, top) > MasteryCap) top--;
+            return top;
+        }
 
         /// <summary>Why the next level of a skill cannot be learned now, or "".</summary>
         public static string CanLearn(SkillDef d, int level)

@@ -379,6 +379,115 @@ namespace Jade
             return bonus.TryGetValue(stat, out float r) ? r : 0f;
         }
 
+        // ------------------------------------------------------------ set bonuses
+
+        /// <summary>The six armour pieces a set is made of.</summary>
+        public static readonly string[] SetSlots = { "head", "shoulders", "chest", "hands", "legs", "feet" };
+        public const int SetFromLevel = 32;
+
+        public class SetStep
+        {
+            public int Pieces;
+            public string[] Stats;
+            public float[] Amounts;
+            public string Text;
+        }
+
+        // the three kinds of Constantinople's sets (Lv 32, 42, 52): what two, four and six pieces give.
+        // The amounts are for the Lv 32 sets; the Lv 42 sets give 1.3 times, the Lv 52 sets 1.6 times as much.
+        static readonly Dictionary<string, object[][]> SetRules = new Dictionary<string, object[][]>
+        {
+            { "armor", new[] { new object[] { 2, "def", 5f }, new object[] { 4, "hp", 6f }, new object[] { 6, "atk", 5f, "matk", 5f } } },
+            { "protector", new[] { new object[] { 2, "crit", 2f }, new object[] { 4, "aspd", 5f }, new object[] { 6, "atk", 4f, "evade", 4f } } },
+            { "garment", new[] { new object[] { 2, "mdef", 6f }, new object[] { 4, "mp", 8f }, new object[] { 6, "matk", 8f, "cspd", 6f } } },
+        };
+        static readonly Dictionary<string, string> SetLabel = new Dictionary<string, string>
+        {
+            { "def", "Physical Defence" }, { "mdef", "Magical Defence" }, { "hp", "Max HP" }, { "mp", "Max MP" }, { "atk", "Physical Attack" },
+            { "matk", "Magical Attack" }, { "crit", "Critical Rate" }, { "aspd", "Attack Speed" }, { "cspd", "Cast Speed" }, { "evade", "Evasion" },
+        };
+
+        /// <summary>The set a piece belongs to, if its set gives bonuses ("" otherwise).</summary>
+        public static string SetOf(object it)
+        {
+            string set = J.S(it, "set");
+            if (set == "" || J.I(it, "level", 1) < SetFromLevel || !SetRules.ContainsKey(J.S(it, "category"))) return "";
+            return System.Array.IndexOf(SetSlots, J.S(it, "slot")) < 0 ? "" : set;
+        }
+
+        /// <summary>How many pieces of `set` are worn.</summary>
+        public static int SetCount(string set)
+        {
+            int n = 0;
+            if (set == "") return 0;
+            foreach (string slot in SetSlots)
+                if (Worn.TryGetValue(slot, out string k) && SetOf(Item(k)) == set) n++;
+            return n;
+        }
+
+        /// <summary>The steps of the set piece `it` belongs to (empty if it has none).</summary>
+        public static List<SetStep> SetSteps(object it)
+        {
+            var o = new List<SetStep>();
+            if (SetOf(it) == "") return o;
+            int level = J.I(it, "level", 1);
+            float scale = level >= 52 ? 1.6f : level >= 42 ? 1.3f : 1f;
+            foreach (var rule in SetRules[J.S(it, "category")])
+            {
+                var st = new SetStep { Pieces = (int)rule[0], Stats = new string[(rule.Length - 1) / 2], Amounts = new float[(rule.Length - 1) / 2] };
+                var words = new List<string>();
+                for (int i = 0; i < st.Stats.Length; i++)
+                {
+                    st.Stats[i] = (string)rule[1 + i * 2];
+                    st.Amounts[i] = Mathf.Round((float)rule[2 + i * 2] * scale * 10f) / 10f;
+                    words.Add(SetLabel[st.Stats[i]] + " +" + st.Amounts[i].ToString("0.#") + "%");
+                }
+                st.Text = string.Join(", ", words.ToArray());
+                o.Add(st);
+            }
+            return o;
+        }
+
+        /// <summary>The sets worn now with two pieces or more: name and the piece that stands for it.</summary>
+        public static List<KeyValuePair<string, object>> SetsWorn()
+        {
+            var o = new List<KeyValuePair<string, object>>();
+            foreach (string slot in SetSlots)
+            {
+                if (!Worn.TryGetValue(slot, out string k)) continue;
+                object it = Item(k);
+                string set = SetOf(it);
+                if (set == "" || o.Exists(e => e.Key == set) || SetCount(set) < 2) continue;
+                o.Add(new KeyValuePair<string, object>(set, it));
+            }
+            return o;
+        }
+
+        /// <summary>Add what the worn sets give to the character's percent modifiers (CharStats reads them).</summary>
+        public static void SetMods(Dictionary<string, float> mods)
+        {
+            foreach (var set in SetsWorn())
+            {
+                int n = SetCount(set.Key);
+                foreach (var st in SetSteps(set.Value))
+                    if (n >= st.Pieces)
+                        for (int i = 0; i < st.Stats.Length; i++)
+                            mods[st.Stats[i]] = (mods.TryGetValue(st.Stats[i], out float v) ? v : 0f) + st.Amounts[i];
+            }
+        }
+
+        /// <summary>The set lines of a tooltip: the name with the count, then each step (true = it is working now).</summary>
+        public static List<KeyValuePair<string, bool>> SetLines(object it)
+        {
+            var o = new List<KeyValuePair<string, bool>>();
+            string set = SetOf(it);
+            if (set == "") return o;
+            int n = SetCount(set);
+            o.Add(new KeyValuePair<string, bool>(set + " set  (" + n + "/" + SetSlots.Length + ")", n >= 2));
+            foreach (var st in SetSteps(it)) o.Add(new KeyValuePair<string, bool>("(" + st.Pieces + ") " + st.Text, n >= st.Pieces));
+            return o;
+        }
+
         // ------------------------------------------------------------ texts
 
         public static List<string> StatLines(object it)
@@ -411,6 +520,9 @@ namespace Jade
                 o.Add(new KeyValuePair<string, Color>(Capital(J.S(it, "rarity", "common")) + " · " + Capital(J.S(it, "slot")) + " · Lv " + J.I(it, "level", 1), grey));
                 foreach (string s in StatLines(it)) o.Add(new KeyValuePair<string, Color>(s, white));
                 foreach (string s in Alchemy.TooltipLines(plus, opts)) o.Add(new KeyValuePair<string, Color>(s, new Color(0.45f, 0.9f, 0.87f)));
+                var setLines = SetLines(it);
+                for (int i = 0; i < setLines.Count; i++)
+                    o.Add(new KeyValuePair<string, Color>(setLines[i].Key, i == 0 ? new Color(1f, 0.82f, 0.36f) : setLines[i].Value ? green : new Color(0.5f, 0.5f, 0.5f)));
                 if (!CanUseClass(it)) o.Add(new KeyValuePair<string, Color>("Your class cannot use this.", red));
                 else if (level < J.I(it, "level", 1)) o.Add(new KeyValuePair<string, Color>("Requires level " + J.I(it, "level", 1) + ".", red));
                 foreach (var c in CompareWorn(k))

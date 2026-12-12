@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Jade
@@ -62,7 +63,22 @@ namespace Jade
             if (UiKit.Button(new Rect(model.x + 46f, by, model.width - 92f, 30f), CharacterModelPreview.Zoom > 0.5f ? "Whole figure" : "Closer", "char.zoom", true, UiKit.Blue, UiKit.CentreSmall))
                 CharacterModelPreview.Zoom = CharacterModelPreview.Zoom > 0.5f ? 0f : 1f;
             if (UiKit.Button(new Rect(model.xMax - 40f, by, 40f, 30f), "►", "char.r")) CharacterModelPreview.Rotate(30f);
-            UiKit.Text(new Rect(win.x + 16f, by + 34f, 388f, 18f), "Drag on the figure to turn it; the wheel looks closer.", UiKit.CentreSmall, UiKit.Dim);
+            var sets = Items.SetsWorn();
+            var hintLine = new Rect(win.x + 16f, by + 34f, 388f, 18f);
+            if (sets.Count == 0) UiKit.Text(hintLine, "Drag on the figure to turn it; the wheel looks closer.", UiKit.CentreSmall, UiKit.Dim);
+            else
+            {
+                // the sets at work: their names with the count; the bonuses on hover
+                var names = new List<string>();
+                var about = new List<string>();
+                foreach (var set in sets)
+                {
+                    names.Add(set.Key + " " + Items.SetCount(set.Key) + "/" + Items.SetSlots.Length);
+                    foreach (var line in Items.SetLines(set.Value)) about.Add((line.Value ? "" : "(not yet) ") + line.Key);
+                }
+                UiKit.Text(hintLine, "Set bonus: " + string.Join("  ·  ", names.ToArray()), UiKit.CentreSmall, UiKit.GoldHi);
+                if (UiKit.Over(hintLine)) SkillTooltipController.AskText(string.Join("\n", about.ToArray()));
+            }
             float half = (388f - 8f) * 0.5f;
             if (UiKit.Button(new Rect(win.x + 16f, win.yMax - 52f, half, 34f), "Bag  (" + KeyboardInputManager.Hint("bag") + ")", "char.bag", true, null, UiKit.CentreSmall)) MMORPGWindowManager.Toggle("bag");
             if (UiKit.Button(new Rect(win.x + 24f + half, win.yMax - 52f, half, 34f), "Look & costumes  (" + KeyboardInputManager.Hint("look") + ")", "char.look", true, null, UiKit.CentreSmall)) MMORPGWindowManager.Set("look", true);

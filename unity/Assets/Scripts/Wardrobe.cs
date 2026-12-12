@@ -392,10 +392,14 @@ namespace Jade
 
         public static Material GlowMaterialOf(int plus) => Level(plus) != null ? GlowMaterial(plus) : null;
 
-        /// <summary>The light (+9 and up) and the rising sparks (+10) of a glowing piece, about `box` in `holder`'s space.</summary>
+        /// <summary>The light a glowing piece carries (from +5) and how many sparks rise from it a second (from +7): the Godot client's own numbers.</summary>
+        public static float GlowLight(int plus) => plus < 5 ? 0f : plus < 7 ? 0.45f : plus < 9 ? 0.75f : plus < 10 ? 0.95f : 1.7f;
+        public static int GlowSparks(int plus) => plus < 7 ? 0 : plus < 9 ? 12 : plus < 10 ? 20 : 64;
+
+        /// <summary>The light (+5 and up) and the rising sparks (+7 and up) of a glowing piece, about `box` in `holder`'s space.</summary>
         public static void GlowExtras(GameObject holder, int plus, Bounds box)
         {
-            if (plus < 9 || Level(plus) == null) return;
+            if (plus < 5 || Level(plus) == null) return;
             Color col = G.Col(J.Get(Level(plus), "c"));
             var lightGo = new GameObject("GlowLight");
             lightGo.transform.SetParent(holder.transform, false);
@@ -403,10 +407,10 @@ namespace Jade
             var light = lightGo.AddComponent<Light>();
             light.type = LightType.Point;
             light.color = col;
-            light.intensity = plus == 9 ? 0.8f : 1.2f;
-            light.range = 1.4f;
+            light.intensity = GlowLight(plus);
+            light.range = plus >= 10 ? 2.2f : 1.4f;
             light.shadows = LightShadows.None;
-            if (plus >= 10) Fx.Sparkles(holder.transform, box.center, box.size, new Color(col.r, col.g, col.b, 0.9f));
+            if (plus >= 7) Fx.Sparkles(holder.transform, box.center, box.size, new Color(col.r, col.g, col.b, 0.9f), GlowSparks(plus) * 0.9f, plus >= 10 ? 1.25f : 0.8f);
         }
 
         static Material GlowMaterial(int plus)

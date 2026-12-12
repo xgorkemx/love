@@ -129,6 +129,7 @@ namespace Jade
         {
             mods.Clear();
             Skills.PassiveMods(mods);
+            Items.SetMods(mods);          // two, four and six pieces of one Constantinople set
             foreach (var b in p.Buffs)
                 if (b.Mods != null)
                     foreach (var kv in b.Mods) mods[kv.Key] = (mods.TryGetValue(kv.Key, out float v) ? v : 0f) + kv.Value;

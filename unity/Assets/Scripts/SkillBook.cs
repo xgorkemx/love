@@ -78,6 +78,34 @@ namespace Jade
         static SkillDef Rain(string id, string name, string pre) => N(id, name, "rain", 13, 42f, 22f, 0.7f, 14f, 5f).Dmg(0.6f, 0.06f, 5).At(3, 1, pre);
         static SkillDef Cap(string id, string name, string pre) => N(id, name, "blast", 18, 60f, 40f, 1f, 14f, 5.5f).Dmg(3.6f, 0.3f).At(4, 1, pre);
 
+        /// <summary>The last tile of a line of the open mastery (a column of its tree).</summary>
+        static SkillDef Last(int col)
+        {
+            SkillDef best = null;
+            foreach (var d in Skills.Of(cur))
+                if (d.Col == col && (best == null || d.Row > best.Row || (d.Row == best.Row && d.Req > best.Req))) best = d;
+            return best;
+        }
+
+        /// <summary>
+        /// The two arts past the old summit of a mastery: an art at mastery 30
+        /// at the end of its second line, and a master's passive at 40 at the
+        /// end of its third.
+        /// </summary>
+        static void High(string mastery, string name, string act, float range, float radius, float power, float up, int hits,
+            string rider, float amt, float amtUp, float rdur, string style, string says, string passive, string stat, string passiveSays)
+        {
+            cur = mastery;
+            curM = Skills.MasteryOf(mastery);
+            SkillDef a = Last(1), b = Last(2);
+            var art = N(mastery + "_high", name, act, 30, 68f, 40f, act == "rain" || act == "arain" ? 0.8f : 0f, range, radius).Dmg(power, up, hits);
+            if (rider != "") art.Rid(rider, amt, amtUp, rdur, rdur > 0f ? 0.05f : 0f);
+            if (style != "") art.Sw(style, style == "sweep" ? 200f : 150f);
+            art.At(a != null ? a.Row + 1 : 0, 1, a != null ? new[] { a.Id } : new string[0]).Says(says);
+            N(mastery + "_master", passive, "passive", 40, 0f, 0f, 0f).Mod(stat, 5f, 1.5f).Mod("crit", 1f, 0.3f).Mod("hp", 2f, 0.6f)
+                .At(b != null ? b.Row + 1 : 0, 2, b != null ? new[] { b.Id } : new string[0]).Says(passiveSays);
+        }
+
         static string Of(SkillDef d) => d.Magic ? "magical attack" : "physical attack";
         static string Pct(float x) => Mathf.RoundToInt(x * 100f) + "%";
         static string Sec(float x) => x.ToString("0.#") + " s";
@@ -314,6 +342,37 @@ namespace Jade
             N("dragon_eye", "Dragon's Eye", "body", 11, 30f, 60f, 0f).Mod("crit", 5f, 0.6f).Mod("ppen", 6f, 1f).Mod("mpen", 6f, 1f).Lasts(25f, 1f).At(2, 2, "dragon_pass").Says("See as a dragon sees: nothing is hidden, nothing is safe.");
             Rain("dragon_rain", "Sky Serpent", "dragon_blast").Says("A serpent of cloud strikes again and again.");
             Cap("dragon_cap", "Jade Dragon", "dragon_rain").Dmg(4f, 0.32f).Rid("burn", 0.2f, 0.02f).Says("The Jade Dragon itself comes down on the enemy.");
+
+            // ============================================================ past the old summit: mastery 30 and 40
+            // every mastery has one more art at 30 and a master's passive at 40 (the last tiles of its second and third lines)
+            High("weapon", "Lotus Tempest", "wspin", 0f, 5.2f, 0.95f, 0.06f, 4, "bleed", 0.1f, 0.01f, 0f, "sweep",
+                "Four turns of the jian, each one a ring of cuts; what it touches bleeds.", "Sword Saint", "mag_dmg", "The sword is no longer held; it is meant.");
+            High("special", "Rampart Breaker", "wslam", 2.9f, 4.2f, 2.6f, 0.17f, 1, "stun", 0f, 0f, 1.2f, "over",
+                "Shield and dao come down together; the ground gives, and all near the enemy are stunned.", "Warden of the Wall", "phys_dmg", "Where you stand is a gate, and it is shut.");
+            High("spear", "Skyfall Dragon", "wleap", 14f, 4.5f, 2.8f, 0.18f, 1, "stun", 0f, 0f, 1.2f, "over",
+                "Leap higher than the banners and fall point first on the enemy; all at the landing are stunned.", "Dragon's Spine", "mag_dmg", "The shaft is one bone with the arm.");
+            High("bow", "Storm of Arrows", "arain", 18f, 6.5f, 0.7f, 0.045f, 8, "slow", 0.3f, 0.01f, 3f, "over",
+                "Eight flights of arrows darken a patch of ground; whatever lives walks slowly out of it.", "Eagle's Patience", "phys_dmg", "The arrow has already struck; the bow only says so.");
+            High("long", "Ruinous Arc", "wcone", 0f, 5.6f, 3.1f, 0.2f, 1, "sunder", 0.2f, 0.012f, 8f, "sweep",
+                "One stroke through everything in front of you; armour it meets is opened.", "Iron Mountain", "phys_dmg", "Nothing that swings this slowly should hit this hard.");
+            High("fire", "Sun's Descent", "rain", 15f, 6.5f, 0.85f, 0.05f, 8, "burn", 0.08f, 0.008f, 0f, "",
+                "The sky burns over a patch of ground, eight times.", "Heart of Cinders", "fire_dmg", "What you carry can no longer be put out.");
+            High("cold", "Winter's Court", "rain", 15f, 6.5f, 0.85f, 0.05f, 8, "slow", 0.4f, 0.01f, 3f, "",
+                "Eight falls of ice; nothing under them moves freely.", "Still Water", "cold_dmg", "Cold enough to stop a thought.");
+            High("lightning", "Heaven's Loom", "rain", 15f, 6.5f, 0.85f, 0.05f, 8, "stun", 0f, 0f, 0.5f, "",
+                "Lightning weaves a patch of ground, eight threads of it.", "Storm Vein", "lightning_dmg", "The storm runs in the arm.");
+            High("force", "World's Weight", "rain", 15f, 6.5f, 0.9f, 0.05f, 8, "sunder", 0.1f, 0.006f, 8f, "",
+                "Eight stones the size of carts; armour does not outlast them.", "Deep Root", "force_dmg", "The mountain does not hurry.");
+            High("poison", "Hundred Venoms", "rain", 15f, 6.5f, 0.7f, 0.045f, 8, "poison", 0.08f, 0.008f, 0f, "",
+                "A rain of every poison there is.", "Black Blood", "poison_dmg", "Nothing that bites you lives long.");
+            High("shadow", "Night Without End", "rain", 15f, 6.5f, 0.85f, 0.05f, 8, "weaken", 0.2f, 0.008f, 8f, "",
+                "Eight falls of darkness; those under it strike like tired men.", "Unseen Hand", "shadow_dmg", "The blow comes from where nobody is.");
+            High("blood", "Red Monsoon", "rain", 15f, 6.5f, 0.8f, 0.05f, 8, "leech", 0.2f, 0.01f, 0f, "",
+                "Eight red rains, and each one feeds you.", "Old Blood", "blood_dmg", "The body remembers every wound and is owed for each.");
+            High("spirit", "Choir of Lanterns", "rain", 15f, 6.5f, 0.85f, 0.05f, 8, "stun", 0f, 0f, 0.4f, "",
+                "Eight lights come down singing.", "Clear Bell", "spirit_dmg", "A mind with nothing in the way.");
+            High("dragon", "Nine Dragons", "rain", 15f, 6.5f, 0.95f, 0.055f, 8, "burn", 0.08f, 0.008f, 0f, "",
+                "The dragons of the nine rivers come down on one patch of ground.", "Dragon's Pearl", "dragon_dmg", "The pearl under the chin, where the strength is kept.");
 
             // ============================================================ the five builds: the weapon in the hand
             foreach (var t in Arms.Types) Skills.Builds.Add(new BuildDef { Id = t.Id, Name = t.Name, Text = t.Text });

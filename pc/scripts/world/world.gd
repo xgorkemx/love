@@ -49,6 +49,19 @@ const SPAWNS := [
 	["ravineSpider", Vector2(1325, 345), 30.0, 6],
 	["mineRaider", Vector2(1190, 320), 30.0, 6],
 	["echoWyrm", Vector2(1300, 465), 4.0, 1],
+	# Lv 44-60: the newer grounds on the same plains. South of the walls the
+	# corsairs' camp (Lv 44-48) and the frost hollow (Lv 46-50), east of them
+	# the ember field (Lv 51-55), north-east the magma scorpions (Lv 51-55),
+	# and in the far south-east the Sun Altar: its guardians (Lv 56-60) round
+	# the Celestial Colossus, the Lv 60 world boss (Outskirts builds the altar)
+	["corsair", Vector2(1250, 212), 26.0, 6],
+	["corsairGunner", Vector2(1312, 232), 20.0, 4],
+	["captainVane", Vector2(1268, 262), 4.0, 1],
+	["iceGolem", Vector2(1395, 212), 24.0, 5],
+	["flameGolem", Vector2(1482, 205), 22.0, 5],
+	["magmaScorpion", Vector2(1470, -185), 24.0, 5],
+	["sunGuardian", Vector2(1446, 416), 22.0, 6],
+	["sunColossus", Vector2(1476, 462), 4.0, 1],
 ]
 
 const STREAM_NAMES := ["Pinewind Brook", "Willow Creek", "Ashen Run", "Dune Spring"]   # Terrain.STREAMS

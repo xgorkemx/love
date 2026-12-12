@@ -392,7 +392,19 @@ namespace Jade
             foreach (var d in Skills.All)
                 for (int r = 1; r <= Skills.TopRank(d); r++) allS += Skills.SpCost(d, r);
             Note("points: " + Skills.StartSp + " to begin, 30+15xlevel at each level, 1+ for a kill; from levels alone at 1/5/10/18/24: " + Skills.SpFromLevels(1) + "/" + Skills.SpFromLevels(5) + "/" +
-                 Skills.SpFromLevels(10) + "/" + Skills.SpFromLevels(18) + "/" + Skills.SpFromLevels(24) + "; one mastery to 24 costs " + allM + ", every skill to its top " + allS);
+                 Skills.SpFromLevels(10) + "/" + Skills.SpFromLevels(18) + "/" + Skills.SpFromLevels(24) + ", at 60: " + Skills.SpFromLevels(60) + "; one mastery to " + Skills.MasteryCap + " costs " + allM + ", every skill to its top " + allS);
+            // past the old summit: a mastery goes to 60, a skill to 20 (the burning hand to 10), and every mastery has an art at 30 and a master's passive at 40
+            int high = 0, tops = 0;
+            foreach (var m in Skills.Masteries)
+            {
+                var art = Skills.Get(m.Id + "_high");
+                var mas = Skills.Get(m.Id + "_master");
+                if (art != null && mas != null && art.Req == 30 && mas.Req == 40 && art.Pre.Length == 1 && mas.Pre.Length == 1 && Skills.TopRank(art) == 17 && Skills.TopRank(mas) == 13) high++;
+            }
+            foreach (var d in Skills.All)
+                if (Skills.ReqMastery(d, Skills.TopRank(d)) <= Skills.MasteryCap && (d.Grasp ? Skills.TopRank(d) == 10 : d.Req > 21 || Skills.TopRank(d) == Skills.MaxRank)) tops++;
+            Note("summit: mastery to " + Skills.MasteryCap + ", skills to " + Skills.MaxRank + "; " + high + " of " + Skills.Masteries.Count + " masteries have their two high arts; " + tops + " of " + Skills.All.Count + " skills top out as they should");
+            Check(Skills.MasteryCap == 60 && high == Skills.Masteries.Count && tops == Skills.All.Count, "the summit is wrong: " + high + " high pairs, " + tops + " tops of " + Skills.All.Count);
 
             // ---- the rules, on a new character
             var twin = Skills.Get("twin");

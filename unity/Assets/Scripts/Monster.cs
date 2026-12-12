@@ -53,6 +53,7 @@ namespace Jade
         public bool Alive => state != State.Dead;
         public bool Boss;
         public Vector3 Home => home;
+        float respawnTime = RespawnTime;
 
         // what the player's skills leave on a monster
         public float StunFor, SlowFor, SlowMul = 1f, DefDownFor, DefDownPct, AtkDownFor, AtkDownPct;
@@ -225,6 +226,7 @@ namespace Jade
             m.aggressive = J.B(d, "aggressive");
             m.aggroRange = J.F(d, "aggroRange", 0f);
             m.leash = J.F(d, "leash", 34f);
+            m.respawnTime = J.F(d, "respawn", RespawnTime);       // a world boss names its own
             m.stats = Rules.MonsterStats(d, m.Level);
             m.MaxHp = m.Hp = m.stats.MaxHp;
             m.home = G.OnGround(G.P(J.Get(spawn, "p")));
@@ -453,7 +455,7 @@ namespace Jade
             if (state == State.Dead)
             {
                 timer -= dt;
-                if (model != null && model.activeSelf && timer < RespawnTime) model.SetActive(false);
+                if (model != null && model.activeSelf && timer < respawnTime) model.SetActive(false);
                 if (timer <= 0f) Respawn();
                 return;
             }
@@ -659,7 +661,7 @@ namespace Jade
             {
                 ClearStatus();
                 state = State.Dead;
-                timer = CorpseTime + RespawnTime;
+                timer = CorpseTime + respawnTime;
                 blowAt = -1f;
                 col.enabled = false;
                 Play("Death", false, 1f, true);

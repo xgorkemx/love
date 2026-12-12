@@ -228,7 +228,7 @@ namespace Jade
         }
 
         /// <summary>Slow sparks rising out of a box under `parent`, for as long as the parent lives (a +10 weapon).</summary>
-        public static GameObject Sparkles(Transform parent, Vector3 centre, Vector3 size, Color c)
+        public static GameObject Sparkles(Transform parent, Vector3 centre, Vector3 size, Color c, float rate = 36f, float grain = 1f)
         {
             var ps = System("FxSparkles", parent.position, dot, c, true, out var go);
             go.transform.SetParent(parent, false);
@@ -240,10 +240,10 @@ namespace Jade
             main.stopAction = ParticleSystemStopAction.None;
             main.startLifetime = new ParticleSystem.MinMaxCurve(0.7f, 1.1f);
             main.startSpeed = 0f;
-            main.startSize = new ParticleSystem.MinMaxCurve(0.03f, 0.07f);
-            main.maxParticles = 80;
+            main.startSize = new ParticleSystem.MinMaxCurve(0.03f * grain, 0.07f * grain);
+            main.maxParticles = 120;
             var em = ps.emission;
-            em.rateOverTime = 36f;
+            em.rateOverTime = rate;
             var sh = ps.shape;
             sh.shapeType = ParticleSystemShapeType.Box;
             sh.scale = size;

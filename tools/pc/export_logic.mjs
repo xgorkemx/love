@@ -24,6 +24,8 @@ const PLAINS_LEVELS = {
 };
 const monsters = { ...MONSTERS };
 for (const [k, lv] of Object.entries(PLAINS_LEVELS)) monsters[k] = relevel(MONSTERS[k], lv);
+// the Lv 60 world boss comes back two minutes after it falls, not with the field's 3 s
+monsters.sunColossus = { ...MONSTERS.sunColossus, respawn: 120 };
 w('monsters.json', monsters);
 w('items.json', { ITEMS, SLOTS, RARITY, INV_SIZE, STACK });
 w('quests.json', QUESTS);
