@@ -579,7 +579,7 @@ def karst_tower_c():
     H, R = 165.0, 11.0
     hi = lathe(H, R, lambda t: 1.15 - 0.4 * t + 0.1 * math.sin(t * 11) + 0.1 * smooth(0.85, 1.0, t),
                flutes=10, flute_d=0.12, lean=(4.0, 6.0), seed=7, cross=0.26, dome=0.7, notches=6, rings=130)
-    return H, finish(hi, H, 7, lambda m: colour_karst(m, H, 7), 4600, 560, karst_veg(H, 5, 5, side=4, pine_h=(6, 10)))
+    return H, finish(hi, H, 7, lambda m: colour_karst(m, H, 7), 4600, 560, karst_veg(H, 5, 5, side=4, pine_h=(8, 13)))
 
 
 @piece
@@ -589,7 +589,7 @@ def karst_tower_d():
     hi = lathe(H, R, lambda t: 1.0 - 0.45 * t ** 1.4, flutes=14, flute_d=0.05, lean=(2.0, 0.0), seed=9,
                cross=0.16, dome=0.95, notches=2, rings=90)
     col = lambda m: colour_karst(m, H, 9, moss=1.3)
-    return H, finish(hi, H, 9, col, 3200, 420, karst_veg(H, 14, 10, top_frac=0.62, pine_h=(6, 10)))
+    return H, finish(hi, H, 9, col, 3200, 420, karst_veg(H, 14, 10, top_frac=0.62, pine_h=(8, 13)))
 
 
 @piece
@@ -603,7 +603,7 @@ def karst_twin():
     b.v += np.array([21.0, 6.0, 0.0])
     hi = a.add(b)
     return H, finish(hi, H, 11, lambda m: colour_karst(m, H, 11), 5000, 640,
-                     lambda rock, rng: find_spots(rock, rng, H, 12, 10, 0.55, (6, 11), side_pines=2))
+                     lambda rock, rng: find_spots(rock, rng, H, 12, 10, 0.55, (8, 14), side_pines=2))
 
 
 @piece
@@ -632,7 +632,7 @@ def cliff_slab_a():
     H2 = 2 * H
     col = lambda mm: colour_karst(mm, H2, 21, moss=1.1)
     return H2, finish(m, H2, 21, col, 4600, 600,
-                      lambda rock, rng: find_spots(rock, rng, H2, 10, 12, 0.6, (6, 11), side_pines=3))
+                      lambda rock, rng: find_spots(rock, rng, H2, 10, 12, 0.6, (8, 14), side_pines=3))
 
 
 @piece
@@ -656,7 +656,7 @@ def cliff_slab_b():
     H2 = 2 * H * 0.92
     col = lambda mm: colour_karst(mm, H2, 31)
     return H2, finish(m, H2, 31, col, 4200, 560,
-                      lambda rock, rng: find_spots(rock, rng, H2, 7, 8, 0.6, (6, 10), side_pines=3))
+                      lambda rock, rng: find_spots(rock, rng, H2, 7, 8, 0.6, (8, 13), side_pines=3))
 
 
 def danxia(W, D, H, seed, band, steps, round_=0.5, n=48):
