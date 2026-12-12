@@ -565,7 +565,7 @@ def corner_tower(M, x, y, h, s=3.0, tile='t_tile_green', m='t_earth_red'):
         c = s / 2 - 0.35
         for sx in (-1, 1):
             for sy in (-1, 1):
-                T.column(M, x + sx * c, y + sy * c, zc, 2.1, r=0.14, m='t_red', base=None, n=6)
+                M.box(x + sx * c, y + sy * c, zc - 0.05, 0.26, 0.26, 2.15, 't_red')
         for sx in (-1, 1):
             M.box(x + sx * c, y, zc + 2.0, 0.2, 2 * c + 0.3, 0.24, 't_red')
             M.box(x, y + sx * c, zc + 2.0, 2 * c + 0.3, 0.2, 0.24, 't_red')
@@ -594,7 +594,7 @@ def corridor(M, x0, y0, x1, y1, w=3.0, z=0.0, h=2.9, tile='t_tile_green', step=2
                 T.column(M, px, sy * c, zf, h, r=0.14, base='t_stone', cap='t_timber_dark', n=6)
         for sy in (-1, 1):
             M.box(0, sy * c, zf + h - 0.3, ln + 0.3, 0.2, 0.32, 't_red')
-            M.box(0, sy * (c + 0.1), zf + h - 0.62, ln, 0.06, 0.14, 't_green_lac')
+            M.box(0, sy * (c + 0.08), zf + h - 0.62, ln, 0.08, 0.14, 't_green_lac')
         for i in range(n + 1):
             px = -ln / 2 + ln * i / n
             M.box(px, 0, zf + h - 0.04, 0.2, 2 * c + 0.2, 0.26, 't_red')              # cross beams
@@ -747,7 +747,7 @@ def palace(M):
     gplate = gz + 3.0 + 0.95
     columned_hall(M, gxs, gys, gz, gplate, wall='t_plaster_white', door_bays=(1,), dado=None, sill=0.6, hb=0.75,
                   back_bays=(1,))
-    eaves(M, 0, -28.05, 12.8 + 0.3, 4.5 + 0.3, gplate, 'xieshan', 1.9, 3.1, 't_tile_green', step=1.9, out=0.5, res=0)
+    eaves(M, 0, -28.05, 12.8 + 0.3, 4.5 + 0.3, gplate, 'xieshan', 1.9, 3.1, 't_tile_green', step=2.2, out=0.5, res=0)
     goulan_rect(M, 0, -28.0, 14.6, 5.9, gz, inset=0.22, m='t_red', h=0.75, step=2.0)
     # guardian lions outside the gate
     for s in (-1, 1):
@@ -761,8 +761,7 @@ def palace(M):
     sumeru(M, 0, TY, 32.0, 20.0, 1.05, m='t_stone', band='t_marble', top='t_paving', skip=sk, z0=2.25, sink=0.3,
            posts=3.4)
     gap = {0: [(-3.75, 3.75)]}
-    goulan_rect(M, 0, TY, 36.0, 24.0, 1.2, gaps=gap, inset=0.25, h=0.8, step=3.0)
-    goulan_rect(M, 0, TY, 34.0, 22.0, 2.25, gaps=gap, inset=0.25, h=0.8, step=3.0)
+    goulan_rect(M, 0, TY, 36.0, 24.0, 1.2, gaps=gap, inset=0.25, h=0.8, step=3.4)
     goulan_rect(M, 0, TY, 32.0, 20.0, 3.3, gaps=gap, inset=0.25, h=0.95, step=2.4)
     with grouped(M):
         for (W, D, z) in ((36.0, 24.0, 1.2), (34.0, 22.0, 2.25), (32.0, 20.0, 3.3)):        # dragon-head spouts
@@ -782,7 +781,7 @@ def palace(M):
                   back_bays=(3, 4, 5))
     hc = (ys[0] + ys[-1]) / 2
     w, d = xs[-1] - xs[0] + 0.3, ys[-1] - ys[0] + 0.3
-    low = eaves(M, 0, hc, w, d, plate, 'skirt', 2.4, 3.0, 't_tile_amber', step=1.8, out=0.62, u_top=0.5)
+    low = eaves(M, 0, hc, w, d, plate, 'skirt', 2.4, 3.0, 't_tile_amber', step=2.1, out=0.62, u_top=0.5)
     cw, cd, cz = low['cap']
     uw, ud = cw - 1.3, cd - 1.2
     n2 = 6
@@ -791,9 +790,9 @@ def palace(M):
     plate2 = cz + 3.6
     columned_hall(M, xs2, ys2, cz - 0.05, plate2, wall='t_plaster_white', porch=False, dado=None, sill=0.35,
                   col_r=0.2, round_cols=False, back_bays=(2, 3), gap=0.24)
-    eaves(M, 0, hc, uw + 0.3, ud + 0.3, plate2, 'hip', 2.1, 4.7, 't_tile_amber', step=1.8, out=0.62, orn='t_gild')
-    with M.at(0, hc), M.side(uw + 0.3, ud + 0.3, 0):
-        plaque(M, 0, cz + 0.55, 1.15, 1.9, frame='t_gild', m='t_blue_lac', seed=8, chars=3, y=-0.12, vertical=True)
+    eaves(M, 0, hc, uw + 0.3, ud + 0.3, plate2, 'hip', 2.1, 4.7, 't_tile_amber', step=2.1, out=0.62, orn='t_gild')
+    with M.at(0, hc), M.side(uw, ud, 0):
+        plaque(M, 0, cz + 0.55, 1.15, 1.9, frame='t_gild', m='t_blue_lac', seed=8, chars=3, y=-0.02, vertical=True)
     lanterns(M, (-5.1, 0.0, 5.1), ys[0] - 0.05, plate - 0.75 - 0.26 + 0.04, r=0.3)
     # bronze cauldrons and lanterns along the way
     for s in (-1, 1):
@@ -812,7 +811,7 @@ def palace(M):
             wys = [-2.1, -0.6, 3.3]
             wplate = 0.9 + 3.4 + 0.95
             columned_hall(M, wxs, wys, 0.9, wplate, wall='t_plaster_white', door_bays=(2,), lit=True, back_bays=(2,))
-            eaves(M, 0, 0.6, 13.8 + 0.3, 5.4 + 0.3, wplate, 'xieshan', 1.7, 3.0, 't_tile_green', step=1.9, out=0.5,
+            eaves(M, 0, 0.6, 13.8 + 0.3, 5.4 + 0.3, wplate, 'xieshan', 1.7, 3.0, 't_tile_green', step=2.4, out=0.5,
                   res=0)
             lanterns(M, (-4.14, 4.14), -2.15, wplate - 0.75 - 0.26 + 0.04, r=0.24)
         corridor(M, s * 22.6, 4.9, s * 22.6, 13.4, ends=(False, True))

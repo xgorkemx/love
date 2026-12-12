@@ -534,8 +534,8 @@ def _gable(M, W, D, h, ze, z, t, over, u_w, lift, flare, S, tile, under, ridge, 
                 prof.append((yy, ze + h * _f(u) - t + 0.05))
         M.prism(prof, -bw / 2, bw / 2, bm, axis='x')
         for sx in (-1, 1):                            # the gable's tie beam and king post, proud of the infill
-            M.box(sx * bw / 2, 0, z - 0.02, 0.14, bd + 0.1, 0.2, under)
-            M.box(sx * bw / 2, 0, z + 0.1, 0.14, 0.18, ze + h - t - z - 0.12, under)
+            M.box(sx * bw / 2, 0, z - 0.22, 0.14, bd - 0.1, 0.2, under)            # (kept clear of the roof slab)
+            M.box(sx * bw / 2, 0, z - 0.1, 0.14, 0.18, ze + h - t - z, under)
     rw, rh = 0.22 * sc, (ridge_h or 0.32 * sc)
     zt = ze + h
     M.box(0, 0, zt - 0.18, W + 0.1, rw, rh + 0.18, ridge)

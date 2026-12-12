@@ -145,13 +145,13 @@ def house_0(M, seed, W, D, tall):
                     T.roof(M, 'shed', 0, 0.05, 2.62, 2.8, 1.6, 0.35, tile=r.choice(['t_tile_grey', 't_straw']), t=0.12,
                            under='t_timber')
             windows(M, r, w, r.uniform(1.6, 1.9), 2 if w > 6.5 else 1, 0.7, 0.6, r.choice(['grid', 'bars']), skip=(dx,),
-                    depth=0.25, gap=0.22)
+                    depth=0.25, gap=0.28)
             T.wall_lantern(M, dx + r.choice([-1, 1]) * 1.15, 2.6) if r.random() < 0.6 else None
             street_props(M, r, w, 0)
         for s in (1, 2, 3):
             with M.side(w, d, s):
                 if r.random() < 0.7:
-                    windows(M, r, M.side_len(w, d, s), 1.9, 1, 0.6, 0.5, 'grid', depth=0.25, gap=0.22, sill=False)
+                    windows(M, r, M.side_len(w, d, s), 1.9, 1, 0.6, 0.5, 'grid', depth=0.25, gap=0.28, sill=False)
         # the roof terrace
         if tall:
             uw, ud = w * r.uniform(0.5, 0.62), d * r.uniform(0.55, 0.7)
@@ -164,7 +164,7 @@ def house_0(M, seed, W, D, tall):
                 with M.side(uw, ud, 0):
                     T.door(M, r.uniform(-0.4, 0.4) * uw / 2, 0.9, 1.85, z=zr, leaf=r.choice(['t_timber', 't_red_dull']),
                            pins=False, knockers=False)
-                    T.lattice_window(M, uw / 2 - 0.8, zr + 0.9, 0.6, 0.7, 'grid', gap=0.22)
+                    T.lattice_window(M, uw / 2 - 0.8, zr + 0.9, 0.6, 0.7, 'grid', gap=0.28)
                 M.collide(0, 0, zr, uw, ud, h2 + 0.6)
             sh_x = -ux * 0.4
         else:
@@ -239,10 +239,10 @@ def house_1(M, seed, W, D, tall):
         with M.side(hw, hd, 0):
             T.door(M, 0, 1.3, 2.3, z=ph, leaf=r.choice(['t_red_dull', 't_timber', 't_red']), pins=True)
             for x in (-hw / 3, hw / 3):
-                T.lattice_window(M, x, ph + 0.9, 1.1, 1.4, r.choice(['bars', 'bars', 'grid']), gap=0.22, lit=r.random() < 0.3)
+                T.lattice_window(M, x, ph + 0.9, 1.1, 1.4, r.choice(['bars', 'bars', 'grid']), gap=0.28, lit=r.random() < 0.3)
             if tall:
-                for x in (-hw / 3, 0, hw / 3):
-                    T.lattice_window(M, x, zp + 0.8, 1.0, 1.2, 'bars', gap=0.22)
+                for x in (-hw / 4, hw / 4):
+                    T.lattice_window(M, x, zp + 0.8, 1.0, 1.2, 'bars', gap=0.28)
                 M.box(0, -0.55, zp - 0.15, hw - 0.4, 1.1, 0.15, 't_timber_dark')     # gallery floor
                 T.railing(M, -hw / 2 + 0.4, hw / 2 - 0.4, -1.0, zp, 0.8, r.choice(['t_red', 't_timber_dark']), step=1.6)
                 for x in (-hw / 2 + 0.3, hw / 2 - 0.3):
@@ -329,7 +329,7 @@ def house_2(M, seed, W, D, tall):
     variant = r.choice(['balcony', 'pent', 'balcony'])
     f1 = r.uniform(3.0, 3.3) + (0.3 if tall else 0.0)
     f2 = r.uniform(2.5, 2.8) + (0.4 if tall else 0.0)
-    gap = 0.26
+    gap = 0.3
     z1 = ph + f1
     M.box(0, 0, ph - 0.05, w, d, f1 + 0.1, pl)
     T.timber_frame(M, w, d, ph, z1 - 0.15, frame, bays=3 if w > 8 else 2, sides=(1, 2, 3))
@@ -337,7 +337,7 @@ def house_2(M, seed, W, D, tall):
         n = 3 if w > 8 else 2
         xs = [-w / 2 + w * i / n for i in range(n + 1)]
         for c in xs:
-            T.column(M, c, -0.12, ph, f1 - 0.05, r=0.16, m=paint, cap=None, n=8)
+            T.column(M, c, -0.12, ph, f1 - 0.05, r=0.16, m=paint, cap=None, n=6)
         M.box(0, -0.12, z1 - 0.45, w + 0.1, 0.24, 0.3, paint)                     # architrave
         dx = (xs[n // 2] + xs[n // 2 - 1]) / 2 if n % 2 == 0 else 0.0
         T.door(M, dx, 1.4, 2.35, z=ph, leaf=r.choice(['t_red_dull', 't_timber', 't_black_lac']), studs=r.choice([0, 2]))
@@ -349,7 +349,7 @@ def house_2(M, seed, W, D, tall):
         if r.random() < 0.5:
             T.signboard(M, dx, ph + 2.62, 1.3, 0.36, r, chars=2)
         street_props(M, r, w, 0, r.choice([0, 1]))
-    for s in (1, 3):
+    for s in (r.choice([1, 3]),):
         with M.side(w, d, s):
             T.lattice_window(M, r.uniform(-0.5, 0.5), ph + 1.1, 0.9, 1.0, 'bars', gap=gap)
     if variant == 'balcony':
@@ -394,7 +394,7 @@ def house_2(M, seed, W, D, tall):
                 xs2 = (-uw / 4, uw / 4)
             for x in xs2:
                 T.lattice_window(M, x, zz + 0.7, 1.0, 1.0, r.choice(['bars', 'bars', 'grid']), gap=gap, lit=r.random() < 0.3)
-        for s in (1, 3):
+        for s in ((1, 3) if variant == 'pent' else ()):
             with M.side(uw, ud, s):
                 T.lattice_window(M, 0, (z1 + 0.8) if variant == 'balcony' else H - f2 + 1.0, 0.8, 0.9, 'bars', gap=gap)
     if tall and variant == 'balcony' and r.random() < 0.5:
@@ -444,16 +444,16 @@ def house_3(M, seed, W, D, tall):
         T.wall_lantern(M, sx + sgn_ * (sw / 2 + 0.35), f1 - 0.6, r=0.2)
         if tall:
             for x in T.spread(w, 3, 0.7):
-                T.lattice_window(M, x, f1 + 0.95, 1.0, 1.1, r.choice(['bars', 'bars', 'grid']), gap=0.22, lit=r.random() < 0.25)
+                T.lattice_window(M, x, f1 + 0.95, 1.0, 1.1, r.choice(['bars', 'bars', 'grid']), gap=0.28, lit=r.random() < 0.25)
         street_props(M, r, w, 0, r.choice([0, 1]))
     if tall:
         T.timber_frame(M, w, d, f1, H, 't_timber_dark', bays=3, sides=(0,))
     for s in (1, 3):
         with M.side(w, d, s):
             if r.random() < 0.7:
-                T.lattice_window(M, r.uniform(-1, 1), 1.7 + (f1 - 0.5 if tall else 0), 0.7, 0.7, 'grid', gap=0.22, depth=0.3)
+                T.lattice_window(M, r.uniform(-1, 1), 1.7 + (f1 - 0.5 if tall else 0), 0.7, 0.7, 'grid', gap=0.28, depth=0.3)
     with M.side(w, d, 2):
-        T.lattice_window(M, r.uniform(-1.5, 1.5), 1.6, 0.9, 0.8, 'bars', gap=0.22, depth=0.3)
+        T.lattice_window(M, r.uniform(-1.5, 1.5), 1.6, 0.9, 0.8, 'bars', gap=0.28, depth=0.3)
     rh = r.uniform(2.0, 2.5) + (0.3 if tall else 0.0)
     T.roof(M, 'gable', 0, 0, H, w + 2 * oe, d + 2 * ov, rh, tile=T.roof_tile(r), over=ov, body=(w, d, side_m),
            res=0, ornament=r.choice(['chiwei', 'simple', 'simple']))

@@ -123,6 +123,8 @@ def brackets(M, W, D, z, slope, out=0.95, step=1.7, xs=None, ys=None, m='t_red_d
             nb = max(1, int(round(ln / step)))
             pos = [-ln / 2 + ln * i / nb for i in range(nb + 1)]
         pos = [p for p in pos if abs(p) < ln / 2 - 0.85]
+        gap = min([b - a for a, b in zip(pos, pos[1:])] + [3.0, ln / 2 - 0.85 - max([abs(p) for p in pos] + [0]) + 0.6])
+        a1, a2, a3 = min(1.1, gap - 0.12), min(1.5, gap - 0.12), min(1.25, gap - 0.12)   # batched: must not touch
         with M.side(W, D, s):
             M.box(0, 0.0, zb - 0.34, ln + 0.36, 0.34, 0.36, beam)                 # architrave
             M.box(0, -out - 0.02, zb + 0.6, ln + 2 * out + 0.3, 0.26, z_eo + 0.08 - (zb + 0.6), m)   # eave purlin
@@ -131,17 +133,17 @@ def brackets(M, W, D, z, slope, out=0.95, step=1.7, xs=None, ys=None, m='t_red_d
                     M.box(c, -0.1, zb - 0.03, 0.44, 0.44, 0.25, blk)
             with batch(M):
                 for c in pos:
-                    M.box(c, -0.14, zb + 0.2, 1.1, 0.2, 0.2, m)
+                    M.box(c, -0.14, zb + 0.2, a1, 0.2, 0.2, m)
             with batch(M):
                 for c in pos:
-                    M.box(c, -0.14, zb + 0.41, 1.5, 0.2, 0.19, m)
+                    M.box(c, -0.14, zb + 0.41, a2, 0.2, 0.19, m)
             with batch(M):
                 for c in pos:
                     M.prism([(0.22, zb + 0.18), (-0.5 * out, zb + 0.18), (-0.5 * out, zb + 0.4), (-out - 0.06, zb + 0.4),
                              (-out - 0.06, z_eo + 0.05), (0.22, z + 0.07 + slope * 0.22)], c - 0.11, c + 0.11, m, axis='x')
             with batch(M):
                 for c in pos:
-                    M.box(c, -out + 0.07, zb + 0.4, 1.25, 0.22, 0.24, blk)
+                    M.box(c, -out + 0.07, zb + 0.4, a3, 0.22, 0.24, blk)
     if corners:
         oc = out * 1.38
         with batch(M):
@@ -163,8 +165,9 @@ def opening_h(h, slope, out):
 
 
 def facade(M, ln, z0, h, xs, kinds, frame='t_red_dull', leaf='t_red', paper='t_paper', lit=False):
-    """Openings between the columns at xs of a wall (in a wall frame), one
-    kind per bay: 'door', 'win', 'tall' (a high bar window) or None."""
+    """Openings between the columns at xs of a wall (in a wall frame) whose
+    floor is z0, within h metres above it, one kind per bay: 'door', 'win',
+    'tall' (a high bar window) or None."""
     bays = []
     for i, k in enumerate(kinds):
         if not k:
@@ -172,12 +175,17 @@ def facade(M, ln, z0, h, xs, kinds, frame='t_red_dull', leaf='t_red', paper='t_p
         a, b = xs[i], xs[i + 1]
         c, bw = (a + b) / 2, b - a
         if k == 'door':
-            w, hh, zs = bw - 1.0, min(h - 0.7, 3.4), z0 + 0.02
+            w, zs = bw - 1.0, z0 + 0.02
+            hh = min(h - 0.15, 3.4)
         elif k == 'tall':
-            w, hh, zs = bw - 0.9, min(2.2, h * 0.5), z0 + h * 0.3
+            w, zs = bw - 0.9, z0 + 0.75
+            hh = min(2.4, h - 0.95)
         else:
-            w, hh, zs = bw - 0.9, min(1.5, h * 0.36), z0 + h * 0.4
-        bays.append((k, c, w, hh, zs))
+            w = bw - 0.9
+            zs = z0 + max(0.85, h * 0.35)
+            hh = min(1.5, h - (zs - z0) - 0.25)
+        if hh > 0.45 and w > 0.5:
+            bays.append((k, c, w, hh, zs))
     if not bays:
         return
     dep = 0.24
@@ -202,9 +210,10 @@ def facade(M, ln, z0, h, xs, kinds, frame='t_red_dull', leaf='t_red', paper='t_p
         for k, c, w, hh, zs in bays:
             if k == 'door':
                 for s in (-1, 1):
-                    for row in range(5):
+                    nr = max(1, min(5, int(hh / 0.5)))
+                    for row in range(nr):
                         for j in range(3):
-                            M.box(c + s * w / 4 + (j - 1) * w * 0.13, dep - 0.02, zs + hh * (row + 1) / 6, 0.07, 0.06, 0.07,
+                            M.box(c + s * w / 4 + (j - 1) * w * 0.13, dep - 0.02, zs + hh * (row + 1) / (nr + 1), 0.07, 0.06, 0.07,
                                   't_gild', k='ins')
             else:
                 nb = max(3, int(w / 0.16))
@@ -313,7 +322,7 @@ def bar_house(M, W, D, z, h, xs, ys, front, back, sides, wall='t_plaster_white',
         with M.side(W, D, s):
             cs = xs if s % 2 == 0 else ys
             cs = [-c for c in reversed(cs)] if s >= 2 else cs
-            facade(M, M.side_len(W, D, s), z + 0.5, hop - 0.5, cs, kinds, lit=lit)
+            facade(M, M.side_len(W, D, s), z, hop, cs, kinds, lit=lit)
 
 
 def grid(n, bay):
@@ -391,7 +400,7 @@ def wall(M, v):
             with M.side(hw, hd, 2):
                 T.door(M, 0, 1.0, 1.9, leaf='t_red_dull', studs=0, knockers=False, pins=False, depth=0.2)
             with M.side(hw, hd, 0):
-                facade(M, hw, 0.6, 1.9, [-1.6, 1.6], ['win'])
+                facade(M, hw, 0.0, 2.3, [-1.6, 1.6], ['win'])
             roof(M, 'gable', 0, 0, 2.55, hw + 1.2, hd + 1.4, 1.5, tile='t_tile_grey', over=0.7,
                    body=(hw, hd, 't_plaster_ochre'), res=0, ornament='simple')
         for x in (4.0, 9.0):
@@ -654,7 +663,7 @@ def gate(M, v):
         eave_lanterns(M, br, OW, OD, (-3.4, 3.4), r=0.27)
         cw, cd, cz = sk['cap']
         # the clerestory between the two eaves, then the upper roof
-        hc = 2.4
+        hc = 3.2
         z2 = cz + hc
         mr = roof(M, 'xieshan', 0, 0, z2, BW + 4.4, BD + 4.4, 5.0, tile='t_tile_green', over=2.2, orn_m='t_glaze_green')
         b2 = brackets(M, BW, BD, z2, mr['slope'], out=1.05, xs=bxs, ys=bys)
@@ -671,7 +680,7 @@ def gate(M, v):
             for s in range(4):
                 with M.side(BW, BD, s):
                     cs = bxs if s % 2 == 0 else bys
-                    facade(M, M.side_len(BW, BD, s), cz + 0.05, hop, cs, ['win'] * (len(cs) - 1), lit=True)
+                    facade(M, M.side_len(BW, BD, s), cz - 0.5, hop + 0.5, cs, ['win'] * (len(cs) - 1), lit=True)
         with M.side(BW, BD, 0):
             T.signboard(M, 0, b2['foot'] - 1.15, 2.6, 1.0, r=random.Random(23), chars=3)
         # watch boxes on the two field-side corners of the platform

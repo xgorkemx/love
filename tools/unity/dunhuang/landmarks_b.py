@@ -424,18 +424,18 @@ def pagoda_timber(M):
     for i in range(5):
         b, H = bs[i], Hs[i]
         w = 2 * b
-        hall_walls(M, w, w, z, H, 3, 3, doors=(0, 1, 2, 3) if i == 0 else (0, 2), windows='grid' if i % 2 else 'bars',
+        hall_walls(M, w, w, z, H, 3, 3, doors=(0, 1, 2, 3) if i == 0 else (0, 2), windows='bars',
                    lit=(i == 0), col_r=0.2 if i < 2 else 0.17, win_lo=0.95 if i == 0 else 0.7, win_h=1.9)
         if i == 0:
             # clerestory above the colonnade's eave, a name board in the middle
             for s in range(4):
                 with M.side(w, w, s):
                     for c in (-w / 3, w / 3):
-                        lattice(M, c, z + 4.3, 1.4, 1.0, 'cross', lit=True)
+                        lattice(M, c, z + 4.3, 1.4, 1.0, 'bars', lit=True, gap=0.2)
                     if s == 0:
                         T.signboard(M, 0, z + 4.25, 1.7, 0.75, r=random.Random(11), chars=3, m='t_blue_lac')
                     else:
-                        lattice(M, 0, z + 4.3, 1.4, 1.0, 'cross', lit=True)
+                        lattice(M, 0, z + 4.3, 1.4, 1.0, 'bars', lit=True, gap=0.2)
         zp = z + H
         brackets(M, w, w, zp, step=1.6, out=0.5, slope=0.45, hb=0.55)
         over = 1.5 - 0.08 * i
@@ -538,21 +538,21 @@ def drum_tower(M):
     brackets(M, CW, CD, zc, step=2.2, out=0.5, slope=0.45, hb=0.5)
     T.roof(M, 'skirt', 0, 0, zc, CW + 2.6, CD + 2.6, 2.0, tile='t_tile_grey', over=1.3, u_top=0.6)
     BW, BD, Hh = 9.4, 4.4, 7.2
-    hall_walls(M, BW, BD, z0, Hh, 3, 1, doors=(2,), windows='grid', sides=(1, 2, 3), win_h=2.2)
+    hall_walls(M, BW, BD, z0, Hh, 3, 1, doors=(2,), windows='bars', sides=(1, 2, 3), win_h=2.2)
     zu = z0 + 5.05
     for s in range(4):
         ln = M.side_len(BW, BD, s)
         with M.side(BW, BD, s):
             cs = (-ln / 3, 0.0, ln / 3) if s % 2 == 0 else (0.0,)
             for c in cs:
-                lattice(M, c, zu, 1.6 if s % 2 == 0 else 2.0, 1.1, 'cross', lit=True)
+                lattice(M, c, zu, 1.6 if s % 2 == 0 else 2.0, 1.1, 'bars', lit=True, gap=0.2)
             if s == 0:
                 xs = [-BW / 2 + BW * i / 3 for i in range(4)]
                 for c in xs:
                     T.column(M, c, -0.04, z0, Hh - 0.02, r=0.2)
                 M.box(0, -0.02, z0, BW - 0.02, 0.1, 0.32, 't_red_dull')
                 for c in (-BW / 3, BW / 3):
-                    lattice(M, c, z0 + 0.9, 1.7, 2.2, 'grid')
+                    lattice(M, c, z0 + 0.9, 1.7, 2.2, 'bars')
                 M.box(0, 0.9, z0 + 0.02, 2.9, 2.2, 3.4, 't_dark', k='cut')           # the open middle bay
     # the drum: a barrel lying with its heads to the front, on a red stand
     zd = z0 + 1.55
@@ -690,7 +690,7 @@ def caravanserai(M):
         hall_walls(M, LW, LD, 0.0, 3.3, 8, 1, doors=(0,), windows='bars', wall='t_plaster_white', sides=(0,), win_lo=1.0,
                    win_h=1.3, door_bays=(0, 2, 4, 6), door_w=1.2)
         M.box(0, 0, 3.2, LW, LD, 0.3, 't_timber_dark')
-        hall_walls(M, LW, LD, 3.45, 2.9, 8, 1, doors=(), windows='grid', wall='t_plaster_ochre', sides=(0,), lit=True,
+        hall_walls(M, LW, LD, 3.45, 2.9, 8, 1, doors=(), windows='bars', wall='t_plaster_ochre', sides=(0,), lit=True,
                    win_lo=0.7, win_h=1.4)
         with M.side(LW, LD, 0):
             # the gallery: columns, the balcony floor, its railing

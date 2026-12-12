@@ -20,6 +20,7 @@ market stalls and two inns.
 Front is -y (citylib); every part overlaps what carries it.
 """
 import math, random
+from contextlib import contextmanager
 import tang as T
 
 TAU = 2 * math.pi
@@ -273,32 +274,33 @@ def _queti(M, x, z, w=0.6, h=0.32, m='t_green_lac', y=0.0, t=0.1):
         M.prism([(x, z), (x + s * w, z), (x + s * w * 0.55, z - h * 0.4), (x, z - h)], y - t / 2, y + t / 2, m, axis='y')
 
 
-def brackets(M, w, d, z, step=2.4, out=0.5, hb=0.78, m='t_timber_dark', paint='t_green_lac', beam='t_red',
-             sides=(0, 1, 2, 3), corners=True, xs=None):
+def brackets(M, w, d, z, step=2.4, out=0.45, hb=0.78, m='t_timber_dark', paint='t_green_lac', beam='t_red',
+             sides=(0, 1, 2, 3), xs=None):
     """A light bracket band (dougong) under an eave round a w x d block whose
-    walls rise to the plate z: a red architrave hb below the plate and
-    bracket sets on it (bearing block, painted cross arm, an arm stepping
-    out with a block at its tip).  The sets stop short of the eave's
-    underside, so the roof is not cut up by them; keep hb >= 0.5 + out *
-    the eave's slope.  xs: positions along side 0 (others by step)."""
+    walls rise to the plate z: a red architrave hb below the plate, a plate
+    band on it, and bracket sets (a side-on piece of bearing block, arm and
+    tip block in one, crossed by a painted arm).  The sets stop short of the
+    eave's underside so the roof is not cut up by them: keep
+    hb >= 0.47 + (out + 0.02) * the eave's slope.  Corner sets stand on the
+    front and back only.  xs: positions along side 0."""
     za = z - hb
+    prof = [(0.03, 0.0), (-0.2, 0.0), (-0.2, 0.15), (-out + 0.05, 0.15), (-out - 0.02, 0.22), (-out - 0.02, 0.43),
+            (-out + 0.26, 0.43), (-out + 0.26, 0.3), (0.03, 0.3)]
     for s in sides:
         ln = M.side_len(w, d, s)
         with M.side(w, d, s):
             M.box(0, 0.06, za - 0.3, ln + 0.18, 0.3, 0.32, beam)
-            M.box(0, 0.04, za + 0.02, ln + 0.06, 0.2, z - za + 0.04, m)          # the plate band
+            M.box(0, 0.04, za + 0.0, ln + 0.06, 0.2, hb - 0.03, m)               # the plate band
             if xs is not None and s == 0:
                 cs = list(xs)
             else:
                 nb = max(1, int(round(ln / step)))
                 cs = [-ln / 2 + ln * (i + 0.5) / nb for i in range(nb)]
-                if corners:
-                    cs = [-ln / 2 + 0.14] + cs + [ln / 2 - 0.14]
+                if s % 2 == 0:
+                    cs = [-ln / 2 + 0.16] + cs + [ln / 2 - 0.16]
             for c in cs:
-                M.box(c, -0.1, za, 0.34, 0.26, 0.2, m)                          # bearing block
-                M.box(c, -0.16, za + 0.17, 0.92, 0.14, 0.14, paint)             # cross arm
-                M.box(c, -out / 2, za + 0.15, 0.14, out, 0.15, m)               # arm out
-                M.box(c, -out + 0.1, za + 0.27, 0.3, 0.24, 0.16, m)             # block at its tip
+                M.prism([(py, za + pz) for py, pz in prof], c - 0.13, c + 0.13, m, axis='x')
+                M.box(c, -0.16, za + 0.17, 0.9, 0.14, 0.13, paint)
     return za - 0.3
 
 
@@ -322,14 +324,14 @@ def shop_shell(M, tile='t_tile_grey', wall='t_plaster_white', dado='t_brick_grey
     if 'frame' not in OFF:
         T.timber_frame(M, W, D, PH + 0.85, zg, sides=(1, 2, 3))
     # front: columns, architrave, bracket sets under the pent roof
-    hb = 0.8
+    hb = 0.85
     for x in (-5.25, -1.75, 1.75, 5.25):
         T.column(M, x, -3.85, PH, H - hb - 0.26, r=0.19, m=col)
     with M.side(W, D, 0):
         for x in (-1.75, 1.75):
             _queti(M, x, zg - hb - 0.28, m=paint, y=0.15)
     if 'br' not in OFF:
-        brackets(M, W, D, zg, out=0.5, hb=hb, beam=beam, paint=paint, sides=(0,), xs=(-5.36, -3.5, -1.75, 0, 1.75, 3.5, 5.36))
+        brackets(M, W, D, zg, out=0.5, hb=hb, beam=beam, paint=paint, sides=(0,), xs=(-5.34, -3.5, -1.75, 0, 1.75, 3.5, 5.34))
     # the pent roof round the ground floor and the upper storey on its cap
     info = T.roof(M, 'skirt', 0, 0, zg, W + 2.4, D + 2.4, 5.5, tile=tile, over=1.2, u_top=0.4)
     cw, cd, cz = info['cap']
@@ -726,4 +728,218 @@ def shop_jewel(M):
 shop_jewel.ao = 768
 
 
+
+# ================================================================== rows of shopfronts
+@contextmanager
+def inserted(M):
+    """Parts made inside go in after the openings are cut (goods in a recess)."""
+    n = len(M.parts['add'])
+    yield
+    new = M.parts['add'][n:]
+    del M.parts['add'][n:]
+    M.parts['ins'].extend(new)
+
+
+GOODS = ('pottery', 'cloth', 'spice', 'tea', 'lantern', 'basket', 'fruit', 'metal')
+SIGN_OF = {'pottery': 'jar', 'cloth': 'spool', 'spice': 'leaf', 'tea': 'cup', 'lantern': 'lantern', 'basket': 'knot',
+           'fruit': 'bowl', 'metal': 'coin'}
+GLAZES = ['t_pottery', 't_glaze_green', 't_glaze_amber', 't_pottery']
+SPICES = ['t_cloth_red', 't_cloth_ochre', 't_herb', 't_glaze_amber', 't_earth_red', 't_straw']
+
+
+def goods_row(M, kind, x, y, z, w, r, big=False):
+    """Goods spread along a counter or shelf top at z, w wide, centred on (x, y)."""
+    s = 1.25 if big else 1.0
+    if kind == 'pottery':
+        n = max(2, int(w / (0.42 * s)))
+        for i in range(n):
+            xx = x - w / 2 + w * (i + 0.5) / n
+            if i % 2:
+                vase(M, xx, y, z, s=0.6 * s + 0.2 * r.random(), m=r.choice(GLAZES), n=8)
+            else:
+                jar(M, xx, y, z, s=0.45 * s + 0.15 * r.random(), m=r.choice(GLAZES), lid=None, n=8)
+    elif kind == 'cloth':
+        n = max(1, int(w / 0.7))
+        for i in range(n):
+            xx = x - w / 2 + w * (i + 0.5) / n
+            stack(M, xx, y, z, 0.55, 0.36, 2 + (i % 3), [r.choice(CLOTHS) for _ in range(4)], h=0.08, r=r)
+    elif kind == 'spice':
+        n = max(2, int(w / (0.38 * s)))
+        for i in range(n):
+            xx = x - w / 2 + w * (i + 0.5) / n
+            sack(M, xx, y, z, r=0.15 * s, top=SPICES[(i + r.randrange(6)) % 6], n=8)
+    elif kind == 'tea':
+        n = max(2, int(w / 0.5))
+        for i in range(n):
+            xx = x - w / 2 + w * (i + 0.5) / n
+            if i % 3 == 2:
+                for j in range(3):
+                    M.lathe(xx - 0.12 + 0.12 * j, y, [(0.035, 0), (0.06, 0.07)], 't_glaze_green', n=6, z=z - 0.01)
+            else:
+                for j in range(1 + i % 3):
+                    M.box(xx, y, z + j * 0.08 - 0.01, 0.32, 0.22, 0.09, ['t_timber_dark', 't_cloth_ochre', 't_paper'][j % 3])
+    elif kind == 'lantern':
+        n = max(2, int(w / 0.5))
+        for i in range(n):
+            xx = x - w / 2 + w * (i + 0.5) / n
+            m = ['t_lantern_red', 't_paper_lit'][i % 2]
+            M.lathe(xx, y, [(0.08, 0), (0.15, 0.08), (0.16, 0.2), (0.12, 0.32), (0.06, 0.36)], m, n=8, z=z - 0.01)
+    elif kind == 'basket':
+        n = max(2, int(w / 0.55))
+        for i in range(n):
+            xx = x - w / 2 + w * (i + 0.5) / n
+            M.lathe(xx, y, [(0.14, 0), (0.24, 0.16), (0.23, 0.18)], 't_straw', n=10, z=z - 0.01, mt='t_straw')
+            if i % 2:
+                M.lathe(xx, y, [(0.12, 0), (0.2, 0.13)], 't_straw', n=10, z=z + 0.14, mt='t_timber')
+    elif kind == 'fruit':
+        n = max(2, int(w / 0.55))
+        for i in range(n):
+            xx = x - w / 2 + w * (i + 0.5) / n
+            M.box(xx, y, z - 0.01, 0.46, 0.34, 0.06, 't_straw')
+            fm = ['t_glaze_green', 't_red', 't_glaze_amber'][i % 3]
+            for j in range(3 if i % 3 else 2):
+                if i % 3 == 0:            # long melons
+                    M.lathe(xx - 0.1 + 0.2 * j, y, [(0.0, 0), (0.09, 0.03), (0.1, 0.12), (0.0, 0.2)], fm, n=6, z=z + 0.03,
+                            sx=1.0, sy=1.6)
+                else:
+                    M.lathe(xx - 0.12 + 0.12 * j, y + 0.04 * (j % 2), [(0.0, 0), (0.06, 0.03), (0.06, 0.08), (0.0, 0.12)],
+                            fm, n=6, z=z + 0.03)
+    else:                                   # metal: bronze pots and mirrors
+        n = max(2, int(w / 0.5))
+        for i in range(n):
+            xx = x - w / 2 + w * (i + 0.5) / n
+            if i % 2:
+                M.lathe(xx, y, [(0.1, 0), (0.16, 0.1), (0.15, 0.2), (0.17, 0.22)], 't_bronze', n=8, z=z - 0.01)
+            else:
+                M.box(xx, y, z - 0.01, 0.16, 0.12, 0.06, 't_timber_dark')
+                M.prism(octagon(xx, z + 0.2, 0.15, 10), y - 0.02, y + 0.02, 't_bronze', axis='y')
+
+
+CLOTHS = ['t_cloth_red', 't_cloth_indigo', 't_cloth_ochre', 't_cloth_green', 't_cloth_white', 't_blue_lac']
+
+
+def shopfront(M, x, w, kind, r, zp, wall_m, post_m='t_timber_dark', front='awning', sign='board', two=False, cloth=None):
+    """One unit's open front in the row's front wall frame (face at y = 0):
+    a recess with shelves of goods, a counter, posts and a lintel, and an
+    awning or a tiled pent eave, a signboard or a hanging emblem sign."""
+    ow, oh, od = w - 0.7, 2.35, 1.7
+    M.box(x, od / 2 - 0.2, zp, ow, od + 0.2, oh, 't_plaster_ochre', k='cut')
+    with inserted(M):
+        M.box(x, od - 0.05, zp - 0.02, ow + 0.04, 0.1, oh + 0.04, 't_timber_dark')        # boarded back of the recess
+        for zz in (zp + 0.95, zp + 1.55):
+            M.box(x, od - 0.25, zz, ow - 0.1, 0.42, 0.05, 't_timber_dark')
+            goods_row(M, kind, x, od - 0.26, zz + 0.05, ow - 0.5, r)
+        for sx in (-1, 1):
+            M.box(x + sx * (ow / 2 - 0.05), od - 0.25, zp - 0.02, 0.06, 0.42, 1.65, 't_timber_dark')
+        door = 0.95
+        cw = ow - door
+        cx = x - ow / 2 + cw / 2 if r.random() < 0.5 else x + ow / 2 - cw / 2
+        M.box(cx, 0.06, zp - 0.02, cw, 0.6, 0.9, 't_timber', mt='t_black_lac')
+        M.box(cx, -0.23, zp + 0.18, cw - 0.2, 0.04, 0.5, 't_red_dull' if kind != 'cloth' else 't_cloth_indigo')
+        goods_row(M, kind, cx, 0.06, zp + 0.88, cw - 0.4, r, big=True)
+    # posts, lintel and a fretwork frieze under it
+    for sx in (-1, 1):
+        M.box(x + sx * (w / 2 - 0.0), -0.08, zp - 0.05, 0.26, 0.2, oh + 0.45, post_m)
+    M.box(x, -0.07, zp + oh, w, 0.2, 0.26, post_m)
+    with inserted(M):
+        M.box(x, -0.04, zp + oh - 0.26, ow + 0.04, 0.1, 0.06, post_m)
+        nb = int(ow / 0.3)
+        for i in range(1, nb):
+            M.box(x - ow / 2 + ow * i / nb, -0.04, zp + oh - 0.24, 0.04, 0.08, 0.27, post_m)
+    zt = zp + oh + 0.26
+    if front == 'awning':
+        T.awning(M, x, zt + 0.72, w - 0.3, d=1.35, cloth=cloth or r.choice(CLOTHS), drop=0.55)
+    elif front == 'eave':                    # a tiled pent eave between the storeys
+        T.roof(M, 'shed', x, -0.55, zt + 0.35, w + 0.1, 1.5, 0.4, tile='t_tile_grey', t=0.16)
+        for sx in (-1, 1):
+            px = x + sx * (w / 2 - 0.2)
+            M.prism([(0.02, zt - 0.2), (-0.95, zt + 0.35), (-0.95, zt + 0.42), (0.02, zt + 0.42)], px - 0.06, px + 0.06,
+                    post_m, axis='x')
+    if 'board' in sign:
+        T.signboard(M, x, zt + 0.04, min(2.2, w - 1.4), 0.5, r=r, chars=2 + (w > 5))
+    if 'hang' in sign:
+        hanging_sign(M, x + w / 2 - 0.05, zt + (0.1 if front == 'eave' else 0.4), SIGN_OF[kind], out=1.0, w=0.5, h=0.85)
+    if 'banner' in sign:
+        hanging_sign(M, x + w / 2 - 0.05, zt + 0.45, SIGN_OF[kind], out=1.0, w=0.5, h=1.5, cloth=r.choice(CLOTHS),
+                     tassel=False)
+    return zt
+
+
+ROWS = {
+    # segments: (units, storeys, roof kind, tile); unit goods; covers; signs
+    0: dict(segs=[(2, 1, 'gable', 't_tile_grey'), (1, 2, 'xieshan', 't_tile_grey'), (1, 1, 'gable', 't_tile_dark')],
+            goods=['pottery', 'spice', 'tea', 'basket'], wall='t_earth_light', seed=301),
+    1: dict(segs=[(1, 2, 'gable', 't_tile_dark'), (1, 1, 'gable', 't_tile_grey'), (1, 2, 'xieshan', 't_tile_green')],
+            goods=['cloth', 'fruit', 'lantern'], wall='t_plaster_white', seed=302),
+    2: dict(segs=[(2, 1, 'gable', 't_tile_grey'), (1, 2, 'gable', 't_tile_dark'), (2, 1, 'gable', 't_tile_grey')],
+            goods=['metal', 'spice', 'tea', 'fruit', 'pottery'], wall='t_earth', seed=303),
+    3: dict(segs=[(1, 1, 'gable', 't_tile_grey'), (2, 2, 'xieshan', 't_tile_grey'), (1, 1, 'gable', 't_tile_dark')],
+            goods=['basket', 'lantern', 'cloth', 'metal'], wall='t_plaster_ochre', seed=304),
+}
+
+
+def shoprow(M, k):
+    """A row of joined shopfronts, 22 m long, its block 5.6 m deep (y from
+    -2.6 to 3) on a plinth; roofs by segment, open counters on the street."""
+    cfg = ROWS[k]
+    r = random.Random(cfg['seed'])
+    L_, y0, y1 = 22.0, -2.6, 3.0
+    D = y1 - y0
+    yc = (y0 + y1) / 2
+    zp = 0.25
+    units = sum(u for u, *_ in cfg['segs'])
+    uw = L_ / units
+    M.box(0, yc - 0.3, -0.5, L_ + 0.5, D + 1.1, zp + 0.5, 't_stone', mt='t_paving')               # plinth and kerb
+    xs = -L_ / 2
+    ui = 0
+    covers = ['awning', 'none']
+    for si, (nu, st, kind, tile) in enumerate(cfg['segs']):
+        sw = nu * uw
+        sx = xs + sw / 2
+        H = 3.55 if st == 1 else 6.3
+        zw = zp + H
+        wall = cfg['wall'] if st == 1 else ('t_plaster_white' if cfg['wall'] != 't_plaster_white' else 't_plaster_ochre')
+        M.box(sx, yc, zp - 0.05, sw + 0.02, D, H + 0.08, wall)
+        M.box(sx, yc, zp - 0.05, sw + 0.1, D + 0.08, 0.7, 't_brick_grey')                      # dado
+        with M.at(sx, yc, 0):
+            with M.side(sw, D, 0):
+                for j in range(nu):
+                    ux = -sw / 2 + uw * (j + 0.5)
+                    g = cfg['goods'][ui]
+                    shopfront(M, ux, uw, g, r, zp, wall, front=covers[(ui + k) % 2] if st == 1 else 'eave',
+                              sign=[('board', 'hang'), ('board',), ('banner',)][(ui + k) % 3] if st == 1 else ('hang',))
+                    ui += 1
+                if st == 2:
+                    zu = zp + 3.55
+                    M.box(0, -0.05, zu - 0.05, sw + 0.05, 0.16, 0.22, 't_timber_dark')
+                    nwin = max(1, int(sw / 2.6))
+                    for j in range(nwin):
+                        T.lattice_window(M, -sw / 2 + sw * (j + 0.5) / nwin, zu + 0.65, 1.5, 1.25, 'bars', gap=0.2)
+                    T.signboard(M, 0, zw - 0.75, min(2.6, sw - 1.0), 0.5, r=r, chars=3) if nwin > 1 else None
+                    for sx2 in (-1, 1):
+                        T.wall_lantern(M, sx2 * (sw / 2 - 0.35), zu + 1.9)
+            # back wall: small high windows
+            with M.side(sw, D, 2):
+                for j in range(nu):
+                    T.lattice_window(M, -sw / 2 + uw * (j + 0.5), zp + 1.7, 0.8, 0.6, 'bars', gap=0.2)
+            # row ends: a window and a frame
+            for side in (1, 3):
+                if (side == 3 and si == 0) or (side == 1 and si == len(cfg['segs']) - 1):
+                    with M.side(sw, D, side):
+                        T.lattice_window(M, 0.6, zp + 1.3, 1.0, 1.0, 'bars', gap=0.2)
+                        M.box(-D / 2 + 0.1, -0.04, zp + 0.6, 0.2, 0.12, H - 0.6, 't_timber_dark')
+                        M.box(D / 2 - 0.1, -0.04, zp + 0.6, 0.2, 0.12, H - 0.6, 't_timber_dark')
+        # the segment's roof
+        over = 0.9
+        if kind == 'gable':
+            T.roof(M, 'gable', sx, yc, zw, sw + 0.5, D + 2 * over, 1.9 + 0.35 * st, tile=tile, over=over,
+                   body=(sw - 0.02, D, wall), res=0, ornament='simple')
+        else:
+            T.roof(M, 'xieshan', sx, yc, zw, sw + 2 * over, D + 2 * over, 2.3, tile=tile, over=over, res=0)
+        xs += sw
+    M.collide(0, yc, 0, L_ + 0.2, D + 0.3, 6.2)
+
+
 BUILDERS = {'shop_weapon': shop_weapon, 'shop_tailor': shop_tailor, 'shop_herb': shop_herb, 'shop_jewel': shop_jewel}
+for _k in ROWS:
+    BUILDERS['shoprow_%d' % _k] = (shoprow, (_k,))
