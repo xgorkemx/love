@@ -30,12 +30,12 @@ def keep_plan(M, old):
 
 # ------------------------------------------------------------------ masonry
 def sumeru(M, cx, cy, W, D, h, m='t_stone', band='t_stone', top='t_paving', foot=0.13, posts=2.6, skip=(),
-           post_m=None, sink=0.9):
+           post_m=None, sink=0.9, z0=0.0):
     """A sumeru base W x D, h high: the core fills the footprint exactly, a
     foot moulding and a cornice stand `foot` proud, and small pilasters
     divide the waist into panels.  skip: [(side, x0, x1)] stretches of a
     side's waist with no pilasters (where stairs meet it)."""
-    with M.at(cx, cy):
+    with M.at(cx, cy, z0):
         M.box(0, 0, -sink, W, D, h + sink, m, mt=top)
         fh = min(0.32, h * 0.2)
         M.box(0, 0, -sink, W + 2 * foot, D + 2 * foot, sink + fh, band)
@@ -54,7 +54,7 @@ def sumeru(M, cx, cy, W, D, h, m='t_stone', band='t_stone', top='t_paving', foot
                         if any(s == ss and a - 0.2 < px < b + 0.2 for ss, a, b in skip):
                             continue
                         M.box(px, -0.02, wz0 - 0.02, 0.2, 0.1, wz1 - wz0 + 0.04, post_m or band)
-    return h
+    return z0 + h
 
 
 def flight(M, x, y_edge, z0, z1, w, run, m='t_stone', cheek='t_stone', cheek_w=0.34, rail=None, rail_h=0.85,
@@ -109,7 +109,7 @@ def flight(M, x, y_edge, z0, z1, w, run, m='t_stone', cheek='t_stone', cheek_w=0
     return yf
 
 
-def goulan(M, x0, x1, y, z, h=0.95, m='t_marble', step=1.9, post=0.19, gaps=(), ends=True):
+def goulan(M, x0, x1, y, z, h=0.95, m='t_marble', step=1.9, post=0.19, gaps=(), ends=True, vases=True):
     """A Tang balustrade along x from x0 to x1 at y on z: posts with pearl
     caps, a base rail, a panel, small vase balusters and a hand rail.
     gaps: [(a, b)] stretches left open (a stair)."""
@@ -142,7 +142,7 @@ def goulan(M, x0, x1, y, z, h=0.95, m='t_marble', step=1.9, post=0.19, gaps=(), 
             M.box(px, y, z - 0.04, post, post, h + 0.02, m)
             M.lathe(px, y, [(post * 0.6, 0), (post * 0.68, 0.07), (post * 0.5, 0.15), (post * 0.62, 0.22), (0, 0.36)], m,
                     n=6, z=z + h - 0.03)
-            if i < n:
+            if i < n and vases:
                 for f in (0.33, 0.67):
                     bx = px + ln / n * f
                     M.frustum(bx, y, z + 0.14 + h * 0.38 + 0.04, 0.1, 0.1, 0.16, 0.12, h - 0.2 - (0.14 + h * 0.38 + 0.04) + 0.02, m)
@@ -204,7 +204,7 @@ def round_window(M, x, z, r, frame='t_timber_dark', paper='t_paper', ring='t_jad
 
 def columned_hall(M, xs, ys, z0, plate, wall='t_plaster_white', porch=True, door_bays=(), door_kind='geshan',
                   back_windows=True, col_r=0.22, col_m='t_red', dado='t_brick_grey', hb=0.75, lit=False,
-                  frame='t_red', window_kind='bars', moon=False, side_windows=False):
+                  frame='t_red', window_kind='bars', moon=False, side_windows=False, sill=1.0):
     """A hall on a grid of column lines xs (left to right) and ys (ys[0] the
     front): red columns on stone bases round the edge, a solid walled body
     (from ys[1] when there is a front porch), lattice doors in door_bays
@@ -251,7 +251,7 @@ def columned_hall(M, xs, ys, z0, plate, wall='t_plaster_white', porch=True, door
                 elif moon:
                     round_window(M, bx, z0 + 0.95 + hd * 0.42, min(bw / 2 - 0.1, hd * 0.38), lit=lit)
                 else:
-                    T.lattice_window(M, bx, z0 + 1.0, bw - 0.1, hd - 1.15, window_kind, frame=frame)
+                    T.lattice_window(M, bx, z0 + sill, bw - 0.1, hd - sill - 0.15, window_kind, frame=frame)
             M.box(0, -0.03, z0 + hd + 0.25, W + 0.1, 0.12, 0.22, frame)           # lintel beam
         if back_windows:
             with M.side(W, De, 2):
@@ -261,7 +261,7 @@ def columned_hall(M, xs, ys, z0, plate, wall='t_plaster_white', porch=True, door
                         continue
                     bx = (xs[n - i] + xs[n - i - 1]) / 2 - cx
                     bw = xs[n - i] - xs[n - i - 1] - 2 * col_r - 0.4
-                    T.lattice_window(M, bx, z0 + 1.2, bw * 0.8, hd - 1.4, window_kind, frame=frame)
+                    T.lattice_window(M, bx, z0 + sill + 0.2, bw * 0.8, hd - sill - 0.4, window_kind, frame=frame)
                 M.box(0, -0.03, z0 + hd + 0.25, W + 0.1, 0.12, 0.22, frame)
         for s in (1, 3):
             with M.side(W, De, s):
