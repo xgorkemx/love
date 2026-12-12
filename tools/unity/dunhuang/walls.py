@@ -600,10 +600,10 @@ def gate_face(M, v):
             -GD_ / 2 - 0.55, -GD_ / 2 + 1.0, 't_stone_grey', axis='y', k='ins')
     # the gate's name over the mouth: a lacquered tablet in a red frame on a stone back
     zb = PH + FR + 0.45
-    th = min(1.25, zt - 0.5 - zb)
-    M.box(0, _yf(zb) + 0.32, zb - 0.22, 5.2, 0.8, th + 0.5, 't_stone_grey')
+    th = min(1.45, zt - 0.5 - zb)
+    M.box(0, _yf(zb) + 0.32, zb - 0.22, 6.0, 0.8, th + 0.5, 't_stone_grey')
     with M.at(0, _yf(zb) - 0.08, 0):
-        T.signboard(M, 0, zb, 4.3, th - 0.16, r=random.Random(31 + v), frame='t_red', chars=3)
+        T.signboard(M, 0, zb, 5.0, th - 0.16, r=random.Random(31 + v), frame='t_red', chars=3)
     # battered buttresses (they follow the face, standing 0.4 proud of it)
     bxs = [s * x for x in (PW / 2 + FR + 2.6, 11.3) for s in (-1, 1)]
     with batch(M):

@@ -29,6 +29,7 @@ import bpy, bmesh, math, os, sys, random, json
 import numpy as np
 from mathutils import Vector, noise
 from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
@@ -331,88 +332,121 @@ PINE = [(0.05, 0.11, 0.03), (0.04, 0.095, 0.035), (0.065, 0.13, 0.035), (0.05, 0
 SHRUB = [(0.11, 0.18, 0.05), (0.09, 0.15, 0.045), (0.14, 0.19, 0.06)]
 
 
-def pine(base, height, rng, lod=0, lean=(0.0, 0.0)):
-    """A painted pine: a crooked trunk and flat layered crowns (lod 0), or one crown (lod 1)."""
-    m = M()
-    bx, by, bz = base
-    ang = rng.uniform(0, 2 * math.pi)
-    sway = (math.cos(ang) * height * 0.18 + lean[0], math.sin(ang) * height * 0.18 + lean[1])
-    col_c = PINE[rng.randrange(len(PINE))]
+PINE_SRC = ["mountain_pine.glb", "mountain_pine_b.glb"]   # the wind-bent pines LANDMARKS made (pc/assets/architecture)
+_PINES = None
 
-    def at(t):
-        return (bx + sway[0] * t * t, by + sway[1] * t * t, bz + height * t)
-    tiers = [(0.52, 0.5), (0.74, 0.42), (0.93, 0.28)] if lod == 0 else [(0.7, 0.5)]
-    if lod == 0:
-        tw = max(0.18, height * 0.045)
-        sides = 5
-        ring = []
-        for t in (-0.12, 0.45, 0.85):
-            cx, cy, cz = at(max(t, 0))
-            if t < 0:
-                cz = bz + height * t
-            w = tw * (1.0 - 0.5 * max(t, 0))
-            ring.append([(cx + math.cos(2 * math.pi * i / sides) * w, cy + math.sin(2 * math.pi * i / sides) * w, cz) for i in range(sides)])
-        tv, tf = [], []
-        for r in ring:
-            tv += r
-        for k in range(len(ring) - 1):
-            for i in range(sides):
-                a, b = k * sides + i, k * sides + (i + 1) % sides
-                tf.append((a, b, b + sides, a + sides))
-        c = len(tv)
-        tv.append(at(0.97))                  # up through the crowns
-        for i in range(sides):
-            a, b = (len(ring) - 1) * sides + i, (len(ring) - 1) * sides + (i + 1) % sides
-            tf.append((a, b, c))
-        c2 = len(tv)
-        tv.append((bx, by, bz - height * 0.14))
-        for i in range(sides):
-            tf.append(((i + 1) % sides, i, c2))
-        m.add(M(tv, tf, [TRUNK + (1.0,)] * len(tv)))
-    for k, (t, rr) in enumerate(tiers):
-        cx, cy, cz = at(t)
-        off = rng.uniform(0, 2 * math.pi)
-        cx += math.cos(off) * height * 0.05
-        cy += math.sin(off) * height * 0.05
-        r = height * rr * rng.uniform(0.85, 1.15)
-        th = height * (0.12 if lod == 0 else 0.22)
-        sides = 7 if lod == 0 else 5
-        cv = [(cx, cy, cz + th * 0.55)]
-        for i in range(sides):
-            a = 2 * math.pi * i / sides + off
-            rj = r * rng.uniform(0.78, 1.12)
-            cv.append((cx + math.cos(a) * rj, cy + math.sin(a) * rj * 0.85, cz - th * 0.15 + rng.uniform(-0.1, 0.1) * th))
-        # the far crown reaches down into the rock (it has no trunk to stand on)
-        cv.append((cx, cy, cz - th * 0.45) if lod == 0 else (bx, by, bz - 1.5))
-        cf = []
-        for i in range(sides):
-            a, b = 1 + i, 1 + (i + 1) % sides
-            cf.append((0, a, b))
-            cf.append((b, a, sides + 1))
-        shade = 0.85 + 0.25 * k / max(1, len(tiers) - 1)
-        col = tuple(min(1.0, x * shade) for x in col_c) + (1.0,)
-        m.add(M(cv, cf, [col] * len(cv)))
+
+def recolour(m, src):
+    """Give a decimated mesh the colours of the nearest vertex of the mesh it came from."""
+    kd = KDTree(len(src.v))
+    for i, p in enumerate(src.v):
+        kd.insert(Vector(p), i)
+    kd.balance()
+    m.c = np.array([src.c[kd.find(Vector(p))[1]] for p in m.v])
     return m
 
 
-def shrub(base, size, rng, lod=0):
-    """A low clump of green: a squat double cone."""
+def pine_templates():
+    """The project's mountain pines, read once: flat vertex colours (alpha 1) from their materials,
+    canopy turned to +x, height 1, trunk foot at the origin; a near (lod 0) and a far (lod 1) cut."""
+    global _PINES
+    if _PINES is not None:
+        return _PINES
+    _PINES = []
+    for fn in PINE_SRC:
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=os.path.join(ROOT, "pc", "assets", "architecture", fn))
+        new = [o for o in bpy.data.objects if o not in before]
+        m = M()
+        for ob in new:
+            if ob.type != 'MESH':
+                continue
+            me = ob.data
+            cols = []
+            for mat in me.materials:
+                col = (0.1, 0.1, 0.1)
+                if mat and mat.node_tree:
+                    for n in mat.node_tree.nodes:
+                        if n.type == "BSDF_PRINCIPLED":
+                            col = tuple(n.inputs["Base Color"].default_value)[:3]
+                leafy = col[1] > col[0] * 1.3
+                # a little brighter than in the town so they still read green through the haze
+                cols.append(tuple(min(1.0, x * (1.5 if leafy else 1.2)) for x in col) + (1.0,))
+            mw = ob.matrix_world
+            v = [tuple(mw @ vv.co) for vv in me.vertices]
+            vc = [(0.1, 0.1, 0.1, 1.0)] * len(v)
+            for poly in me.polygons:
+                for i in poly.vertices:
+                    vc[i] = cols[poly.material_index] if cols else vc[i]
+            m.add(M(v, [tuple(poly.vertices) for poly in me.polygons], vc))
+        for ob in new:
+            bpy.data.objects.remove(ob)
+        # canopy direction: where the green leans
+        leaf = m.c[:, 1] > m.c[:, 0] * 1.3
+        d = m.v[leaf, :2].mean(axis=0)
+        a = -math.atan2(d[1], d[0])
+        rot = np.array([[math.cos(a), -math.sin(a), 0], [math.sin(a), math.cos(a), 0], [0, 0, 1]])
+        h = m.v[:, 2].max()
+        m.v = (m.v @ rot.T) / h
+        lod0 = recolour(decimate(m, 230), m)
+        lod1 = recolour(decimate(m, 48), m)
+        _PINES.append((lod0, lod1))
+    return _PINES
+
+
+def pine(base, height, rng, lod=0, lean=(0.0, 0.0)):
+    """One of the project's wind-bent pines, scaled to `height`, its canopy reaching outwards
+    (along `lean`, or away from the piece's axis) and tipped a little over the drop."""
+    t = pine_templates()[rng.randrange(len(PINE_SRC))][min(lod, 1)]
     bx, by, bz = base
-    sides = 6 if lod == 0 else 4
-    off = rng.uniform(0, 6.3)
-    v = [(bx, by, bz + size * 0.55)]
-    for i in range(sides):
-        a = 2 * math.pi * i / sides + off
-        rr = size * rng.uniform(0.75, 1.15)
-        v.append((bx + math.cos(a) * rr, by + math.sin(a) * rr, bz + size * 0.12))
-    v.append((bx, by, bz - size * 0.4))
-    f = []
-    for i in range(sides):
-        a, b = 1 + i, 1 + (i + 1) % sides
-        f.append((0, a, b))
-        f.append((b, a, sides + 1))
-    col = SHRUB[rng.randrange(len(SHRUB))] + (1.0,)
-    return M(v, f, [col] * len(v))
+    out = lean if (lean[0] or lean[1]) else (bx, by)
+    yaw = math.atan2(out[1], out[0]) + rng.uniform(-0.7, 0.7)
+    tilt = rng.uniform(0.0, 0.2) + (0.15 if (lean[0] or lean[1]) else 0.0)
+    s = height * rng.uniform(0.9, 1.1)
+    v = t.v * s
+    # tip over towards +x, then turn to the yaw
+    ct, st = math.cos(tilt), math.sin(tilt)
+    v = np.stack([v[:, 0] * ct + v[:, 2] * st, v[:, 1], -v[:, 0] * st + v[:, 2] * ct], axis=1)
+    cy, sy = math.cos(yaw), math.sin(yaw)
+    v = np.stack([v[:, 0] * cy - v[:, 1] * sy, v[:, 0] * sy + v[:, 1] * cy, v[:, 2]], axis=1)
+    v += np.array([bx, by, bz - 0.04 * s])
+    shade = rng.uniform(0.85, 1.12)
+    c = t.c.copy()
+    c[:, :3] = np.clip(c[:, :3] * shade, 0, 1)
+    return M(v, list(t.f), c)
+
+
+def shrub(base, size, rng, lod=0):
+    """A low lumpy cushion of green (a squashed, jittered octahedron, split once near)."""
+    bx, by, bz = base
+    oct_v = [(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)]
+    oct_f = [(0, 2, 4), (2, 1, 4), (1, 3, 4), (3, 0, 4), (2, 0, 5), (1, 2, 5), (3, 1, 5), (0, 3, 5)]
+    v, f = [np.array(p, float) for p in oct_v], list(oct_f)
+    if lod == 0:
+        mid = {}
+
+        def mp(i, j):
+            k = (min(i, j), max(i, j))
+            if k not in mid:
+                q = v[i] + v[j]
+                v.append(q / np.linalg.norm(q))
+                mid[k] = len(v) - 1
+            return mid[k]
+        f2 = []
+        for a, b, c in f:
+            ab, bc, ca = mp(a, b), mp(b, c), mp(c, a)
+            f2 += [(a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca)]
+        f = f2
+    ang = rng.uniform(0, 6.3)
+    out = []
+    for p in v:
+        j = rng.uniform(0.75, 1.2)
+        x, y = p[0] * math.cos(ang) - p[1] * math.sin(ang), p[0] * math.sin(ang) + p[1] * math.cos(ang)
+        z = p[2] * (0.55 if p[2] > 0 else 0.45)
+        out.append((bx + x * size * j, by + y * size * j * rng.uniform(0.7, 1.0), bz + size * 0.1 + z * size * j))
+    col = SHRUB[rng.randrange(len(SHRUB))]
+    cs = [tuple(min(1.0, x * rng.uniform(0.85, 1.15)) for x in col) + (1.0,) for _ in out]
+    return M(out, f, cs)
 
 
 def plant(rock_mesh, rng, spots, lod):
@@ -435,6 +469,8 @@ def find_spots(rock, rng, H, n_pines, n_shrubs, top_frac=0.8, pine_h=(7, 12), sh
     lo, hi = rock.v.min(axis=0), rock.v.max(axis=0)
     spots = []
     tries = 0
+    n_pines = max(1, round(n_pines * 0.45))
+    side_pines = min(side_pines, 3)
     want = [("pine", n_pines), ("shrub", n_shrubs)]
     for kind, count in want:
         got = 0
@@ -444,7 +480,7 @@ def find_spots(rock, rng, H, n_pines, n_shrubs, top_frac=0.8, pine_h=(7, 12), sh
             hit, nrm, _, _ = bvh.ray_cast(Vector((x, y, hi[2] + 10)), Vector((0, 0, -1)))
             if hit is None or nrm.z < (min_nz if kind == "pine" else 0.3) or hit.z < H * top_frac:
                 continue
-            if any((Vector(s[1]) - hit).length < (4.0 if kind == "pine" else 2.5) for s in spots):
+            if any((Vector(s[1]) - hit).length < (7.0 if kind == "pine" else 2.5) for s in spots):
                 continue
             size = rng.uniform(*pine_h) if kind == "pine" else rng.uniform(*shrub_s)
             spots.append((kind, (hit.x, hit.y, hit.z - 0.3), size, (0.0, 0.0)))
@@ -761,23 +797,30 @@ def stone_arch():
 
 @piece
 def crag_balanced():
-    """A worn pedestal 24 m high with a great boulder resting on its head."""
-    H0 = 24.0
-    ped = lathe(H0, 7.0, lambda t: 1.0 - 0.42 * t + 0.08 * math.sin(t * 9), flutes=9, flute_d=0.1,
-                seed=61, cross=0.2, dome=0.25, notches=3, rings=60, seg=56, under=15.0)
-    rng = random.Random(62)
-    b, q = blob(26, (10.0, 8.5, 7.5), 0.0, 0.85, 62)
-    b = facet(b, (0, 0, 7.5), 8, rng, (0.72, 0.9))
+    """A fractured, angular block 15 m long tipped on the narrow worn head of a rough
+    pedestal, overhanging it on one side and touching it on a small patch."""
+    H0 = 22.0
+    ped = lathe(H0, 6.5, lambda t: 1.0 - 0.45 * t ** 1.3 + 0.07 * math.sin(t * 7 + 1), flutes=7, flute_d=0.16,
+                seed=61, cross=0.38, dome=0.12, notches=4, notch_d=0.12, rings=60, seg=56, under=15.0,
+                lean=(2.0, -1.0))
+    rng = random.Random(64)
+    b, q = blob(22, (8.0, 5.5, 5.0), 0.0, 0.35, 64)
+    b = facet(b, (0, 0, 5.0), 16, rng, (0.45, 0.8))
     for i, p in enumerate(b.v):
-        b.v[i] = p * (1 + 0.04 * fbm(p[0] * 0.15, p[1] * 0.15, p[2] * 0.15, 3, 63))
-    # rest it on the pedestal's head, a little into it
-    top = ped.v[:, 2].max()
-    b.v += np.array([1.5, -0.5, top - 3.2])
-    hi = ped.add(b)
+        b.v[i] = p * (1 + 0.035 * fbm(p[0] * 0.3, p[1] * 0.3, p[2] * 0.3, 3, 65))
+    # tip it 14 degrees about y, then rest its lowest point 0.8 m into the pedestal's head, off centre
+    a_ = math.radians(14)
+    x, z = b.v[:, 0].copy(), b.v[:, 2].copy()
+    b.v[:, 0] = x * math.cos(a_) + z * math.sin(a_)
+    b.v[:, 2] = -x * math.sin(a_) + z * math.cos(a_)
+    top = ped.v[np.hypot(ped.v[:, 0] - 1.6, ped.v[:, 1] + 0.8) < 2.0, 2].max()
+    low = b.v[np.argmin(b.v[:, 2])]
+    b.v += np.array([1.6 - low[0] + 3.0, -0.8 - low[1], top - low[2] - 0.8])
+    hi = remesh(ped.add(b), 0.45)
     H = float(hi.v[:, 2].max())
-    col = lambda mm: colour_karst(mm, H, 61, moss=0.8, grey=np.array([0.58, 0.56, 0.54]), alpha=0.4)
+    col = lambda mm: colour_karst(mm, H, 61, moss=0.45, grey=np.array([0.58, 0.56, 0.54]), alpha=0.4)
     return H, finish(hi, H, 61, col, 2600, 420,
-                     lambda rock, rng: find_spots(rock, rng, H, 2, 5, 0.85, (4, 7), min_nz=0.55))
+                     lambda rock, rng: find_spots(rock, rng, H, 2, 4, 0.8, (4, 6), min_nz=0.6))
 
 
 @piece

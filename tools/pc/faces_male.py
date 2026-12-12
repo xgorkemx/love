@@ -1161,7 +1161,7 @@ def make_hair(k, by, G=None):
     g0 = back(ez - 0.045, gap=0.012)
     parts = [under(ez - 0.06)]
     parts += scalp(g0 + (0, -0.006, 0), n=9, stop_r=0.022, lay=0.0045, upfront=1.5, N=105)
-    parts += hang([g0 + (rng.uniform(-0.03, 0.03), 0.0, rng.uniform(-0.012, 0.012)) for _ in range(26)], 14, 0.024, 0.0125,
+    parts += hang([g0 + (rng.uniform(-0.06, 0.06), 0.0, rng.uniform(-0.015, 0.01)) for _ in range(28)], 14, 0.024, 0.0135,
                   (0, 0.45, -1), d0=(0, 0.7, -1), off=0.008, ratio=0.4, curl=0.15, pw=3.0)
     for sx in (-1, 1):
         for j in range(3):
