@@ -902,8 +902,8 @@ def style_slickedknot(sc, m):
 
 def style_crownbun(sc, m):
     """Lotus pavilion scholar (half-up): the top hair combed back from the forehead into a
-    small bun on the crown with a jade hairpin, the rest falling straight past the shoulders
-    down the back; a fine lock left loose in front of each ear."""
+    big coiled bun on the crown, ringed in gold, with a jade hairpin; the sides are swept up into
+    it too (the ears free) and only the back hair falls straight past the shoulders."""
     ez = sc.ez
     pole = _sph(0.0, 0.30, 1.0)
 
@@ -932,12 +932,6 @@ def style_crownbun(sc, m):
     for k in range(2):
         q = b + np.array([0.002, -0.001, -0.008 - 0.012 * k])
         bead(m, q, 0.0026, mat=1 if k == 0 else 2)
-    for sx in (-1, 1):                       # a loose lock in front of each ear
-        st = np.array([sx * 0.069, -0.012, ez + 0.032])
-        P = fall(sc, st, _n([sx * 0.15, -0.1, -1.0]), 0.17, grav=0.2, margin=0.006, h=0.005)
-        if len(P) > 3:
-            tube(m, P, lambda t: 0.0068 * (1 - 0.6 * t ** 1.5), clumps=4, per=4, depth=0.3, twist=4.0, flat=0.6,
-                 seed=43 + sx, clumped_tip=0.6)
 
 
 def style_longflowing(sc, m):
