@@ -26,11 +26,37 @@ Shader "Jade/Building"
         LOD 300
         Cull [_Cull]
         CGPROGRAM
-        #pragma surface surf Standard fullforwardshadows addshadow
+        #pragma surface surf Stone fullforwardshadows addshadow exclude_path:deferred exclude_path:prepass
         #pragma target 3.0
+        #include "UnityPBSLighting.cginc"
         sampler2D _MainTex, _BumpTex, _ArmTex, _AoTex;
         fixed4 _Color;
         half _Rough, _Metal, _Bump, _Glow, _Vary, _Grime, _Pattern;
+
+        // Standard shading whose highlights roll off instead of burning out: a
+        // polished stone way or lacquer at the mirror angle to the sun (or the
+        // sky in a probe) would reach ten or twenty times white and bloom into
+        // a white sheet.  Up to about a sunlit white wall nothing changes; above
+        // it the light is eased towards a ceiling (higher for metal, so gilding
+        // still sparkles), the hue kept.  Emission (lamps) is added after this.
+        inline half4 LightingStone (SurfaceOutputStandard s, half3 viewDir, UnityGI gi)
+        {
+            half4 c = LightingStandard(s, viewDir, gi);
+            half m = max(c.r, max(c.g, c.b));
+            const half knee = 1.45;
+            half top = lerp(1.65, 2.6, s.Metallic);
+            if (m > knee)
+            {
+                half over = m - knee;
+                c.rgb *= (knee + over / (1.0 + over / (top - knee))) / m;
+            }
+            return c;
+        }
+
+        inline void LightingStone_GI (SurfaceOutputStandard s, UnityGIInput data, inout UnityGI gi)
+        {
+            LightingStandard_GI(s, data, gi);
+        }
         struct Input
         {
             float2 uv_MainTex;

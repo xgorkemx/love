@@ -61,6 +61,11 @@ Shader "Jade/Horizon"
                 float3 albedo = GammaToLinearSpace(i.col.rgb);
                 float3 n = normalize(i.nrm);
                 if (n.y < 0) n = -n;
+                // snow on the tallest summits only, where the slope can hold it (Horizon.SNOW_H)
+                float row0 = i.col.a;
+                float snowH = row0 < 0.25 ? 430.0 : (row0 < 0.75 ? 470.0 : 560.0);
+                float snow = smoothstep(snowH, snowH + 25.0, i.wp.y) * smoothstep(0.35, 0.7, n.y);
+                albedo = lerp(albedo, float3(0.64, 0.69, 0.76), snow * 0.9);
                 float lit = saturate(dot(n, _WorldSpaceLightPos0.xyz));
                 float3 c = albedo * (_LightColor0.rgb * lit * 0.8 + ShadeSH9(float4(n, 1)) * 1.1);
                 float row = i.col.a;

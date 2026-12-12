@@ -4962,6 +4962,14 @@ namespace Jade
             // place (unity x, z), the way the camera looks, its tilt and its distance
             var views = new (string name, float x, float z, float yaw, float pitch, float dist)[]
             {
+                // the ranges (TERRAIN): from the plain, the foothills, toward the mesas, the karst, the far rows
+                ("mtn_north_plain", 0f, -170f, 180f, 4f, 10f),
+                ("mtn_foothills", 60f, -330f, 200f, 6f, 10f),
+                ("mtn_mesas", 330f, 60f, 90f, 5f, 10f),
+                ("mtn_mesas_sw", 300f, 250f, 45f, 5f, 10f),
+                ("mtn_south", -60f, 330f, 0f, 5f, 10f),
+                ("mtn_east_karst", -420f, 0f, 270f, 6f, 10f),
+                ("mtn_plains_far", -1300f, -200f, 180f, 4f, 10f),
                 ("plain", -1500f, 400f, 200f, 10f, 9f),
                 ("plain_near", -1500f, 400f, 60f, 24f, 6f),
                 ("bank_a", -420f, 180f, 180f, 12f, 10f),
@@ -4974,14 +4982,6 @@ namespace Jade
                 ("forest", -1220f, -440f, 180f, 12f, 9f),
                 ("forest2", -1220f, -440f, 40f, 18f, 8f),
                 ("city_edge", -84f, 120f, 180f, 14f, 12f),
-                // the ranges (TERRAIN): from the plain, the foothills, toward the mesas, the karst, the far rows
-                ("mtn_north_plain", 0f, -170f, 180f, 4f, 10f),
-                ("mtn_foothills", 60f, -330f, 200f, 6f, 10f),
-                ("mtn_mesas", 330f, 60f, 90f, 5f, 10f),
-                ("mtn_mesas_sw", 300f, 250f, 45f, 5f, 10f),
-                ("mtn_south", -60f, 330f, 0f, 5f, 10f),
-                ("mtn_east_karst", -420f, 0f, 270f, 6f, 10f),
-                ("mtn_plains_far", -1300f, -200f, 180f, 4f, 10f),
                 // the rock towers (Peaks): out of the north gate, down the south road, the desert edge, the ravine mouth, Constantinople's plains
                 ("peaks_north_gate", 5f, -200f, 180f, 3f, 12f),
                 ("peaks_south_road", -25f, 400f, 0f, 3f, 12f),
@@ -5152,9 +5152,24 @@ namespace Jade
             ("dh_09_pagoda", 98f, 34f, 0f, 16f, 58f),
             ("dh_10_canal", 30f, 70f, 270f, 22f, 12f),
             ("dh_11_east_street", 60f, 0f, 270f, 8f, 10f),
-            ("dh_12_houses", 36f, 44f, 180f, 10f, 14f),
+            // the lane at x 50.5 that runs from the stalls' street up to the canal, between the houses
+            ("dh_12_houses", 51f, 30f, 0f, 10f, 10f),
+            ("dh_12b_houses_south", 50.5f, 50f, 180f, 12f, 11f),
             ("dh_13_above_south", 0f, -40f, 0f, 38f, 120f),
             ("dh_14_above_north", 10f, 60f, 200f, 30f, 95f),
+            // the gates seen whole from the road outside (south: gate_0, east: gate_1)
+            ("dh_01c_south_gate_far", 0f, -152f, 0f, 3f, 42f),
+            ("dh_01d_east_gate_out", 152f, 0f, 90f, 3f, 42f),
+        };
+
+        // views the camera rig cannot give (looking up close): name; the eye (Godot x, height
+        // above the ground, z); the point looked at (x, height above its ground, z); where the player stands (x, z)
+        static readonly (string, float, float, float, float, float, float, float, float)[] DhEyes =
+        {
+            // the brick pagoda (98, 50) from the canal walk north-west of it, filling the picture
+            ("dh_09b_pagoda_near", 74f, 1.7f, 65f, 98f, 14.6f, 50f, 82f, 60f),
+            // the great hall of the palace from its court, on the marble way inside the gate hall
+            ("dh_08c_palace_front", -80f, 1.8f, -66.5f, -80f, 8.5f, -100f, -78.5f, -72f),
         };
 
         IEnumerator DunhuangViews(Player p)
@@ -5165,6 +5180,19 @@ namespace Jade
                 p.Place(G.OnGround(G.P(v.Item2, 0f, v.Item3)), Quaternion.Euler(0f, v.Item4, 0f));
                 CameraRig.I.SetView(v.Item4, v.Item5, v.Item6);
                 yield return Shot(v.Item1, v.Item1 == "dh_01_south_gate" ? 50 : 14);
+            }
+            foreach (var e in DhEyes)
+            {
+                Vector3 eye = G.OnGround(G.P(e.Item2, 0f, e.Item4), e.Item3);
+                Vector3 at = G.OnGround(G.P(e.Item5, 0f, e.Item7), e.Item6);
+                Vector3 stand = G.OnGround(G.P(e.Item8, 0f, e.Item9));
+                Vector3 face = Vector3.ProjectOnPlane(at - stand, Vector3.up);
+                p.Place(stand, Quaternion.LookRotation(face.sqrMagnitude > 0.01f ? face : Vector3.forward));
+                CameraRig.Free = true;
+                Camera.main.transform.position = eye;
+                Camera.main.transform.LookAt(at);
+                yield return Shot(e.Item1, 14);
+                CameraRig.Free = false;
             }
         }
 

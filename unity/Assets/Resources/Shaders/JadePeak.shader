@@ -54,7 +54,7 @@ Shader "Jade/Peak"
             float k = saturate(IN.vc.a * 2.0);
             bool turn = k > 0.5;
             float3 p = IN.worldPos;
-            float3 a = lerp(Tri(p, w, 1.0 / 7.0, float2(0, 0), turn), Tri(p, w, 1.0 / 23.0, float2(0.31, 0.22), turn), 0.4);
+            float3 a = lerp(Tri(p, w, 1.0 / 7.0, float2(0, 0), turn), Tri(p, w, 1.0 / 23.0, float2(0.31, 0.22), false), 0.4);
             float macro = 0.55 + 1.3 * dot(Tri(p, w, 1.0 / 160.0, float2(0.17, 0.12), turn), float3(0.3, 0.59, 0.11));
             float grey = dot(a, float3(0.3, 0.59, 0.11));
             float leaf = step(0.75, IN.vc.a);

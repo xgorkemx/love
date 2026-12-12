@@ -138,7 +138,10 @@ Shader "Jade/Terrain"
             // (what needs the picture's slopes is worked out before the branch: none may be taken inside one)
             float2 ux = P.zy * _Tile * 0.6, uz = P.xy * _Tile * 0.6;
             float2 dxx = ddx(ux), dyx = ddy(ux), dxz = ddx(uz), dyz = ddy(uz);
-            float band = tex2D(_Noise, float2(P.y / 23.0, (P.x + P.z) / 310.0)).g;
+            // strata: bands along the height, their spacing and colour wandering over the land
+            float bscale = lerp(11.0, 29.0, tex2D(_Noise, P.xz / 777.0).r);
+            float band = tex2D(_Noise, float2(P.y / bscale, (P.x + P.z) / 310.0)).g;
+            float btint = tex2D(_Noise, float2(P.y / 61.0, (P.x - P.z) / 530.0)).b;
             UNITY_BRANCH
             if (steep > 0.001)
             {
@@ -167,6 +170,7 @@ Shader "Jade/Terrain"
                 ra = RockTone(ra, warm);
                 // strata: bands along the height, strongest in the sandstone
                 ra *= lerp(lerp(0.84, 0.66, warm), lerp(1.06, 1.14, warm), band);
+                ra *= lerp(float3(1.0, 1.0, 1.0), lerp(float3(0.86, 0.9, 1.0), float3(1.12, 0.92, 0.78), btint), 0.35 + 0.4 * warm);
                 // moss on the shelves of the cliffs
                 ra = lerp(ra, float3(0.16, 0.22, 0.10), smoothstep(0.66, 0.79, N.y) * 0.5 * (1.0 - warm * 0.6));
                 alb = lerp(alb, ra, steep);

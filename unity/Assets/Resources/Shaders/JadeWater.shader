@@ -113,9 +113,18 @@ Shader "Jade/Water"
                 }
 
                 float3 H = normalize(L + V);
-                float glint = pow(saturate(dot(N, H)), 380.0) * 6.0 * day;
+                // the sun's glitter: sharp points, not a sheet (near the eye the waves are
+                // big on the screen and a broad, strong lobe burnt a white patch)
+                float glint = pow(saturate(dot(N, H)), 520.0) * 2.4 * day;
 
                 float3 c = lerp(body, sky, fres) + _LightColor0.rgb * glint;
+                // and nothing brighter than a little above a sunlit wall: the rest rolls off, the hue kept
+                float m = max(c.r, max(c.g, c.b));
+                if (m > 1.15)
+                {
+                    float over = m - 1.15;
+                    c *= (1.15 + over / (1.0 + over / 0.55)) / m;
+                }
                 float a = lerp(0.50, 0.97, thick);
                 a = max(a, fres);
 
