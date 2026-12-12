@@ -5119,5 +5119,95 @@
   ],
   "license": "project-original",
   "source": "tools/pc/build_ottoman.py"
+ },
+ "mountain_pine": {
+  "file": "mountain_pine.glb",
+  "size": [
+   8.8,
+   8.2,
+   6.0
+  ],
+  "tris": 698,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     2.0,
+     -0.0
+    ],
+    "size": [
+     0.8,
+     4.0,
+     0.8
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_wilds.py"
+ },
+ "mountain_pine_b": {
+  "file": "mountain_pine_b.glb",
+  "size": [
+   9.4,
+   5.6,
+   7.3
+  ],
+  "tris": 698,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     2.0,
+     -0.0
+    ],
+    "size": [
+     0.8,
+     4.0,
+     0.8
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_wilds.py"
+ },
+ "bamboo": {
+  "file": "bamboo.glb",
+  "size": [
+   4.3,
+   8.0,
+   3.6
+  ],
+  "tris": 1224,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     2.0,
+     -0.0
+    ],
+    "size": [
+     1.6,
+     4.0,
+     1.6
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_wilds.py"
+ },
+ "dry_shrub": {
+  "file": "dry_shrub.glb",
+  "size": [
+   1.6,
+   1.4,
+   1.6
+  ],
+  "tris": 245,
+  "colliders": [],
+  "license": "project-original",
+  "source": "tools/pc/build_wilds.py"
  }
 }

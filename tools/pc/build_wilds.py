@@ -223,8 +223,156 @@ def horse_head(b):
         b.face([(s * 0.09, -0.52, 0.72), (s * 0.08, -0.58, 0.88), (s * 0.05, -0.6, 0.72)], 'horse')
 
 
+# ------------------------------------------------------------------ the heights
+A.FLAT.update({
+    'pinebark': ((0.11, 0.07, 0.05), 0.95, 0.0), 'pineneedle': ((0.022, 0.06, 0.035), 0.8, 0.0),
+    'pineneedle2': ((0.035, 0.075, 0.03), 0.8, 0.0),
+    'bamboo': ((0.2, 0.27, 0.06), 0.55, 0.0), 'bamboodry': ((0.36, 0.32, 0.13), 0.7, 0.0),
+    'bambooleaf': ((0.05, 0.13, 0.025), 0.7, 0.0),
+    'saxaul': ((0.2, 0.17, 0.13), 0.95, 0.0), 'saxaulleaf': ((0.16, 0.18, 0.1), 0.9, 0.0),
+})
+
+
+def tube(b, pts, radii, m, n=7):
+    """A closed bent limb: rings of n points along a polyline, tapering by
+    `radii`, capped at both ends (one connected shell)."""
+    from mathutils import Vector as V
+    pts = [V(p) for p in pts]
+    rings = []
+    up = V((0, 0, 1))
+    for k, p in enumerate(pts):
+        d = (pts[min(k + 1, len(pts) - 1)] - pts[max(k - 1, 0)]).normalized()
+        u = d.cross(up if abs(d.z) < 0.95 else V((1, 0, 0))).normalized()
+        t = d.cross(u).normalized()
+        rings.append([p + (u * math.cos(i / n * 2 * math.pi) + t * math.sin(i / n * 2 * math.pi)) * radii[k] for i in range(n)])
+    L = 0.0
+    for k in range(len(rings) - 1):
+        seg = (pts[k + 1] - pts[k]).length
+        for i in range(n):
+            j = (i + 1) % n
+            q = [rings[k][i], rings[k][j], rings[k + 1][j], rings[k + 1][i]]
+            b.face([tuple(v) for v in q], m, [(i / n * 0.6, L), ((i + 1) / n * 0.6, L), ((i + 1) / n * 0.6, L + seg), (i / n * 0.6, L + seg)])
+        L += seg
+    b.face([tuple(v) for v in reversed(rings[0])], m)
+    b.face([tuple(v) for v in rings[-1]], m)
+
+
+def pad(b, cx, cy, z, rx, ry, h, m, rng, n=9):
+    """A flat cloud of needles: a jagged lens, domed on top, shallow below (the
+    tiered crowns of cliff pines), closed all round."""
+    rim = [(math.cos(i / n * 2 * math.pi) * rx * rng.uniform(0.75, 1.15), math.sin(i / n * 2 * math.pi) * ry * rng.uniform(0.75, 1.15)) for i in range(n)]
+    lo = [(cx + x, cy + y, z + rng.uniform(-0.08, 0.08) * h) for x, y in rim]
+    mid = [(cx + x * 0.72, cy + y * 0.72, z + h * rng.uniform(0.55, 0.75)) for x, y in rim]
+    top = (cx, cy, z + h)
+    bot = (cx, cy, z - h * 0.22)
+    for i in range(n):
+        j = (i + 1) % n
+        b.face([lo[i], lo[j], mid[j], mid[i]], m)
+        b.face([mid[i], mid[j], top], m)
+        b.face([lo[j], lo[i], bot], m)
+
+
+def _pine(b, seed, lean, reach, H):
+    """A wind-bent cliff pine (our own take on the old pines of granite
+    peaks): a crooked trunk leaning out, then turning up, long level boughs
+    thrown to the open side, and the needles in flat tiers like clouds."""
+    rng = random.Random(seed)
+    pts, rad = [], []
+    x = z = 0.0
+    for k in range(8):
+        t = k / 7
+        pts.append((x, rng.uniform(-0.15, 0.15) * t, z))
+        rad.append(0.42 * (1.0 - 0.72 * t) + 0.05)
+        ang = lean * (1.0 - t) ** 1.4 + rng.uniform(-0.12, 0.12)     # radians from the vertical
+        step = H / 7
+        x += math.sin(ang) * step
+        z += math.cos(ang) * step * 0.92
+    pts[0] = (0, 0, -0.6)
+    tube(b, pts, rad, 'pinebark', 7)
+    for i in range(4):                                            # roots gripping the rock
+        a = i / 4 * 2 * math.pi + rng.uniform(-0.4, 0.4)
+        tube(b, [(0, 0, 0.4), (math.cos(a) * 0.7, math.sin(a) * 0.7, 0.05), (math.cos(a) * 1.3, math.sin(a) * 1.3, -0.35)], [0.2, 0.13, 0.06], 'pinebark', 5)
+    tiers = []
+    for k in range(5):                                            # level boughs, mostly to the open side
+        t = 0.38 + k * 0.13
+        i = min(6, int(t * 7))
+        o = pts[i]
+        side = 1.0 if k % 3 != 2 else -1.0
+        a = (0.0 if side > 0 else math.pi) + rng.uniform(-0.9, 0.9)
+        L = reach * rng.uniform(0.55, 1.0) * (1.15 - t * 0.5) * (1.0 if side > 0 else 0.55)
+        e = (o[0] + math.cos(a) * L, o[1] + math.sin(a) * L, o[2] + rng.uniform(-0.3, 0.5))
+        mid = ((o[0] + e[0]) / 2, (o[1] + e[1]) / 2 + rng.uniform(-0.3, 0.3), (o[2] + e[2]) / 2 + 0.35)
+        tube(b, [o, mid, e], [rad[i] * 0.55, rad[i] * 0.35, 0.05], 'pinebark', 5)
+        tiers.append((e, L))
+    tiers.append((pts[-1], reach * 0.6))
+    for k, (e, L) in enumerate(tiers):
+        rx = 1.0 + L * 0.42
+        pad(b, e[0], e[1], e[2] - 0.15, rx, rx * rng.uniform(0.7, 0.9), rng.uniform(0.75, 1.05), 'pineneedle' if k % 2 else 'pineneedle2', rng)
+        if L > 2.0:                                               # a smaller tier on top, inboard
+            pad(b, e[0] - (e[0] - pts[4][0]) * 0.3, e[1], e[2] + 0.5, rx * 0.62, rx * 0.5, 0.6, 'pineneedle', rng, 7)
+    b.collider(0, 0, 0, 0.8, 0.8, 4.0)
+
+
+def mountain_pine(b):
+    """A cliff pine about 8 m high, leaning out over the slope (+x)."""
+    _pine(b, 300, 0.55, 3.6, 8.0)
+
+
+def mountain_pine_b(b):
+    """A lower, more wind-bent cliff pine, its trunk nearly level at first."""
+    _pine(b, 301, 1.05, 4.2, 6.2)
+
+
+def bamboo(b):
+    """A clump of bamboo: green and straw-coloured culms (about 6-8 m) bowing
+    outwards under sprays of narrow leaves."""
+    rng = random.Random(310)
+    for i in range(17):
+        a = rng.uniform(0, 2 * math.pi)
+        r = rng.uniform(0.0, 0.75)
+        x, y = math.cos(a) * r, math.sin(a) * r
+        H = rng.uniform(5.5, 8.0)
+        bow = rng.uniform(0.4, 1.4) * (0.6 + r)
+        ox, oy = math.cos(a) * bow, math.sin(a) * bow
+        pts = [(x, y, -0.2), (x + ox * 0.15, y + oy * 0.15, H * 0.4), (x + ox * 0.5, y + oy * 0.5, H * 0.75), (x + ox, y + oy, H)]
+        rr = rng.uniform(0.045, 0.07)
+        tube(b, pts, [rr, rr * 0.9, rr * 0.75, rr * 0.4], 'bamboo' if i % 4 else 'bamboodry', 5)
+        for k in range(10):                                       # fans of narrow leaves on the upper half
+            t = 0.42 + k * 0.058 + rng.uniform(-0.02, 0.02)
+            j = min(2, int(t * 3))
+            u = t * 3 - j
+            p = [pts[j][c] + (pts[j + 1][c] - pts[j][c]) * u for c in range(3)]
+            base = rng.uniform(0, 2 * math.pi)
+            for s in range(4):
+                ang = base + s * 0.55 + rng.uniform(-0.2, 0.2)
+                L = rng.uniform(0.5, 0.95) * (1.2 - t * 0.4)
+                w = rng.uniform(0.06, 0.09)
+                d = (math.cos(ang), math.sin(ang))
+                droop = rng.uniform(0.35, 0.7)
+                mid = (p[0] + d[0] * L * 0.5, p[1] + d[1] * L * 0.5, p[2] - L * droop * 0.3 + s * 0.004)
+                tip = (p[0] + d[0] * L, p[1] + d[1] * L, p[2] - L * droop + s * 0.004)
+                q = [(p[0], p[1], p[2] + s * 0.004), (mid[0] - d[1] * w, mid[1] + d[0] * w, mid[2]), tip, (mid[0] + d[1] * w, mid[1] - d[0] * w, mid[2])]
+                b.face(q, 'bambooleaf')
+                b.face(q[::-1], 'bambooleaf')
+    b.collider(0, 0, 0, 1.6, 1.6, 4.0)
+
+
+def dry_shrub(b):
+    """A low saxaul-like desert bush: grey twisted stems and sparse
+    green-grey shoots, about 1.2 m."""
+    rng = random.Random(320)
+    for i in range(7):
+        a = i / 7 * 2 * math.pi + rng.uniform(-0.3, 0.3)
+        L = rng.uniform(0.7, 1.2)
+        tip = (math.cos(a) * L * 0.6, math.sin(a) * L * 0.6, L)
+        mid = (tip[0] * 0.4 + rng.uniform(-0.1, 0.1), tip[1] * 0.4 + rng.uniform(-0.1, 0.1), L * 0.5)
+        tube(b, [(0, 0, -0.1), mid, tip], [0.05, 0.035, 0.015], 'saxaul', 4)
+        lump(b, tip[0], tip[1], tip[2] - 0.3, rng.uniform(0.22, 0.32), rng.uniform(0.2, 0.3), rng.uniform(0.4, 0.55), 'saxaulleaf', 5, rng, taper=0.45, jag=0.4)
+
+
 BUILD = {f.__name__: f for f in (rock_arch, camel_skeleton, tamarisk, poplar, willow, reeds,
-                                  sheep, sheep_head, horse, horse_head)}
+                                  sheep, sheep_head, horse, horse_head,
+                                  mountain_pine, mountain_pine_b, bamboo, dry_shrub)}
 
 if __name__ == '__main__':
     A.BUILD = BUILD

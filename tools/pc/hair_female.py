@@ -487,9 +487,9 @@ def _clumps(mesh, strands, NRM, nb, rng, mat, layers=2, wscale=1.0):
             spacing = min(sp) if sp else 0.006
             # irregular: broad merged locks, ordinary clumps, thin strands, a few loose ones
             kind = rng.uniform()
-            mult, extra, wob = 1.0, 0.0, 0.002
+            mult, extra, wob = 1.0, 0.0, (0.006 if tapered else 0.002)
             if kind < 0.22:
-                mult = rng.uniform(1.9, 2.8)                 # a broad lock
+                mult = rng.uniform(1.9, 2.8) if not tapered else rng.uniform(1.4, 1.8)   # a broad lock
             elif kind < 0.45:
                 mult = rng.uniform(0.35, 0.6)                # a thin strand
                 extra = rng.uniform(0.0, 0.002)
@@ -506,12 +506,16 @@ def _clumps(mesh, strands, NRM, nb, rng, mat, layers=2, wscale=1.0):
             bow = rng.uniform(-1, 1) * wob * np.sin(np.pi * t)
             hang = np.array([_ss(rel, rel + 0.06, x) for x in S])
             sc_ = 0.010 * np.sin(2 * np.pi * (S - rel) / 0.26 + rng.uniform(0, 2 * np.pi)) * hang
-            Q = Q + M * (lift + 0.004 * layer * Hh)[:, None] + B * (bow + sc_)[:, None]
+            if tapered:                                  # the clumps settle onto the skin at the hairline
+                edge = np.array([_ss(S[-1], S[-1] - 0.035, x) for x in S])
+                Q = Q + M * ((lift * edge) - 0.0008 * (1 - edge))[:, None] + B * (bow * edge)[:, None]
+            else:
+                Q = Q + M * (lift + 0.004 * layer * Hh)[:, None] + B * (bow + sc_)[:, None]
             th = w * (0.42 if not tapered else 0.36) * (1.0 + 0.5 * float(hang[-1]))
             if tapered:
                 # an up-do clump grows from the hairline and narrows toward the gathering point
                 clump_tube(mesh, Q[::-1], M[::-1], w, th, sides=5, twist=rng.uniform(-0.8, 0.8), curl=0.0, mat=mat,
-                           uoff=rng.uniform(0, 8), root=0.75, tipexp=1.4)
+                           uoff=rng.uniform(0, 8), root=0.25, tipexp=1.4)
             else:
                 clump_tube(mesh, Q, M, w, th, sides=5, twist=rng.uniform(-0.8, 0.8), curl=rng.uniform(0.003, 0.008),
                            mat=mat, uoff=rng.uniform(0, 8), root=0.6, tipexp=1.6)
@@ -573,6 +577,9 @@ def bundle(mesh, P, radius, n, seed=1, mat=0, spread=0.35, wave=0.008):
     """A tail of n separate clumps around path P: radius(t) sets the cross-section; the clumps
     spread a little and separate into points toward the end."""
     P = np.asarray(P, float)
+    S0 = _arc(P)
+    tq = np.linspace(0, S0[-1], 26)
+    P = np.stack([np.interp(tq, S0, P[:, k]) for k in range(3)], 1)
     rng = np.random.default_rng(seed)
     T, N, B = _frames(P)
     S = _arc(P)
@@ -597,9 +604,9 @@ def bundle(mesh, P, radius, n, seed=1, mat=0, spread=0.35, wave=0.008):
         Q, M = np.array(off)[keep], np.array(nrm)[keep]
         if len(Q) < 3:
             continue
-        w = float(np.clip(R.max() * rng.uniform(0.35, 0.8), 0.004, 0.024))
+        w = float(np.clip(R.max() * rng.uniform(0.45, 0.95), 0.005, 0.026))
         clump_tube(mesh, Q, M, w, w * 0.45, sides=5, twist=rng.uniform(-1, 1), curl=0.0, mat=mat,
-                   uoff=rng.uniform(0, 8), root=0.9, tipexp=1.5)
+                   uoff=rng.uniform(0, 8), root=0.9, tipexp=2.6)
 
 
 def head_path(sc, pts, off):
@@ -708,7 +715,9 @@ def hang(sc, start, length, dx=0.0, dy=0.0, h=0.006, margin=0.008, back=False):
     p = np.array(start, float)
     P = [p.copy()]
     s = 0.0
-    while s < length:
+    it = 0
+    while s < length and it < 400:
+        it += 1
         q = p + np.array([dx * h, dy * h, -h])
         loc, nrm = sc.nearest(q, sc.head)
         if np.dot(q - loc, nrm) < margin and q[2] > 1.47:
@@ -815,16 +824,16 @@ def style_twinbuns(sc, m):
     _gather(sc, m, np.array([0.0, 0.02, 1.0]), seed=21)
     wisps(sc, m, seed=24)
     for sx in (-1, 1):
-        ax = _n([sx * 0.62, 0.02, 0.78])
+        ax = _n([sx * 0.58, -0.10, 0.80])
         p, _ = sc.surface(ax)
         c = p + ax * 0.004
-        tube(m, coil(c, ax, 0.026, 0.007, 2.4, 0.034, n=110, start=0.3 * sx), lambda t: 0.015 * (1 - 0.35 * t) + 0.003,
+        tube(m, coil(c, ax, 0.029, 0.007, 2.4, 0.036, n=110, start=0.3 * sx), lambda t: 0.016 * (1 - 0.35 * t) + 0.003,
              clumps=8, per=4, depth=0.30, seed=22 + sx)
-        ring_torus(m, c + ax * 0.002, ax, 0.040, 0.0026, mat=1)
+        ring_torus(m, c + ax * 0.002, ax, 0.044, 0.0026, mat=1)
         # ribbons: two tails from under each bun
         for k, ang in enumerate((-0.25, 0.25)):
-            st = c + np.array([sx * 0.006, 0.026, -0.016])
-            P = hang(sc, st, 0.15 + 0.03 * k, dx=sx * (0.12 + ang * 0.3), dy=0.25, margin=0.01, back=True)
+            st = c + np.array([sx * 0.5 * ang * 0.02, 0.036, -0.008])
+            P = fall(sc, st, _n([sx * 0.08, 0.95, -0.25]), 0.20 + 0.04 * k, grav=0.12, margin=0.02)
             P[:, 0] += 0.006 * np.sin(np.linspace(0, 3 * math.pi, len(P))) * np.linspace(0, 1, len(P))
             if len(P) > 2:
                 strip(m, P, lambda t: 0.014 * (1 - 0.3 * t), mat=3, side=np.array([1.0, 0.0, 0.0]))
@@ -867,11 +876,11 @@ def style_highponytail(sc, m):
     g = np.array([0.0, sc.C[1] + 0.062, top - 0.028])
     _gather(sc, m, g - sc.C, seed=41)
     st = g + np.array([0.0, 0.010, 0.010])
-    P = [st + np.array([0, 0.016 * t, 0.034 * t]) for t in np.linspace(0, 1, 5)]
-    rest = fall(sc, P[-1], _n([0.0, 0.75, 0.55]), 0.44, grav=0.075, margin=0.03)
+    P = [st + np.array([0, 0.014 * t, 0.048 * t]) for t in np.linspace(0, 1, 6)]
+    rest = fall(sc, P[-1], _n([0.0, 0.6, 0.8]), 0.46, grav=0.085, margin=0.03)
     P = np.vstack([P[:-1], rest])
     bundle(m, P, lambda t: 0.011 + 0.017 * math.sin(math.pi * min(t * 1.6, 1.0) * 0.5) * (1 - t) ** 0.45,
-           60, seed=42, spread=0.6)
+           72, seed=42, spread=0.6)
     tube(m, P[: max(3, len(P) // 3)], lambda t: 0.012 + 0.006 * t, clumps=8, per=4, depth=0.3, seed=43)
     wisps(sc, m, seed=44)
     # the tie: a band and two long ribbon tails
