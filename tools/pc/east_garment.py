@@ -196,10 +196,47 @@ def cloud_toe(k, s, mat, h=0.07, w=0.05, lobes=3, lean=0.012, thick=0.012):
     return fin(k, pts, mat, 'ball_' + side(s), thick=thick)
 
 
+def bead(k, c, r, mat, bone, sc=(1, 1, 1)):
+    """A small ball with fewer faces than ball()."""
+    return prim(k, N, 'uv_sphere', c, mat, bone, scale=(r * sc[0], r * sc[1], r * sc[2]), segments=10, ring_count=6)
+
+
+def hoop(k, c, R, r, mat, bone, rot=(0, 0, 0)):
+    """A small ring with fewer faces than torus()."""
+    return prim(k, N, 'torus', c, mat, bone, rot=rot, major_radius=R, minor_radius=r, major_segments=18, minor_segments=6)
+
+
+def wrist_ring(k, x, minor, mat, pad, bones=('lowerarm_l', 'lowerarm_r'), segs=20):
+    """arm_ring with fewer faces."""
+    out = []
+    for s, bone in zip((1, -1), bones):
+        cy, cz, ry, rz = arm_r(k, x)
+        ry, rz = ry + pad, rz + pad
+        m_ = (ry + rz) / 2
+        o = prim(k, N, 'torus', (s * x, cy, cz), mat, bone, rot=(0, math.pi / 2, 0), major_radius=1.0, minor_radius=minor / m_, major_segments=segs, minor_segments=6)
+        for v in o.data.vertices:
+            v.co.x = s * x + (v.co.x - s * x) * m_
+            v.co.y = cy + (v.co.y - cy) * ry
+            v.co.z = cz + (v.co.z - cz) * rz
+        out.append(o)
+    return out
+
+
+def no_loose(o):
+    """Delete the vertices no face uses (a split skirt leaves its seam column loose)."""
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+    bm.to_mesh(o.data)
+    bm.free()
+    return o
+
+
 def tassel(k, top, L, r, mat, bone):
     top = Vector(top)
     return [seg(k, N, top, top + Vector((0, 0, -L * 0.55)), 0.004, 0.004, mat, bone, 6),
-            ball(k, N, top + Vector((0, 0, -L * 0.55)), r * 0.8, mat, bone),
+            bead(k, top + Vector((0, 0, -L * 0.55)), r * 0.8, mat, bone),
             seg(k, N, top + Vector((0, 0, -L * 0.6)), top + Vector((0, 0, -L)), r * 0.7, r * 1.1, mat, bone, 8)]
 
 
@@ -227,14 +264,14 @@ def garment1(k, A):
     for i, (dx, L) in enumerate(((0.01, 0.24), (0.04, 0.2))):
         ze = knot.z - L
         e = Vector((knot.x + dx, min(knot.y - 0.02, 0.02 - 0.82 * skirt_r(ze, zt, zb_, rt, rb) * 1.04 - 0.02 - 0.008 * i), ze))
-        cords += [seg(k, N, knot, e, 0.006, 0.006, t, 'pelvis', 6), ball(k, N, e, 0.011, t, 'pelvis', sc=(1, 1, 1.4))]
+        cords += [seg(k, N, knot, e, 0.006, 0.006, t, 'pelvis', 6), bead(k, e, 0.011, t, 'pelvis', sc=(1, 1, 1.4))]
     S['chest'] = [chest_shell(k, A, 'garment', lambda p, r: 0.018 + sleeve(p), trim=0, smooth=6),
                   lapel(k, [t], (0.075, k.Nc + 0.01), (-0.15, k.S3 - 0.08), 0.045, 0.03),
                   lapel(k, [t], (-0.075, k.Nc + 0.01), (0.005, k.S3 - 0.0), 0.04, 0.026),
                   gorget(k, t, 0.016, 0.022, dz=-0.004),
                   hang(k, [m, t], zt, zb_, rt, rb, split=False, band=0.04),
                   belt(k, t, zbelt, 0.011, 0.05), belt(k, t, zbelt - 0.024, 0.011, 0.05),
-                  arm_ring(k, N, k.Wx - 0.012, 0.011, t, pad=0.04, bones=('lowerarm_l', 'lowerarm_r')),
+                  wrist_ring(k, k.Wx - 0.012, 0.011, t, 0.04),
                   ball(k, N, knot, 0.02, t, 'pelvis'),
                   cords, gourd]
     # the head: a kerchief over a topknot, a wooden pin through the knot, the kerchief's two tails
@@ -244,13 +281,15 @@ def garment1(k, A):
                  ball(k, N, kt, 0.046, t, 'Head', sc=(1, 1, 0.9)),
                  seg(k, N, kt + Vector((-0.1, 0.0, 0.01)), kt + Vector((0.1, 0.0, -0.01)), 0.0075, 0.005, a, 'Head', 8),
                  ball(k, N, kt + Vector((-0.1, 0.0, 0.01)), 0.012, a, 'Head'),
-                 [strip(k, tail0, tail0 + Vector((s * 0.03, 0.05, -0.15)), 0.032, 0.006, t, 'Head') for s in (1, -1)],
+                 [strip(k, tail0 + Vector((s * 0.017, 0, 0)), tail0 + Vector((s * 0.045, 0.05, -0.15)), 0.03, 0.006, t, 'Head') for s in (1, -1)],
                  ball(k, N, tail0, 0.022, t, 'Head', sc=(1.2, 0.8, 0.8))]
     # the straw rain cape: a short cape on the shoulders with a fringe of straw
     r_out, drop = 0.255, 0.16
     cape_ = capelet(k, [a, a], r_out, drop, n_scallop=16, scallop=0.012, y_scale=0.68, rows=6, clear=0.05)
     z0 = k.Nc + 0.012
     rx, ry, cy = slice_r(k, z0 + 0.012, 0.012, 0.11)
+    from mathutils.bvhtree import BVHTree
+    cbvh = BVHTree.FromObject(cape_, bpy.context.evaluated_depsgraph_get())
     fringe = []
     n_ = 44
     for i in range(n_):
@@ -261,16 +300,18 @@ def garment1(k, A):
         z = max(z0 - drop * 0.97, top_z(k, x, y) + 0.045)
         L = 0.09 + 0.03 * ((i * 7) % 3) / 2
         d = Vector((sx * 0.35, sy * 0.35, -1)).normalized()
-        fringe.append(seg(k, N, (x, y, z + 0.012), Vector((x, y, z)) + d * L, 0.013, 0.003, a, 'spine_03', 4))
+        hit = cbvh.find_nearest(Vector((x, y, z)))
+        q = Vector(hit[0]) if hit[0] is not None else Vector((x, y, z))
+        fringe.append(seg(k, N, q + Vector((0, 0, 0.01)), q + d * L, 0.013, 0.003, a, 'spine_03', 4))
     S['shoulders'] = [cape_, fringe,
                       ball(k, N, chest_pt(k, k.Nc - 0.03, 0.05), 0.018, t, 'spine_03')]
-    S['legs'] = [legs_shell(k, A, 'garment', lambda p, r: 0.017 + (0.005 + lames(p.z + 0.3 * p.y, 0.035, 0.007) if p.z < k.CA - 0.02 else 0.008 * smoothstep(k.Cr, k.CA, p.z)), smooth=6),
+    S['legs'] = [legs_shell(k, A, 'garment', lambda p, r: 0.017 + (0.005 + lames(p.z + 0.3 * p.y, 0.035, 0.007) if p.z < k.CA - 0.02 else 0.01 * smoothstep(k.Cr, k.CA, p.z) - (0.005 if p.z > k.Cr else 0.0)), smooth=6),
                  limb_ring(k, k.CA - 0.03, 0.009, t, pad=0.026)]
     S['hands'] = [hands_shell(k, A, 'garment', lambda p, r: 0.004 + lames(abs(p.x) + 0.3 * p.z, 0.028, 0.004) if r == 'Hands' else 0.011, mats=[m, t]),
-                  arm_ring(k, N, k.HA + 0.012, 0.007, t, pad=0.01, bones=('hand_l', 'hand_r'))]
+                  wrist_ring(k, k.HA + 0.012, 0.007, t, 0.01, bones=('hand_l', 'hand_r'))]
     S['feet'] = [feet_shell(k, A, 'garment', lambda p, r: 0.009, mats=[a, t])]
     for s in (1, -1):
-        S['feet'] += [sole(k, s, t, 0.02, 0.012)]
+        S['feet'] += [sole(k, s, t, 0.02, 0.004)]
     S['feet'].append(leg_ring(k, N, k.FO + 0.035, 0.007, t, pad=0.02))
     return S
 
@@ -300,7 +341,7 @@ def garment2(k, A):
                   lapel(k, [t], (-0.08, k.Nc + 0.01), (0.005, k.S3 - 0.02), 0.045, 0.03),
                   gorget(k, t, 0.019, 0.026, dz=-0.004),
                   hang(k, [m, t], zt, zb_, rt, rb, split=False, band=0.07),
-                  waist_band(k, [a, t], zs0, zs1, 0.056),
+                  waist_band(k, [a, t], zs0, zs1, 0.062),
                   belt(k, t, zs0 + 0.004, 0.012, 0.055),
                   ball(k, N, c + Vector((0, -0.005, 0)), 0.03, t, 'pelvis', sc=(1.3, 0.6, 1)),
                   ends,
@@ -315,10 +356,10 @@ def garment2(k, A):
                  strip(k, p1 + Vector((0, 0.002, 0.01)), p2, 0.034, 0.006, a, 'Head', wd=(1, -0.3 * s, 0))]
     S['head'] = [helm(k, A, 0.05, -0.18, 0.026, smooth=10, mats=[a, a]),
                  ball(k, N, (0, hd.cy + 0.03, k.T + 0.01), 0.062, a, 'Head', sc=(0.95, 0.9, 1.05)),
-                 head_band(k, N, k.EY + 0.062, 0.01, t, pad=0.036),
+                 head_band(k, N, k.EY + 0.062, 0.01, t, pad=0.026),
                  ball(k, N, back + Vector((0, -0.005, 0.005)), 0.024, a, 'Head', sc=(1.6, 0.7, 0.8)),
                  ties,
-                 ball(k, N, (0, hd.front - 0.036, k.EY + 0.065), 0.014, t, 'Head', sc=(1.3, 0.6, 1))]
+                 ball(k, N, (0, fy(k, k.EY + 0.068, 0.0) - 0.03, k.EY + 0.068), 0.014, t, 'Head', sc=(1.3, 0.6, 1))]
     # the banbi: a short jacket with flared half sleeves, open in a V at the front
     ys = k.b['spine_03'].y
     xe = k.UA + 0.16
@@ -331,7 +372,7 @@ def garment2(k, A):
         vee.append((pa, Vector((d.z, 0, -d.x)) * s))      # pointing out of the V
 
     def jsel(c_, r):
-        if r not in ('Torso', 'UpperArms') or c_.z < k.Wst + 0.03:
+        if r not in ('Torso', 'UpperArms') or c_.z < zs1 - 0.025:
             return False
         if r == 'UpperArms' and abs(c_.x) > xe:
             return False
@@ -341,19 +382,18 @@ def garment2(k, A):
             return abs(c_.x) > ow
         return not all((c_ - pa).dot(n) < 0 for pa, n in vee)
     jacket = shell(k, A, jsel, lambda p, r: 0.045 + 0.055 * smoothstep(k.Sx - 0.02, xe, abs(p.x)) ** 1.5, trim=0, smooth=7,
-                   cuts=X(xe) + Z(k.Wst + 0.03) + X(ow) + [(pa, n) for pa, n in vee], mats=[a, t])
+                   cuts=X(xe) + Z(zs1 - 0.025) + X(ow) + [(pa, n) for pa, n in vee], mats=[a, t])
     zt_ = k.S3 - 0.11
-    tie = [ball(k, N, chest_pt(k, zt_, 0.05, x_), 0.014, t, 'spine_03') for x_ in (-0.05, 0.05)]
+    tie = [bead(k, chest_pt(k, zt_, 0.05, x_), 0.014, t, 'spine_03') for x_ in (-0.05, 0.05)]
     tie.append(seg(k, N, chest_pt(k, zt_, 0.05, -0.05), chest_pt(k, zt_, 0.05, 0.05), 0.006, 0.006, t, 'spine_03', 6))
     S['shoulders'] = [jacket, tie,
-                      [lapel(k, [t], (s * ow, zv - 0.004), (s * 0.15, k.Nc + 0.01), 0.026, 0.052) for s in (1, -1)],
-                      arm_ring(k, N, xe - 0.008, 0.011, t, pad=0.098, bones=('upperarm_l', 'upperarm_r'))]
+                      wrist_ring(k, xe - 0.008, 0.011, t, 0.098, bones=('upperarm_l', 'upperarm_r'), segs=24)]
     S['legs'] = [legs_shell(k, A, 'garment', lambda p, r: 0.02 + 0.03 * math.sin(math.pi * min(1, max(0, (k.Wst - p.z) / (k.Wst - k.FO - 0.06)))), smooth=6)]
     S['hands'] = [hands_shell(k, A, 'garment', lambda p, r: 0.005 if r == 'Hands' else 0.014),
-                  arm_ring(k, N, k.HA - 0.02, 0.012, t, pad=0.018, bones=('lowerarm_l', 'lowerarm_r'))]
+                  wrist_ring(k, k.HA - 0.02, 0.012, t, 0.018)]
     for s in (1, -1):
         hb = k.b['hand_l']
-        S['hands'].append(ball(k, N, (s * (hb.x + 0.04), hb.y - 0.005, hb.z + 0.022), 0.012, a, 'hand_' + side(s), sc=(1, 1, 0.6)))
+        S['hands'].append(bead(k, (s * (hb.x + 0.04), hb.y - 0.005, hb.z + 0.022), 0.012, a, 'hand_' + side(s), sc=(1, 1, 0.6)))
     S['feet'] = [feet_shell(k, A, 'garment', lambda p, r: 0.012, mats=[a, t]),
                  [cloud_toe(k, s, t, h=0.06, w=0.05, lobes=3) for s in (1, -1)],
                  [sole(k, s, t, 0.018, 0.008) for s in (1, -1)]]
@@ -392,12 +432,12 @@ def garment3(k, A):
         ps[0] = Vector((s * (at(k, zs0)[0] + 0.05), 0.0, zs0 - 0.005))
         for p0, p1 in zip(ps, ps[1:]):
             jade.append(seg(k, N, p0, p1, 0.004, 0.004, t, 'pelvis', 6))
-        jade += [ball(k, N, ps[1], 0.016, a, 'pelvis'),
-                 torus(k, N, ps[2], 0.034, 0.01, a, 'pelvis', rot=(math.pi / 2, 0, 0)),
-                 ball(k, N, ps[3], 0.014, t, 'pelvis'),
-                 torus(k, N, ps[4] + Vector((0, 0, 0.01)), 0.024, 0.008, a, 'pelvis', rot=(math.pi / 2, 0, 0)),
+        jade += [bead(k, ps[1], 0.016, a, 'pelvis'),
+                 hoop(k, ps[2], 0.034, 0.01, a, 'pelvis', rot=(math.pi / 2, 0, 0)),
+                 bead(k, ps[3], 0.014, t, 'pelvis'),
+                 hoop(k, ps[4] + Vector((0, 0, 0.01)), 0.024, 0.008, a, 'pelvis', rot=(math.pi / 2, 0, 0)),
                  tassel(k, ps[4] + Vector((0, 0, -0.016)), 0.12, 0.012, t, 'pelvis')]
-    emb = back_pt(k, k.S3 - 0.04, 0.035)
+    emb = back_pt(k, k.S3 - 0.04, 0.026)
     S['chest'] = [chest_shell(k, A, 'garment', lambda p, r: 0.02 + 0.03 * smoothstep(k.Sx, k.LA - 0.05, abs(p.x)) * (1.0 if p.z > k.Wst else 0.0), trim=0, smooth=6),
                   # layered collars: cinnabar over jade over the robe, and three rings round the neck
                   lapel(k, [t], (0.085, k.Nc + 0.01), (-0.16, k.S3 - 0.1), 0.06, 0.036),
@@ -405,15 +445,15 @@ def garment3(k, A):
                   lapel(k, [t], (-0.085, k.Nc + 0.01), (0.005, k.S3 - 0.02), 0.05, 0.03),
                   gorget(k, t, 0.02, 0.03, dz=-0.004), gorget(k, a, 0.013, 0.022, dz=0.02),
                   hang(k, [t, a], *L1, split=False, band=0.05),
-                  hang(k, [m, t], *L2, split=True, band=0.06),
+                  no_loose(hang(k, [m, t], *L2, split=True, band=0.06)),
                   waist_band(k, [t, a], zs0, zs1, 0.05),
-                  belt(k, a, zs0 + 0.004, 0.013, 0.06), belt(k, a, zs1 - 0.004, 0.011, 0.06),
-                  disc(k, N, chest_pt(k, (zs0 + zs1) / 2, 0.075), 0.034, 0.008, a, 'spine_01', rot=(math.pi / 2, 0, 0), verts=8),
+                  belt(k, a, zs0 + 0.004, 0.013, 0.062),
+                  disc(k, N, chest_pt(k, (zs0 + zs1) / 2, 0.056), 0.034, 0.008, a, 'spine_01', rot=(math.pi / 2, 0, 0), verts=8),
                   apron, jade,
                   # the emblem on the back: an octagon with a disc in it
-                  disc(k, N, emb, 0.11, 0.008, t, 'spine_03', rot=(math.pi / 2, 0, 0), verts=8),
-                  disc(k, N, emb + Vector((0, 0.008, 0)), 0.085, 0.006, m, 'spine_03', rot=(math.pi / 2, 0, 0), verts=8),
-                  disc(k, N, emb + Vector((0, 0.014, 0)), 0.04, 0.006, a, 'spine_03', rot=(math.pi / 2, 0, 0), verts=20),
+                  disc(k, N, emb, 0.11, 0.005, t, 'spine_03', rot=(math.pi / 2, 0, 0), verts=8),
+                  disc(k, N, emb + Vector((0, 0.007, 0)), 0.085, 0.004, m, 'spine_03', rot=(math.pi / 2, 0, 0), verts=8),
+                  disc(k, N, emb + Vector((0, 0.012, 0)), 0.04, 0.004, a, 'spine_03', rot=(math.pi / 2, 0, 0), verts=20),
                   # the square sleeves of the vestment
                   [sleeve_bag(k, s, [m, t], k.LA - 0.085, k.HA + 0.02, 0.066, 0.085, 0.38, sq=2.6, round_end=0.0, nu=32) for s in (1, -1)]]
     # the lotus crown on the topknot, a long pin through it with tassels at its ends
@@ -429,14 +469,14 @@ def garment3(k, A):
                               c0 - tv * 0.03 + up * 0.085, c0 - tv * 0.044 + up * 0.045, c0 - tv * 0.03], m, 'Head', thick=0.008))
     pin_z = cc.z + 0.06
     S['head'] = [helm(k, A, 0.055, -0.2, 0.026, smooth=10, mats=[m, t]),
-                 head_band(k, N, k.EY + 0.06, 0.011, t, pad=0.034),
+                 head_band(k, N, k.EY + 0.06, 0.011, t, pad=0.026),
                  seg(k, N, cc, cc + Vector((0, 0, 0.1)), 0.05, 0.042, t, 'Head', 12),
                  petals,
                  ball(k, N, cc + Vector((0, 0, 0.11)), 0.022, a, 'Head'),
                  seg(k, N, (-0.17, cc.y, pin_z), (0.17, cc.y, pin_z), 0.0075, 0.0075, a, 'Head', 8),
-                 [ball(k, N, (s * 0.17, cc.y, pin_z), 0.016, a, 'Head') for s in (1, -1)],
+                 [bead(k, (s * 0.17, cc.y, pin_z), 0.016, a, 'Head') for s in (1, -1)],
                  [tassel(k, (s * 0.17, cc.y, pin_z - 0.012), 0.16, 0.012, t, 'Head') for s in (1, -1)],
-                 ball(k, N, (0, hd.front - 0.034, k.EY + 0.065), 0.015, a, 'Head', sc=(1, 0.6, 1.2))]
+                 ball(k, N, (0, fy(k, k.EY + 0.068, 0.0) - 0.03, k.EY + 0.068), 0.015, a, 'Head', sc=(1, 0.6, 1.2))]
     # the pibo: over the shoulders, a loop before the knees, both ends streaming down the back
     def sk_y(z, x, sgn):
         R = sk(z)
@@ -468,24 +508,24 @@ def garment3(k, A):
         for p, f_ in side_pts:
             pts.append(p)
             fcs.append(f_)
-    pibo = ribbon(k, pts, fcs, lambda v: 0.058 + 0.04 * (abs(2 * v - 1) ** 6), [a, t], lambda p: spine_w(k, p.z), nv=90, thick=0.007, rim=(0, 0, 2, 2))
+    pibo = ribbon(k, pts, fcs, lambda v: 0.085 + 0.035 * (abs(2 * v - 1) ** 6), [a, t], lambda p: spine_w(k, p.z), nv=90, thick=0.007, rim=(0, 0, 2, 2))
     S['shoulders'] = [pibo]
     for s in (1, -1):
         y_ = k.b['clavicle_l'].y + 0.01
         c = Vector((s * 0.135, y_, top_z(k, s * 0.135, y_) + 0.05))
-        S['shoulders'] += [ball(k, N, c, 0.022, t, 'spine_03', sc=(1, 1, 0.7)), torus(k, N, c, 0.026, 0.006, a, 'spine_03')]
+        S['shoulders'] += [bead(k, c, 0.022, t, 'spine_03', sc=(1, 1, 0.7)), hoop(k, c, 0.026, 0.006, a, 'spine_03')]
     S['legs'] = [legs_shell(k, A, 'garment', lambda p, r: 0.02 + 0.03 * math.sin(math.pi * min(1, max(0, (k.Wst - p.z) / (k.Wst - k.FO - 0.06)))), smooth=6)]
     S['hands'] = [hands_shell(k, A, 'garment', lambda p, r: 0.005 if r == 'Hands' else 0.014),
-                  arm_ring(k, N, k.HA - 0.035, 0.014, a, pad=0.02, bones=('lowerarm_l', 'lowerarm_r')),
-                  arm_ring(k, N, k.HA - 0.012, 0.008, t, pad=0.016, bones=('lowerarm_l', 'lowerarm_r'))]
+                  wrist_ring(k, k.HA - 0.035, 0.014, a, 0.02),
+                  wrist_ring(k, k.HA - 0.012, 0.008, t, 0.016)]
     for s in (1, -1):
         hb = k.b['hand_l']
         c = Vector((s * (hb.x + 0.045), hb.y, hb.z + 0.022))
-        S['hands'] += [disc(k, N, c, 0.018, 0.005, t, 'hand_' + side(s), verts=8), ball(k, N, c + Vector((0, 0, 0.006)), 0.011, a, 'hand_' + side(s))]
+        S['hands'] += [disc(k, N, c, 0.018, 0.005, t, 'hand_' + side(s), verts=8), bead(k, c + Vector((0, 0, 0.006)), 0.011, a, 'hand_' + side(s))]
     S['feet'] = [feet_shell(k, A, 'garment', lambda p, r: 0.012, mats=[m, t]),
                  [cloud_toe(k, s, t, h=0.085, w=0.058, lobes=3) for s in (1, -1)],
                  [sole(k, s, t, 0.032, 0.01) for s in (1, -1)]]
     for s in (1, -1):
         x0, x1, y0, y1, z0 = foot_box(k, s)
-        S['feet'].append(ball(k, N, ((x0 + x1) / 2, y0 - 0.002, z0 + 0.085), 0.013, a, 'ball_' + side(s)))
+        S['feet'].append(bead(k, ((x0 + x1) / 2, y0 - 0.002, z0 + 0.085), 0.013, a, 'ball_' + side(s)))
     return S

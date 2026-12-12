@@ -23,38 +23,41 @@ import numpy as np
 
 # feature amplitudes in metres (angles in radians); unset ones are 0
 FACES = {
-    # 1  Han scholar-swordsman, early 30s: refined oval face, straight bridge, almond eyes
-    'Face1': dict(faceW=-0.003, jawW=-0.003, chinF=0.003, chinD=0.002, cheek=0.002, cheekHollow=0.002,
-                  bridge=0.002, tipF=0.001, noseW=-0.001, brow=0.0, lipF=-0.001,
-                  tilt=0.07, lidU=0.06, epi=0.10, eyeZ=0.0005),
-    # 2  Mongolic steppe rider: broad flat face, wide high cheekbones, low bridge, narrow eyes
-    'Face2': dict(faceW=0.008, jawW=0.006, faceL=-0.004, chinF=-0.001, chinW=0.003, cheek=0.007, cheekHigh=0.003,
-                  bridge=-0.003, nasion=-0.003, tipF=-0.002, noseW=0.003, brow=-0.001,
-                  lidU=0.16, lidL=0.08, epi=0.20, tilt=0.09, eyeX=0.002, eyeY=-0.001, lipF=0.001, ear=0.002),
-    # 3  northern frontier captain, 40s: long face, square strong jaw, heavy brow, deep eyes
-    'Face3': dict(faceL=0.006, jawW=0.007, jawLine=0.004, chinF=0.004, chinW=0.004, chinD=0.002, cheek=0.002,
-                  bridge=0.001, noseW=0.002, tipD=0.002, brow=0.005, glab=0.002,
-                  eyeY=0.002, lidU=0.10, epi=0.06, lipF=-0.002, mouthW=0.002, cheekHollow=0.002),
+    # 1  Han swordsman, early 30s: refined oval face, low-set straight bridge, upswept almond eyes
+    'Face1': dict(faceW=-0.004, jawW=-0.004, chinF=0.004, chinD=0.003, cheek=0.003, cheekHollow=0.003, midF=0.002,
+                  nasion=-0.005, bridge=-0.002, tipF=-0.003, noseW=-0.002, faceL=0.003, cheekHigh=0.003, brow=-0.002, glab=-0.002, lipF=-0.001,
+                  tilt=0.10, lidU=0.12, lidL=0.04, epi=0.08, eyeS=-0.02),
+    # 2  Mongolic steppe rider: broad flat face, wide high cheekbones, low bridge, narrow folded eyes
+    'Face2': dict(faceW=0.010, jawW=0.008, faceL=-0.005, chinF=-0.002, chinW=0.004, cheek=0.008, cheekW=0.005,
+                  cheekHigh=0.004, midF=0.004, nasion=-0.007, bridge=-0.006, tipF=-0.004, noseW=0.004, brow=-0.003,
+                  glab=-0.003, lidU=0.16, lidL=0.10, epi=0.10, tilt=0.12, eyeX=0.002, eyeY=-0.002, eyeS=-0.04,
+                  lipF=0.002, ear=0.003),
+    # 3  northern frontier captain, 40s: long face, square heavy jaw, strong brow, hooded eyes
+    'Face3': dict(faceL=0.008, jawW=0.010, jawLine=0.007, chinF=0.005, chinW=0.006, chinD=0.003, cheek=0.004,
+                  cheekW=0.003, nasion=-0.002, noseW=0.003, tipD=0.002, brow=0.004, glab=0.002, eyeY=0.001,
+                  lidU=0.12, lidL=0.05, epi=0.06, tilt=0.04, lipF=-0.002, mouthW=0.003, cheekHollow=0.004),
     # 4  southern river boxer: shorter rounder face, broad low nose, full lips, wide-set eyes
-    'Face4': dict(faceW=0.005, faceL=-0.005, jawW=0.002, chinF=-0.002, chinW=0.002, cheek=0.003,
-                  bridge=-0.002, nasion=-0.002, tipF=-0.001, tipD=-0.002, noseW=0.005, brow=0.001,
-                  eyeX=0.003, eyeS=0.03, lidU=0.05, epi=0.12, lipF=0.004, mouthW=0.003, ear=0.003),
-    # 5  Goguryeo mountain archer: long oval face, high flat cheekbones, narrow straight nose, single lids
-    'Face5': dict(faceW=-0.002, faceL=0.004, jawW=-0.004, chinF=0.002, chinD=0.003, cheek=0.004, cheekHigh=0.004,
-                  cheekHollow=0.003, bridge=0.001, noseW=-0.003, tipF=0.001, brow=-0.001,
-                  lidU=0.14, lidL=0.05, epi=0.16, tilt=0.12, eyeS=-0.03, lipF=-0.002, mouthW=-0.002),
-    # 6  Turkic caravan blade: broad strong jaw, moderate cheekbones, straight medium nose
-    'Face6': dict(faceW=0.004, jawW=0.005, jawLine=0.003, chinF=0.002, chinW=0.002, cheek=0.004,
-                  bridge=0.002, hump=0.001, tipD=0.001, noseW=0.001, brow=0.002, glab=0.001,
-                  lidU=0.08, epi=0.05, tilt=0.06, eyeX=0.001, lipF=0.001, cheekHollow=0.003),
-    # 7  Sogdian merchant-guard: aquiline nose, deep large eyes under a strong brow, full lips
-    'Face7': dict(faceW=-0.002, faceL=0.003, jawW=-0.001, chinF=0.003, chinD=0.001, cheek=-0.001,
-                  bridge=0.005, nasion=0.003, hump=0.003, tipF=0.004, tipD=0.004, noseW=0.001, brow=0.004, glab=0.003,
-                  eyeY=0.002, eyeS=0.03, lidU=-0.04, tilt=-0.03, lipF=0.003, mouthW=0.001, cheekHollow=0.004),
+    'Face4': dict(faceW=0.007, faceL=-0.007, jawW=0.003, chinF=-0.003, chinW=0.003, cheek=0.004, midF=0.002,
+                  nasion=-0.006, bridge=-0.005, tipF=-0.004, tipD=-0.002, noseW=0.008, brow=-0.001,
+                  eyeX=0.004, eyeS=0.02, lidU=0.06, epi=0.10, tilt=0.02, lipF=0.004, mouthW=0.004, ear=0.003),
+    # 5  Goguryeo mountain archer: long oval face, high flat cheekbones, narrow nose, single lids
+    'Face5': dict(faceW=-0.003, faceL=0.006, jawW=-0.004, chinF=0.003, chinD=0.004, cheek=0.006, cheekHigh=0.006,
+                  cheekW=0.004, cheekHollow=0.004, midF=0.002, nasion=-0.006, bridge=-0.001, noseW=-0.004,
+                  tipF=-0.003, brow=-0.003, glab=-0.002, lidU=0.15, lidL=0.06, epi=0.10, tilt=0.16, eyeS=-0.04,
+                  lipF=-0.002, mouthW=0.0),
+    # 6  Turkic caravan blade: broad strong jaw, solid cheekbones, straight nose with a slight hump
+    'Face6': dict(faceW=0.006, jawW=0.007, jawLine=0.005, chinF=0.003, chinW=0.003, cheek=0.006, cheekHigh=0.004, eyeY=0.0015, cheekW=0.004,
+                  nasion=-0.001, bridge=0.002, hump=0.004, tipD=0.002, noseW=0.002, brow=0.003, glab=0.001,
+                  lidU=0.08, epi=0.05, tilt=0.08, eyeX=0.001, lipF=0.002, cheekHollow=0.005),
+    # 7  Sogdian merchant-guard: aquiline nose, large deep eyes under a strong brow, full lips
+    'Face7': dict(faceW=-0.003, faceL=0.004, jawW=-0.002, chinF=0.003, chinD=0.002, cheek=-0.002,
+                  nasion=0.003, bridge=0.006, hump=0.006, tipF=0.004, tipD=0.006, noseW=0.002, brow=0.006, glab=0.004,
+                  eyeY=0.003, eyeS=0.04, lidU=-0.06, lidL=-0.04, tilt=-0.04, lipF=0.0035, mouthW=0.002,
+                  cheekHollow=0.005),
     # 8  western knight: long narrow face, high straight nose, deep-set eyes, square jutting chin
-    'Face8': dict(faceW=-0.004, faceL=0.007, jawW=0.004, jawLine=0.005, chinF=0.006, chinW=0.004, chinD=0.003,
-                  cheek=-0.002, cheekHollow=0.004, bridge=0.006, nasion=0.004, tipF=0.005, noseW=-0.001,
-                  brow=0.006, glab=0.004, eyeY=0.003, eyeX=-0.001, lidU=-0.02, tilt=-0.05, lipF=-0.003),
+    'Face8': dict(faceW=-0.006, faceL=0.009, jawW=0.006, jawLine=0.007, chinF=0.008, chinW=0.006, chinD=0.004,
+                  cheek=-0.002, cheekHollow=0.006, nasion=0.005, bridge=0.008, tipF=0.006, noseW=-0.002,
+                  brow=0.008, glab=0.006, eyeY=0.004, eyeX=-0.002, lidU=0.04, tilt=-0.06, lipF=-0.004),
 }
 
 HEAD_MESHES = ('Body_Head', 'Eyes', 'Brows')
@@ -136,11 +139,15 @@ def global_field(P, L, f):
     D[:, 1] -= 0.6 * a('cheek') * zy
     zh = _g(np.c_[ax, y, z], (0.058, ey + 0.012, ez - 0.016), (0.013, 0.02, 0.011))
     D[:, 0] += a('cheekHigh') * sx * zh
+    cw = _g(np.c_[ax, y, z], (0.07, ey + 0.035, ez - 0.022), (0.012, 0.022, 0.014))
+    D[:, 0] += a('cheekW') * sx * cw                     # zygomatic arch width
+    mf = _g(np.c_[ax, y, z], (0.03, ny + 0.035, nz + 0.004), (0.014, 0.02, 0.014))
+    D[:, 1] -= a('midF') * mf                            # flat, forward midface beside the nose
     hol = _g(np.c_[ax, y, z], (0.047, ey + 0.0, zm + 0.008), (0.014, 0.02, 0.014))
     D[:, 0] -= 0.7 * a('cheekHollow') * sx * hol
     D[:, 1] += 0.5 * a('cheekHollow') * hol
     # nose: bridge height, nasion depth, hump, tip projection / droop, alar width
-    br = _g(P, (0, ny, nz + 0.027), (0.009, 0.04, 0.013))
+    br = _g(P, (0, ny, nz + 0.027), (0.012, 0.04, 0.013))
     D[:, 1] -= a('bridge') * br
     na = _g(P, (0, ny, ez), (0.010, 0.04, 0.008))
     D[:, 1] -= a('nasion') * na
@@ -158,7 +165,7 @@ def global_field(P, L, f):
     gl = _g(P, (0, ey - 0.028, ez + 0.01), (0.012, 0.02, 0.009))
     D[:, 1] -= a('glab') * gl
     # lips: fullness, mouth width
-    lp = _g(P, (0, yf - 0.002, zm), (0.016, 0.014, 0.009))
+    lp = _g(P, (0, yf - 0.002, zm), (0.022, 0.014, 0.009))
     D[:, 1] -= a('lipF') * lp
     mw = _g(np.c_[ax, y, z], (0.022, yf + 0.008, zm), (0.008, 0.015, 0.008))
     D[:, 0] += a('mouthW') * sx * mw
@@ -190,8 +197,11 @@ def field(P, L, f, eyeball=False):
     else:
         # lid closure: rotation about the horizontal axis through the eyeball centre,
         # so the lid keeps its distance from the eyeball
-        near = 1.0 - _ss(er + 0.002, er + 0.011, dist)
+        # (this body: the lid margins and lashes lie within 5 mm of the eyeball, the brows
+        # 9 mm or more above its centre; only the lids and lashes turn)
+        near = 1.0 - _ss(er + 0.0045, er + 0.008, dist)
         up = _ss(-0.003, 0.004, r[:, 2])
+        near *= up * (1.0 - _ss(0.005, 0.0075, r[:, 2])) + (1 - up) * (1.0 - _ss(0.009, 0.013, -r[:, 2]))
         inner = 1.0 - _ss(-0.008, 0.008, ax - ex)        # inner corner (epicanthic fold)
         th = near * (up * (a('lidU') + a('epi') * inner) - (1 - up) * a('lidL'))
         cs, sn = np.cos(th), np.sin(th)

@@ -253,7 +253,7 @@ def boot(k, A, top, off_leg, mats=None, cap=None, sole=None, upturn=0.0, smooth=
     """Footwear: a boot shell washed smooth over the toes, a rounded toe cap,
     a sole standing out round the foot; `upturn` raises the toe into a curl."""
     mats = mats or [A['main'], A['trim']]
-    o = [shell(k, A, lambda c, r: r == 'Feet' or (r == 'Calves' and c.z < top), lambda p, r: 0.016 + 0.01 * smoothstep(k.FO - 0.02, k.FO - 0.07, p.z) if r == 'Feet' else off_leg(p),
+    o = [shell(k, A, lambda c, r: r == 'Feet' or (r == 'Calves' and c.z < top), lambda p, r: 0.016 + 0.01 * smoothstep(k.FO - 0.02, k.FO - 0.07, p.z) if r == 'Feet' else off_leg(p) + 0.01,
                1, smooth, Z(top), mats)]
     for s in (1, -1):
         x0, x1, ty, hy, zs = foot_box(k, s)
@@ -301,7 +301,7 @@ def beast(k, s, mats):
     # a mane of flames behind the head
     for i in range(5):
         b = -1.0 + i * 0.5
-        o.append(leaf(k, B + Vector((-s * 0.05, math.sin(b) * 0.055, 0.01 + math.cos(b) * 0.035)), (-s * 0.6, math.sin(b) * 0.9, 0.6 + 0.4 * math.cos(b)),
+        o.append(leaf(k, B + Vector((-s * 0.035, math.sin(b) * 0.035, 0.01 + math.cos(b) * 0.025)), (-s * 0.6, math.sin(b) * 0.9, 0.6 + 0.4 * math.cos(b)),
                       0.1 + 0.02 * math.cos(b), 0.026, a if i % 2 else t, bone, flat=0.01, twist=math.pi / 2))
     return on_shoulder(o, s, 0.6)
 
@@ -316,9 +316,9 @@ def armor1(k, A):
     zb = k.P + 0.075
     S['chest'] = [chest_shell(k, A, 'armor', lambda p, r: 0.022 + quilt(p), trim=1, smooth=8, mats=[a, t]),
                   # the two panels: iron lamellae in six rows, laced with leather
-                  lace_grid([breast(k, [m, t], k.Nc - 0.07, k.Wst + 0.04, half=1.02, bulge=0.016, lame=6, pad=0.032, nu=20, nv=18),
-                             breast(k, [m, t], k.Nc - 0.06, k.Wst + 0.04, half=1.0, bulge=0.012, lame=6, pad=0.032, nu=20, nv=18, back=True)],
-                            a, 20, 18, 3, frac=1, cols=4),
+                  lace_grid([breast(k, [m, t], k.Nc - 0.07, k.Wst + 0.04, half=1.02, bulge=0.016, lame=6, pad=0.032, nu=20, nv=24),
+                             breast(k, [m, t], k.Nc - 0.06, k.Wst + 0.04, half=1.0, bulge=0.012, lame=6, pad=0.032, nu=20, nv=24, back=True)],
+                            a, 20, 24, 4, frac=1, cols=5),
                   [strap_over(k, s, k.Nc - 0.075, k.Nc - 0.07, 0.04, a, x=0.095, out=0.05) for s in (1, -1)],
                   [ball(k, N, chest_pt(k, k.Nc - 0.075, 0.058, s * 0.095), 0.011, t, 'spine_03') for s in (1, -1)],
                   # the padded collar, the belt and its buckle
@@ -327,9 +327,9 @@ def armor1(k, A):
                   box(k, N, chest_pt(k, zb, 0.075), (0.03, 0.01, 0.026), t, 'spine_01')]
     # the skirt: four lamellar flaps, parted at the front and the hips
     for s in (1, -1):
-        S['chest'] += lace_grid([tasset(k, [m, t], s * 0.03, s * 1.6, zb - 0.012, 0.25, lame=3, pad=0.07, flare=0.07, point=0.0, nu=10, nv=9),
-                                 tasset(k, [m, t], s * 1.5, s * 3.13, zb - 0.012, 0.25, lame=3, pad=0.058, flare=0.07, point=0.0, nu=10, nv=9)],
-                                a, 10, 9, 3, frac=1, cols=3)
+        S['chest'] += lace_grid([tasset(k, [m, t], s * 0.03, s * 1.6, zb - 0.012, 0.25, lame=3, pad=0.07, flare=0.07, point=0.0, nu=10, nv=12),
+                                 tasset(k, [m, t], s * 1.5, s * 3.13, zb - 0.012, 0.25, lame=3, pad=0.058, flare=0.07, point=0.0, nu=10, nv=12)],
+                                a, 10, 12, 4, frac=1, cols=4)
     # the helmet: a bowl of four plates under riveted bands, a knob, a lamellar curtain
     rx0, ry0, cy0 = at(k, k.EY + 0.055, 0.036)
     zt = k.T + 0.036
@@ -479,15 +479,15 @@ def armor3(k, A):
                   mirrors,
                   # the cords: down from the collar between the mirrors, knotted, round the ribs
                   strip(k, chest_pt(k, k.Nc - 0.03, 0.05), chest_pt(k, zr, 0.056), 0.02, 0.01, a, 'spine_03'),
-                  body_ring(k, N, zr, 0.012, a, 'spine_03', pad=0.052),
-                  ball(k, N, chest_pt(k, zr, 0.068), 0.022, a, 'spine_03', sc=(1.4, 0.7, 0.9)),
-                  [strip(k, chest_pt(k, zr - 0.01, 0.062, s * 0.02), chest_pt(k, zr - 0.11, 0.062, s * 0.055), 0.02, 0.008, a, 'spine_02') for s in (1, -1)],
-                  belt(k, t, zb, 0.024, 0.065), belt(k, a, zb + 0.04, 0.016, 0.058),
+                  body_ring(k, N, zr, 0.012, a, 'spine_03', pad=0.036),
+                  ball(k, N, chest_pt(k, zr, 0.052), 0.022, a, 'spine_03', sc=(1.4, 0.7, 0.9)),
+                  [strip(k, chest_pt(k, zr - 0.01, 0.05, s * 0.02), chest_pt(k, zr - 0.11, 0.052, s * 0.055), 0.02, 0.008, a, 'spine_02') for s in (1, -1)],
+                  belt(k, t, zb, 0.024, 0.065), belt(k, a, zb + 0.042, 0.014, 0.042),
                   mask,
                   # the crimson apron before the thighs, and two streamers behind
                   tabard(k, [a, t], zb - 0.03, k.CA + 0.02, 0.16, 0.13, out=0.085, fwd=0.05, tip=0.04),
                   [strip(k, back_pt(k, zb, 0.075) + Vector((s * 0.06, 0, -0.01)), back_pt(k, zb, 0.075) + Vector((s * 0.1, 0.07, -0.52)), 0.06, 0.01, a, 'pelvis') for s in (1, -1)],
-                  thin(hang(k, [a, a], k.P + 0.03, k.CA - 0.1, 0.2, 0.3, split=True, band=0.04, stiff=0.6), 0.6)]
+                  thin(hang(k, [a, a], k.P + 0.03, k.CA - 0.1, 0.2, 0.3, split=True, band=0.04, stiff=0.6), 0.4)]
     # the skirt: long lamellar panels at the sides and behind, gilt-edged, laced in crimson
     for s in (1, -1):
         S['chest'] += lace_grid([tasset(k, [m, t], s * 0.42, s * 1.78, zb - 0.015, 0.4, lame=5, pad=0.075, flare=0.1, point=0.0, nu=8, nv=15),
@@ -502,8 +502,8 @@ def armor3(k, A):
         for i in range(7):
             q = i / 6
             # the feathered upper edge, sweeping up and back to a point
-            pts.append((x0 + s * 0.05 * q, hd.cy + 0.07 + 0.06 * q - 0.012 * (i % 2), k.EY + 0.02 + 0.2 * q ** 1.2 + 0.012 * (i % 2)))
-        pts += [(x0 + s * 0.06, hd.cy + 0.1, k.T + 0.11), (x0 + s * 0.035, hd.cy - 0.02, k.EY + 0.13), (x0 + s * 0.01, hd.cy - 0.07, k.EY + 0.04)]
+            pts.append((x0 + s * 0.1 * q, hd.cy + 0.07 + 0.06 * q - 0.012 * (i % 2), k.EY + 0.02 + 0.2 * q ** 1.2 + 0.012 * (i % 2)))
+        pts += [(x0 + s * 0.12, hd.cy + 0.1, k.T + 0.11), (x0 + s * 0.07, hd.cy - 0.02, k.EY + 0.13), (x0 + s * 0.02, hd.cy - 0.07, k.EY + 0.04)]
         wings.append(fin(k, pts, t, 'Head', thick=0.012))
         wings.append(disc(k, N, (x0 + s * 0.014, hd.cy - 0.025, k.EY + 0.0), 0.026, 0.005, t, 'Head', rot=(0, math.pi / 2, 0), verts=14))
         wings.append(ball(k, N, (x0 + s * 0.02, hd.cy - 0.025, k.EY + 0.0), 0.012, a, 'Head'))
