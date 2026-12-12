@@ -206,7 +206,7 @@
    "X_m_hat_winter",
    "X_m_hat_wizard"
   ],
-  "bytes": 50255424,
+  "bytes": 39688844,
   "verts": 492882
  },
  "female": {
@@ -415,7 +415,7 @@
    "X_f_hat_winter",
    "X_f_hat_wizard"
   ],
-  "bytes": 57726916,
+  "bytes": 42946204,
   "verts": 537569
  }
 }

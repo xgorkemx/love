@@ -946,6 +946,10 @@ def build(gender):
                               use_selection=True, export_animations=False,
                               export_yup=True, export_apply=False, export_skins=True, export_morph=True, export_morph_normal=False,
                               export_image_format='AUTO')
+    # skin weights as bytes, face keys sparse and without sub-millimetre noise (pack_gltf.py):
+    # keeps the bodies well under GitHub's 50 MB file size
+    import pack_gltf
+    pack_gltf.pack(path)
     path = path[:-5] + '.bin'
     info = {'file': os.path.basename(path), 'parts': sorted(o.name for o in parts), 'bytes': os.path.getsize(path),
             'verts': sum(len(o.data.vertices) for o in parts)}
