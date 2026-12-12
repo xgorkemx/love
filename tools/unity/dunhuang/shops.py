@@ -548,9 +548,10 @@ def drawer_wall(M, x, w, z0, h, cols, rows, d=0.5, body='t_timber', line='t_timb
         M.box(x, -d + 0.01, z0 + dh * j - 0.02, w, 0.06, 0.04, line)
     for i in range(cols):
         for j in range(rows):
-            M.box(x - w / 2 + dw * (i + 0.5), -d - 0.03, z0 + dh * (j + 0.5) - 0.03, 0.06, 0.08, 0.05, pull)
+            # the body's face is at y = -d + 0.03: pulls and labels overlap it
+            M.box(x - w / 2 + dw * (i + 0.5), -d - 0.0, z0 + dh * (j + 0.5) - 0.03, 0.06, 0.1, 0.05, pull)
             if label and (i + j) % 3 == 0:
-                M.box(x - w / 2 + dw * (i + 0.5), -d - 0.0, z0 + dh * (j + 0.78) - 0.05, dw * 0.4, 0.04, dh * 0.18, label)
+                M.box(x - w / 2 + dw * (i + 0.5), -d + 0.02, z0 + dh * (j + 0.78) - 0.05, dw * 0.4, 0.04, dh * 0.18, label)
     return z0 + h + 0.04
 
 
