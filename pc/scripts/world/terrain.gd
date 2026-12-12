@@ -650,8 +650,8 @@ func _east(x: float, z: float, h: float, wx: float) -> Dictionary:
 	# the walls: sheer at the foot, ragged, 70-120 m up to the ridges
 	var rr := _ridge.get_noise_2d(x * 1.6, z * 1.6) * 0.5 + 0.5
 	# (only along the ravine: further off the shaped ranges stand as they are,
-	# not on one level plinth)
-	var top := maxf(h, lerpf(h, floor_y + 70.0 + rr * 50.0, 1.0 - smoothstep(70.0, 170.0, dd)))
+	# not on one level plinth; round the sites the old walls stay exactly)
+	var top := maxf(h, lerpf(h, floor_y + 70.0 + rr * 50.0, maxf(1.0 - smoothstep(70.0, 170.0, dd), _maps_at(x, z).z)))
 	var w := smoothstep(0.0, 14.0 + rr * 10.0, dd + _detail.get_noise_2d(x * 0.3, z * 0.3) * 3.0)
 	# ledges: the cliff climbs in steps
 	var stepped := w + sin(w * 9.0 + rr * 4.0) * 0.035 * w
