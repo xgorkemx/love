@@ -908,18 +908,28 @@ def build(gender):
     import mall_models
     # CHAR_EAST_ONLY=1: a quick body for working on the eastern sets (no mall pieces, no western sets)
     east_only = os.environ.get('CHAR_EAST_ONLY') == '1'
-    if not east_only:
+    bare = os.environ.get('CHAR_BARE') == '1'      # CHAR_BARE=1: no shop sets at all (quick bodies for the face work)
+    if not east_only and not bare:
         parts += mall_models.build(k, M, globals())
         # the nine Constantinople sets (Lv 32/42/52), each with a mesh of its own per slot
         import city_armour
         parts += city_armour.build(k, A, globals(), mall_models)
     # the nine Dunhuang sets (Lv 2/12/22), each with a mesh of its own per slot
-    import east_armour
-    parts += east_armour.build(k, A, globals(), mall_models)
+    if not bare:
+        import east_armour
+        parts += east_armour.build(k, A, globals(), mall_models)
     straw = material('M_Straw', (0.78, 0.66, 0.42), 0.85, tex=fabric_png(os.path.join(tex, 'T_Straw.png'), (0.8, 0.68, 0.43), (0.66, 0.54, 0.32), (0.55, 0.42, 0.25), 'stripes'))
     parts.append(straw_hat(arm, 'East_StrawHat', k.Hd, straw))
     parts += split_body(k, skin)
     bpy.data.objects.remove(body, do_unlink=True)
+    # the eight preset faces of each body: shape keys Face1..Face8 on the head pieces
+    # (Body_Head, Eyes, Brows, Hair_*), made by faces_<gender>.py when it exists
+    try:
+        fm = __import__('faces_' + gender)
+    except ImportError:
+        fm = None
+    if fm is not None:
+        fm.build(k, [o for o in parts if o.type == 'MESH'], globals())
     for o in parts:
         if o.type == 'MESH':
             for a in [a.name for a in o.data.color_attributes if a.name]:
@@ -933,7 +943,7 @@ def build(gender):
     path = os.path.join(OUT, 'body_%s.gltf' % gender)
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLTF_SEPARATE', export_texture_dir='textures',
                               use_selection=True, export_animations=False,
-                              export_yup=True, export_apply=False, export_skins=True, export_morph=False,
+                              export_yup=True, export_apply=False, export_skins=True, export_morph=True, export_morph_normal=False,
                               export_image_format='AUTO')
     path = path[:-5] + '.bin'
     info = {'file': os.path.basename(path), 'parts': sorted(o.name for o in parts), 'bytes': os.path.getsize(path),
