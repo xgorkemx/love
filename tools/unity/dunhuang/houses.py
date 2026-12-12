@@ -34,12 +34,12 @@ TAU = 2 * math.pi
 
 
 def jar(M, x, y, z=0.0, s=1.0, m='t_pottery', lid=None, k='add'):
-    M.lathe(x, y, [(0.14 * s, 0), (0.27 * s, 0.22 * s), (0.25 * s, 0.48 * s), (0.13 * s, 0.62 * s), (0.15 * s, 0.68 * s)], m,
-            n=7, z=z - 0.03, mt=lid or 't_dark', k=k)
+    M.lathe(x, y, [(0.14 * s, 0), (0.27 * s, 0.25 * s), (0.2 * s, 0.55 * s), (0.15 * s, 0.68 * s)], m,
+            n=6, z=z - 0.03, mt=lid or 't_dark', k=k)
 
 
 def sack(M, x, y, z=0.0, s=1.0, m='t_felt', k='add'):
-    M.lathe(x, y, [(0.2 * s, 0), (0.26 * s, 0.2 * s), (0.2 * s, 0.5 * s), (0.08 * s, 0.6 * s), (0.0, 0.66 * s)], m, n=7,
+    M.lathe(x, y, [(0.2 * s, 0), (0.26 * s, 0.25 * s), (0.14 * s, 0.58 * s), (0.0, 0.66 * s)], m, n=6,
             z=z - 0.03, sx=1.0, sy=0.8, k=k)
 
 
@@ -256,8 +256,8 @@ def house_1(M, seed, W, D, tall):
     cl = (D / 2 - 0.35) - fy
     court = (hy - hd / 2) - fy
     for s in (-1, 1):
-        M.box(s * (W / 2 - 0.35 - wt / 2), fy + cl / 2, -0.5, wt, cl, wh + 0.5, e)
-        M.gable(s * (W / 2 - 0.35 - wt / 2), fy + cl / 2, wh - 0.02, wt + 0.36, cl, 0.22, cap, along='y', t=0.08,
+        M.box(s * (W / 2 - 0.35 - wt / 2), fy + cl / 2, -0.5, wt, cl, wh + 0.37, e)
+        M.gable(s * (W / 2 - 0.35 - wt / 2), fy + cl / 2, wh - 0.15, wt + 0.36, cl, 0.22, cap, along='y', t=0.08,
                 mb='t_timber_dark', infill=(wt, cl, e))
         M.collide(s * (W / 2 - 0.35 - wt / 2), fy + cl / 2, 0, wt, cl, wh)
     gw, gd = 3.2, 1.6
@@ -267,7 +267,7 @@ def house_1(M, seed, W, D, tall):
         T.roof(M, 'gable', 0, 0, gh, gw + 1.0, gd + 1.6, 1.1, tile=r.choice([tile, 't_tile_grey']), over=0.8, t=0.2,
                body=(gw, gd, e), res=0, ornament='simple', hips=False)
         with M.side(gw, gd, 0):
-            T.door(M, 0, 1.5, 2.3, leaf=r.choice(['t_red', 't_red_dull', 't_black_lac']), studs=r.choice([0, 2, 3]),
+            T.door(M, 0, 1.5, 2.3, leaf=r.choice(['t_red', 't_red_dull', 't_black_lac']), studs=r.choice([0, 2]),
                    step='t_stone')
             if r.random() < 0.7:
                 for s in (-1, 1):
@@ -278,8 +278,6 @@ def house_1(M, seed, W, D, tall):
     for a, b in ((x0, gx - gw / 2), (gx + gw / 2, x1)):
         if b - a > 0.2:
             M.collide((a + b) / 2, fy, 0, b - a, wt, wh)
-    with M.at(0, fy - wt / 2):
-        street_props(M, r, W - 2, 0, r.choice([0, 1]))
     # the court: a side wing, a tree or a well
     side = r.choice([-1, 1])
     sw_ = r.uniform(2.4, 2.9)

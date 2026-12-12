@@ -119,7 +119,12 @@ def brackets(M, W, D, z, slope, out=0.95, step=1.7, xs=None, ys=None, m='t_red_d
             for sx in (-1, 1):
                 for sy in (-1, 1):
                     M.box(sx * W / 2, sy * D / 2, zb - 0.05, 0.5, 0.5, 0.27, blk)
-    return zb - 0.34
+    return {'foot': zb - 0.34, 'purlin': z_eo - 0.35, 'out': out + 0.02}
+
+
+def opening_h(h, slope, out):
+    """Wall height left for openings under a bracket band (see brackets)."""
+    return h - slope * out - 1.29 - 0.12
 
 
 def facade(M, ln, z0, h, xs, kinds, frame='t_red_dull', leaf='t_red', paper='t_paper', lit=False):
@@ -259,9 +264,12 @@ def plinth_frustum(M, W, D, H, body, plinth='t_stone_grey', batter=0.05, band='t
     return H
 
 
-def bar_house(M, W, D, z, h, xs, ys, front, back, sides, wall='t_plaster_white', r=0.22, lit=False, dado='t_red_dull'):
+def bar_house(M, W, D, z, h, xs, ys, front, back, sides, wall='t_plaster_white', r=0.22, lit=False, dado='t_red_dull',
+              hop=None):
     """A plastered body W x D on z (walls up to z + h) with columns at the
-    grid xs / ys on its faces and openings per bay (lists of kinds)."""
+    grid xs / ys on its faces and openings per bay (lists of kinds) within
+    the lowest hop metres (under the bracket band)."""
+    hop = hop or h - 1.9
     M.box(0, 0, z - 0.05, W, D, h + 0.12, wall)
     M.box(0, 0, z - 0.05, W + 0.06, D + 0.06, 0.55, dado)
     pts = [(x, sy * D / 2) for x in xs for sy in (-1, 1)] + [(sx * W / 2, y) for y in ys[1:-1] for sx in (-1, 1)]
@@ -270,7 +278,7 @@ def bar_house(M, W, D, z, h, xs, ys, front, back, sides, wall='t_plaster_white',
         with M.side(W, D, s):
             cs = xs if s % 2 == 0 else ys
             cs = [-c for c in reversed(cs)] if s >= 2 else cs
-            facade(M, M.side_len(W, D, s), z + 0.5, h - 0.5, cs, kinds, lit=lit)
+            facade(M, M.side_len(W, D, s), z + 0.5, hop - 0.5, cs, kinds, lit=lit)
 
 
 def grid(n, bay):
@@ -356,23 +364,44 @@ def wall(M, v):
     M.collide(0, 0, -0.6, ln, WB, WALK + 2.6)
 
 
-# ------------------------------------------------------------------ pavilions on towers
-def pavilion(M, W, D, z, h, nx, ny, roof='xieshan', tile='t_tile_grey', over=1.5, rh=None, front=None, back=None,
-             sides=None, orn='chiwei', terrace=0.4, lit=True, step=1.6):
-    """A one-storey timber pavilion W x D on a stone terrace at z: columns,
-    plastered walls with openings, a bracket band and a roof.  Returns the
-    roof's info."""
-    M.box(0, 0, z - 0.1, W + 1.4, D + 1.4, terrace + 0.1, 't_stone_grey', mt='t_paving')
-    z0 = z + terrace
-    xs, ys = grid(nx, W / nx), grid(ny, D / ny)
-    front = front or ['win'] * nx
-    back = back or ['win'] * nx
-    sides = sides or ['win'] * ny
-    bar_house(M, W, D, z0, h, xs, ys, front, back, sides, lit=lit)
-    info = T.roof(M, roof, 0, 0, z0 + h, W + 2 * over, D + 2 * over, rh or (0.27 * (D + 2 * over) + 0.6), tile=tile, over=over,
-                  ornament=orn, res=1)
-    brackets(M, W, D, z0 + h, info['slope'], out=min(0.95, over * 0.62), xs=xs, ys=ys)
-    return info
+# ------------------------------------------------------------------ storeys, pavilions on towers
+def storey(M, W, D, z0, h, xs, ys, front, back, sides, kind='xieshan', over=1.5, rh=None, tile='t_tile_grey', out=0.95,
+           gallery=0.0, lit=False, u_top=0.55, orn='chiwei', orn_m=None, r=0.22, res=1):
+    """A timber storey: a plastered body W x D standing on z0 with walls up to
+    the plate z0 + h, columns on the grid xs / ys, openings per bay, an
+    optional open gallery `gallery` metres wide round it (its own ring of
+    columns, tie beams), a bracket band and a roof of `kind` overhanging the
+    outer ring by `over`.  Returns (roof info, bracket info, outer W, outer D)."""
+    G = gallery
+    OW, OD = W + 2 * G, D + 2 * G
+    zp = z0 + h
+    info = T.roof(M, kind, 0, 0, zp, OW + 2 * over, OD + 2 * over, rh or (0.27 * (OD + 2 * over) + 0.6), tile=tile, over=over,
+                  ornament=orn, orn_m=orn_m, res=res, u_top=u_top)
+    oxs = ([-OW / 2] + xs + [OW / 2]) if G else xs
+    oys = ([-OD / 2] + ys + [OD / 2]) if G else ys
+    br = brackets(M, OW, OD, zp, info['slope'], out=out, xs=oxs, ys=oys)
+    bar_house(M, W, D, z0, h, xs, ys, front, back, sides, lit=lit, r=r, hop=br['foot'] - z0 - 0.08)
+    if G:
+        columns(M, [(x, sy * OD / 2) for x in oxs for sy in (-1, 1)] + [(sx * OW / 2, y) for y in oys[1:-1] for sx in (-1, 1)],
+                z0, h, r=r + 0.02)
+        zt = br['foot'] - 0.05
+        with batch(M):                             # tie beams across the gallery
+            for x in xs:
+                for sy in (-1, 1):
+                    M.box(x, sy * (D / 2 + G / 2), zt, 0.24, G - 0.1, 0.34, 't_red_dull')
+            for y in ys:
+                for sx in (-1, 1):
+                    M.box(sx * (W / 2 + G / 2), y, zt, G - 0.1, 0.24, 0.34, 't_red_dull')
+    return info, br, OW, OD
+
+
+def eave_lanterns(M, br, OW, OD, xs, front=True, back=True, r=0.24):
+    """Lanterns hanging from the eave purlin at xs along the front / back."""
+    yo = OD / 2 + br['out']
+    for x in xs:
+        for sy, on in ((-1, front), (1, back)):
+            if on:
+                T.lantern(M, x, sy * yo, br['purlin'] + 0.1, r=r, cord=0.35)
 
 
 def tower_body(M, W, D, H, back):
@@ -381,9 +410,10 @@ def tower_body(M, W, D, H, back):
     return plinth_frustum(M, W, D, H, 't_brick_grey', plinth='t_stone_grey', back=back)
 
 
-def bastion_parapets(M, W, D, back, z, front_only=False):
+def bastion_parapets(M, W, D, back, z):
     """Crenellations round the three outer sides of a bastion top W x D
-    (outer edge), a breast-wall at the back."""
+    (outer edge), a breast-wall at the back.  Returns (top W, top D, its
+    centre y)."""
     k = 0.05 * (z + 0.15)
     Wt, Dt = W - 2 * k + 0.4, D - k + 0.2
     y0 = back - D / 2 + k / 2 + 0.1
@@ -397,22 +427,26 @@ def bastion_parapets(M, W, D, back, z, front_only=False):
     return Wt, Dt, y0
 
 
+def terrace(M, W, D, z, h=0.45):
+    M.box(0, 0, z - 0.1, W, D, h + 0.1, 't_stone_grey', mt='t_paving')
+    return z + h
+
+
 def wtower(M, v):
     if v == 0:                                     # bastion with a watch pavilion
         W, D, H, back = 12.0, 16.0, 12.2, 3.0
         zf = tower_body(M, W, D, H, back)
         Wt, Dt, y0 = bastion_parapets(M, W, D, back, zf)
         with M.at(0, y0 - 0.3, 0):
-            pavilion(M, 7.8, 5.0, zf, 3.3, 3, 2, 'xieshan', 't_tile_grey', over=1.45,
-                     front=['win', 'win', 'win'], back=['win', 'door', 'win'], sides=['win', 'win'])
-            for sx in (-1, 1):
-                T.lantern(M, sx * 2.6, -2.5 - 0.95, zf + 0.4 + 3.3 - 0.95 - 0.34 - 0.36 + 0.12, r=0.2)
+            z0 = terrace(M, 9.4, 6.6, zf, 0.4)
+            xs, ys = grid(3, 2.6), grid(2, 2.5)
+            info, br, OW, OD = storey(M, 7.8, 5.0, z0, 3.6, xs, ys, ['win', 'tall', 'win'], ['win', 'door', 'win'],
+                                      ['win', 'win'], 'xieshan', over=1.45, rh=2.9, out=0.9, lit=True)
+            eave_lanterns(M, br, OW, OD, (-2.6, 2.6), back=False, r=0.2)
         for sx in (-1, 1):
-            flag(M, sx * (Wt / 2 - 0.31), y0 - Dt / 2 + 0.31, zf + 2.0, 5.0, 't_cloth_red')
-        with M.side(W, D, 2):
-            pass
-        M.collide(0, y0, -0.6, W, D - 0.2, zf + 2.2)
-        M.collide(0, y0 - 0.3, zf, 9.0, 6.4, 6.0)
+            flag(M, sx * (Wt / 2 - 0.31), y0 - Dt / 2 + 0.31, zf + 1.3, 5.6, 't_cloth_red')
+        M.collide(0, y0, -0.6, Wt, Dt, zf + 2.2)
+        M.collide(0, y0 - 0.3, zf, 9.0, 6.4, 6.6)
     elif v == 1:                                   # corner tower: two storeys, cross-ridged roof
         S, H = 16.0, 12.2
         zf = plinth_frustum(M, S, S, H, 't_brick_grey')
@@ -422,66 +456,62 @@ def wtower(M, v):
                 crenels(M, -St / 2, St / 2 - 0.62, 0.31, zf)
         for sx in (-1, 1):
             for sy in (-1, 1):
-                flag(M, sx * (St / 2 - 0.31), sy * (St / 2 - 0.31), zf + 2.0, 5.5, 't_cloth_red' if sx * sy > 0 else 't_cloth_ochre')
-        # lower storey with a gallery under a pent roof
-        z0 = zf + 0.4
-        M.box(0, 0, zf - 0.1, 11.4, 11.4, 0.5, 't_stone_grey', mt='t_paving')
-        B, G = 7.2, 9.6
+                flag(M, sx * (St / 2 - 0.31), sy * (St / 2 - 0.31), zf + 1.3, 5.8,
+                     't_cloth_red' if sx * sy > 0 else 't_cloth_ochre', yaw=math.atan2(sy, sx))
+        z0 = terrace(M, 11.6, 11.6, zf, 0.45)
+        B, G = 7.2, 1.4
         bxs = grid(3, B / 3)
-        bar_house(M, B, B, z0, 3.6, bxs, bxs, ['win', 'door', 'win'], ['win', 'door', 'win'], ['win', 'tall', 'win'])
-        gxs = grid(4, G / 4)
-        columns(M, [(x, sy * G / 2) for x in gxs for sy in (-1, 1)] + [(sx * G / 2, y) for y in gxs[1:-1] for sx in (-1, 1)],
-                z0, 3.6, r=0.2)
-        sk = T.roof(M, 'skirt', 0, 0, z0 + 3.6, G + 2.8, G + 2.8, 4.6, tile='t_tile_grey', over=1.4,
-                    u_top=1 - (B / 2 + 0.5) / ((G + 2.8) / 2))
-        brackets(M, G, G, z0 + 3.6, sk['slope'], out=0.85, xs=gxs, ys=gxs)
+        sk, br, OW, OD = storey(M, B, B, z0, 3.8, bxs, bxs, ['win', 'door', 'win'], ['win', 'door', 'win'],
+                                ['win', 'tall', 'win'], 'skirt', over=1.4, rh=4.6, out=0.85, gallery=G,
+                                u_top=1 - (B / 2 + 0.45) / ((B + 2 * G + 2.8) / 2))
+        for s in range(4):
+            with M.side(OW, OD, s):
+                T.lantern(M, 0, -br['out'], br['purlin'] + 0.1, r=0.22, cord=0.35)
         cw, cd, cz = sk['cap']
-        # upper storey: balcony, open hall, cross-ridged xieshan roofs
         M.box(0, 0, cz - 0.2, B + 1.2, B + 1.2, 0.35, 't_timber_dark')
         e = (B + 1.2) / 2 - 0.12
         rail(M, [(-e, -e), (e, -e), (e, e), (-e, e)], cz + 0.15, h=0.9)
         U = 6.0
         uxs = grid(2, U / 2)
-        bar_house(M, U, U, cz + 0.15, 3.0, uxs, uxs, ['tall', 'tall'], ['tall', 'tall'], ['tall', 'tall'], lit=True)
-        r1 = T.roof(M, 'xieshan', 0, 0, cz + 3.15, U + 3.0, U + 2.2, 3.3, tile='t_tile_grey', over=1.1)
-        T.roof(M, 'xieshan', 0, 0, cz + 3.15, U + 2.2, U + 3.0, 3.3, tile='t_tile_grey', over=1.1)
-        T.finial(M, 0, 0, r1['top'] - 0.25, 1.3)
-        brackets(M, U, U, cz + 3.15, r1['slope'], out=0.7, xs=uxs, ys=uxs)
-        for sx in (-1, 1):
-            for sy in (-1, 1):
-                T.lantern(M, sx * (G / 2 + 0.2), sy * (G / 2 + 0.2), z0 + 3.6 - 1.3, r=0.2)
-        M.collide(0, 0, -0.6, S, S, zf + 2.2)
-        M.collide(0, 0, zf, G + 1.0, G + 1.0, 11.0)
+        zu = cz + 0.15
+        r1 = T.roof(M, 'xieshan', 0, 0, zu + 3.2, U + 3.0, U + 2.0, 3.4, tile='t_tile_grey', over=1.0)
+        T.roof(M, 'xieshan', 0, 0, zu + 3.2, U + 2.0, U + 3.0, 3.4, tile='t_tile_grey', over=1.0)
+        T.finial(M, 0, 0, r1['top'] - 0.3, 1.4)
+        b2 = brackets(M, U, U, zu + 3.2, r1['slope'], out=0.7, xs=uxs, ys=uxs)
+        bar_house(M, U, U, zu, 3.2, uxs, uxs, ['tall', 'tall'], ['tall', 'tall'], ['tall', 'tall'], lit=True,
+                  hop=b2['foot'] - zu - 0.08)
+        M.collide(0, 0, -0.6, St, St, zf + 2.2)
+        M.collide(0, 0, zf, OW + 1.0, OD + 1.0, r1['top'] - zf)
     else:                                          # gate-flank tower: two storeys, pyramid roof
         W, D, H, back = 10.0, 13.0, 12.2, 3.0
         zf = tower_body(M, W, D, H, back)
         Wt, Dt, y0 = bastion_parapets(M, W, D, back, zf)
         with M.at(0, y0 - 0.2, 0):
-            M.box(0, 0, zf - 0.1, 6.4, 6.4, 0.5, 't_stone_grey', mt='t_paving')
-            z0 = zf + 0.4
+            z0 = terrace(M, 6.6, 6.6, zf, 0.4)
             B = 5.0
             bxs = grid(2, B / 2)
-            bar_house(M, B, B, z0, 3.4, bxs, bxs, ['win', 'win'], ['door', 'win'], ['win', 'win'])
-            sk = T.roof(M, 'skirt', 0, 0, z0 + 3.4, B + 2.6, B + 2.6, 3.6, tile='t_tile_dark', over=1.3,
-                        u_top=1 - (B / 2 - 0.1) / ((B + 2.6) / 2))
-            brackets(M, B, B, z0 + 3.4, sk['slope'], out=0.8, xs=bxs, ys=bxs, corners=True)
+            sk, br, OW, OD = storey(M, B, B, z0, 3.6, bxs, bxs, ['win', 'win'], ['door', 'win'], ['win', 'win'], 'skirt',
+                                    over=1.3, rh=3.6, tile='t_tile_dark', out=0.8,
+                                    u_top=1 - (B / 2 - 0.1) / ((B + 2.6) / 2))
+            eave_lanterns(M, br, OW, OD, (0.0,), back=False, r=0.2)
             cw, cd, cz = sk['cap']
             M.box(0, 0, cz - 0.2, B + 0.8, B + 0.8, 0.32, 't_timber_dark')
             e = (B + 0.8) / 2 - 0.1
             rail(M, [(-e, -e), (e, -e), (e, e), (-e, e)], cz + 0.12, h=0.85)
             U = 4.2
-            columns(M, [(sx * U / 2, sy * U / 2) for sx in (-1, 1) for sy in (-1, 1)], cz + 0.12, 2.7, r=0.17)
-            M.box(0, 0, cz + 0.05, U - 0.6, U - 0.6, 2.85, 't_plaster_white')
+            zu = cz + 0.12
+            columns(M, [(sx * U / 2, sy * U / 2) for sx in (-1, 1) for sy in (-1, 1)], zu, 2.9, r=0.17)
+            M.box(0, 0, zu - 0.1, U - 0.7, U - 0.7, 3.05, 't_plaster_white')
             with batch(M):
                 for s in range(4):
-                    with M.side(U - 0.6, U - 0.6, s):
-                        M.box(0, -0.02, cz + 0.9, 1.5, 0.1, 1.3, 't_paper_lit')
-            pr = T.roof(M, 'pyramid', 0, 0, cz + 2.82, U + 2.6, U + 2.6, 2.9, tile='t_tile_dark', over=1.3, orn_m='t_gild')
-            brackets(M, U, U, cz + 2.82, pr['slope'], out=0.75, xs=[-U / 2, U / 2], ys=[-U / 2, U / 2], corners=True)
+                    with M.side(U - 0.7, U - 0.7, s):
+                        M.box(0, -0.02, zu + 0.6, 1.5, 0.1, 1.2, 't_paper_lit')
+            pr = T.roof(M, 'pyramid', 0, 0, zu + 2.9, U + 2.6, U + 2.6, 3.0, tile='t_tile_dark', over=1.3, orn_m='t_gild')
+            brackets(M, U, U, zu + 2.9, pr['slope'], out=0.75, xs=[-U / 2, U / 2], ys=[-U / 2, U / 2])
         for sx in (-1, 1):
-            flag(M, sx * (Wt / 2 - 0.31), y0 - Dt / 2 + 0.31, zf + 2.0, 4.6, 't_cloth_ochre')
-        M.collide(0, y0, -0.6, W, D - 0.2, zf + 2.2)
-        M.collide(0, y0 - 0.2, zf, 7.6, 7.6, 10.0)
+            flag(M, sx * (Wt / 2 - 0.31), y0 - Dt / 2 + 0.31, zf + 1.3, 5.2, 't_cloth_ochre')
+        M.collide(0, y0, -0.6, Wt, Dt, zf + 2.2)
+        M.collide(0, y0 - 0.2, zf, 7.6, 7.6, pr['top'] - zf)
 
 
 # ------------------------------------------------------------------ gates
@@ -490,153 +520,110 @@ PW, PS, PT, PH = 7.0, 5.6, 5.2, 7.3        # passage: width, height of its uprig
 
 
 def gate_platform(M, v):
-    """The brick gate platform with its trapezoidal timber-lined passage,
-    parapets and banners.  Returns (floor z, top width, top depth)."""
+    """The brick gate platform with its trapezoidal timber-lined passage
+    (open: the colliders leave it free), parapets.  Returns (floor z, top
+    width, top depth)."""
     zf = plinth_frustum(M, GW_, GD_, GH_, 't_brick_grey')
     k = 0.05 * (GH_ + 0.15)
     Wt, Dt = GW_ - 2 * k + 0.4, GD_ - 2 * k + 0.4
-    # the passage
     trap = [(-PW / 2, -0.9), (PW / 2, -0.9), (PW / 2, PS), (PT / 2, PH), (-PT / 2, PH), (-PW / 2, PS)]
     M.prism(trap, -GD_ / 2 - 0.6, GD_ / 2 + 0.6, 't_earth', k='cut')
-    # brick relieving frame round both mouths
-    for sy in (-1, 1):
-        yy = sy * (GD_ / 2 - k * 0.0)
-        with M.at(0, sy * (GD_ / 2 - 0.05 * 1.2), 0):
-            pass
-    ribs = [-GD_ / 2 + 0.6 + (GD_ - 1.2) * i / 12 for i in range(13)]
+    # timber lining: posts, raking struts and lintels in frames, beams along the heads
+    ribs = [-GD_ / 2 + 0.75 + (GD_ - 1.5) * i / 12 for i in range(13)]
     xp = PW / 2 - 0.14
     with batch(M):
         for y in ribs:
             for s in (-1, 1):
                 M.box(s * xp, y, -0.05, 0.28, 0.28, PS + 0.05, 't_timber_dark', k='ins')
-    d = (PT / 2 - PW / 2, PH - PS)
-    ln = math.hypot(*d)
-    du = (d[0] / ln, d[1] / ln)
-    nrm = (-du[1], du[0])                       # points into the passage for the right side
-    nrm = (nrm[0] if nrm[0] < 0 else -nrm[0], -abs(nrm[1]))
+    dx, dz = PT / 2 - PW / 2, PH - PS
+    ln = math.hypot(dx, dz)
+    ux, uz = dx / ln, dz / ln
+    nx, nz = -uz, ux                           # into the passage on the +x side (down and inwards)
+    nx, nz = -abs(nx), -abs(nz)
+    p0 = (PW / 2 - ux * 0.3, PS - uz * 0.3)
+    p1 = (PT / 2 + ux * 0.3, PH + uz * 0.3)
+    q = [(p0[0] - nx * 0.06, p0[1] - nz * 0.06), (p1[0] - nx * 0.06, p1[1] - nz * 0.06),
+         (p1[0] + nx * 0.3, p1[1] + nz * 0.3), (p0[0] + nx * 0.3, p0[1] + nz * 0.3)]
     with batch(M):
         for y in ribs:
-            for s in (-1, 1):
-                p0 = (PW / 2 - du[0] * 0.2, PS - du[1] * 0.2)
-                p1 = (PT / 2 + du[0] * 0.25, PH + du[1] * 0.25)
-                o = 0.06
-                q = [(p0[0] - nrm[0] * o, p0[1] - nrm[1] * o), (p1[0] - nrm[0] * o, p1[1] - nrm[1] * o),
-                     (p1[0] + nrm[0] * 0.3, p1[1] + nrm[1] * 0.3), (p0[0] + nrm[0] * 0.3, p0[1] + nrm[1] * 0.3)]
-                if s < 0:
-                    q = [(-a, b) for a, b in reversed(q)]
-                M.prism(q, y - 0.14, y + 0.14, 't_timber_dark', k='ins')
+            M.prism(q, y - 0.13, y + 0.13, 't_timber_dark', k='ins')
+            M.prism([(-a, b) for a, b in reversed(q)], y - 0.13, y + 0.13, 't_timber_dark', k='ins')
     with batch(M):
         for y in ribs:
-            M.box(0, y, PH - 0.32, PT + 0.2, 0.28, 0.4, 't_timber_dark', k='ins')
-    with batch(M):                                # long beams on the posts' heads
+            M.box(0, y, PH - 0.34, PT + 0.3, 0.28, 0.44, 't_timber_dark', k='ins')
+    with batch(M):
         for s in (-1, 1):
-            M.box(s * xp, 0, PS - 0.3, 0.3, GD_ - 1.0, 0.3, 't_red_dull', k='ins')
+            M.box(s * (xp - 0.02), 0, PS - 0.32, 0.3, GD_ - 1.0, 0.3, 't_red_dull', k='ins')
     # open gate leaves against the passage walls, studded
+    lw = PW / 2 - 0.4
     for s in (-1, 1):
-        M.box(s * (PW / 2 - 0.36), -1.2, 0.0, 0.16, PW / 2 - 0.3, PS - 0.2, 't_red', k='ins')
+        M.box(s * (PW / 2 - 0.36), -0.9 - lw / 2, 0.0, 0.16, lw, PS - 0.35, 't_red', k='ins')
     with batch(M):
         for s in (-1, 1):
             for row in range(7):
                 for j in range(5):
-                    M.box(s * (PW / 2 - 0.46), -1.2 - (PW / 2 - 0.3) / 2 + (j + 0.5) * (PW / 2 - 0.3) / 5,
-                          0.55 + row * (PS - 1.2) / 6, 0.08, 0.09, 0.09, 't_gild', k='ins')
+                    M.box(s * (PW / 2 - 0.46), -0.9 - lw + (j + 0.5) * lw / 5, 0.5 + row * (PS - 1.3) / 6, 0.08, 0.09, 0.09,
+                          't_gild', k='ins')
     for sy in (-1, 1):
         M.light(0, sy * (GD_ / 2 + 0.6), PS, (1.0, 0.68, 0.4), 13.0)
-    # parapets: crenels outside and on the outer halves of the ends; breast-walls inside
+    # parapets: crenels outside and on the field halves of the ends; breast-walls on the city side
     crenels(M, -Wt / 2, Wt / 2, -Dt / 2 + 0.31, zf)
     for s in (-1, 1):
         with M.at(s * (Wt / 2 - 0.31), 0, 0, math.pi / 2):
             crenels(M, -Dt / 2 + 0.62, -WT / 2 - 0.5, 0, zf)
-            M.box((Dt / 2 - 0.0 + WT / 2 + 0.5) / 2, 0, zf - 0.05, Dt / 2 - WT / 2 - 0.5, 0.44, 0.95, 't_brick_grey')
+            M.box((Dt / 2 + WT / 2 + 0.5) / 2, 0, zf - 0.05, Dt / 2 - WT / 2 - 0.5, 0.44, 0.95, 't_brick_grey')
     M.box(0, Dt / 2 - 0.22, zf - 0.05, Wt, 0.44, 0.95, 't_brick_grey')
     M.box(0, Dt / 2 - 0.22, zf + 0.86, Wt, 0.58, 0.12, 't_stone_grey')
-    # colliders: two piers and the bridge over the passage, the tower
-    M.collide((PW / 2 + GW_ / 2) / 2 + 0.0, 0, -0.6, GW_ / 2 - PW / 2 + 0.3, GD_, zf + 2.6)
-    M.collide(-(PW / 2 + GW_ / 2) / 2 - 0.0, 0, -0.6, GW_ / 2 - PW / 2 + 0.3, GD_, zf + 2.6)
-    M.collide(0, 0, PH, PW + 0.6, GD_, zf + 2.6 - PH)
+    # colliders: two piers and the bridge over the passage (the passage stays open)
+    pier = GW_ / 2 - PW / 2 + 0.3
+    for s in (-1, 1):
+        M.collide(s * (GW_ / 2 - pier / 2), 0, -0.6, pier, GD_, zf + 0.6)
+    M.collide(0, 0, PH, PW + 0.6, GD_, zf + 0.6 - PH)
     return zf, Wt, Dt
 
 
 def gate(M, v):
     zf, Wt, Dt = gate_platform(M, v)
-    flags = [-12.5, -7.5, 7.5, 12.5]
-    for x in flags:
-        flag(M, x, -Dt / 2 + 0.31, zf + 2.0, 6.0, 't_cloth_red' if v == 0 else 't_cloth_ochre')
-    z1 = zf + 0.5
+    for x in (-12.5, -7.5, 7.5, 12.5):
+        flag(M, x, -Dt / 2 + 0.31, zf + 1.3, 6.6, 't_cloth_red' if v == 0 else 't_cloth_ochre')
     if v == 0:                                     # seven bays, two storeys, hip roof
-        NB, BAY, ND, DB, GAL = 7, 3.2, 3, 3.2, 2.0
-        BW, BD = NB * BAY, ND * DB
-        GWd, GDd = BW + 2 * GAL, BD + 2 * GAL
-        M.box(0, 0, zf - 0.1, GWd + 1.4, GDd + 1.2, 0.6, 't_stone_grey', mt='t_paving')
-        bxs, bys = grid(NB, BAY), grid(ND, DB)
-        h1 = 5.0
-        bar_house(M, BW, BD, z1, h1, bxs, bys, ['win', 'win', 'win', 'door', 'win', 'win', 'win'],
-                  ['win', 'win', 'door', 'door', 'door', 'win', 'win'], ['win', 'win', 'win'])
-        gxs = [-GWd / 2] + bxs + [GWd / 2]
-        gys = [-GDd / 2] + bys + [GDd / 2]
-        columns(M, [(x, sy * GDd / 2) for x in gxs for sy in (-1, 1)] + [(sx * GWd / 2, y) for y in gys[1:-1] for sx in (-1, 1)],
-                z1, h1, r=0.26)
-        ov1 = 1.7
-        hD = (GDd + 2 * ov1) / 2
-        sk = T.roof(M, 'skirt', 0, 0, z1 + h1, GWd + 2 * ov1, GDd + 2 * ov1, 5.6, tile='t_tile_dark', over=ov1,
-                    u_top=1 - (BD / 2 + 0.55) / hD)
-        brackets(M, GWd, GDd, z1 + h1, sk['slope'], out=1.0, xs=gxs, ys=gys)
-        with batch(M):                             # tie beams across the gallery
-            for x in bxs:
-                for sy in (-1, 1):
-                    M.box(x, sy * (BD / 2 + GAL / 2), z1 + h1 - 1.55, 0.24, GAL - 0.1, 0.34, 't_red_dull')
-            for y in bys:
-                for sx in (-1, 1):
-                    M.box(sx * (BW / 2 + GAL / 2), y, z1 + h1 - 1.55, GAL - 0.1, 0.24, 0.34, 't_red_dull')
+        BW, BD, G = 7 * 3.2, 3 * 3.2, 2.0
+        bxs, bys = grid(7, 3.2), grid(3, 3.2)
+        z1 = terrace(M, BW + 2 * G + 1.6, BD + 2 * G + 1.4, zf, 0.5)
+        hD = (BD + 2 * G + 3.4) / 2
+        sk, br, OW, OD = storey(M, BW, BD, z1, 5.2, bxs, bys, ['win', 'win', 'win', 'door', 'win', 'win', 'win'],
+                                ['win', 'win', 'door', 'door', 'door', 'win', 'win'], ['win', 'win', 'win'], 'skirt',
+                                over=1.7, rh=5.6, tile='t_tile_dark', out=1.0, gallery=G, r=0.24,
+                                u_top=1 - (BD / 2 + 0.6) / hD)
+        eave_lanterns(M, br, OW, OD, (-4.8, 4.8), r=0.27)
         cw, cd, cz = sk['cap']
-        # upper storey
         M.box(0, 0, cz - 0.25, BW + 1.8, BD + 1.8, 0.4, 't_timber_dark')
         e1, e2 = (BW + 1.8) / 2 - 0.12, (BD + 1.8) / 2 - 0.12
         rail(M, [(-e1, -e2), (e1, -e2), (e1, e2), (-e1, e2)], cz + 0.15, h=1.0)
-        h2 = 4.1
         z2 = cz + 0.15
-        bar_house(M, BW, BD, z2, h2, bxs, bys, ['tall', 'tall', 'tall', 'door', 'tall', 'tall', 'tall'],
-                  ['tall', 'tall', 'tall', 'door', 'tall', 'tall', 'tall'], ['tall', 'tall', 'tall'], lit=True)
-        ov2 = 2.3
-        mr = T.roof(M, 'hip', 0, 0, z2 + h2, BW + 2 * ov2, BD + 2 * ov2, 5.4, tile='t_tile_dark', over=ov2)
-        brackets(M, BW, BD, z2 + h2, mr['slope'], out=1.1, xs=bxs, ys=bys)
+        mr, b2, _, _ = storey(M, BW, BD, z2, 4.7, bxs, bys, ['tall', 'tall', 'tall', 'door', 'tall', 'tall', 'tall'],
+                              ['tall', 'tall', 'tall', 'door', 'tall', 'tall', 'tall'], ['tall', 'tall', 'tall'], 'hip',
+                              over=2.3, rh=5.4, tile='t_tile_dark', out=1.1, lit=True, r=0.24)
         with M.side(BW, BD, 0):                    # the gate's name board under the eave
-            T.signboard(M, 0, z2 + h2 - 2.75, 1.15, 1.75, r=random.Random(11), vertical=True, chars=3)
-        for x in (-BAY * 1.5, BAY * 1.5):
-            T.lantern(M, x, -(GDd / 2 + 0.95), z1 + h1 - 0.95 - 0.36 + 0.42, r=0.26)
-            T.lantern(M, x, (GDd / 2 + 0.95), z1 + h1 - 0.95 - 0.36 + 0.42, r=0.26)
-        M.collide(0, 0, zf, GWd + 1.0, GDd + 1.0, mr['top'] - zf)
+            T.signboard(M, 0, b2['foot'] - 2.05, 1.15, 1.8, r=random.Random(11), vertical=True, chars=3)
+        eave_lanterns(M, b2, BW, BD, (-6.4, 6.4), r=0.24)
+        M.collide(0, 0, zf, OW + 1.0, OD + 1.0, mr['top'] - zf)
     else:                                          # five bays, one tall storey, double-eaved xieshan roof
-        NB, BAY, ND, DB, GAL = 5, 3.4, 3, 3.0, 1.9
-        BW, BD = NB * BAY, ND * DB
-        GWd, GDd = BW + 2 * GAL, BD + 2 * GAL
-        M.box(0, 0, zf - 0.1, GWd + 1.4, GDd + 1.2, 0.6, 't_stone_grey', mt='t_paving')
-        bxs, bys = grid(NB, BAY), grid(ND, DB)
-        h1 = 5.4
-        bar_house(M, BW, BD, z1, h1, bxs, bys, ['win', 'win', 'door', 'win', 'win'], ['win', 'door', 'door', 'door', 'win'],
-                  ['win', 'door', 'win'])
-        gxs = [-GWd / 2] + bxs + [GWd / 2]
-        gys = [-GDd / 2] + bys + [GDd / 2]
-        columns(M, [(x, sy * GDd / 2) for x in gxs for sy in (-1, 1)] + [(sx * GWd / 2, y) for y in gys[1:-1] for sx in (-1, 1)],
-                z1, h1, r=0.26)
-        ov1 = 1.6
-        hD = (GDd + 2 * ov1) / 2
-        sk = T.roof(M, 'skirt', 0, 0, z1 + h1, GWd + 2 * ov1, GDd + 2 * ov1, 5.2, tile='t_tile_green', over=ov1,
-                    u_top=1 - (BD / 2 + 0.05) / hD)
-        brackets(M, GWd, GDd, z1 + h1, sk['slope'], out=0.95, xs=gxs, ys=gys)
-        with batch(M):
-            for x in bxs:
-                for sy in (-1, 1):
-                    M.box(x, sy * (BD / 2 + GAL / 2), z1 + h1 - 1.5, 0.24, GAL - 0.1, 0.34, 't_red_dull')
-            for y in bys:
-                for sx in (-1, 1):
-                    M.box(sx * (BW / 2 + GAL / 2), y, z1 + h1 - 1.5, GAL - 0.1, 0.24, 0.34, 't_red_dull')
+        BW, BD, G = 5 * 3.4, 3 * 3.0, 1.9
+        bxs, bys = grid(5, 3.4), grid(3, 3.0)
+        z1 = terrace(M, BW + 2 * G + 1.6, BD + 2 * G + 1.4, zf, 0.5)
+        hD = (BD + 2 * G + 3.2) / 2
+        sk, br, OW, OD = storey(M, BW, BD, z1, 5.6, bxs, bys, ['win', 'win', 'door', 'win', 'win'],
+                                ['win', 'door', 'door', 'door', 'win'], ['win', 'door', 'win'], 'skirt', over=1.6, rh=5.2,
+                                tile='t_tile_green', out=0.95, gallery=G, r=0.24, u_top=1 - (BD / 2 + 0.05) / hD)
+        eave_lanterns(M, br, OW, OD, (-3.4, 3.4), r=0.27)
         cw, cd, cz = sk['cap']
-        # the clerestory between the two eaves
-        hc = 2.3
+        # the clerestory between the two eaves, then the upper roof
+        hc = 2.4
+        z2 = cz + hc
+        mr = T.roof(M, 'xieshan', 0, 0, z2, BW + 4.4, BD + 4.4, 5.0, tile='t_tile_green', over=2.2, orn_m='t_glaze_green')
+        b2 = brackets(M, BW, BD, z2, mr['slope'], out=1.05, xs=bxs, ys=bys)
         M.box(0, 0, cz - 0.3, BW, BD, hc + 0.35, 't_plaster_white')
-        columns(M, [(x, sy * BD / 2) for x in bxs for sy in (-1, 1)] + [(sx * BW / 2, y) for y in bys[1:-1] for sx in (-1, 1)],
-                cz - 0.1, hc + 0.05, r=0.24, base=None) if False else None
         with batch(M):
             for x in bxs:
                 for sy in (-1, 1):
@@ -644,21 +631,15 @@ def gate(M, v):
             for y in bys[1:-1]:
                 for sx in (-1, 1):
                     M.cyl(sx * BW / 2, y, cz - 0.3, 0.24, hc + 0.35, 't_red', n=12)
-        for s in range(4):
-            with M.side(BW, BD, s):
-                cs = bxs if s % 2 == 0 else bys
-                facade(M, M.side_len(BW, BD, s), cz + 0.4, hc - 0.4, cs, ['win'] * (len(cs) - 1), lit=True)
-        ov2 = 2.2
-        z2 = cz + hc
-        mr = T.roof(M, 'xieshan', 0, 0, z2, BW + 2 * ov2, BD + 2 * ov2, 5.0, tile='t_tile_green', over=ov2,
-                    orn_m='t_glaze_green')
-        brackets(M, BW, BD, z2, mr['slope'], out=1.05, xs=bxs, ys=bys)
+        hop = b2['foot'] - cz - 0.1
+        if hop > 0.6:
+            for s in range(4):
+                with M.side(BW, BD, s):
+                    cs = bxs if s % 2 == 0 else bys
+                    facade(M, M.side_len(BW, BD, s), cz + 0.05, hop, cs, ['win'] * (len(cs) - 1), lit=True)
         with M.side(BW, BD, 0):
-            T.signboard(M, 0, z2 - 2.65, 1.1, 1.65, r=random.Random(23), vertical=True, chars=3)
-        for x in (-BAY, BAY):
-            T.lantern(M, x, -(GDd / 2 + 0.9), z1 + h1 - 0.95 - 0.36 + 0.42, r=0.26)
-            T.lantern(M, x, (GDd / 2 + 0.9), z1 + h1 - 0.95 - 0.36 + 0.42, r=0.26)
-        # watch boxes on the two outer corners of the platform
+            T.signboard(M, 0, b2['foot'] - 1.15, 2.6, 1.0, r=random.Random(23), chars=3)
+        # watch boxes on the two field-side corners of the platform
         for sx in (-1, 1):
             with M.at(sx * (Wt / 2 - 1.9), -Dt / 2 + 2.0, 0):
                 M.box(0, 0, zf - 0.05, 2.4, 2.4, 2.55, 't_plaster_white')
@@ -667,7 +648,7 @@ def gate(M, v):
                 with M.side(2.4, 2.4, 0):
                     M.box(0, -0.02, zf + 1.0, 1.0, 0.1, 0.9, 't_dark')
                 T.roof(M, 'pyramid', 0, 0, zf + 2.5, 3.8, 3.8, 1.7, tile='t_tile_green', over=0.7, res=0)
-        M.collide(0, 0, zf, GWd + 1.0, GDd + 1.0, mr['top'] - zf)
+        M.collide(0, 0, zf, OW + 1.0, OD + 1.0, mr['top'] - zf)
 
 
 # ------------------------------------------------------------------ the kit
@@ -726,7 +707,7 @@ def placements():
             put('wtower_2', s, side)
         for s in (-95.0, -60.0, 60.0, 95.0):
             put('wtower_0', s, side)
-    for x, z, yaw in ((R, R, 45.0), (-R, R, -45.0), (R, -R, 135.0), (-R, -R, -135.0)):
+    for x, z, yaw in ((R, R, 0.0), (-R, R, 0.0), (R, -R, 180.0), (-R, -R, 180.0)):
         a = math.radians(yaw) / 2
         out.append({'m': 'city1/wtower_1.glb', 'p': [x, 4.0, z], 'q': [0.0, round(math.sin(a), 6), 0.0, round(math.cos(a), 6)],
                     's': [1, 1, 1]})

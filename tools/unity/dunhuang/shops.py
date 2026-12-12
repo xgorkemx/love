@@ -297,7 +297,7 @@ def shop_shell(M, tile='t_tile_grey', wall='t_plaster_white', dado='t_brick_grey
     with M.side(W, D, 0):
         for x in (-1.75, 1.75):
             _queti(M, x, zg - hb - 0.26, m=paint, y=0.15)
-    T.bracket_band(M, W, D, zg, step=1.75, out=0.55, slope=0.45, hb=hb, beam=beam, paint=paint, sides=(0, 1, 3))
+    T.bracket_band(M, W, D, zg, step=1.75, out=0.55, slope=0.45, hb=hb, beam=beam, paint=paint, sides=(0,))
     # the pent roof round the ground floor and the upper storey on its cap
     info = T.roof(M, 'skirt', 0, 0, zg, W + 2.4, D + 2.4, 5.5, tile=tile, over=1.2, u_top=0.4)
     cw, cd, cz = info['cap']
@@ -309,7 +309,7 @@ def shop_shell(M, tile='t_tile_grey', wall='t_plaster_white', dado='t_brick_grey
     T.timber_frame(M, uw, ud, cz + 0.2, z2, bays=None)
     with M.side(uw, ud, 0):
         for x in (-3.0, 3.0):
-            T.lattice_window(M, x, cz + 0.75, 2.0, 1.35, 'grid')
+            T.lattice_window(M, x, cz + 0.75, 2.0, 1.35, 'bars', gap=0.2)
         T.signboard(M, 0, cz + 0.75, 2.2, 0.8, r=random.Random(len(M.name)), m=board_m, frame=beam, chars=3)
     for s in (1, 3):
         with M.side(uw, ud, s):
@@ -317,7 +317,7 @@ def shop_shell(M, tile='t_tile_grey', wall='t_plaster_white', dado='t_brick_grey
     with M.side(uw, ud, 2):
         for x in (-2.4, 2.4):
             T.lattice_window(M, x, cz + 0.9, 1.1, 1.0, 'bars')
-    T.bracket_band(M, uw, ud, z2, step=2.0, out=0.5, slope=0.5, hb=0.5, beam=beam, paint=paint)
+    T.bracket_band(M, uw, ud, z2, step=2.8, out=0.5, slope=0.5, hb=0.5, beam=beam, paint=paint)
     T.roof(M, 'xieshan', 0, 0, z2, uw + 2.4, ud + 2.4, 2.7, tile=tile, over=1.2, ornament=ridge_orn, orn_m=orn_m)
     # lanterns in the outer bays, the hanging emblem sign on the right front column
     za = zg - hb - 0.26
@@ -343,7 +343,7 @@ def inside(M, which):
 def counter(M, x, y, w, d=0.8, h=0.95, body='t_timber', top='t_black_lac', panel='t_red_dull', yaw=0.0):
     """A shop counter standing on the platform, its top at PH + h."""
     with M.at(x, y, 0, yaw):
-        M.box(0, 0, PH - 0.03, w, d, h - 0.06, body)
+        M.box(0, 0, PH - 0.03, w, d, h - 0.03, body)
         M.box(0, 0, PH + h - 0.08, w + 0.12, d + 0.1, 0.08, top)
         M.box(0, -d / 2 - 0.01, PH + 0.12, w - 0.2, 0.06, h - 0.4, panel)
         M.box(0, 0, PH - 0.03, w + 0.06, d + 0.06, 0.12, 't_timber_dark')
@@ -415,6 +415,7 @@ def shop_weapon(M):
         for x in (-0.15, 0.15):
             M.box(x, 0, PH + 0.3, 0.08, 0.12, 0.55, 't_timber_dark')
         M.prism(octagon(0.0, PH + 0.86, 0.32, 12), -0.1, 0.1, 't_stone_grey', axis='x')
+        M.box(0, 0, PH + 0.82, 0.42, 0.08, 0.08, 't_iron')
         M.box(0.5, 0, PH + 0.36, 0.3, 0.42, 0.22, 't_timber')
     M.collide(-0.7, 1.7, PH, 1.3, 0.6, 1.2)
     # outside: two racks of polearms and two barrels of spears either side of the steps
@@ -425,13 +426,14 @@ def shop_weapon(M):
                 M.box(x, 0.05, -0.1, 0.12, 0.12, 2.3, 't_timber_dark')
             M.box(0, 0.05, 2.0, 1.5, 0.14, 0.14, 't_red')
             M.box(0, 0.05, 1.2, 1.3, 0.1, 0.08, 't_timber_dark')
-            for i in range(4):
-                polearm(M, -0.42 + i * 0.28, 0.05, 0.2, L=2.4, kind=['spear', 'ji', 'spear', 'dao'][(i + sx) % 4])
+            for i in range(3):
+                polearm(M, -0.35 + i * 0.35, 0.05, 0.2, L=2.4, kind=['spear', 'ji', 'dao'][(i + sx) % 3])
             M.box(0, 0.38, -0.1, 1.4, 0.3, 0.2, 't_stone')                    # ties it to the platform
         M.collide(sx * 3.9, -4.75, 0, 1.5, 0.6, 2.4)
         with M.at(sx * 5.25, -4.75, 0):
+            M.box(0, 0.3, -0.1, 0.8, 0.6, 0.15, 't_stone')
             M.lathe(0, 0, [(0.3, -0.05), (0.36, 0.4), (0.3, 0.8)], 't_timber', n=10, mt='t_timber_dark')
-            for a in range(3):
+            for a in range(2):
                 polearm(M, 0.12 * math.cos(a * 2.1), 0.12 * math.sin(a * 2.1), 0.3, L=2.0 + 0.2 * a,
                         kind=['spear', 'ji', 'dao'][a])
         M.collide(sx * 5.25, -4.75, 0, 0.8, 0.8, 1.6)

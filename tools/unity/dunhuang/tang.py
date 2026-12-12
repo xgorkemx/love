@@ -224,10 +224,10 @@ def _f(u, a=0.42):
     return a * u + (1 - a) * u * u
 
 
-def _fracs(kf, mids):
+def _fracs(kf, mids, coarse=False):
     """Fractions across an edge, dense near both ends (within kf)."""
     kf = min(kf, 0.5)
-    ends = [0.0, kf * 0.22, kf * 0.48, kf * 0.75, kf]
+    ends = [0.0, kf * 0.32, kf * 0.66, kf] if coarse else [0.0, kf * 0.22, kf * 0.48, kf * 0.75, kf]
     fs = ends + [kf + (1 - 2 * kf) * i / mids for i in range(1, mids)] + [1 - e for e in reversed(ends)]
     out = []
     for f in sorted(fs):
@@ -321,8 +321,8 @@ def roof(M, kind, x, y, z, W, D, h, tile='t_tile_grey', over=1.1, t=0.3, lift=No
         us = sorted(set(round(u, 6) for u in us if u <= u_end + 1e-9))
         kfx = S / W
         kfy = S / D
-        FX = _fracs(kfx, 1 if res == 0 else 2)
-        FY = _fracs(kfy, 1)
+        FX = _fracs(kfx, 1 if res == 0 else 2, res == 0)
+        FY = _fracs(kfy, 1, res == 0)
 
         def warp(px, py, u, bottom=False):
             dx = W / 2 - abs(px)
@@ -439,7 +439,7 @@ def _gable(M, W, D, h, ze, z, t, over, u_w, lift, flare, S, tile, under, ridge, 
     us = [u_w * i / nlow for i in range(nlow + 1)]
     nup = 2 if res == 0 else 4
     us += [u_w + (1 - u_w) * i / nup for i in range(1, nup + 1)]
-    FX = _fracs(min(0.5, S * 0.6 / W), 1 if res == 0 else 2)
+    FX = _fracs(min(0.5, S * 0.6 / W), 1 if res == 0 else 2, res == 0)
     lift *= 0.45
     flare *= 0.3
     S2 = S * 0.6
@@ -590,7 +590,7 @@ def lattice_window(M, x, z, w, h, kind='bars', frame='t_timber_dark', paper='t_p
             bx = x - w / 2 + w * (i + 0.5) / n
             M.box(bx, yb, z - 0.04, bar, bar, h + 0.08, frame, k='ins')
     if kind in ('grid', 'cross'):
-        nz = max(2, int(h / gap))
+        nz = max(2, int(h / (gap * 1.5)))
         for j in range(nz):
             M.box(x, yb + 0.02, z + h * (j + 0.5) / nz - bar / 2, w + 0.08, bar, bar, frame, k='ins')
     if kind == 'cross':
@@ -628,17 +628,17 @@ def door(M, x, w, h, leaf='t_red_dull', frame='t_timber_dark', z=0.0, depth=0.25
 
 
 def lantern(M, x, y, z, r=0.22, m='t_lantern_red', light=True, cap='t_timber_dark', cord=0.18, colour=(1.0, 0.62, 0.38),
-            reach=8.0):
+            reach=8.0, n=8):
     """A paper lantern hanging from the point (x, y, z): cord, cap, a round
     glowing body, a foot and a tassel.  The cord's top must overlap whatever
     carries it."""
     hb = r * 2.2
     M.box(x, y, z - cord - 0.02, 0.03, 0.03, cord + 0.1, 't_iron')
     zt = z - cord
-    M.lathe(x, y, [(r * 0.45, -0.07), (r * 0.5, 0.0)], cap, n=8, z=zt - 0.02)
-    M.lathe(x, y, [(r * 0.42, 0), (r * 0.86, hb * 0.18), (r, hb * 0.5), (r * 0.86, hb * 0.82), (r * 0.42, hb)], m, n=10,
+    M.lathe(x, y, [(r * 0.45, -0.07), (r * 0.5, 0.0)], cap, n=6, z=zt - 0.02)
+    M.lathe(x, y, [(r * 0.42, 0), (r * 0.95, hb * 0.28), (r * 0.95, hb * 0.72), (r * 0.42, hb)], m, n=n,
             z=zt - hb - 0.04)
-    M.lathe(x, y, [(r * 0.45, -0.06), (r * 0.48, 0.03)], cap, n=8, z=zt - hb - 0.06)
+    M.lathe(x, y, [(r * 0.45, -0.06), (r * 0.48, 0.03)], cap, n=6, z=zt - hb - 0.06)
     M.box(x, y, zt - hb - 0.34, 0.05, 0.05, 0.3, 't_cloth_red')
     if light:
         M.light(x, y, zt - hb / 2, colour, reach)
@@ -670,7 +670,7 @@ def signboard(M, x, z, w, h, r=None, m='t_black_lac', glyph='t_gild', frame='t_r
                             ((-0.3, 0, 0.12, 1), (0.3, 0, 0.12, 1), (0, 0.4, 0.7, 0.1), (0, -0.05, 0.6, 0.1)),
                             ((0, 0.42, 0.9, 0.1), (0, 0, 0.12, 0.8), (-0.25, -0.2, 0.5, 0.1), (0.25, -0.4, 0.5, 0.1)),
                             ((0, 0, 1, 0.12), (0, 0, 0.12, 1), (-0.3, 0.35, 0.3, 0.1), (0.3, -0.35, 0.3, 0.1))])
-        for sx, sz, sw, sh in strokes:
+        for sx, sz, sw, sh in strokes[:3]:
             M.box(cx + sx * cs, -0.14, cz + sz * cs - sh * cs / 2, sw * cs, 0.05, sh * cs, glyph)
 
 
