@@ -188,7 +188,7 @@ Shader "Jade/Terrain"
             o.Normal = normalize(float3(dot(wn, t0), dot(wn, t1), dot(wn, t2)));
             o.Albedo = alb;
             o.Metallic = 0.0;
-            o.Smoothness = saturate(1.0 - arm.g) * 0.55;
+            o.Smoothness = saturate(1.0 - max(arm.g, 0.88));   // dry dirt and stone: never glossy (Godot: roughness >= 0.88)
             o.Occlusion = lerp(1.0, arm.r, 0.85);
             o.Alpha = 1.0;
         }
