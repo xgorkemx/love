@@ -566,7 +566,7 @@ def textures(hd, by, out):
         r = np.linalg.norm(Q - c, axis=1)
         shadow += smooth(R + 0.013, R + 0.004, r) * smooth(-0.001, 0.004, Q[:, 2] - c[2]) * (Q[:, 1] < c[1])
     # the base texture wears a heavy winged eyeliner: a clean version paints it over with the
-    # skin around the eyes (a thin lash line at the lid margin stays); the nose tip is toned
+    # skin around the eyes (80 %, so the lid keeps a soft lash shadow); the nose tip is toned
     # down to the cheek colour
     skin = np.median(C0[_g(Q, hd.cheek, (0.012, 0.02, 0.012)) > 0.5], axis=0)
     lum = C0.mean(1)
@@ -575,18 +575,21 @@ def textures(hd, by, out):
         c = hd.ec * np.array([s_, 1, 1])
         r = np.linalg.norm(Q - c, axis=1)
         lx = (Q[:, 0] - c[0]) * s_
-        zone = smooth(R + 0.016, R + 0.010, r) * (Q[:, 1] < c[1] + 0.004)
-        margin = smooth(R + 0.0015, R + 0.004, r) + smooth(0.6 * R, 0.95 * R, lx)   # keep the lash line on the lid itself
+        zone = smooth(R + 0.018, R + 0.012, r) * (Q[:, 1] < c[1] + 0.004)
         dark = smooth(0.85, 0.55, lum / max(float(skin.mean()), 1e-4))
-        liner = np.maximum(liner, zone * np.clip(margin, 0, 1) * dark)
+        liner = np.maximum(liner, zone * dark)
     near = np.zeros(len(Q), bool)
     for s_ in (1.0, -1.0):
         near |= np.linalg.norm(Q - hd.ec * np.array([s_, 1, 1]), axis=1) < R + 0.02
-    ref = np.median(C0[near & (liner < 0.05) & (lum > 0.8 * skin.mean())], axis=0) if (near & (liner < 0.05)).any() else skin
-    clean = C0 * (1 - liner[:, None]) + ref * liner[:, None]
-    nose = 0.55 * _g(Q, hd.tip + np.array([0, 0.004, 0.002]), (0.012, 0.02, 0.011))
-    clean = clean * (1 - nose[:, None]) + (clean * skin / np.maximum(clean.mean(1, keepdims=True), 1e-4) * clean.mean(1, keepdims=True) / max(float(skin.mean()), 1e-4)) * nose[:, None]
-    C0n = C0 * (1 - nose[:, None]) + clean * nose[:, None]
+    pick = near & (liner < 0.05) & (lum > 0.8 * skin.mean())
+    ref = np.median(C0[pick], axis=0) if pick.any() else skin
+    ref = ref * 0.88                                   # a little darker: the lid crease and lash shadow
+    clean = C0 * (1 - 0.8 * liner[:, None]) + ref * (0.8 * liner[:, None])
+    # nose tip toward the skin colour (same brightness)
+    nose = 0.6 * _g(Q, hd.tip + np.array([0, 0.004, 0.002]), (0.012, 0.02, 0.011))
+    tone = skin * (lum / max(float(skin.mean()), 1e-4))[:, None]
+    C0n = C0 * (1 - nose[:, None]) + tone * nose[:, None]
+    clean = clean * (1 - nose[:, None]) + tone * nose[:, None]
     rng = np.random.default_rng(7)
     for i, (L, name) in enumerate(zip(LOOKS, FACE_TEX)):
         a_ = L.get('liner', 1.0)

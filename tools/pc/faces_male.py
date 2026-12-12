@@ -454,10 +454,6 @@ def build(k, meshes, G=None):
     from mathutils import kdtree
     by = {o.name: o for o in meshes if o.type == 'MESH'}
     L = Landmarks(k, by)
-    for o in targets(meshes):
-        P = _world(o)
-        _add_keys(o, {n: field(P, L, f, eyeball=(o.name == 'Eyes'), brows=(o.name == 'Brows')) for n, f in FACES.items()})
-    # garments on the head: hats, helmets, hoods, headbands follow the skin under them
     head = by['Body_Head']
     Ph = _world(head)
     Dh = {n: field(Ph, L, f) for n, f in FACES.items()}
@@ -465,6 +461,21 @@ def build(k, meshes, G=None):
     for i, p in enumerate(Ph):
         kd.insert(p, i)
     kd.balance()
+    for o in targets(meshes):
+        P = _world(o)
+        if o.name == 'Brows':
+            # the brow hair moves with the skin right under it (all its layers alike, so it
+            # stays whole), plus its own shape; the lashes below it follow the lids (the field)
+            m = _ss(L.ez + 0.006, L.ez + 0.009, P[:, 2])[:, None]
+            skin = follow(o, kd, Ph, Dh, L, k=4)
+            d = {}
+            for n, f in FACES.items():
+                plain = field(P, L, f)
+                d[n] = (1 - m) * plain + m * skin[n] + (field(P, L, f, brows=True) - plain)
+            _add_keys(o, d)
+            continue
+        _add_keys(o, {n: field(P, L, f, eyeball=(o.name == 'Eyes')) for n, f in FACES.items()})
+    # garments on the head: hats, helmets, hoods, headbands follow the skin under them
     worn = []
     for o in meshes:
         if o.type != 'MESH' or o.name.startswith('Body_') or o in targets(meshes) or not len(o.data.vertices):
