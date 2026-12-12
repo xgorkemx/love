@@ -34,6 +34,7 @@ import numpy as np
 #   chin_z    chin down (+ = longer lower face)            chin_w  chin width (fraction)
 #   cheek_x/y/z  cheekbone out / forward / up               mid_y   whole midface forward (flatness)
 #   bridge    nose bridge forward (+) / lower (-)           tip_y, tip_z  nose tip forward / up
+#   hump      dorsal hump of the nose (aquiline)
 #   nose_w    alae out (m per side)                         brow_y  brow ridge forward   brow_z  brows up
 #   lip_u, lip_l  upper / lower lip forward (fullness)     mouth_w mouth width (fraction)
 #   eye_x     eye socket out (spacing, m per side)          eye_z   eye socket up
@@ -53,7 +54,7 @@ FACES = [
          lip_u=0.003, lip_l=0.004, mouth_w=-0.15, eye_x=0.002, eye_z=-0.002, hood=0.0015, lower=-0.0008, epi=0.0015, eye_len=-0.05),
     # Face3  Mongolic steppe: broad face, high wide cheekbones, flat low bridge, narrow hooded
     #        eyes with a strong epicanthic fold, firm wide jaw
-    dict(face_w=0.11, jaw_w=0.004, chin_w=0.15, cheek_x=0.0065, cheek_y=0.008, cheek_z=0.003,
+    dict(face_w=0.12, jaw_w=0.004, chin_w=0.15, cheek_x=0.010, cheek_y=0.010, cheek_z=0.005,
          mid_y=0.006, bridge=-0.010, tip_y=-0.007, nose_w=0.0022, brow_y=-0.005,
          lip_u=0.0005, lip_l=0.001, eye_x=0.0015, eye_z=0.001, slant=0.20, hood=0.0036, lower=0.0018, epi=0.0022, eye_len=-0.06, brow_arch=-0.002),
     # Face4  Southern (Lingnan) coast: heart face, short lower face, broad low nose, round open
@@ -61,9 +62,9 @@ FACES = [
     dict(face_w=0.04, vline=0.12, chin_y=-0.002, chin_z=-0.008, chin_w=-0.15, cheek_x=0.006, cheek_y=0.005,
          bridge=-0.008, tip_y=-0.004, tip_z=0.004, nose_w=0.006,
          lip_u=0.005, lip_l=0.0055, mouth_w=0.12, eye_z=-0.001, slant=-0.05, hood=0.0004, lower=-0.0014, eye_len=-0.03, brow_arch=0.001),
-    # Face5  Tibetan highland: long face, strong high cheekbones, straight bridge,
-    #        firm square chin, level hooded eyes
-    dict(jaw_w=0.005, vline=-0.06, chin_y=0.005, chin_z=0.012, chin_w=0.30, cheek_x=0.009, cheek_y=0.007, cheek_z=0.005,
+    # Face5  Tibetan highland: long face, strong square jaw and chin, strong high cheekbones,
+    #        straight bridge, level hooded eyes
+    dict(face_w=0.02, jaw_w=0.009, vline=-0.12, chin_y=0.008, chin_z=0.012, chin_w=0.40, cheek_x=0.009, cheek_y=0.007, cheek_z=0.005,
          bridge=-0.002, tip_z=-0.002, nose_w=0.0015, brow_z=0.001,
          lip_l=0.0015, eye_z=0.0015, slant=0.08, hood=0.003, lower=0.001, epi=0.002, brow_arch=-0.0015),
     # Face6  Central Asian (Turkic oasis): angular wide jaw, wide cheekbones, medium bridge, long
@@ -71,10 +72,10 @@ FACES = [
     dict(face_w=0.05, jaw_w=0.007, vline=-0.10, chin_y=0.005, chin_w=0.20, cheek_x=0.008, cheek_y=0.003, cheek_z=0.004,
          tip_y=0.002, nose_w=0.0005, brow_y=0.0015,
          lip_u=0.001, lip_l=0.0015, eye_x=0.001, slant=0.13, hood=0.0018, lower=0.0006, epi=0.0012, eye_len=0.12, brow_arch=0.0005),
-    # Face7  Persian / Sogdian: high straight nose with a long tip, large open almond eyes,
+    # Face7  Persian / Sogdian: high aquiline nose with a long tip, large open almond eyes,
     #        arched brows, oval face with a defined chin, very full lips
     dict(face_w=-0.03, vline=0.06, chin_y=0.006, chin_z=0.006, chin_w=-0.15, cheek_y=0.004, cheek_z=0.002,
-         bridge=0.005, tip_y=0.006, tip_z=-0.004, nose_w=-0.0006, brow_y=0.003, brow_z=0.004,
+         bridge=0.005, hump=0.0035, tip_y=0.007, tip_z=-0.005, nose_w=-0.0006, brow_y=0.003, brow_z=0.004,
          lip_u=0.005, lip_l=0.0055, mouth_w=0.06, eye_z=0.001, slant=0.05, hood=-0.0018, lower=-0.0015, epi=-0.0008, eye_len=0.18, brow_arch=0.003),
     # Face8  Western (Frankish / Byzantine provinces): narrow face, square jaw, chin forward,
     #        high narrow nose with an up-turned tip, deep-set eyes under a firmer brow, thin lips
@@ -204,6 +205,8 @@ def field(P, f, hd):
     D[:, 1] -= p('mid_y') * _g(P, hd.mid, (0.045, 0.03, 0.022))
     # nose
     D[:, 1] -= p('bridge') * _g(P, hd.nasion + np.array([0, -0.004, -0.012]), (0.007, 0.02, 0.016))
+    # dorsal hump: an aquiline profile (+) or a straight / scooped one (-)
+    D[:, 1] -= p('hump') * _g(P, np.array([0.0, hd.tip[1] + 0.011, hd.tip[2] + 0.017]), (0.006, 0.012, 0.008))
     gt = _g(P, hd.tip, (0.011, 0.012, 0.009))
     D[:, 1] -= p('tip_y') * gt
     D[:, 2] += p('tip_z') * gt
