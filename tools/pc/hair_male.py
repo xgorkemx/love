@@ -358,7 +358,7 @@ def drape(sc, mesh, pole, *, nb=120, clump=5, azim=None, stick_fn=None, margin=0
             for j, (pp, ss) in enumerate(zip(P, S)):
                 loc, nr = sc.nearest(pp, sc.head)
                 front = max(0.0, -(pp[1] - sc.C[1])) / max(np.linalg.norm(pp[:2] - sc.C[:2]), 1e-6)
-                tl = 0.04 + 0.05 * front                 # a long, gentle rise from the forehead hairline
+                tl = 0.065 - 0.025 * front + 0.05 * front   # a long, gentle rise from the hairline (front and nape)
                 m = -0.0015 + (margin + 0.0015) * _ss(L, L - tl, ss) ** 1.3   # tucked under the skin at the edge
                 P[j] = loc + nr * m
         if tapered:
@@ -549,8 +549,8 @@ def _clumps(sc, mesh, strands, NRM, nb, rng, mat, layers=2, wscale=1.0, lockw=1.
                 edge = np.array([_ss(S[-2], S[-2] - 0.05, x) for x in S])
                 he = Q[-2]
                 fr = _ss(-0.3, 0.6, -(he[1] - sc.C[1]) / max(np.linalg.norm(he[:2] - sc.C[:2]), 1e-6))   # 1 front, 0 back
-                d0, d1 = 0.012 + 0.028 * fr, 0.002 + 0.008 * fr
-                sink = np.array([_ss(S[-2] - d0, S[-2] - d1, x) for x in S]) * (th * 0.95 + 0.0035) * (0.45 + 0.55 * fr)
+                d0, d1 = 0.022 + 0.018 * fr, 0.003 + 0.007 * fr
+                sink = np.array([_ss(S[-2] - d0, S[-2] - d1, x) for x in S]) * (th * 0.95 + 0.0035) * (0.75 + 0.25 * fr)
                 Q = Q + M * (lift * edge - sink)[:, None] + B * (bow * edge)[:, None]
                 clump_tube(mesh, Q[::-1], M[::-1], w, th, sides=5, twist=rng.uniform(-0.8, 0.8), curl=0.0, mat=mat,
                            band=band, root=1.0, tipexp=1.4)
@@ -561,7 +561,8 @@ def _clumps(sc, mesh, strands, NRM, nb, rng, mat, layers=2, wscale=1.0, lockw=1.
                     w = min(w, 0.022 + 0.006 * rng.uniform())
                     w = max(w, rng.uniform(0.014, 0.020))
                     if front_lock:
-                        w = max(w, rng.uniform(0.020, 0.027) * lockw)
+                        w = max(w, rng.uniform(0.022, 0.028) * lockw)
+                        w = min(w, 0.042)
                 th = w * (0.42 + 0.38 * hg)
                 clump_tube(mesh, Q, M, w, th, sides=6 if hg > 0.5 else 5, twist=rng.uniform(-0.8, 0.8),
                            curl=rng.uniform(0.003, 0.008), mat=mat, band=band, root=0.6,
@@ -915,17 +916,17 @@ def style_crownbun(sc, m):
     def stick(b):
         return abs(math.atan2(math.sin(b), math.cos(b))) < 0.95
     drape(sc, m, pole, nb=104, clump=5, margin=0.013, max_len=lambda b: 0.62, stop=stop, stick_fn=stick, seed=41,
-          a0=0.06, front_max=1.3, layers=3)
+          a0=0.06, front_max=0.0, layers=3)
     g, gn = sc.surface(pole)
     ax = _n(gn * 0.5 + _n(pole) * 0.5)
     c = g + ax * 0.004
-    tube(m, coil(c, ax, 0.027, 0.010, 1.7, 0.040, n=80), lambda t: 0.0135 * (1 - 0.35 * t) + 0.0045,
-         clumps=8, per=4, depth=0.30, seed=42)
-    tube(m, coil(c + ax * 0.030, ax, 0.016, 0.004, 1.2, 0.016, n=40, start=1.3), lambda t: 0.0095 * (1 - 0.4 * t) + 0.002,
+    tube(m, coil(c, ax, 0.032, 0.012, 1.8, 0.048, n=90), lambda t: 0.0160 * (1 - 0.3 * t) + 0.005,
+         clumps=9, per=4, depth=0.30, seed=42)
+    tube(m, coil(c + ax * 0.036, ax, 0.019, 0.005, 1.3, 0.020, n=48, start=1.3), lambda t: 0.0115 * (1 - 0.4 * t) + 0.0025,
          clumps=7, per=4, depth=0.30, seed=44)
-    ring_torus(m, c + ax * 0.009, ax, 0.026, 0.0030, mat=1)
-    a = c + ax * 0.024 + np.array([-0.052, 0.004, 0.0])
-    b = c + ax * 0.024 + np.array([0.050, -0.004, 0.0])
+    ring_torus(m, c + ax * 0.010, ax, 0.031, 0.0032, mat=1)
+    a = c + ax * 0.030 + np.array([-0.060, 0.004, 0.0])
+    b = c + ax * 0.030 + np.array([0.058, -0.004, 0.0])
     pin(m, a, b, r=0.0017, mat=1)
     bead(m, b, 0.0058, mat=2, scale=(1, 1, 1.3))
     for k in range(2):
@@ -955,15 +956,15 @@ def style_longflowing(sc, m):
     def stick(b):
         return abs(math.atan2(math.sin(b), math.cos(b))) < 0.72
     drape(sc, m, pole, nb=112, clump=5, margin=0.015, max_len=lambda b: 0.75, stop=stop, stick_fn=stick, seed=51,
-          a0=0.05, front_max=1.25, layers=3, wscale=1.6, spread=0.13, lockw=1.35)
+          a0=0.05, front_max=1.25, layers=3, wscale=1.6, spread=0.13, lockw=1.45)
     for sx in (-1, 1):                       # a full lock from each temple over the front of the shoulder
         st = np.array([sx * 0.066, -0.040, ez + 0.050])
         P = fall(sc, st, _n([sx * 0.35, 0.15, -1.0]), 0.30, grav=0.25, margin=0.010, h=0.005)
         if len(P) > 3:
             tt = np.linspace(0, 1, len(P))
             P[:, 0] += sx * 0.006 * np.sin(1.6 * math.pi * tt) * tt
-            tube(m, P, lambda t: 0.0150 * (1 - 0.5 * t ** 1.4), clumps=6, per=4, depth=0.32, twist=2.5, flat=0.62,
-                 seed=52 + sx, clumped_tip=0.7)
+            tube(m, P, lambda t: 0.0175 * (1 - 0.45 * t ** 1.6), clumps=6, per=4, depth=0.30, twist=2.0, flat=0.62,
+                 seed=52 + sx, clumped_tip=0.45)
 
 
 def style_moustachegoatee(sc, m):
@@ -985,17 +986,18 @@ def style_moustachegoatee(sc, m):
                 xr = 0.0018 + 0.0175 * f + rng.uniform(-0.0007, 0.0007)
                 zr = zsub - 0.0018 * row - 0.006 * f ** 1.6 + rng.uniform(-0.0007, 0.0007)
                 root = np.array([sx * xr, nose[1] + 0.02, zr])
+                xt = 0.017 + 0.011 * f + 0.0022 * row + rng.uniform(-0.0015, 0.0015)   # where this clump turns down
 
-                def dirf(p, sx=sx):
+                def dirf(p, sx=sx, xt=xt):
                     ax = abs(p[0])
-                    down = 0.30 + 2.2 * _ss(0.013, 0.027, ax)        # droops past the mouth corner
-                    return np.array([sx * (1.0 - 0.75 * _ss(0.022, 0.032, ax)), 0.1, -down])
-                ln = 0.016 + 0.020 * f ** 1.3 + 0.004 * (3 - row) * f + rng.uniform(-0.002, 0.003)
-                w = 0.0078 - 0.0006 * row - 0.0012 * f + rng.uniform(-0.0008, 0.0008)
-                face_clump(sc, m, root, dirf, ln, w, off0=-0.0006, off1=0.0017 + 0.0008 * (3 - row), rng=rng,
-                           thick=0.5, tipexp=1.5, curl=0.0006, root_w=0.7, h=0.0019)
+                    down = 0.45 + 2.4 * _ss(xt - 0.008, xt + 0.002, ax)        # droops past the mouth corner
+                    return np.array([sx * (1.0 - 0.8 * _ss(xt - 0.004, xt + 0.004, ax)), 0.1, -down])
+                ln = 0.016 + 0.017 * f ** 1.2 + 0.003 * (3 - row) * f + rng.uniform(-0.002, 0.003)
+                w = 0.0110 - 0.0008 * row - 0.0018 * f + rng.uniform(-0.0010, 0.0010)   # about 1 cm clumps
+                face_clump(sc, m, root, dirf, ln, w, off0=-0.0006, off1=0.0015 + 0.0009 * (3 - row), rng=rng,
+                           thick=0.42, tipexp=1.5, curl=0.0006, root_w=0.75, h=0.0019)
     # goatee
-    tip = np.array([0.0, chin[1] + 0.012, zb - 0.030])
+    tip = np.array([0.0, chin[1] + 0.014, zb - 0.026])
 
     def free(q):
         return q[2] < zb + 0.006
@@ -1003,8 +1005,8 @@ def style_moustachegoatee(sc, m):
     def gdir(p):
         if p[2] < zb + 0.006:
             return tip - p
-        return np.array([-p[0] * 3.0, -0.12, -1.0])
-    for k in range(46):
+        return np.array([-p[0] * 0.9, -0.12, -1.0])
+    for k in range(52):
         u = rng.uniform(-1, 1)
         if k < 12:                                 # soul patch: just under the lower lip, narrowing down
             root = np.array([u * 0.0065, chin[1] - 0.01, zlip - 0.014 + rng.uniform(-0.0015, 0.0015)])
@@ -1012,9 +1014,9 @@ def style_moustachegoatee(sc, m):
             w = 0.0062 + rng.uniform(-0.0008, 0.0008)
         else:                                      # chin tuft to the point below the chin
             zr = chin[2] + 0.010 - rng.uniform(0, 0.024)
-            root = np.array([u * 0.0165 * (1 - 0.25 * _ss(chin[2] - 0.004, chin[2] - 0.016, zr)), chin[1] - 0.01, zr])
+            root = np.array([u * 0.019 * (1 - 0.2 * _ss(chin[2] - 0.004, chin[2] - 0.016, zr)), chin[1] - 0.01, zr])
             ln = (root[2] - tip[2]) * 1.12 + 0.006 * (1 - abs(u)) + rng.uniform(0, 0.005)
-            w = 0.0085 + rng.uniform(-0.0012, 0.0014)
+            w = 0.0105 + rng.uniform(-0.0015, 0.0018)
         face_clump(sc, m, root, gdir, ln, w, off0=-0.0006, off1=0.0018 + 0.0009 * (k % 3), free=free, rng=rng,
                    thick=0.55, tipexp=1.5, h=0.0021, root_w=0.7)
 
@@ -1022,6 +1024,36 @@ def style_moustachegoatee(sc, m):
 BUILDERS = {'Hair_Topknot': style_topknot, 'Hair_LowPonytail': style_lowponytail, 'Hair_SlickedKnot': style_slickedknot,
             'Hair_CrownBun': style_crownbun, 'Hair_LongFlowing': style_longflowing,
             'Hair_MoustacheGoatee': style_moustachegoatee}
+
+
+def _unbury(sc, m, deep=0.0008, clamp=0.0012):
+    """The clump roots are tucked under the skin at the hairline (a soft edge): drop the faces
+    that lie wholly under the head / body surface (never seen) and pull the remaining buried
+    vertices up to `clamp` under the skin, so nothing sits deep inside the head (the face keys
+    move skin and hair by the same field, so they stay together)."""
+    V = np.array(m.V)
+    d = np.zeros(len(V))
+    loc = np.zeros_like(V)
+    nrm = np.zeros_like(V)
+    for i, q in enumerate(V):
+        l, n_, _, dist = sc.body.find_nearest(sc.V(q))
+        l, n_ = np.array(l), np.array(n_)
+        d[i] = dist if np.dot(q - l, n_) >= 0 else -dist
+        loc[i], nrm[i] = l, n_
+    keep = [k for k, f in enumerate(m.F) if not all(d[i] < -deep for i in f)]
+    used = sorted({i for k in keep for i in m.F[k]})
+    remap = {o: n for n, o in enumerate(used)}
+    out = Mesh()
+    nb = 0
+    for o in used:
+        p = V[o]
+        if d[o] < -clamp:
+            p = loc[o] - nrm[o] * clamp
+            nb += 1
+        out.add(p, m.UV[o])
+    for k in keep:
+        out.face(tuple(remap[i] for i in m.F[k]), m.M[k])
+    return out, nb
 
 
 # ------------------------------------------------------------------ Blender objects
@@ -1098,6 +1130,7 @@ def build(k, by, ec, neck, hair_mat, G=None, names=None):
     for name in names or STYLES:
         m = Mesh()
         BUILDERS[name](sc, m)
-        print('HAIR %s: %d verts, %d faces' % (name, len(m.V), len(m.F)))
+        m, nb = _unbury(sc, m)
+        print('HAIR %s: %d verts, %d faces (%d buried verts clamped)' % (name, len(m.V), len(m.F), nb))
         out.append(_object(name, m, mats, arm, neck))
     return out
