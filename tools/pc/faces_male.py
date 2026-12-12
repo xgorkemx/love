@@ -702,7 +702,7 @@ def _hairline(L, P, front=0.048, nape=0.075):
     ez = L.ez
     f = front - 0.006
     tab_a = [0, 15, 30, 45, 60, 75, 90, 108, 125, 145, 180]
-    tab_z = [ez + f - 0.008, ez + f - 0.005, ez + f - 0.002, ez + f - 0.004, ez + 0.028, ez + 0.019, ez + 0.010, ez + 0.003, ez - 0.03,
+    tab_z = [ez + f - 0.011, ez + f - 0.005, ez + f + 0.004, ez + f + 0.003, ez + 0.030, ez + 0.019, ez + 0.010, ez + 0.003, ez - 0.03,
              L.neck + nape + 0.012, L.neck + nape]
     return np.interp(th, tab_a, tab_z)
 
@@ -1032,7 +1032,7 @@ def make_hair(k, by, G=None):
             # fine point, so the front edge is a soft zigzag of tips, never a straight line
             near = r_[2] < _hairline_soft(L, r_[None], front)[0] + 0.014
             if is_row or near:
-                r_ = r_ + np.array([0.0, 0.0, -rng.uniform(0.0, 0.008 if is_row else 0.005)])
+                r_ = r_ + np.array([0.0, 0.0, -rng.uniform(0.0, 0.011 if is_row else 0.006)])
                 w *= rng.uniform(0.5, 0.85) if w0 > 0.0105 else 1.0      # broad styles: finer clumps at the front
             ly = (0.3 if is_row else rng.uniform(0.15, 1.0)) * lay * (1 + 2.0 * _ss(ez + 0.04, ez + 0.10, r_[2]))
             # clumps from the hairline lie flat (no tufts standing off the forehead)
