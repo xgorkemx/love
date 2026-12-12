@@ -1010,9 +1010,10 @@ def make_hair(k, by, G=None):
 
     def scalp(target, n=8, w0=0.0095, ratio=0.30, sides=4, lay=0.004, keep=None, N=120, front=0.048,
               zfree=None, grav=(0, 0.35, -1), nfree=0, fstep=0.016, stop_r=None, lift=0.0, length=None,
-              curl=0.0, step_min=0.006, rowr=0.005, upfront=0.0, pw=1.6):
+              curl=0.0, step_min=0.006, rowr=0.005, upfront=0.0, pw=1.6, swept=False):
         """Clumps from roots over the scalp. target(p) gives the combing direction (a function)
-        or a point (combed to it)."""
+        or a point (combed to it). swept: combed back from the hairline (full roots on a clean
+        curved line, tapering toward the knot) instead of a soft fringe of tips."""
         roots, row = _roots(head, L, N, rng, front, keep, rowr=rowr)
         out = []
         for r_, is_row in zip(roots, row):
@@ -1032,7 +1033,7 @@ def make_hair(k, by, G=None):
             # fine point, so the front edge is a soft zigzag of tips, never a straight line
             near = r_[2] < _hairline_soft(L, r_[None], front)[0] + 0.014
             if is_row or near:
-                r_ = r_ + np.array([0.0, 0.0, -rng.uniform(0.0, 0.011 if is_row else 0.006)])
+                r_ = r_ + np.array([0.0, 0.0, -rng.uniform(0.0, 0.002 if swept else (0.011 if is_row else 0.006))])
                 w *= rng.uniform(0.5, 0.85) if w0 > 0.0105 else 1.0      # broad styles: finer clumps at the front
             ly = (0.3 if is_row else rng.uniform(0.15, 1.0)) * lay * (1 + 2.0 * _ss(ez + 0.04, ez + 0.10, r_[2]))
             # clumps from the hairline lie flat (no tufts standing off the forehead)
@@ -1046,7 +1047,7 @@ def make_hair(k, by, G=None):
             if len(path) < 3:
                 continue
             out.append(_strand(path, w, th, ratio, sides, rng.normal() * 0.12, int(rng.integers(NB)), 0, pw=pw,
-                               r0=rng.uniform(0.3, 0.6) if (is_row or near) else 0.4))
+                               r0=rng.uniform(0.8, 1.0) if swept else (rng.uniform(0.3, 0.6) if (is_row or near) else 0.4)))
         return out
 
     def hang(starts, n, step, w0, grav, sides=4, ratio=0.4, off=0.006, curl=0.25, inertia=0.6, d0=None, pw=2.5):
@@ -1104,7 +1105,7 @@ def make_hair(k, by, G=None):
     K = np.array([0.0, 0.012, T + 0.004])
     Bc = K + (0, 0, 0.016)
     parts = [under('up')]
-    parts += scalp(K, n=9, stop_r=0.013, lay=0.004, N=100)
+    parts += scalp(K, n=9, stop_r=0.013, lay=0.004, N=100, swept=True)
     parts += _wrap_bun(Bc, 0.019, 26, rng)
     parts.append(_sweep(G, *_ring(Bc + (0, 0, -0.012), 0.0175, 0.0042), k=0, amp=0, seg=12, mat=1, closed=True)[:6])
     parts.append(_sweep(G, np.array([Bc + (-0.034, 0, 0.004), Bc + (0.036, 0, 0.004)]), np.array([0.0016, 0.0016]), k=0, amp=0, seg=8, mat=3))
@@ -1118,7 +1119,7 @@ def make_hair(k, by, G=None):
     # 2  long low ponytail tied with a ribbon
     t0 = back(ez - 0.035, gap=0.010)
     parts = [under(ez - 0.04)]
-    parts += scalp(t0 + (0, -0.006, 0), n=9, stop_r=0.012, lay=0.0035, upfront=1.5, N=100)
+    parts += scalp(t0 + (0, -0.006, 0), n=9, stop_r=0.012, lay=0.0035, upfront=1.5, N=100, swept=True)
     parts += hang([t0 + (rng.normal() * 0.007, 0.002, rng.normal() * 0.004) for _ in range(24)], 15, 0.019, 0.0115,
                   (0, 0.2, -1), d0=(0, 0.6, -1), off=0.007)
     parts.append(_sweep(G, *_ring(t0 + (0, 0.002, -0.010), 0.0135, 0.004, axis='y'), k=0, amp=0, seg=12, mat=1, closed=True)[:6])
@@ -1129,7 +1130,7 @@ def make_hair(k, by, G=None):
     # 3  slicked back to a small knot held by a small metal crown and a jade pin (the master)
     kc = back(ez + 0.07, gap=0.004)
     parts = [under(ez + 0.02, front=0.068)]
-    parts += scalp(kc + (0, -0.004, 0), n=9, stop_r=0.010, lay=0.0015, w0=0.008, N=140, upfront=1.5)
+    parts += scalp(kc + (0, -0.004, 0), n=9, stop_r=0.010, lay=0.0015, w0=0.008, N=140, upfront=1.5, swept=True)
     parts += _wrap_bun(kc + (0, 0.010, 0.002), 0.0115, 14, rng, scale=(1, 0.8, 1), w0=0.0045)
     parts.append(_sweep(G, *_ring(kc + (0, 0.010, 0.002), 0.0125, 0.0022, axis='y'), k=0, amp=0, seg=12, mat=3, closed=True)[:6])
     parts.append(_sweep(G, np.array([kc + (-0.026, 0.012, 0.004), kc + (0.028, 0.012, 0.004)]), np.array([0.0014, 0.0014]), k=0, amp=0, seg=8, mat=2))
@@ -1139,7 +1140,7 @@ def make_hair(k, by, G=None):
     bc = np.array([0.0, 0.045, T - 0.012])
     upper = lambda c: (c[:, 2] > ez + 0.062) | ((c[:, 1] < 0.0) & (c[:, 2] > ez + 0.03))
     parts = [under('up')]
-    parts += scalp(bc, n=9, stop_r=0.012, lay=0.004, keep=upper, N=80)
+    parts += scalp(bc, n=9, stop_r=0.012, lay=0.004, keep=upper, N=80, swept=True)
     parts += scalp(lambda p: np.array([np.sign(p[0]) * 0.25, 0.8, -0.6]), n=6, nfree=8, length=0.06, keep=lambda c: ~upper(c),
                    N=40, zfree=ez + 0.01, grav=(0, 0.8, -1), w0=0.016, ratio=0.42, lay=0.004, curl=0.15, step_min=0.012, fstep=0.026, rowr=0.009, pw=3.0)
     parts += _wrap_bun(bc + (0, 0, 0.008), 0.016, 20, rng)
@@ -1184,8 +1185,8 @@ def make_hair(k, by, G=None):
             c = _spline([s0, (sx * (0.079 + 0.003 * j), -0.028 + 0.004 * j, ez - 0.004), (sx * (0.087 + 0.004 * j), -0.024, nz - 0.04),
                          (sx * (0.096 + 0.005 * j), -0.048 + 0.006 * j, 1.52), (sx * (0.102 + 0.006 * j), -0.070 + 0.008 * j, 1.45 - 0.012 * j)], 13)
             c = body.keep_out(c, np.full(len(c), 0.003), 0.003)
-            th = np.c_[np.full(len(c), sx), np.full(len(c), -0.5), np.zeros(len(c))]
-            parts.append(_strand(c, 0.016 * rng.uniform(0.9, 1.1), th, 0.4, 5, rng.normal() * 0.2, int(rng.integers(NB)), 0, pw=2.2))
+            th = np.c_[np.full(len(c), 0.35 * sx), np.full(len(c), -1.0), np.zeros(len(c))]
+            parts.append(_strand(c, 0.022 * rng.uniform(0.9, 1.1), th, 0.3, 5, rng.normal() * 0.2, int(rng.integers(NB)), 0, pw=3.5))
     styles['Hair_LongFlowing'] = parts
 
     # 7  a thin long moustache and a small goatee (the master), lying on the skin
@@ -1198,12 +1199,12 @@ def make_hair(k, by, G=None):
                                16, 0.0036, off)
             parts.append(_strand(path, 0.0026 * (1.1 - 0.15 * j), th, 0.6, 5, 0.0, int(rng.integers(NB)), 0,
                                  (0.6 + 0.4 * _ss(0, 0.2, np.linspace(0, 1, len(path)))) * (1 - 0.85 * np.linspace(0, 1, len(path)) ** 1.5)))
-    for j in range(7):
-        x0 = (j - 3) * 0.003
-        r0 = np.array([x0, yf, zm - 0.012 - 0.002 * (abs(j - 3) % 2)])
+    for j in range(9):
+        x0 = (j - 4) * 0.0028
+        r0 = np.array([x0, yf, zm - 0.012 - 0.002 * (abs(j - 4) % 2)])
         off = np.r_[np.full(8, 0.0022), [0.003, 0.0045]]
         path, th = gr.grow(r0, lambda p, x0=x0: np.array([-x0 * 1.5, -0.25, -1.0]), 10, 0.0045, off)
-        parts.append(_strand(path, 0.004 * (1.2 - 0.1 * abs(j - 3)), th, 0.5, 5, rng.normal() * 0.3, int(rng.integers(NB)), 0, pw=2.0))
+        parts.append(_strand(path, 0.005 * (1.2 - 0.08 * abs(j - 4)), th, 0.5, 5, rng.normal() * 0.3, int(rng.integers(NB)), 0, pw=2.0))
     styles['Hair_MoustacheGoatee'] = parts
 
 
