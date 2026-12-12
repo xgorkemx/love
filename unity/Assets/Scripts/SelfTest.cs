@@ -53,7 +53,7 @@ namespace Jade
             int netArg = Array.IndexOf(cmd, "-jadenet");
             string netWhere = netArg >= 0 && netArg + 1 < cmd.Length ? cmd[netArg + 1] : "";
             // -jadeall: every walk, and the online one too when a server is named
-            if (Array.IndexOf(cmd, "-jadeall") < 0 && (Array.IndexOf(cmd, "-jadeskills") >= 0 || Array.IndexOf(cmd, "-jadearms") >= 0 || Array.IndexOf(cmd, "-jadelook") >= 0 || Array.IndexOf(cmd, "-jadequest") >= 0 || Array.IndexOf(cmd, "-jadepets") >= 0 || Array.IndexOf(cmd, "-jademall") >= 0 || Array.IndexOf(cmd, "-jadestatus") >= 0 || Array.IndexOf(cmd, "-jadebag") >= 0 || Array.IndexOf(cmd, "-jadeicons") >= 0 || Array.IndexOf(cmd, "-jadecity") >= 0 || Array.IndexOf(cmd, "-jadebridge") >= 0 || Array.IndexOf(cmd, "-jadeoptions") >= 0 || Array.IndexOf(cmd, "-jadescene") >= 0 || Array.IndexOf(cmd, "-jaderealm") >= 0 || netWhere != ""))
+            if (Array.IndexOf(cmd, "-jadeall") < 0 && (Array.IndexOf(cmd, "-jadeskills") >= 0 || Array.IndexOf(cmd, "-jadearms") >= 0 || Array.IndexOf(cmd, "-jadelook") >= 0 || Array.IndexOf(cmd, "-jadequest") >= 0 || Array.IndexOf(cmd, "-jadepets") >= 0 || Array.IndexOf(cmd, "-jademall") >= 0 || Array.IndexOf(cmd, "-jadestatus") >= 0 || Array.IndexOf(cmd, "-jadebag") >= 0 || Array.IndexOf(cmd, "-jadeicons") >= 0 || Array.IndexOf(cmd, "-jadecity") >= 0 || Array.IndexOf(cmd, "-jadedh") >= 0 || Array.IndexOf(cmd, "-jadebridge") >= 0 || Array.IndexOf(cmd, "-jadeoptions") >= 0 || Array.IndexOf(cmd, "-jadescene") >= 0 || Array.IndexOf(cmd, "-jaderealm") >= 0 || netWhere != ""))
             {
                 // only some of the walks (a short run, for working on them)
                 if (Array.IndexOf(cmd, "-jadeskills") >= 0)
@@ -71,6 +71,8 @@ namespace Jade
                 if (Array.IndexOf(cmd, "-jadebag") >= 0) yield return BagWalk(p);
                 if (Array.IndexOf(cmd, "-jadeicons") >= 0) yield return IconsWalk(p);
                 if (Array.IndexOf(cmd, "-jadecity") >= 0) yield return CityWalk(p);
+                // -jadedh: Dunhuang's views alone (a short run, for the city's pictures)
+                if (Array.IndexOf(cmd, "-jadedh") >= 0 && Array.IndexOf(cmd, "-jadecity") < 0) yield return DunhuangViews(p);
                 if (Array.IndexOf(cmd, "-jadebridge") >= 0) yield return BridgeWalk(p);
                 if (Array.IndexOf(cmd, "-jadeoptions") >= 0) yield return OptionsWalk(p);
                 if (Array.IndexOf(cmd, "-jadescene") >= 0) yield return SceneWalk(p);
@@ -5116,6 +5118,40 @@ namespace Jade
             Hud.I.Hidden = false;
         }
 
+        // Dunhuang's views, by the places in StreamingAssets/world/city1.json:
+        // Godot x, z; the way the camera looks; pitch; distance
+        static readonly (string, float, float, float, float, float)[] DhViews =
+        {
+            ("dh_01_south_gate", 0f, -146f, 0f, 7f, 22f),
+            ("dh_02_main_street", 0f, -104f, 0f, 8f, 10f),
+            ("dh_03_plaza", 0f, -26f, 0f, 14f, 15f),
+            ("dh_04_plaza_water", 0f, -12f, 0f, 32f, 10f),
+            ("dh_05_weapon_shop", 14f, -24f, 270f, 8f, 12f),
+            ("dh_06_jewel_shop", -14f, 24f, 90f, 8f, 12f),
+            ("dh_07_hall", 0f, -50f, 180f, 10f, 18f),
+            // the palace stands at (-80, -90), 69 m wide, its front to the north at about z -55
+            ("dh_08_palace", -80f, -56f, 180f, 24f, 62f),
+            ("dh_08b_palace_above", -80f, -88f, 150f, 42f, 105f),
+            // the brick pagoda at (98, 50): far enough back that its top is in the picture
+            ("dh_09_pagoda", 98f, 34f, 0f, 16f, 58f),
+            ("dh_10_canal", 30f, 70f, 270f, 22f, 12f),
+            ("dh_11_east_street", 60f, 0f, 270f, 8f, 10f),
+            ("dh_12_houses", 36f, 44f, 180f, 10f, 14f),
+            ("dh_13_above_south", 0f, -40f, 0f, 38f, 120f),
+            ("dh_14_above_north", 10f, 60f, 200f, 30f, 95f),
+        };
+
+        IEnumerator DunhuangViews(Player p)
+        {
+            Hud.I.Hidden = true;
+            foreach (var v in DhViews)
+            {
+                p.Place(G.OnGround(G.P(v.Item2, 0f, v.Item3)), Quaternion.Euler(0f, v.Item4, 0f));
+                CameraRig.I.SetView(v.Item4, v.Item5, v.Item6);
+                yield return Shot(v.Item1, v.Item1 == "dh_01_south_gate" ? 50 : 14);
+            }
+        }
+
         IEnumerator CityWalk(Player p)
         {
             Note("city kit: ready " + City2.Ready + ", models " + City2.Models.Count);
@@ -5156,30 +5192,8 @@ namespace Jade
             // ---- Dunhuang, rebuilt from its own kit (tools/unity/dunhuang)
             Note("dunhuang kit: ready " + City1.Ready + ", models " + City1.Models.Count + ", pools " + City1.Kit.Water.Count);
             Check(City1.Ready && City1.Models.Count > 150, "the rebuilt Dunhuang is not in this build");
-            var dviews = new (string, float, float, float, float, float)[]
-            {
-                ("dh_01_south_gate", 0f, -146f, 0f, 7f, 22f),
-                ("dh_02_main_street", 0f, -104f, 0f, 8f, 10f),
-                ("dh_03_plaza", 0f, -26f, 0f, 14f, 15f),
-                ("dh_04_plaza_water", 0f, -12f, 0f, 32f, 10f),
-                ("dh_05_weapon_shop", 14f, -24f, 270f, 8f, 12f),
-                ("dh_06_jewel_shop", -14f, 24f, 90f, 8f, 12f),
-                ("dh_07_hall", 0f, -50f, 180f, 10f, 18f),
-                ("dh_08_palace", -80f, -52f, 180f, 12f, 30f),
-                ("dh_09_pagoda", 98f, 22f, 0f, 14f, 26f),
-                ("dh_10_canal", 30f, 70f, 270f, 22f, 12f),
-                ("dh_11_east_street", 60f, 0f, 270f, 8f, 10f),
-                ("dh_12_houses", 36f, 44f, 180f, 10f, 14f),
-                ("dh_13_above_south", 0f, -40f, 0f, 38f, 120f),
-                ("dh_14_above_north", 10f, 60f, 200f, 30f, 95f),
-            };
             int mirrors0 = Reflections.MirrorsDrawn;
-            foreach (var v in dviews)
-            {
-                p.Place(G.OnGround(G.P(v.Item2, 0f, v.Item3)), Quaternion.Euler(0f, v.Item4, 0f));
-                CameraRig.I.SetView(v.Item4, v.Item5, v.Item6);
-                yield return Shot(v.Item1, v.Item1 == "dh_01_south_gate" ? 50 : 14);
-            }
+            yield return DunhuangViews(p);
             int perCity = 0;
             foreach (var kit in Cities.All) perCity += kit.Models.Count > 0 ? 1 : 0;
             Note("reflections: level " + Reflections.Level + ", probes " + Reflections.Probes + " (drawn " + Reflections.ProbesDrawn + "), mirror pictures " + (Reflections.MirrorsDrawn - mirrors0) + " on the Dunhuang tour, mirrors " + Reflections.Mirrors.Count);
