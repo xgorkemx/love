@@ -380,7 +380,6 @@ func apply_appearance() -> void:
 		var n := String(mi.name)
 		var show := false
 		var armour := ""
-		_set_face(mi, face)
 		if n in ["Eyes", "Brows"]:
 			show = true
 		elif n.begins_with("Body_"):
@@ -403,8 +402,10 @@ func apply_appearance() -> void:
 			show = extras.has(n)
 		mi.visible = show
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		_park(mi, show)
 		if not show:
 			continue
+		_set_face(mi, face)
 		for s in mi.mesh.get_surface_count():
 			var base: Material = mi.mesh.surface_get_material(s)
 			if not base is StandardMaterial3D:
@@ -448,6 +449,20 @@ func apply_appearance() -> void:
 		model.scale = body_scale(appearance)
 	if pose:
 		pose.set_build(build_scales(preset.get("build", {}), skeleton))
+
+
+## A hidden part gives up its mesh until it is shown again (kept in the node's meta).
+## Every skinned mesh in the tree costs each avatar its own GPU copy of the vertices,
+## shown or not: ~12 MB for the ~200 parts of a body, of which a dozen are worn.
+## Hundreds of city folk and monsters filled the GPU (software Vulkan crashed in the
+## world); with the hidden parts parked an avatar costs ~0.3 MB.
+static func _park(mi: MeshInstance3D, show: bool) -> void:
+	if show:
+		if mi.mesh == null and mi.has_meta("parked_mesh"):
+			mi.mesh = mi.get_meta("parked_mesh")
+	elif mi.mesh != null:
+		mi.set_meta("parked_mesh", mi.mesh)
+		mi.mesh = null
 
 
 ## The preset's face on a mesh: its blend shape FaceN full, the other faces off
