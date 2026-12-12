@@ -125,7 +125,7 @@ namespace Jade
         }
 
         /// <summary>Percent modifiers of the passive skills, the build and what is cast on the character, merged once.</summary>
-        static Dictionary<string, float> Mods(Player p)
+        public static Dictionary<string, float> Mods(Player p)
         {
             mods.Clear();
             Skills.PassiveMods(mods);

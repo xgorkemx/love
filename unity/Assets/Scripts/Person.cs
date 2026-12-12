@@ -10,6 +10,7 @@ namespace Jade
         public string Title = "";       // "Armorer Gao Jin\n[Armor Shop]"
         public string Shop = "";
         public string TeleportCity = "";
+        public string Caravan = "";     // the city whose caravan master this is
         public float Height = 1.9f;
         public int Index;
         public Folk Design;
@@ -20,7 +21,7 @@ namespace Jade
         bool built;
         object data;
 
-        public bool Interactive => Shop != "" || TeleportCity != "" || (NpcId != "" && Quests.NpcNames.ContainsKey(NpcId));
+        public bool Interactive => Shop != "" || TeleportCity != "" || Caravan != "" || (NpcId != "" && Quests.NpcNames.ContainsKey(NpcId));
 
         public static Person Create(object d, Transform parent)
         {
@@ -34,6 +35,7 @@ namespace Jade
             p.Title = J.S(d, "label", go.name);
             p.Shop = J.S(d, "shop");
             p.TeleportCity = J.S(d, "teleport");
+            p.Caravan = J.S(d, "caravan");
             p.NpcId = J.S(d, "npc_id");
             p.Index = All.Count;
             var col = go.AddComponent<CapsuleCollider>();

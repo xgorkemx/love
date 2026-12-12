@@ -53,7 +53,7 @@ namespace Jade
             int netArg = Array.IndexOf(cmd, "-jadenet");
             string netWhere = netArg >= 0 && netArg + 1 < cmd.Length ? cmd[netArg + 1] : "";
             // -jadeall: every walk, and the online one too when a server is named
-            if (Array.IndexOf(cmd, "-jadeall") < 0 && (Array.IndexOf(cmd, "-jadeskills") >= 0 || Array.IndexOf(cmd, "-jadearms") >= 0 || Array.IndexOf(cmd, "-jadelook") >= 0 || Array.IndexOf(cmd, "-jadequest") >= 0 || Array.IndexOf(cmd, "-jadepets") >= 0 || Array.IndexOf(cmd, "-jademall") >= 0 || Array.IndexOf(cmd, "-jadestatus") >= 0 || Array.IndexOf(cmd, "-jadebag") >= 0 || Array.IndexOf(cmd, "-jadeicons") >= 0 || Array.IndexOf(cmd, "-jadecity") >= 0 || Array.IndexOf(cmd, "-jadebridge") >= 0 || Array.IndexOf(cmd, "-jadeoptions") >= 0 || Array.IndexOf(cmd, "-jadescene") >= 0 || netWhere != ""))
+            if (Array.IndexOf(cmd, "-jadeall") < 0 && (Array.IndexOf(cmd, "-jadeskills") >= 0 || Array.IndexOf(cmd, "-jadearms") >= 0 || Array.IndexOf(cmd, "-jadelook") >= 0 || Array.IndexOf(cmd, "-jadequest") >= 0 || Array.IndexOf(cmd, "-jadepets") >= 0 || Array.IndexOf(cmd, "-jademall") >= 0 || Array.IndexOf(cmd, "-jadestatus") >= 0 || Array.IndexOf(cmd, "-jadebag") >= 0 || Array.IndexOf(cmd, "-jadeicons") >= 0 || Array.IndexOf(cmd, "-jadecity") >= 0 || Array.IndexOf(cmd, "-jadebridge") >= 0 || Array.IndexOf(cmd, "-jadeoptions") >= 0 || Array.IndexOf(cmd, "-jadescene") >= 0 || Array.IndexOf(cmd, "-jaderealm") >= 0 || netWhere != ""))
             {
                 // only some of the walks (a short run, for working on them)
                 if (Array.IndexOf(cmd, "-jadeskills") >= 0)
@@ -63,6 +63,7 @@ namespace Jade
                 }
                 if (Array.IndexOf(cmd, "-jadeskills") >= 0 || Array.IndexOf(cmd, "-jadearms") >= 0) yield return ArmsWalk(p);
                 if (Array.IndexOf(cmd, "-jadequest") >= 0) yield return QuestWalk(p);
+                if (Array.IndexOf(cmd, "-jaderealm") >= 0) yield return RealmWalk(p);
                 if (Array.IndexOf(cmd, "-jadelook") >= 0) yield return LookWalk(p);
                 if (Array.IndexOf(cmd, "-jadepets") >= 0) yield return PetsWalk(p);
                 if (Array.IndexOf(cmd, "-jademall") >= 0) yield return MallWalk(p);
@@ -200,6 +201,7 @@ namespace Jade
             yield return AlchemyWalk(p);
             yield return LookWalk(p);
             yield return QuestWalk(p);
+            yield return RealmWalk(p);
             yield return PetsWalk(p);
             yield return ArmsWalk(p);
             if (netWhere != "") yield return NetWalk(p, netWhere);
@@ -2880,6 +2882,259 @@ namespace Jade
             p.Place(G.OnGroundMin(G.P(J.Get(J.Get(G.World, "player"), "start"))), Quaternion.identity);
             yield return Frames(6);
         }
+
+        Person CaravanMaster(string city)
+        {
+            foreach (var n in Person.All) if (n.Caravan == city) return n;
+            return null;
+        }
+
+        /// <summary>
+        /// The realm past Lv 30: the caravan trade between the two cities (buy,
+        /// the camel, raiders on the road, selling, the rank, a fall, the
+        /// teleporter's refusal, the saved file), the set bonuses of the city
+        /// armour, the glow of the + weapons, the new hunting grounds and the
+        /// Sun Colossus at its altar.
+        /// </summary>
+        IEnumerator RealmWalk(Player p)
+        {
+            Note("REALM");
+            int level0 = p.Level, gold0 = p.Gold, hp0 = p.Hp;
+            bool deathless0 = p.Deathless;
+            var worn0 = new Dictionary<string, Stack>();
+            foreach (string slot in Items.SetSlots) worn0[slot] = Items.WornPiece(slot);
+
+            // ---- the caravan
+            Caravan.Reset();
+            Person hong = CaravanMaster("dunhuang"), yusuf = CaravanMaster("constantinople");
+            Check(hong != null && yusuf != null, "the caravan masters do not stand in both cities (" + (hong != null) + ", " + (yusuf != null) + ")");
+            if (hong != null && yusuf != null)
+            {
+                Check(Caravan.CityAt(hong.transform.position) == "dunhuang" && Caravan.CityAt(yusuf.transform.position) == "constantinople", "a caravan master stands outside his city");
+                p.Level = Mathf.Max(p.Level, 30);
+                p.Gold = 50000;
+                p.Hp = p.Stat("maxHP");
+                yield return Meet(p, hong);
+                p.Talk(hong);
+                Check(CaravanUi.Open && CaravanUi.City == "dunhuang" && MMORPGWindowManager.IsOpen("caravan"), "speaking with the caravan master did not open his window");
+                yield return Shot("84_caravan_window", 8);
+                // goods of this city only, no more than the camel carries, no more than the purse pays
+                Check(CaravanUi.Buy(p, "amber", 1) != "", "Constantinople's amber could be bought in Dunhuang");
+                Check(CaravanUi.Buy(p, "jade", 6) == "" && CaravanUi.Buy(p, "tea", 4) == "", "ten crates could not be loaded");
+                Check(Caravan.Load == 10 && Caravan.Capacity == 10 && p.Gold == 50000 - 6 * 900 - 4 * 150, "the load is " + Caravan.Load + "/" + Caravan.Capacity + ", gold " + p.Gold);
+                Check(CaravanUi.Buy(p, "tea", 1) != "", "an eleventh crate went on a porter's camel");
+                p.Gold = 100;
+                Caravan.Cargo["tea"] = 3;
+                Check(CaravanUi.Buy(p, "silk", 1) != "", "a crate was sold on credit");
+                Caravan.Cargo["tea"] = 4;
+                p.Gold = 50000 - 6 * 900 - 4 * 150;
+                Caravan.Version++;
+                yield return Frames(3);
+                yield return Shot("84_caravan_loaded", 6);
+                // sold back at home: four fifths, and no profit towards the rank
+                int g1 = p.Gold;
+                Check(Caravan.PriceIn(Caravan.Get("tea"), "dunhuang") == 120 && Caravan.Worth("constantinople") == 6 * 1500 + 4 * 240, "prices: tea back home " + Caravan.PriceIn(Caravan.Get("tea"), "dunhuang") + ", the load abroad " + Caravan.Worth("constantinople"));
+                Check(Caravan.Bound == "constantinople" && CaravanUi.RoadLine().Contains("Constantinople"), "the load is not bound for Constantinople: " + CaravanUi.RoadLine());
+                // the teleporter takes no loaded caravan
+                string why = p.TravelProblem("dunhuang", "constantinople");
+                Check(why.Contains("caravan"), "the teleporter would take a loaded caravan: '" + why + "'");
+                CaravanUi.Close();
+                yield return Frames(3);
+                Check(Caravan.Camel != null && Caravan.Camel.HasModel && Caravan.Camel.Crates >= 2, "no pack camel with crates follows the trader (" + (Caravan.Camel != null ? Caravan.Camel.Crates + " crates, model " + Caravan.Camel.HasModel : "none") + ")");
+                Note("  loaded 6 jade + 4 tea for " + (50000 - g1) + " gold; worth " + Caravan.Worth("constantinople") + " in Constantinople; camel crates " + (Caravan.Camel != null ? Caravan.Camel.Crates : 0) + "; teleporter: " + why);
+
+                // the road: raiders of each stretch, at the trader's level, gone when dead (no respawn)
+                Check(Caravan.RaiderKinds(G.P(300f, 0f, 0f))[0] == "bandit" && Caravan.RaiderKinds(G.P(800f, 0f, 0f))[0] == "mineRaider" && Caravan.RaiderKinds(G.P(1300f, 0f, 200f))[0] == "corsair", "the raiders of the road are not bandits, marauders and corsairs");
+                p.Place(G.OnGround(G.P(420f, 0f, 0f)), Quaternion.LookRotation(Vector3.left));
+                p.Deathless = true;
+                yield return Frames(4);
+                Check(Caravan.CityAt(p.transform.position) == "" && Caravan.RaidersAlive == 0, "the road at 420 m counts as a city, or raiders stand there already");
+                int came = Caravan.Ambush(p);
+                yield return Frames(6);
+                var first = new List<Monster>(Caravan.Raiders);
+                Check(came >= 3 && Caravan.RaidersAlive == came && first.TrueForAll(m => m != null && m.Temporary && Mathf.Abs(m.Level - p.Level) <= 2), "the ambush: " + came + " came, " + Caravan.RaidersAlive + " alive");
+                CameraRig.I.SetView(p.transform.eulerAngles.y + 200f, 22f, 15f);
+                yield return Shot("84_caravan_ambush", 30);
+                Check(Caravan.Camel != null && (Caravan.Camel.transform.position - p.transform.position).magnitude < 9f, "the camel did not come along to the road");
+                int alive0 = Monster.All.Count;
+                foreach (var m in first) if (m != null) m.TakeHit(9999999, false);
+                yield return WaitFor(() => Caravan.RaidersAlive == 0, 3f);
+                Check(Caravan.RaidersAlive == 0, "the raiders did not fall");
+                Note("  ambush at 420 m: " + came + " raiders (" + (first.Count > 0 && first[0] != null ? first[0].Key + " Lv " + first[0].Level : "?") + "), all down; monsters in the world " + alive0);
+
+                // a fall on the road: half the load is lost, the dearest first
+                p.Deathless = false;
+                p.TakeHit(9999999, false, null);
+                Check(!p.Alive && Caravan.Load == 5 && Caravan.Count("jade") == 1 && Caravan.Count("tea") == 4 && Caravan.LostCrates == 5, "after the fall the load is " + Caravan.Load + " (jade " + Caravan.Count("jade") + ", tea " + Caravan.Count("tea") + "), lost " + Caravan.LostCrates);
+                yield return WaitFor(() => p.Alive, 7f);
+                Check(p.Alive, "the trader did not wake at the gate");
+                p.Deathless = true;
+
+                // sold in Constantinople: full price, profit, a run, the rank
+                yield return Meet(p, yusuf);
+                p.Talk(yusuf);
+                Check(CaravanUi.Open && CaravanUi.City == "constantinople", "Yusuf's window did not open");
+                int g2 = p.Gold;
+                int got = CaravanUi.SellAll(p);
+                Check(got == 1500 + 4 * 240 && p.Gold == g2 + got && !Caravan.Loaded && Caravan.Runs == 1 && Caravan.Profit == 600 + 4 * 90, "the sale made " + got + " gold, profit " + Caravan.Profit + ", runs " + Caravan.Runs);
+                yield return Frames(3);
+                Check(Caravan.Camel == null, "the camel stays though nothing is loaded");
+                Check(p.TravelProblem("constantinople", "dunhuang").Contains("caravan") == false, "the teleporter still refuses an empty-handed trader");
+                // the way back, and the rank that carries more
+                Check(CaravanUi.Buy(p, "jade", 1) != "" && CaravanUi.Buy(p, "amber", 2) == "", "the goods of Constantinople are not sold by Yusuf");
+                yield return Shot("84_caravan_constantinople", 8);
+                Check(Caravan.Rank == 0, "a porter is of rank " + Caravan.Rank);
+                Caravan.Profit = Caravan.RankProfit[1];
+                Check(Caravan.Rank == 1 && Caravan.Capacity == Caravan.RankCrates[1] && Caravan.RankCrates[1] > Caravan.RankCrates[0], "20 000 gold of profit does not make a trader");
+                Caravan.Profit = Caravan.RankProfit[4] * 3L;
+                Check(Caravan.Rank == 4 && Caravan.Capacity == 30, "the highest rank is " + Caravan.Rank);
+                Caravan.Profit = 960;
+
+                // the saved file keeps the load, the profit and the runs
+                string json = Save.ToJson(p);
+                Caravan.Reset();
+                Check(!Caravan.Loaded && Caravan.Runs == 0, "the caravan is not emptied by a reset");
+                Save.Apply(p, json);
+                Check(Caravan.Count("amber") == 2 && Caravan.Profit == 960 && Caravan.Runs == 1 && Caravan.LostCrates == 5, "the saved caravan came back as amber " + Caravan.Count("amber") + ", profit " + Caravan.Profit + ", runs " + Caravan.Runs);
+                Note("  sold in Constantinople for " + got + " gold; saved and read back: amber " + Caravan.Count("amber") + ", profit " + Caravan.Profit + ", runs " + Caravan.Runs + ", lost " + Caravan.LostCrates);
+                CaravanUi.Close();
+                Caravan.Reset();
+                yield return Frames(2);
+            }
+
+            // ---- the set bonuses of the city armour
+            foreach (string slot in Items.SetSlots) Wear(slot, "");
+            var plain = new Dictionary<string, float>(CharStats.Mods(p));
+            int sets = 0;
+            foreach (string cat in new[] { "armor", "protector", "garment" })
+                for (int band = 3; band <= 5; band++)
+                {
+                    foreach (string slot in Items.SetSlots) Wear(slot, "");
+                    string firstKey = Gear("chest", cat, band);
+                    object piece = Items.Item(firstKey);
+                    string set = Items.SetOf(piece);
+                    var steps = Items.SetSteps(piece);
+                    Check(set != "" && steps.Count == 3, "the " + cat + " of band " + band + " has no set of three steps (" + set + ")");
+                    if (set == "" || steps.Count != 3) continue;
+                    sets++;
+                    int n = 0;
+                    string said = "";
+                    foreach (string slot in Items.SetSlots)
+                    {
+                        Wear(slot, Gear(slot, cat, band));
+                        n++;
+                        var mods = CharStats.Mods(p);
+                        foreach (var st in steps)
+                            for (int i = 0; i < st.Stats.Length; i++)
+                            {
+                                float was = plain.TryGetValue(st.Stats[i], out float v0) ? v0 : 0f, now = mods.TryGetValue(st.Stats[i], out float v1) ? v1 : 0f;
+                                float want = n >= st.Pieces ? st.Amounts[i] : 0f;
+                                Check(Mathf.Abs(now - was - want) < 0.01f, set + " with " + n + " pieces: " + st.Stats[i] + " is +" + (now - was) + "%, not +" + want + "%");
+                            }
+                        Check(Items.SetCount(set) == n, set + " counts " + Items.SetCount(set) + " of " + n + " pieces");
+                    }
+                    foreach (var st in steps) said += " " + st.Pieces + ": " + st.Text + ";";
+                    var lines = Items.SetLines(piece);
+                    Check(lines.Count == 4 && lines[0].Key.Contains("6/6") && lines.TrueForAll(l => l.Value), set + ": the tooltip does not show a full set (" + (lines.Count > 0 ? lines[0].Key : "nothing") + ")");
+                    Note("  set " + set + " (Lv " + J.I(piece, "level", 1) + ")" + said);
+                }
+            Check(sets == 9, sets + " of the nine city sets give bonuses");
+            // a Dunhuang piece gives no set, a mixed dress gives only what is worn twice
+            foreach (string slot in Items.SetSlots) Wear(slot, "");
+            Check(Items.SetOf(Items.Item(Gear("chest", "armor", 1))) == "", "a Dunhuang chest counts as a set piece");
+            Wear("chest", Gear("chest", "armor", 5));
+            Wear("legs", Gear("legs", "armor", 5));
+            Wear("head", Gear("head", "garment", 5));
+            Check(Items.SetsWorn().Count == 1, "two armour pieces and one garment piece make " + Items.SetsWorn().Count + " sets");
+            int def2 = p.Stat("def");
+            Wear("legs", "");
+            Check(p.Stat("def") < def2, "taking a piece off does not take the bonus away");
+            // the character window names the set
+            foreach (string slot in Items.SetSlots) Wear(slot, Gear(slot, "armor", 5));
+            yield return Frames(3);
+            yield return Key(KeyCode.C);
+            yield return Shot("85_set_bonus_character", 10);
+            yield return Key(KeyCode.C);
+            foreach (string slot in Items.SetSlots) Items.SetWorn(slot, worn0[slot]);
+            Items.Version++;
+
+            // ---- the glow of the + weapons grows with every step that matters
+            Check(Wardrobe.GlowLight(4) == 0f && Wardrobe.GlowLight(5) > 0f && Wardrobe.GlowLight(7) > Wardrobe.GlowLight(5) && Wardrobe.GlowLight(10) > Wardrobe.GlowLight(9) * 1.5f, "the light of the + weapons does not grow from +5 to +7 to +10");
+            Check(Wardrobe.GlowSparks(6) == 0 && Wardrobe.GlowSparks(7) > 0 && Wardrobe.GlowSparks(10) >= Wardrobe.GlowSparks(9) * 3, "the sparks of the + weapons do not start at +7 and burst at +10");
+            Stack weapon0 = Items.WornPiece("weapon");
+            if (weapon0 != null)
+            {
+                p.Place(G.OnGround(G.P(0f, 0f, 60f)), Quaternion.identity);
+                foreach (int plus in new[] { 0, 5, 7, 10 })
+                {
+                    Wear("weapon", weapon0.Key, plus);
+                    yield return Frames(4);
+                    int lights = 0, sparks = 0;
+                    foreach (var l in p.GetComponentsInChildren<Light>()) if (l.name == "GlowLight") lights++;
+                    foreach (var ps in p.GetComponentsInChildren<ParticleSystem>()) if (ps.transform.parent != null && ps.GetComponentInParent<Light>() == null && ps.name.Contains("Spark")) sparks++;
+                    Check((lights > 0) == (plus >= 5), "+" + plus + " weapon: " + lights + " glow lights");
+                    Note("  +" + plus + " weapon: glow lights " + lights + ", spark systems " + sparks);
+                    yield return Portrait("86_glow_plus" + plus, true, 205f);
+                }
+                Items.SetWorn("weapon", weapon0);
+                Items.Version++;
+            }
+
+            // ---- the new grounds past the plains, and the Sun Colossus at its altar
+            var want2 = new Dictionary<string, int[]> {
+                { "corsair", new[] { 40, 46 } }, { "corsairGunner", new[] { 42, 48 } }, { "captainVane", new[] { 46, 50 } }, { "iceGolem", new[] { 44, 50 } },
+                { "flameGolem", new[] { 48, 54 } }, { "magmaScorpion", new[] { 48, 55 } }, { "sunGuardian", new[] { 52, 58 } }, { "sunColossus", new[] { 60, 60 } } };
+            Monster colossus = null;
+            foreach (var kv in want2)
+            {
+                int n = 0, lo = 99, hi = 0, models = 0;
+                foreach (var m in Monster.All)
+                {
+                    if (m.Key != kv.Key || m.Temporary) continue;
+                    n++;
+                    lo = Mathf.Min(lo, m.Level);
+                    hi = Mathf.Max(hi, m.Level);
+                    if (m.GetComponentInChildren<Renderer>(true) != null) models++;
+                    if (m.Key == "sunColossus") colossus = m;
+                    Check(-m.Home.x > 1150f && Caravan.CityAt(m.Home) == "", kv.Key + " stands at " + m.Home + ", not on the plains");
+                }
+                Check(n >= 1 && models == n, kv.Key + ": " + n + " stand in the world, " + models + " with a body");
+                Note("  " + kv.Key + ": " + n + " on the plains, Lv " + lo + "-" + hi);
+            }
+            if (colossus != null)
+            {
+                Check(colossus.Level == 60 && colossus.RespawnSeconds >= 100f, "the Sun Colossus is Lv " + colossus.Level + " and wakes again after " + colossus.RespawnSeconds + " s");
+                var q = Quests.Get("q_c_colossus");
+                Check(q != null && q.Level >= 56 && Array.Exists(q.Objectives, o => o.Type == "kill" && o.Target == "sunColossus"), "no quest sends anyone to the Sun Colossus");
+                p.Place(G.OnGround(colossus.Home + new Vector3(14f, 0f, -22f)), Quaternion.LookRotation(new Vector3(-14f, 0f, 22f)));
+                CameraRig.I.SetView(p.transform.eulerAngles.y + 180f, 16f, 20f);
+                yield return Shot("87_sun_colossus", 40);
+                CameraRig.I.SetView(p.transform.eulerAngles.y + 180f, 40f, 46f);
+                yield return Shot("87_sun_altar", 10);
+            }
+            foreach (string key in new[] { "corsair", "iceGolem", "flameGolem", "magmaScorpion", "sunGuardian" })
+            {
+                Monster m = null;
+                foreach (var x in Monster.All) if (x.Key == key && !x.Temporary && x.Alive) { m = x; break; }
+                if (m == null) continue;
+                p.Place(G.OnGround(m.transform.position + new Vector3(3f, 0f, -5f)), Quaternion.LookRotation(new Vector3(-3f, 0f, 5f)));
+                CameraRig.I.SetView(p.transform.eulerAngles.y + 180f, 14f, 9f);
+                yield return Shot("87_ground_" + key, 20);
+            }
+            // the Constantinople quests have their people and run from Lv 30 to the Colossus
+            int cq = 0, cTop = 0;
+            foreach (var q in Quests.All) if (q.Id.StartsWith("q_c_")) { cq++; cTop = Mathf.Max(cTop, q.Level); Check(q.Level >= 30, q.Id + " is a Lv " + q.Level + " quest"); }
+            Check(cq >= 18 && cTop >= 58, "Constantinople has " + cq + " quests up to Lv " + cTop);
+            Note("  Constantinople quests: " + cq + ", up to Lv " + cTop);
+
+            p.Deathless = deathless0;
+            p.Level = level0;
+            p.Gold = gold0;
+            p.Hp = Mathf.Min(hp0, p.Stat("maxHP"));
+            p.Place(G.OnGround(G.P(0f, 0f, 60f)), Quaternion.identity);
+            yield return Frames(2);
+        }
+
 
         IEnumerator Seconds(float t)
         {

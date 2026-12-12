@@ -54,6 +54,18 @@ namespace Jade
         public bool Boss;
         public Vector3 Home => home;
         float respawnTime = RespawnTime;
+        public float RespawnSeconds => respawnTime;
+        /// <summary>One that does not stand again where it fell (the raiders of a caravan).</summary>
+        public bool Temporary;
+
+        /// <summary>It has seen the player already and comes at once.</summary>
+        public void Provoke()
+        {
+            if (!Alive) return;
+            state = State.Chase;
+            lastPos = transform.position;
+            stuck = 0f;
+        }
 
         // what the player's skills leave on a monster
         public float StunFor, SlowFor, SlowMul = 1f, DefDownFor, DefDownPct, AtkDownFor, AtkDownPct;
@@ -456,7 +468,12 @@ namespace Jade
             {
                 timer -= dt;
                 if (model != null && model.activeSelf && timer < respawnTime) model.SetActive(false);
-                if (timer <= 0f) Respawn();
+                if (timer <= 0f)
+                {
+                    // one that came for a caravan does not come back
+                    if (Temporary) Destroy(gameObject);
+                    else Respawn();
+                }
                 return;
             }
             // far away: neither drawn nor thinking

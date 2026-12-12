@@ -104,7 +104,19 @@ const NPC_LOOKS := {
 		"equip": {"chest": "shop_garment_chest_3", "shoulders": "shop_garment_shoulders_3"}},
 	"c_teleporter": {"archetype": "western", "outfit": 2, "weapon": "", "offhand": "", "names": ["Teleporter Selim"], "hat": true,
 		"equip": {"chest": "shop_garment_chest_3", "shoulders": "shop_garment_shoulders_3"}},
+	# the caravan masters, across the road from the teleporters. The caravan
+	# trade itself is in the Unity client's single-player rules: here and on
+	# the game server they only stand at their post.
+	"caravan_master": {"archetype": "eastern", "outfit": 1, "weapon": "", "offhand": "", "names": ["Caravan Master Hong"], "hat": true, "caravan": "dunhuang"},
+	"c_caravan_master": {"archetype": "western", "outfit": 0, "weapon": "", "offhand": "", "names": ["Caravan Master Yusuf"], "hat": true, "caravan": "constantinople"},
 }
+
+## Where the caravan masters stand: [position, yaw, role], mirrored across the
+## road from each city's teleporter.
+const CARAVAN_SPOTS := [
+	[Vector3(-20.2, 0.0, 15.0), PI / 2.0, "caravan_master"],
+	[Vector3(1228.0, 0.0, 7.4), PI, "c_caravan_master"],
+]
 
 var terrain: Terrain
 var city: City
@@ -578,7 +590,7 @@ func _box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material, collide: b
 # ------------------------------------------------------------------ actors
 func _spawn_npcs() -> void:
 	var counters := {}
-	for spot in city.npc_spots + city2.npc_spots + TeleportNPC.spots():
+	for spot in city.npc_spots + city2.npc_spots + TeleportNPC.spots() + CARAVAN_SPOTS:
 		var role: String = spot[2]
 		var look: Dictionary = NPC_LOOKS[role]
 		var k: int = counters.get(role, 0)
@@ -640,6 +652,9 @@ func _spawn_npcs() -> void:
 			n.set_meta("qmark", mark)
 		if TeleportNPC.city_of_role(role) != "":
 			TeleportNPC.setup(n, body, lbl, TeleportNPC.city_of_role(role), self, terrain)
+		if look.has("caravan"):
+			n.set_meta("caravan", look.caravan)
+			n.set_meta("npc_name", lbl.text)
 		if look.has("shop"):
 			n.set_meta("shop", look.shop)
 			lbl.text += "\n[%s]" % Shops.title(look.shop)

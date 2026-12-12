@@ -389,7 +389,7 @@ func _go() -> void:
 				e.m = _rel(ch.scene_file_path)
 				e.s = snappedf(ch.scale.x, 0.001)
 		e.name = String(n.get_meta("npc_name", e.label.get_slice("\n", 0)))
-		for k in ["shop", "teleport", "npc_id"]:
+		for k in ["shop", "teleport", "npc_id", "caravan"]:
 			if n.has_meta(k):
 				e[k] = String(n.get_meta(k))
 		people.append(e)

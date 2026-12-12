@@ -65,6 +65,7 @@ namespace Jade
             Quests.Reset();
             Pets.Reset();
             Mall.Reset();
+            Caravan.Reset();
             // dressed in what is worn; the baked look only where the world file has no wardrobe
             if (Wardrobe.Build(go.transform, out p.anim) == null) AvatarView.Build(J.I(d, "look", 0), go.transform, out p.anim);
             p.Hp = p.Stat("maxHP");
@@ -967,6 +968,8 @@ namespace Jade
             ClearBuffs();
             if (anim != null) anim.Play(AvatarView.Clip(anim, "Death"), false, 0.1f, 1f, true);
             Hud.Log("You have fallen. You will wake at the gate of Dunhuang.");
+            CaravanUi.Close();
+            Caravan.OnDeath(this);
         }
 
         void Revive()
@@ -1039,6 +1042,13 @@ namespace Jade
                 hasGoal = false;
                 Hud.I.OpenTeleport(p.TeleportCity);
             }
+            else if (p.Caravan != "")
+            {
+                hasGoal = false;
+                BagUi.CloseShop();
+                AlchemyUi.Show(false);
+                CaravanUi.Show(p, this);
+            }
             else if (Quests.Marker(p.NpcId, Level) != "" || (p.Shop == "" && Quests.HasBusiness(p.NpcId, Level)))
             {
                 // someone with a quest speaks first; their stall is a button away
@@ -1072,7 +1082,7 @@ namespace Jade
             float bestD = range * range;
             foreach (var n in Person.All)
             {
-                if (n.TeleportCity != "" || (n.Shop == "" && !Quests.HasBusiness(n.NpcId, Level))) continue;
+                if (n.TeleportCity != "" || (n.Shop == "" && n.Caravan == "" && !Quests.HasBusiness(n.NpcId, Level))) continue;
                 float d = (n.transform.position - transform.position).sqrMagnitude;
                 if (d < bestD)
                 {
@@ -1124,6 +1134,7 @@ namespace Jade
             object cities = J.Get(tp, "cities");
             if (!J.Has(cities, from) || !J.Has(cities, to)) return "That destination is not available.";
             if (!Alive) return "You cannot travel now.";
+            if (Caravan.Loaded) return "The teleporter takes no loaded caravan: walk the road.";
             var npc = J.L(J.Get(J.Get(cities, from), "npc"));
             Vector3 at = G.P(J.F(npc[0]), 0f, J.F(npc[1]));
             Vector3 d = at - transform.position;

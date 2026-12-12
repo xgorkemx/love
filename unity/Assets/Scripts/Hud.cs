@@ -141,7 +141,7 @@ namespace Jade
             if (Loading == "") ItemPics.Tick();
             Rect win = TeleportRect();
             Vector2 m = new Vector2(Input.mousePosition.x / k, (Screen.height - Input.mousePosition.y) / k);
-            MouseOverUi = (TeleportOpen && win.Contains(m)) || MapOpen || MapRect().Contains(m) || BagUi.Contains(m, w) || SkillUi.Contains(m, w) || CharacterWindowController.Contains(m, w) || MMORPGWindowManager.MenuOpen || LookUi.Contains(m, w) || QuestUi.Contains(m, w) || PetUi.Contains(m, w) || PetUi.BarContains(m, w) || MallUi.Contains(m, w) || LoginUi.Open || Typing;
+            MouseOverUi = (TeleportOpen && win.Contains(m)) || MapOpen || MapRect().Contains(m) || BagUi.Contains(m, w) || SkillUi.Contains(m, w) || CharacterWindowController.Contains(m, w) || MMORPGWindowManager.MenuOpen || LookUi.Contains(m, w) || QuestUi.Contains(m, w) || PetUi.Contains(m, w) || PetUi.BarContains(m, w) || MallUi.Contains(m, w) || CaravanUi.Contains(m, w) || LoginUi.Open || Typing;
             if (Player.Me != null && Loading == "" && !Online.Active && !LoginUi.Open)
             {
                 BagUi.Tick(Player.Me);
@@ -152,6 +152,8 @@ namespace Jade
                 QuestUi.Tick(Player.Me);
                 PetUi.Tick(Player.Me);
                 MallUi.Tick(Player.Me);
+                CaravanUi.Tick(Player.Me);
+                Caravan.Tick(Player.Me, Time.deltaTime);
             }
         }
 
@@ -356,6 +358,7 @@ namespace Jade
                 LookUi.Draw(this, p);
                 QuestUi.Draw(this, p);
                 PetUi.Draw(this, p);
+                if (!Online.Active) CaravanUi.Draw(this, p);
                 BagUi.Draw(this, p);
                 SkillUi.Last(this, p);
             }

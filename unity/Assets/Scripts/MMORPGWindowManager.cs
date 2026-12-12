@@ -12,7 +12,7 @@ namespace Jade
     public static class MMORPGWindowManager
     {
         /// <summary>The windows, in the order Esc closes them.</summary>
-        public static readonly string[] Ids = { "options", "help", "menu", "mall", "map", "teleport", "skills", "character", "alchemy", "look", "pets", "quests", "shop", "bag" };
+        public static readonly string[] Ids = { "options", "help", "menu", "mall", "map", "teleport", "skills", "character", "alchemy", "look", "pets", "quests", "caravan", "shop", "bag" };
         public static bool MenuOpen;
         static string menuNote = "";
 
@@ -32,6 +32,7 @@ namespace Jade
                 case "look": return LookUi.Open;
                 case "pets": return PetUi.Open;
                 case "quests": return QuestUi.LogOpen || QuestUi.DialogOpen;
+                case "caravan": return CaravanUi.Open;
                 case "shop": return BagUi.ShopOpen;
                 case "bag": return BagUi.BagOpen;
             }
@@ -71,6 +72,7 @@ namespace Jade
                 case "look": LookUi.Show(false); break;
                 case "pets": PetUi.Show(false); break;
                 case "quests": QuestUi.Close(); QuestUi.LogOpen = false; break;
+                case "caravan": CaravanUi.Close(); break;
                 case "shop": BagUi.CloseShop(); break;
                 case "bag": BagUi.BagOpen = false; break;
             }
@@ -89,7 +91,8 @@ namespace Jade
                 case "quests": return new[] { "skills", "character", "look", "pets" };
                 case "alchemy": return new[] { "skills", "character", "look", "pets", "quests" };
                 case "bag": return new[] { "skills" };
-                case "shop": return new[] { "skills", "character", "look", "pets" };
+                case "shop": return new[] { "skills", "character", "look", "pets", "caravan" };
+                case "caravan": return new[] { "skills", "character", "look", "pets", "quests", "alchemy", "shop", "teleport" };
             }
             return new string[0];
         }
