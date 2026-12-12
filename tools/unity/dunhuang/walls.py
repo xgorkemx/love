@@ -355,6 +355,11 @@ def curtain(M, ln, v):
                 while x < ln / 2 - 0.5:
                     M.box(x + r.uniform(-0.12, 0.12), side * wall_half(zz), zz, 0.17, 0.7, 0.15, 't_dark', k='cut')
                     x += 1.8
+    # rammed-earth lift lines (the shuttering courses) on both faces
+    with batch(M):
+        for side in (-1, 1):
+            for zz in (1.75, 2.45, 3.55, 4.35, 5.45, 6.25, 7.35, 8.05, 8.85):
+                M.box(0, side * wall_half(zz), zz, ln + 0.2, 0.2, 0.05, 't_earth', k='cut')
     # field side: crenellated parapet
     crenels(M, -ln / 2, ln / 2, -(WT / 2 + 0.2) + 0.32, WALK, t=0.64)
     # city side: breast-wall with a coping, drains
@@ -387,9 +392,9 @@ def wall(M, v):
         pts += [(-9.0 - 0.01, WALK), (-9.0 - 0.01, -0.6)]
         pts = [pts[0]] + pts[1:]
         M.prism(pts, y0, y1, 't_brick_grey', mt='t_stone_grey')
-        M.prism([(8.6, 0.0), (8.6, 1.0), (-9.0, WALK + 0.95), (-9.0, WALK - 0.1)], y1 - 0.4, y1, 't_brick_grey', axis='y',
+        za = WALK * (8.6 + 7.0) / 17.6                                     # ramp height at x = -7
+        M.prism([(8.6, 0.0), (8.6, 0.95), (-7.0, za + 0.95), (-7.0, za - 0.1)], y1 - 0.4, y1, 't_brick_grey', axis='y',
                 mt='t_stone_grey')
-        M.box(9.0, y1 - 0.2, -0.6, 0.9, 0.55, 1.75, 't_stone_grey', mt='t_stone_grey')
         M.collide(0, (y0 + y1) / 2 + 0.4, -0.6, 18.0, y1 - y0 - 0.8, WALK + 0.6)
     if v == 2:                                                  # a guard hut on the walk, banners
         hw, hd = 4.4, 3.2
