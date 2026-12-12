@@ -1032,10 +1032,10 @@ def make_hair(k, by, G=None, names=None):
     rng = np.random.default_rng(7)
     ear = np.array([0.088, 0.025, ez - 0.008])
 
-    def under(flow, front=0.056):
+    def under(flow, front=0.056, nape=0.075):
         """The thin inner layer under the clumps (no scalp shows), its edge set back behind the
         hairline so the clumps overlap it."""
-        return _shell(G, L, head, flow, 0.0002, 0.0006, grooves=40, amp=0.0, front=front, cuts=0)   # skin-tight: never above the clumps
+        return _shell(G, L, head, flow, 0.0002, 0.0006, grooves=40, amp=0.0, front=front, nape=nape, cuts=0)   # skin-tight: never above the clumps
 
     def scalp(target, n=8, w0=0.0095, ratio=0.30, sides=4, lay=0.004, keep=None, N=120, front=0.048,
               zfree=None, grav=(0, 0.35, -1), nfree=0, fstep=0.016, stop_r=None, lift=0.0, length=None,
@@ -1190,7 +1190,7 @@ def make_hair(k, by, G=None, names=None):
 
     if want('Hair_WarriorCut'):
         # 5  short neat warrior cut: combed back, the tips lifting a little, short side locks
-        parts = [under(ez - 0.01, front=0.050)]
+        parts = [under(ez - 0.01, front=0.050, nape=0.096)]   # the shell ends above the nape roots (no bare band)
         parts += scalp(lambda p: np.array([0.0, 0.18, ez + 0.06]) - p, n=8, length=0.075, lay=0.002, lift=0.0005, N=150, w0=0.0085)
         for sx in (-1, 1):
             parts += lockset(sx, ez - 0.045, 3, 0.0075)     # a short sideburn lock
