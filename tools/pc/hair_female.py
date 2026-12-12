@@ -191,8 +191,11 @@ ROWS = np.concatenate([np.arange(0.0, 0.16, 0.0055), np.arange(0.16, 1.2, 0.013)
 
 def back_y(sc, x, z):
     """The body's back surface (largest y) at (x, z), by a ray from behind."""
-    loc, _, _, _ = sc.body.ray_cast(sc.V((x, 0.6, z)), sc.V((0.0, -1.0, 0.0)))
-    return loc[1] if loc is not None else 0.03
+    for xx in (x, x * 0.8, x * 0.6):
+        loc, _, _, _ = sc.body.ray_cast(sc.V((xx, 0.6, z)), sc.V((0.0, -1.0, 0.0)))
+        if loc is not None:
+            return loc[1]
+    return 0.06
 
 
 def front_y(sc, x, z):
@@ -238,12 +241,13 @@ def hang_strand(sc, dp, e, *, margin=0.010, stop=None, updo=False, max_len=1.0, 
     cls = 'front' if abs(th) < front_max else 'back'
     x0, y0, z0 = p
     if cls == 'back':
-        xt = math.copysign(0.115 * max(0.0, (math.pi - abs(th)) / (math.pi - front_max)) ** 0.85, p[0])
+        xt0 = math.copysign(0.11 * max(0.0, (math.pi - abs(th)) / (math.pi - front_max)) ** 0.85, p[0])
     while s < max_len and it < 800:
         it += 1
         z = p[2] - 0.006
         w = _ss(0.0, 0.17, z0 - z)
         if cls == 'back':
+            xt = xt0 * (0.72 + 0.28 * _ss(1.12, 1.36, z))
             x = x0 + (xt - x0) * w
             yt = back_y(sc, x, z) + 0.016 if z < 1.53 else y0
             y = y0 + (max(yt, y0) - y0) * w
@@ -575,15 +579,16 @@ def style_twinbuns(sc, m):
     top = sc.top
     _gather(sc, m, np.array([0.0, 0.02, 1.0]), seed=21)
     for sx in (-1, 1):
-        c = np.array([sx * 0.052, sc.C[1] + 0.012, top - 0.024])
+        c = np.array([sx * 0.056, sc.C[1] + 0.014, top - 0.026])
         ax = _n([sx * 0.75, 0.15, 0.65])
-        tube(m, coil(c, ax, 0.024, 0.006, 2.2, 0.026, n=90, start=0.3 * sx), lambda t: 0.0115 * (1 - 0.4 * t) + 0.003,
+        tube(m, coil(c, ax, 0.030, 0.007, 2.3, 0.032, n=100, start=0.3 * sx), lambda t: 0.0135 * (1 - 0.4 * t) + 0.003,
              clumps=8, per=4, depth=0.30, seed=22 + sx)
-        ring_torus(m, c + ax * 0.004, ax, 0.029, 0.0022, mat=1)
+        ring_torus(m, c + ax * 0.004, ax, 0.036, 0.0024, mat=1)
         # ribbons: two tails from under each bun
         for k, ang in enumerate((-0.25, 0.25)):
             st = c + np.array([sx * 0.012, 0.022, -0.012])
             P = hang(sc, st, 0.15 + 0.03 * k, dx=sx * (0.12 + ang * 0.3), dy=0.25, margin=0.01, back=True)
+            P[:, 0] += 0.006 * np.sin(np.linspace(0, 3 * math.pi, len(P))) * np.linspace(0, 1, len(P))
             if len(P) > 2:
                 strip(m, P, lambda t: 0.014 * (1 - 0.3 * t), mat=3, side=np.array([1.0, 0.0, 0.0]))
 
@@ -639,7 +644,8 @@ def style_sideswept(sc, m):
                 return True                       # the sweep stays above the eyes
             return p[2] < 1.13
         return f
-    drape(sc, m, pole, nb=130, clump=5, margin=0.011, max_len=lambda b: 0.8, stop=stop, depth=0.0028, seed=51, a0=0.05)
+    drape(sc, m, pole, nb=130, clump=5, margin=0.011, max_len=lambda b: 0.8, stop=stop, depth=0.0028, seed=51, a0=0.05,
+          front_max=0.0)
     for sx, ln in ((-1, 0.24), (1, 0.17)):
         st = np.array([sx * 0.066, sc.hd.ec[1] + 0.018, ez + 0.035])
         P = fall(sc, st, _n([sx * 0.2, -0.2, -1.0]), ln, grav=0.2, margin=0.007, h=0.005)
@@ -662,7 +668,8 @@ def style_halfup(sc, m):
 
     def stick(b):
         return abs(math.atan2(math.sin(b), math.cos(b))) < 0.9
-    drape(sc, m, pole, nb=130, clump=5, margin=0.011, max_len=lambda b: 0.85, stop=stop, stick_fn=stick, depth=0.0028, seed=61, a0=0.06)
+    drape(sc, m, pole, nb=130, clump=5, margin=0.011, max_len=lambda b: 0.85, stop=stop, stick_fn=stick, depth=0.0028, seed=61, a0=0.06,
+          front_max=0.0)
     c = sc.C + _n(pole) * 0.0 + np.array([0.0, 0.04, sc.top - sc.C[2] - 0.006])
     tube(m, coil(c, [0, 0.55, 0.85], 0.017, 0.005, 1.8, 0.02, n=60), lambda t: 0.009 * (1 - 0.4 * t) + 0.002,
          clumps=7, per=4, depth=0.30, seed=62)
