@@ -297,7 +297,7 @@ def shop_shell(M, tile='t_tile_grey', wall='t_plaster_white', dado='t_brick_grey
     with M.side(W, D, 0):
         for x in (-1.75, 1.75):
             _queti(M, x, zg - hb - 0.26, m=paint, y=0.15)
-    T.bracket_band(M, W, D, zg, step=1.75, out=0.55, slope=0.45, hb=hb, beam=beam, paint=paint, sides=(0,))
+    T.bracket_band(M, W, D, zg, step=3.5, out=0.55, slope=0.45, hb=hb, beam=beam, paint=paint, sides=(0,))
     # the pent roof round the ground floor and the upper storey on its cap
     info = T.roof(M, 'skirt', 0, 0, zg, W + 2.4, D + 2.4, 5.5, tile=tile, over=1.2, u_top=0.4)
     cw, cd, cz = info['cap']
@@ -313,11 +313,11 @@ def shop_shell(M, tile='t_tile_grey', wall='t_plaster_white', dado='t_brick_grey
         T.signboard(M, 0, cz + 0.75, 2.2, 0.8, r=random.Random(len(M.name)), m=board_m, frame=beam, chars=3)
     for s in (1, 3):
         with M.side(uw, ud, s):
-            T.lattice_window(M, 0, cz + 0.8, 1.4, 1.2, 'bars')
+            T.lattice_window(M, 0, cz + 0.8, 1.4, 1.2, 'bars', gap=0.2)
     with M.side(uw, ud, 2):
         for x in (-2.4, 2.4):
-            T.lattice_window(M, x, cz + 0.9, 1.1, 1.0, 'bars')
-    T.bracket_band(M, uw, ud, z2, step=2.8, out=0.5, slope=0.5, hb=0.5, beam=beam, paint=paint)
+            T.lattice_window(M, x, cz + 0.9, 1.1, 1.0, 'bars', gap=0.2)
+    T.bracket_band(M, uw, ud, z2, step=3.2, out=0.5, slope=0.5, hb=0.5, beam=beam, paint=paint)
     T.roof(M, 'xieshan', 0, 0, z2, uw + 2.4, ud + 2.4, 2.7, tile=tile, over=1.2, ornament=ridge_orn, orn_m=orn_m)
     # lanterns in the outer bays, the hanging emblem sign on the right front column
     za = zg - hb - 0.26
