@@ -49,7 +49,7 @@ FACES = [
     # Face1  Jade Swordswoman (Han): refined long oval, high smooth forehead, slim V chin, low
     #        straight bridge, small nose, long almond eyes lifted at the outer corners with a light
     #        fold, small full mouth, fine arched brows
-    dict(skull_w=-0.02, crown=0.04, face_len=0.03, face_w=-0.05, vline=0.22, chin_y=0.003, chin_w=-0.30,
+    dict(skull_w=-0.02, crown=0.04, face_len=0.03, face_w=-0.04, vline=0.14, chin_y=0.003, chin_w=-0.08,
          cheek_y=0.004, mid_y=0.004, bridge=-0.007, tip_y=-0.006, tip_z=0.002, nose_w=0.0008, brow_y=-0.003,
          lip_u=0.002, lip_l=0.003, lip_t=0.10, mouth_w=-0.18, slant=0.22, hood=0.0025, lower=0.0008, epi=0.0025,
          eye_len=0.14, brow_arch=0.002, brow_t=-0.20, ear_s=-0.08),
@@ -70,14 +70,14 @@ FACES = [
     # Face4  Pearl Coast Acrobat (Lingnan): heart face with a high round forehead, short face,
     #        wide cheeks to a small pointed chin, broad low nose, big round open eyes tilted down at
     #        the corners, wide full mouth
-    dict(skull_w=0.02, crown=0.025, fore_y=0.004, face_len=-0.06, face_w=0.05, cheek_x=0.008, cheek_y=0.004, vline=0.20,
-         chin_z=-0.006, chin_y=0.002, chin_w=-0.30, bridge=-0.009, tip_y=-0.004, tip_z=0.004, nose_w=0.0075,
+    dict(skull_w=0.02, crown=0.025, fore_y=0.004, face_len=-0.06, face_w=0.05, cheek_x=0.008, cheek_y=0.004, vline=0.12,
+         chin_z=-0.006, chin_y=0.002, chin_w=-0.08, bridge=-0.009, tip_y=-0.004, tip_z=0.004, nose_w=0.0075,
          lip_u=0.006, lip_l=0.006, lip_t=0.30, mouth_w=0.20, eye_s=0.10, lower=-0.0018, slant=-0.08, eye_len=-0.04,
          brow_arch=0.0015, ear_out=0.004, ear_s=0.06),
     # Face5  Snowpeak Guardian (Tibetan highland): long strong face, broad square jaw and chin,
     #        high prominent cheekbones, straight bridge, level hooded eyes, thick level brows
-    dict(skull_l=0.03, face_len=0.10, face_w=0.03, jaw_w=0.012, vline=-0.16, chin_y=0.009, chin_z=0.008, chin_w=0.45,
-         cheek_x=0.009, cheek_y=0.008, cheek_z=0.007, bridge=-0.002, tip_z=-0.003, tip_y=0.002, nose_w=0.002,
+    dict(skull_l=0.03, face_len=0.10, face_w=-0.03, jaw_w=0.008, vline=-0.10, chin_y=0.009, chin_z=0.008, chin_w=0.32,
+         cheek_x=0.005, cheek_y=0.008, cheek_z=0.007, bridge=-0.002, tip_z=-0.003, tip_y=0.002, nose_w=0.002,
          brow_y=0.002, lip_t=-0.05, eye_s=-0.05, slant=0.10, hood=0.003, lower=0.0012, epi=0.002,
          brow_t=0.20, brow_arch=-0.002),
     # Face6  Oasis Archer (Turkic Central Asia): angular face, sharp wide jaw, high cheekbones,
@@ -461,19 +461,19 @@ def build(k, meshes, G=None):
 
 
 # ------------------------------------------------------------------ skin and eye textures
-# Per face: lip tint (multiplier, strength), cheek blush (multiplier, strength), lid shadow
+# Per face: how much of the base texture's winged eyeliner stays (liner 0..1), lip tint (multiplier, strength), cheek blush (multiplier, strength), lid shadow
 # (multiplier, strength), extra freckles (count), a beauty mark, a Tang forehead flower (huadian)
 # and the iris colour. Written as T_FaceF<n>.jpg (a copy of the body texture with the face
 # painted) and T_Eye_<colour>.png next to the body's textures; presets_female.json names them.
 LOOKS = [
-    dict(lip=((1.05, 0.72, 0.74), 0.55), blush=((1.04, 0.93, 0.93), 0.25), shadow=((0.92, 0.82, 0.84), 0.35), eye='DarkBrown'),
-    dict(lip=((1.10, 0.62, 0.66), 0.75), blush=((1.06, 0.88, 0.90), 0.45), shadow=((1.0, 0.84, 0.80), 0.35), huadian=True, eye='DarkBrown'),
-    dict(lip=((0.98, 0.82, 0.80), 0.35), blush=((1.06, 0.86, 0.82), 0.55), eye='Brown'),
-    dict(lip=((1.06, 0.76, 0.70), 0.55), blush=((1.03, 0.92, 0.88), 0.25), shadow=((0.90, 0.86, 0.80), 0.3), eye='DarkBrown'),
-    dict(lip=((0.96, 0.78, 0.76), 0.45), blush=((1.08, 0.84, 0.80), 0.65), eye='Amber'),
-    dict(lip=((1.0, 0.80, 0.78), 0.45), blush=((1.03, 0.93, 0.90), 0.25), shadow=((0.80, 0.74, 0.70), 0.45), eye='Hazel'),
-    dict(lip=((0.86, 0.58, 0.62), 0.75), blush=((1.02, 0.94, 0.92), 0.2), shadow=((0.72, 0.62, 0.62), 0.55), mole=True, eye='Green'),
-    dict(lip=((1.02, 0.80, 0.80), 0.4), blush=((1.04, 0.90, 0.90), 0.35), freckles=140, eye='Blue'),
+    dict(liner=0.30, lip=((1.05, 0.72, 0.74), 0.55), blush=((1.04, 0.93, 0.93), 0.25), shadow=((0.92, 0.82, 0.84), 0.35), eye='DarkBrown'),
+    dict(liner=0.90, lip=((1.10, 0.62, 0.66), 0.75), blush=((1.06, 0.88, 0.90), 0.45), shadow=((1.0, 0.84, 0.80), 0.35), huadian=True, eye='DarkBrown'),
+    dict(liner=0.00, lip=((0.98, 0.82, 0.80), 0.35), blush=((1.06, 0.86, 0.82), 0.55), eye='Brown'),
+    dict(liner=0.00, lip=((1.06, 0.76, 0.70), 0.55), blush=((1.03, 0.92, 0.88), 0.25), shadow=((0.90, 0.86, 0.80), 0.3), eye='DarkBrown'),
+    dict(liner=0.00, lip=((0.96, 0.78, 0.76), 0.45), blush=((1.08, 0.84, 0.80), 0.65), eye='Amber'),
+    dict(liner=0.15, lip=((1.0, 0.80, 0.78), 0.45), blush=((1.03, 0.93, 0.90), 0.25), shadow=((0.80, 0.74, 0.70), 0.45), eye='Hazel'),
+    dict(liner=1.00, lip=((0.86, 0.58, 0.62), 0.75), blush=((1.02, 0.94, 0.92), 0.2), shadow=((0.72, 0.62, 0.62), 0.55), mole=True, eye='Green'),
+    dict(liner=0.00, lip=((1.02, 0.80, 0.80), 0.4), blush=((1.04, 0.90, 0.90), 0.35), freckles=140, eye='Blue'),
 ]
 IRIS = {'Brown': None, 'DarkBrown': (0.28, 0.16, 0.09), 'Amber': (0.62, 0.40, 0.14), 'Hazel': (0.45, 0.40, 0.18),
         'Green': (0.30, 0.44, 0.26), 'Blue': (0.34, 0.48, 0.62)}
@@ -565,9 +565,32 @@ def textures(hd, by, out):
         c = hd.ec * np.array([s_, 1, 1])
         r = np.linalg.norm(Q - c, axis=1)
         shadow += smooth(R + 0.013, R + 0.004, r) * smooth(-0.001, 0.004, Q[:, 2] - c[2]) * (Q[:, 1] < c[1])
+    # the base texture wears a heavy winged eyeliner: a clean version paints it over with the
+    # skin around the eyes (a thin lash line at the lid margin stays); the nose tip is toned
+    # down to the cheek colour
+    skin = np.median(C0[_g(Q, hd.cheek, (0.012, 0.02, 0.012)) > 0.5], axis=0)
+    lum = C0.mean(1)
+    liner = np.zeros(len(Q))
+    for s_ in (1.0, -1.0):
+        c = hd.ec * np.array([s_, 1, 1])
+        r = np.linalg.norm(Q - c, axis=1)
+        lx = (Q[:, 0] - c[0]) * s_
+        zone = smooth(R + 0.016, R + 0.010, r) * (Q[:, 1] < c[1] + 0.004)
+        margin = smooth(R + 0.0015, R + 0.004, r) + smooth(0.6 * R, 0.95 * R, lx)   # keep the lash line on the lid itself
+        dark = smooth(0.85, 0.55, lum / max(float(skin.mean()), 1e-4))
+        liner = np.maximum(liner, zone * np.clip(margin, 0, 1) * dark)
+    near = np.zeros(len(Q), bool)
+    for s_ in (1.0, -1.0):
+        near |= np.linalg.norm(Q - hd.ec * np.array([s_, 1, 1]), axis=1) < R + 0.02
+    ref = np.median(C0[near & (liner < 0.05) & (lum > 0.8 * skin.mean())], axis=0) if (near & (liner < 0.05)).any() else skin
+    clean = C0 * (1 - liner[:, None]) + ref * liner[:, None]
+    nose = 0.55 * _g(Q, hd.tip + np.array([0, 0.004, 0.002]), (0.012, 0.02, 0.011))
+    clean = clean * (1 - nose[:, None]) + (clean * skin / np.maximum(clean.mean(1, keepdims=True), 1e-4) * clean.mean(1, keepdims=True) / max(float(skin.mean()), 1e-4)) * nose[:, None]
+    C0n = C0 * (1 - nose[:, None]) + clean * nose[:, None]
     rng = np.random.default_rng(7)
     for i, (L, name) in enumerate(zip(LOOKS, FACE_TEX)):
-        C = C0.copy()
+        a_ = L.get('liner', 1.0)
+        C = C0n * a_ + clean * (1 - a_)
         for key, m in (('lip', lips), ('blush', cheeks), ('shadow', shadow)):
             if key in L:
                 tint, a = L[key]
@@ -683,10 +706,12 @@ def check(meshes, hd=None, k=None):
         bur = {}
         bvh0 = BVHTree.FromPolygons([Vector(v) for v in P], tris)
         bvh1 = BVHTree.FromPolygons([Vector(v) for v in P + D], tris)
-        for o in objs:
+        for o in objs + riders(meshes, hd):
             if o.name in ('Body_Head', 'Eyes'):
                 continue
             Q, DQ = displacement(o, f, hd)
+            near = np.array([bvh0.find_nearest(Vector(q), 0.03)[0] is not None for q in Q])
+            Q, DQ = Q[near], DQ[near]
             n = 0
             for q0, q1 in zip(Q, Q + DQ):
                 a0 = bvh0.find_nearest(Vector(q0), 0.01)

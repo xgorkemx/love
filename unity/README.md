@@ -449,8 +449,8 @@ materials (`AvatarView.Tinted`).
   Wrestler, Dune Courier, Jade Envoy; Oasis Scout, Lotus Dancer, Court
   Archivist, Silk Road Trader, Pass Ranger), each with a dye of nine colours
   for its main cloth;
-- the nine armour sets of the shops in their own materials (Blackened Iron,
-  Bronze Scale, Dawn Plate; Rawhide, Oxblood Hide, Stormhide; Hemp Robe,
+- the nine armour sets of the shops in their own materials (Frontier Lamellar,
+  Bronze Scale, Bright Mirror; Rawhide, Oxblood Hide, Stormhide; Hemp Robe,
   Cloudsilk, Sunweave). Armour takes the outfit's place where it is worn;
   every worn piece is drawn in its own kind and band, slot by slot, on the
   player's body, on the figures of the character screen and on the other

@@ -222,15 +222,15 @@ namespace Jade
 
         public static readonly Dictionary<string, Armour> Armours = new Dictionary<string, Armour>
         {
-            {"armor/0", new Armour { Name = "Blackened Iron", Main = "4a4e58@plates", Trim = "b87a44@trim", Accent = "5a3324@leather" }},
-            {"armor/1", new Armour { Name = "Bronze Scale", Main = "b8843a@plates", Trim = "1f7a78@lacquer", Accent = "16383a@cloth" }},
-            {"armor/2", new Armour { Name = "Dawn Plate", Main = "f0e6c8@plates", Trim = "f4cc50@trim", Accent = "a8261e@silk" }},
-            {"protector/0", new Armour { Name = "Rawhide", Main = "9a7a52@leather", Trim = "7a7e86@metal", Accent = "c8b890@cloth" }},
+            {"armor/0", new Armour { Name = "Frontier Lamellar", Main = "4a4e58@plates", Trim = "b87a44@trim", Accent = "5a3324@leather" }},
+            {"armor/1", new Armour { Name = "Bronze Scale", Main = "8a6a40@plates", Trim = "145250@lacquer", Accent = "16383a@cloth" }},
+            {"armor/2", new Armour { Name = "Bright Mirror", Main = "36404f@plates", Trim = "c4a04e@trim", Accent = "a8261e@silk" }},
+            {"protector/0", new Armour { Name = "Rawhide", Main = "7a5434@leather", Trim = "cdbf98@cloth", Accent = "9c3424@cloth" }},
             {"protector/1", new Armour { Name = "Oxblood Hide", Main = "6a221c@polished", Trim = "c9a24a@trim", Accent = "2a2420@leather" }},
-            {"protector/2", new Armour { Name = "Stormhide", Main = "2a4a6a@polished", Trim = "d8dde6@metal", Accent = "e8e0cc@cloth" }},
-            {"garment/0", new Armour { Name = "Hemp Robe", Main = "b8a888@cloth", Trim = "5a7a4a@cloth", Accent = "5a7a4a@cloth" }},
-            {"garment/1", new Armour { Name = "Cloudsilk", Main = "7fb0d8@silk", Trim = "f0ece0@trim", Accent = "f0ece0@silk" }},
-            {"garment/2", new Armour { Name = "Sunweave", Main = "e8b84a@silk", Trim = "a8261e@trim", Accent = "a8261e@silk" }},
+            {"protector/2", new Armour { Name = "Stormhide", Main = "2a4a6a@leather", Trim = "9aa2ad@plates", Accent = "e8e0cc@cloth" }},
+            {"garment/0", new Armour { Name = "Hemp Robe", Main = "b8a888@cloth", Trim = "4f5f3c@cloth", Accent = "b89a5a@cloth" }},
+            {"garment/1", new Armour { Name = "Cloudsilk", Main = "3f5a78@silk", Trim = "e3dcc8@trim", Accent = "1b2136@silk" }},
+            {"garment/2", new Armour { Name = "Sunweave", Main = "c08a34@silk", Trim = "7e2419@trim", Accent = "4d7a68@silk" }},
             // Constantinople (Lv 32, 42, 52): each set is a mesh of its own (tools/pc/city_armour.py)
             {"armor/3", new Armour { Name = "Sea-Wall", Main = "4c6685@plates", Trim = "d1d6e0@metal", Accent = "0a737a@silk" }},
             {"armor/4", new Armour { Name = "Cataphract", Main = "1a1a1f@plates", Trim = "e6ad38@trim", Accent = "9e0f14@silk" }},
