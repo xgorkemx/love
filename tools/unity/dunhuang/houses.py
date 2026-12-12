@@ -239,7 +239,7 @@ def house_1(M, seed, W, D, tall):
         with M.side(hw, hd, 0):
             T.door(M, 0, 1.3, 2.3, z=ph, leaf=r.choice(['t_red_dull', 't_timber', 't_red']), pins=True)
             for x in (-hw / 3, hw / 3):
-                T.lattice_window(M, x, ph + 0.9, 1.1, 1.4, r.choice(['bars', 'grid']), gap=0.22, lit=r.random() < 0.3)
+                T.lattice_window(M, x, ph + 0.9, 1.1, 1.4, r.choice(['bars', 'bars', 'grid']), gap=0.22, lit=r.random() < 0.3)
             if tall:
                 for x in (-hw / 3, 0, hw / 3):
                     T.lattice_window(M, x, zp + 0.8, 1.0, 1.2, 'bars', gap=0.22)
@@ -344,7 +344,7 @@ def house_2(M, seed, W, D, tall):
         for i in range(n):
             x = (xs[i] + xs[i + 1]) / 2
             if abs(x - dx) > 1.0:
-                T.lattice_window(M, x, ph + 0.95, min(1.4, w / n - 0.8), 1.35, r.choice(['bars', 'grid']), gap=gap,
+                T.lattice_window(M, x, ph + 0.95, min(1.4, w / n - 0.8), 1.35, r.choice(['bars', 'bars', 'grid']), gap=gap,
                                  lit=r.random() < 0.25)
         if r.random() < 0.5:
             T.signboard(M, dx, ph + 2.62, 1.3, 0.36, r, chars=2)
@@ -393,10 +393,10 @@ def house_2(M, seed, W, D, tall):
             else:
                 xs2 = (-uw / 4, uw / 4)
             for x in xs2:
-                T.lattice_window(M, x, zz + 0.7, 1.0, 1.0, r.choice(['bars', 'grid', 'cross']), gap=gap, lit=r.random() < 0.3)
+                T.lattice_window(M, x, zz + 0.7, 1.0, 1.0, r.choice(['bars', 'bars', 'grid']), gap=gap, lit=r.random() < 0.3)
         for s in (1, 3):
             with M.side(uw, ud, s):
-                T.lattice_window(M, 0, (z1 + 0.8) if variant == 'balcony' else H - f2 + 1.0, 0.8, 0.9, 'grid', gap=gap)
+                T.lattice_window(M, 0, (z1 + 0.8) if variant == 'balcony' else H - f2 + 1.0, 0.8, 0.9, 'bars', gap=gap)
     if tall and variant == 'balcony' and r.random() < 0.5:
         T.bracket_band(M, w, d, H, step=2.4, out=0.45, slope=0.5, hb=0.45, sides=(0,), corners=False)
     M.collide(0, 0, 0, w, d, z1 + 1.0)
@@ -444,7 +444,7 @@ def house_3(M, seed, W, D, tall):
         T.wall_lantern(M, sx + sgn_ * (sw / 2 + 0.35), f1 - 0.6, r=0.2)
         if tall:
             for x in T.spread(w, 3, 0.7):
-                T.lattice_window(M, x, f1 + 0.95, 1.0, 1.1, r.choice(['bars', 'grid']), gap=0.22, lit=r.random() < 0.25)
+                T.lattice_window(M, x, f1 + 0.95, 1.0, 1.1, r.choice(['bars', 'bars', 'grid']), gap=0.22, lit=r.random() < 0.25)
         street_props(M, r, w, 0, r.choice([0, 1]))
     if tall:
         T.timber_frame(M, w, d, f1, H, 't_timber_dark', bays=3, sides=(0,))

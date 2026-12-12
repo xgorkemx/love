@@ -273,6 +273,35 @@ def _queti(M, x, z, w=0.6, h=0.32, m='t_green_lac', y=0.0, t=0.1):
         M.prism([(x, z), (x + s * w, z), (x + s * w * 0.55, z - h * 0.4), (x, z - h)], y - t / 2, y + t / 2, m, axis='y')
 
 
+def brackets(M, w, d, z, step=2.4, out=0.5, hb=0.78, m='t_timber_dark', paint='t_green_lac', beam='t_red',
+             sides=(0, 1, 2, 3), corners=True, xs=None):
+    """A light bracket band (dougong) under an eave round a w x d block whose
+    walls rise to the plate z: a red architrave hb below the plate and
+    bracket sets on it (bearing block, painted cross arm, an arm stepping
+    out with a block at its tip).  The sets stop short of the eave's
+    underside, so the roof is not cut up by them; keep hb >= 0.5 + out *
+    the eave's slope.  xs: positions along side 0 (others by step)."""
+    za = z - hb
+    for s in sides:
+        ln = M.side_len(w, d, s)
+        with M.side(w, d, s):
+            M.box(0, 0.06, za - 0.3, ln + 0.18, 0.3, 0.32, beam)
+            M.box(0, 0.04, za + 0.02, ln + 0.06, 0.2, z - za + 0.04, m)          # the plate band
+            if xs is not None and s == 0:
+                cs = list(xs)
+            else:
+                nb = max(1, int(round(ln / step)))
+                cs = [-ln / 2 + ln * (i + 0.5) / nb for i in range(nb)]
+                if corners:
+                    cs = [-ln / 2 + 0.14] + cs + [ln / 2 - 0.14]
+            for c in cs:
+                M.box(c, -0.1, za, 0.34, 0.26, 0.2, m)                          # bearing block
+                M.box(c, -0.16, za + 0.17, 0.92, 0.14, 0.14, paint)             # cross arm
+                M.box(c, -out / 2, za + 0.15, 0.14, out, 0.15, m)               # arm out
+                M.box(c, -out + 0.1, za + 0.27, 0.3, 0.24, 0.16, m)             # block at its tip
+    return za - 0.3
+
+
 def shop_shell(M, tile='t_tile_grey', wall='t_plaster_white', dado='t_brick_grey', beam='t_red', col='t_red',
                paint='t_green_lac', ridge_orn='chiwei', orn_m=None, sign='coin', sign_m='t_gild', lanterns='t_lantern_red',
                upper_wall='t_plaster_white', board_m='t_black_lac'):
@@ -291,15 +320,16 @@ def shop_shell(M, tile='t_tile_grey', wall='t_plaster_white', dado='t_brick_grey
     M.box(0, 3.75, zb, 10.1, 0.58, 0.95, dado)
     # timber frame on the outer faces of the sides and back
     if 'frame' not in OFF:
-        T.timber_frame(M, W, D, zb, zg, sides=(1, 2, 3), rail=PH + 1.0)
+        T.timber_frame(M, W, D, PH + 0.85, zg, sides=(1, 2, 3))
     # front: columns, architrave, bracket sets under the pent roof
-    hb = 0.55
+    hb = 0.8
     for x in (-5.25, -1.75, 1.75, 5.25):
-        T.column(M, x, -3.85, PH, H - hb, r=0.19, m=col)
+        T.column(M, x, -3.85, PH, H - hb - 0.26, r=0.19, m=col)
     with M.side(W, D, 0):
         for x in (-1.75, 1.75):
-            _queti(M, x, zg - hb - 0.26, m=paint, y=0.15)
-    if 'br' not in OFF: T.bracket_band(M, W, D, zg, step=3.5, out=0.55, slope=0.45, hb=hb, beam=beam, paint=paint, sides=(0,))
+            _queti(M, x, zg - hb - 0.28, m=paint, y=0.15)
+    if 'br' not in OFF:
+        brackets(M, W, D, zg, out=0.5, hb=hb, beam=beam, paint=paint, sides=(0,), xs=(-5.36, -3.5, -1.75, 0, 1.75, 3.5, 5.36))
     # the pent roof round the ground floor and the upper storey on its cap
     info = T.roof(M, 'skirt', 0, 0, zg, W + 2.4, D + 2.4, 5.5, tile=tile, over=1.2, u_top=0.4)
     cw, cd, cz = info['cap']
@@ -319,10 +349,11 @@ def shop_shell(M, tile='t_tile_grey', wall='t_plaster_white', dado='t_brick_grey
     with M.side(uw, ud, 2):
         for x in (-2.4, 2.4):
             T.lattice_window(M, x, cz + 0.9, 1.1, 1.0, 'bars', gap=0.2)
-    if 'br' not in OFF: T.bracket_band(M, uw, ud, z2, step=3.2, out=0.5, slope=0.5, hb=0.5, beam=beam, paint=paint)
+    if 'br' not in OFF:
+        brackets(M, uw, ud, z2, step=2.4, out=0.45, hb=0.75, beam=beam, paint=paint)
     T.roof(M, 'xieshan', 0, 0, z2, uw + 2.4, ud + 2.4, 2.7, tile=tile, over=1.2, ornament=ridge_orn, orn_m=orn_m)
     # lanterns in the outer bays, the hanging emblem sign on the right front column
-    za = zg - hb - 0.26
+    za = zg - hb - 0.3
     for x in (-3.5, 3.5):
         if 'lan' not in OFF: T.lantern(M, x, -3.92, za + 0.05, r=0.24, m=lanterns)
     with M.side(W, D, 0):

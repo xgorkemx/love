@@ -633,13 +633,9 @@ def lattice_window(M, x, z, w, h, kind='bars', frame='t_timber_dark', paper='t_p
     a lattice ('bars' upright rods, Tang's usual; 'grid'; 'cross' a grid
     with diagonal-looking double rails) over paper at the back."""
     paper = 't_paper_lit' if lit else paper
-    for s in (-1, 1):
-        M.box(x + s * (w / 2 + fw / 2), -0.04, z - fw, fw, 0.14, h + 2 * fw, frame)
-    M.box(x, -0.04, z + h, w + 2 * fw, 0.14, fw, frame)
+    M.box(x, -0.04, z - fw, w + 2 * fw, 0.14, h + 2 * fw, frame)           # one frame, the opening cut through it
     if sill:
-        M.box(x, -0.06, z - fw - 0.04, w + 2 * fw + 0.1, 0.2, fw + 0.04, frame)
-    else:
-        M.box(x, -0.04, z - fw, w + 2 * fw, 0.14, fw, frame)
+        M.box(x, -0.06, z - fw - 0.04, w + 2 * fw + 0.1, 0.2, 0.1, frame)
     M.box(x, (depth - 0.4) / 2, z, w, depth + 0.4, h, frame, k='cut')
     M.box(x, depth + 0.03, z - 0.03, w + 0.06, 0.1, h + 0.06, paper, k='ins')
     yb = depth * 0.45
@@ -648,10 +644,10 @@ def lattice_window(M, x, z, w, h, kind='bars', frame='t_timber_dark', paper='t_p
         for i in range(n):
             bx = x - w / 2 + w * (i + 0.5) / n
             M.box(bx, yb, z - 0.04, bar, bar, h + 0.08, frame, k='ins')
-    if kind in ('grid', 'cross'):
+    if kind in ('grid', 'cross'):           # rails just in front of the bars, held by the reveal (no crossings to cut)
         nz = max(2, int(h / (gap * 1.5)))
         for j in range(nz):
-            M.box(x, yb + 0.02, z + h * (j + 0.5) / nz - bar / 2, w + 0.08, bar, bar, frame, k='ins')
+            M.box(x, yb - bar - 0.012, z + h * (j + 0.5) / nz - bar / 2, w + 0.08, bar, bar, frame, k='ins')
     if kind == 'cross':
         M.box(x, yb - 0.03, z + h / 2 - 0.04, w + 0.08, 0.05, 0.08, frame, k='ins')
         M.box(x, yb - 0.03, z - 0.04, 0.08, 0.05, h + 0.08, frame, k='ins')

@@ -166,6 +166,61 @@ def poly_roof(M, x, y, z, R, n, h, over, tile='t_tile_green', t=0.28, lift=None,
     return top
 
 
+def brackets(M, w, d, z, step=1.8, out=0.5, slope=0.5, hb=0.6, m='t_timber_dark', paint='t_green_lac', beam='t_red',
+             sides=(0, 1, 2, 3), corners=True):
+    """tang.bracket_band, the same bracket sets, with each side's blocks,
+    arms and eave blocks handed over as a few solids."""
+    zb = z - hb
+    for s in sides:
+        ln = M.side_len(w, d, s)
+        with M.side(w, d, s):
+            M.box(0, 0.06, zb - 0.26, ln + 0.16, 0.3, 0.28, beam)
+            M.box(0, 0.08, zb + 0.0, ln + 0.06, 0.22, 0.09, m)
+            nb = max(1, int(round(ln / step)))
+            xs = [-ln / 2 + ln * (i + 0.5) / nb for i in range(nb)]
+            cs = [-ln / 2 + 0.12, ln / 2 - 0.12] if corners else []
+            zt = z - out * slope + 0.06
+            ln_out = out + 0.12
+            top = max(zt - (zb + 0.34), 0.12)
+            bb = [Batch() for _ in range(5)]
+            for c in xs + cs:
+                bb[0].box(c, -0.06, zb + 0.05, 0.36, 0.32, 0.2, m)
+                bb[1 if c in xs else 2].box(c, -0.1, zb + 0.22, min(0.95, ln / nb - 0.08), 0.16, 0.15, paint)
+                bb[3].box(c, -ln_out / 2 + 0.06, zb + 0.22, 0.16, ln_out, 0.16, m)
+                bb[4].box(c, -out + 0.08, zb + 0.34, 0.28, 0.28, top, m)
+            for b in bb:
+                b.emit(M)
+    return zb - 0.26
+
+
+def lattice(M, x, z, w, h, kind='bars', frame='t_timber_dark', paper='t_paper', depth=0.2, fw=0.1, sill=True,
+            bar=0.045, gap=0.15, lit=False):
+    """tang.lattice_window with its bars handed over as one solid (and the
+    rails of a grid as a second): far fewer boolean operations."""
+    paper = 't_paper_lit' if lit else paper
+    for sg in (-1, 1):
+        M.box(x + sg * (w / 2 + fw / 2), -0.04, z - fw, fw, 0.14, h + 2 * fw, frame)
+    M.box(x, -0.04, z + h, w + 2 * fw, 0.14, fw, frame)
+    if sill:
+        M.box(x, -0.06, z - fw - 0.04, w + 2 * fw + 0.1, 0.2, fw + 0.04, frame)
+    else:
+        M.box(x, -0.04, z - fw, w + 2 * fw, 0.14, fw, frame)
+    M.box(x, (depth - 0.4) / 2, z, w, depth + 0.4, h, frame, k='cut')
+    M.box(x, depth + 0.03, z - 0.03, w + 0.06, 0.1, h + 0.06, paper, k='ins')
+    yb = depth * 0.45
+    nb = max(2, int(w / gap))
+    b = Batch()
+    for i in range(nb):
+        b.box(x - w / 2 + w * (i + 0.5) / nb, yb, z - 0.04, bar, bar, h + 0.08, frame)
+    b.emit(M, 'ins')
+    if kind in ('grid', 'cross'):
+        nz = max(2, int(h / (gap * (1.0 if kind == 'grid' else 2.2))))
+        r = Batch()
+        for j in range(nz):
+            r.box(x, yb + 0.03, z + h * (j + 0.5) / nz - bar / 2, w + 0.08, bar, bar, frame)
+        r.emit(M, 'ins')
+
+
 def step_colliders(M, x, y, w, top, n, run=0.3, yaw=0.0, side_y=0.0):
     """Colliders for a flight of n steps climbing towards +y up to `top`,
     whose top step meets the terrace edge at y (all in the frame given by
@@ -201,7 +256,7 @@ def hall_walls(M, w, d, z0, H, bays_w, bays_d, wall='t_plaster_white', col_r=0.2
                     T.door(M, cx, dw, min(H - 0.8, 2.9), z=z0, studs=3)
                 elif bw > 1.4 and H > 2.0:
                     ww = min(bw - 0.8, 1.7)
-                    T.lattice_window(M, cx, z0 + win_lo, ww, min(win_h, max(0.6, H - win_lo - 0.8)), windows, lit=lit)
+                    lattice(M, cx, z0 + win_lo, ww, min(win_h, max(0.6, H - win_lo - 0.8)), windows, lit=lit)
 
 
 def ring_railing(M, w, d, z, h=0.85, m='t_red', inset=0.12, step=1.1, post=0.1):
@@ -289,7 +344,7 @@ def pagoda_brick(M):
         z += H
         # corbelled eave: courses stepping out, a sawtooth course, a top course,
         # then the brick 'roof' stepping back in to the storey above
-        outs = [0.1, 0.2, 0.3, 0.42, 0.56]
+        outs = [0.12, 0.26, 0.42, 0.6, 0.8]
         zc = z
         for k, o in enumerate(outs):
             hh = 0.14 if k != 2 else 0.17
@@ -308,7 +363,7 @@ def pagoda_brick(M):
             zc += hh
         top_o = outs[-1]
         nxt = bs[i + 1] if i + 1 < n else 1.7
-        steps = 5
+        steps = 6
         for k in range(steps):
             o = top_o - (top_o + (b0 - nxt) + 0.1) * (k + 1) / steps
             M.box(0, 0, zc - 0.01, w + 2 * o, w + 2 * o, 0.13, 't_mudbrick' if k % 2 == 0 else 't_brick_grey')
@@ -359,7 +414,7 @@ def pagoda_timber(M):
                 T.column(M, c, 0, ph, Hc, r=0.2)
             for c in (-cb * 0.75, -cb * 0.25, cb * 0.25, cb * 0.75):        # hanging lattice friezes (queti)
                 M.box(c, 0.0, zc - 0.5 - 0.26 - 0.32, cb / 2 - 0.5, 0.08, 0.34, 't_green_lac')
-    T.bracket_band(M, 2 * cb, 2 * cb, zc, step=2.3, out=0.5, slope=0.45, hb=0.5)
+    brackets(M, 2 * cb, 2 * cb, zc, step=2.3, out=0.5, slope=0.45, hb=0.5)
     T.roof(M, 'skirt', 0, 0, zc, 2 * cb + 2.6, 2 * cb + 2.6, 2.0, tile=tiles, over=1.3, u_top=0.5)
     for sx in (-1, 1):
         for sy in (-1, 1):
@@ -376,13 +431,13 @@ def pagoda_timber(M):
             for s in range(4):
                 with M.side(w, w, s):
                     for c in (-w / 3, w / 3):
-                        T.lattice_window(M, c, z + 4.3, 1.4, 1.0, 'cross', lit=True)
+                        lattice(M, c, z + 4.3, 1.4, 1.0, 'cross', lit=True)
                     if s == 0:
                         T.signboard(M, 0, z + 4.25, 1.7, 0.75, r=random.Random(11), chars=3, m='t_blue_lac')
                     else:
-                        T.lattice_window(M, 0, z + 4.3, 1.4, 1.0, 'cross', lit=True)
+                        lattice(M, 0, z + 4.3, 1.4, 1.0, 'cross', lit=True)
         zp = z + H
-        T.bracket_band(M, w, w, zp, step=1.6, out=0.5, slope=0.45, hb=0.55)
+        brackets(M, w, w, zp, step=1.6, out=0.5, slope=0.45, hb=0.55)
         over = 1.5 - 0.08 * i
         W = w + 2 * over
         for sx in (-1, 1):
@@ -480,7 +535,7 @@ def drum_tower(M):
                 for sg in (-1, 1):
                     a, c = sg * (ln / 10 + 0.25), sg * (ln / 2 - 0.25)
                     T.railing(M, min(a, c), max(a, c), 0.0, z0, h=0.75)
-    T.bracket_band(M, CW, CD, zc, step=2.2, out=0.5, slope=0.45, hb=0.5)
+    brackets(M, CW, CD, zc, step=2.2, out=0.5, slope=0.45, hb=0.5)
     T.roof(M, 'skirt', 0, 0, zc, CW + 2.6, CD + 2.6, 2.0, tile='t_tile_grey', over=1.3, u_top=0.6)
     BW, BD, Hh = 9.4, 4.4, 7.2
     hall_walls(M, BW, BD, z0, Hh, 3, 1, doors=(2,), windows='grid', sides=(1, 2, 3), win_h=2.2)
@@ -490,14 +545,14 @@ def drum_tower(M):
         with M.side(BW, BD, s):
             cs = (-ln / 3, 0.0, ln / 3) if s % 2 == 0 else (0.0,)
             for c in cs:
-                T.lattice_window(M, c, zu, 1.6 if s % 2 == 0 else 2.0, 1.1, 'cross', lit=True)
+                lattice(M, c, zu, 1.6 if s % 2 == 0 else 2.0, 1.1, 'cross', lit=True)
             if s == 0:
                 xs = [-BW / 2 + BW * i / 3 for i in range(4)]
                 for c in xs:
                     T.column(M, c, -0.04, z0, Hh - 0.02, r=0.2)
                 M.box(0, -0.02, z0, BW - 0.02, 0.1, 0.32, 't_red_dull')
                 for c in (-BW / 3, BW / 3):
-                    T.lattice_window(M, c, z0 + 0.9, 1.7, 2.2, 'grid')
+                    lattice(M, c, z0 + 0.9, 1.7, 2.2, 'grid')
                 M.box(0, 0.9, z0 + 0.02, 2.9, 2.2, 3.4, 't_dark', k='cut')           # the open middle bay
     # the drum: a barrel lying with its heads to the front, on a red stand
     zd = z0 + 1.55
@@ -510,7 +565,7 @@ def drum_tower(M):
         M.box(sx * 0.75, (yd0 + yd1) / 2, z0 - 0.02, 0.16, 0.9, zd - 0.55 - z0, 't_red', k='ins')
     M.box(0, (yd0 + yd1) / 2, zd - 0.75, 1.7, 0.7, 0.16, 't_red', k='ins')
     zp = z0 + Hh
-    T.bracket_band(M, BW, BD, zp, step=1.6, out=0.5, slope=0.45, hb=0.55)
+    brackets(M, BW, BD, zp, step=1.6, out=0.5, slope=0.45, hb=0.55)
     T.roof(M, 'xieshan', 0, 0, zp, BW + 3.2, BD + 3.2, 3.1, tile='t_tile_grey', over=1.6)
     for sx in (-1, 1):
         for sy in (-1, 1):
@@ -602,7 +657,7 @@ def caravanserai(M):
     with M.at(0, gy, 0):
         hall_walls(M, GW, GD, Gz, 3.2, 5, 2, doors=(), windows='bars', wall='t_plaster_ochre', col_r=0.18, win_lo=0.8,
                    lit=True)
-        T.bracket_band(M, GW, GD, Gz + 3.2, step=1.6, out=0.45, slope=0.45, hb=0.5)
+        brackets(M, GW, GD, Gz + 3.2, step=1.6, out=0.45, slope=0.45, hb=0.5)
         T.roof(M, 'xieshan', 0, 0, Gz + 3.2, GW + 2.8, GD + 2.8, 2.6, tile='t_tile_grey', over=1.4)
         with M.side(GW, GD, 0):
             for c in (-3.75, 3.75):
@@ -655,7 +710,7 @@ def caravanserai(M):
     M.cyl(0, wy, 0.6, 0.75, 0.4, 't_dark', n=8, k='cut', a0=TAU / 16)
     M.cyl(0, wy, 0.4, 0.78, 0.3, 't_water', n=8, k='ins', a0=TAU / 16)
     for sx in (-1, 1):
-        M.box(sx * 1.25, wy, -0.05, 0.2, 0.2, 2.65, 't_timber_dark')
+        M.box(sx * 1.25, wy, -0.05, 0.2, 0.2, 3.35, 't_timber_dark')
     M.prism(circle(0.16, 8, wy, 1.6), -1.3, 1.3, 't_timber', axis='x')
     T.roof(M, 'gable', 0, wy, 2.55, 3.4, 2.4, 0.9, tile='t_tile_grey', over=0.6, res=0, ornament='simple')
     # troughs where the old ones stood
@@ -795,7 +850,7 @@ def pavilion_square(M):
                 M.box(0, 0.12, ph, 2 * c - 0.5, 0.42, 0.45, 't_timber', mt='t_red_dull')
                 M.prism([(-0.02, ph + 0.43), (0.05, ph + 0.43), (-0.28, ph + 1.05), (-0.36, ph + 1.02)],
                         -c + 0.25, c - 0.25, 't_red', axis='x')
-    T.bracket_band(M, 2 * c, 2 * c, ph + Hc + 0.02, step=1.4, out=0.45, slope=0.45, hb=0.5)
+    brackets(M, 2 * c, 2 * c, ph + Hc + 0.02, step=1.4, out=0.45, slope=0.45, hb=0.5)
     info = T.roof(M, 'skirt', 0, 0, ph + Hc + 0.02, 2 * c + 2.6, 2 * c + 2.6, 1.6, tile='t_tile_blue', over=1.3, u_top=0.52)
     cw, cd, cz = info['cap']
     ub = min(cw, 3.6) - 0.3
@@ -803,10 +858,10 @@ def pavilion_square(M):
     M.box(0, 0, zu, ub, ub, 1.25, 't_red_dull')
     for s in range(4):
         with M.side(ub, ub, s):
-            T.lattice_window(M, 0, zu + 0.3, ub - 0.9, 0.7, 'bars', depth=0.12, sill=False, gap=0.24)
+            lattice(M, 0, zu + 0.3, ub - 0.9, 0.7, 'bars', depth=0.12, sill=False, gap=0.24)
             for xx in (-ub / 2, ub / 2) if s % 2 == 0 else ():
                 M.box(xx, -0.02, zu, 0.2, 0.1, 1.25, 't_red')
-    T.bracket_band(M, ub, ub, zu + 1.25, step=1.6, out=0.4, slope=0.45, hb=0.45, corners=True)
+    brackets(M, ub, ub, zu + 1.25, step=1.6, out=0.4, slope=0.45, hb=0.45, corners=True)
     T.roof(M, 'pyramid', 0, 0, zu + 1.25, ub + 2.2, ub + 2.2, 2.2, tile='t_tile_blue', over=1.1, orn_m='t_gild')
     # table and stools
     M.lathe(0, 0, [(0.45, 0), (0.25, 0.15), (0.22, 0.55), (0.6, 0.62), (0.62, 0.78), (0.0, 0.78)], 't_marble', n=10,
@@ -881,7 +936,7 @@ def paifang(M, posts, heights, plaque=True, tile='t_tile_green'):
         zb = zl + 0.45 + (1.1 if big else 0.8) + 0.36
         M.box(cx, 0, zb - 0.05, bw - 0.3, bd, zp - zb + 0.08, 't_red')
         with M.at(cx, 0, 0):
-            T.bracket_band(M, bw - 0.3, bd, zp, step=0.9, out=0.42, slope=0.4, hb=min(0.55, zp - zb - 0.05), sides=(0, 2),
+            brackets(M, bw - 0.3, bd, zp, step=0.9, out=0.42, slope=0.4, hb=min(0.55, zp - zb - 0.05), sides=(0, 2),
                            corners=False, beam='t_green_lac')
             over = 0.95
             # side roofs lean away from the middle so they do not hide its tablet

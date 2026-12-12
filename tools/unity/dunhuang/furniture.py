@@ -240,7 +240,7 @@ def jar(M, x, y, z=0.0, s=1.0, m='t_pottery', lid='t_cloth_red', n=12, kind=0):
         M.lathe(x, y, [(0.22 * s, 0), (0.34 * s, 0.12 * s), (0.36 * s, 0.28 * s), (0.3 * s, 0.42 * s), (0.31 * s, 0.46 * s)],
                 m, n=n, z=z - 0.02)
         M.lathe(x, y, [(0.33 * s, 0), (0.33 * s, 0.04 * s), (0.08 * s, 0.08 * s), (0.08 * s, 0.13 * s), (0.0, 0.14 * s)],
-                't_timber_dark', n=n, z=z + 0.44 * s)
+                't_timber_dark', n=n, z=z + 0.42 * s)
 
 
 def crate(M, x, y, z=0.0, s=0.8, yaw=0.0, m='t_timber', h=None):
@@ -694,6 +694,7 @@ def well_0(M):
     a rope drum with a crank, a bucket over the shaft, one on the rim."""
     M.lathe(0, 0, [(0.92, 0), (0.95, 0.08), (0.86, 0.16), (0.8, 0.5), (0.86, 0.6), (0.86, 0.72), (0.8, 0.76)],
             't_stone_grey', n=18, z=-0.2)
+    M.cyl(0, 0, -1.0, 0.8, 0.85, 't_stone_grey', n=14)
     M.lathe(0, 0, [(0.84, 0), (0.88, 0.06), (0.62, 0.1)], 't_stone', n=18, z=0.54)
     M.cyl(0, 0, -1.2, 0.5, 1.9, 't_stone_grey', n=14, k='cut')
     M.cyl(0, 0, -0.42, 0.53, 0.06, 't_water', n=14, k='ins')
@@ -711,7 +712,7 @@ def well_1(M):
     """A square stone well under a little hip-and-gable roof on four red
     columns, with a pulley beam and a bucket."""
     M.box(0, 0, -0.3, 2.9, 2.9, 0.45, 't_stone', mt='t_paving')
-    M.box(0, 0, 0.0, 1.5, 1.5, 0.72, 't_brick_grey')
+    M.box(0, 0, -0.8, 1.5, 1.5, 1.52, 't_brick_grey')
     M.box(0, 0, 0.68, 1.66, 1.66, 0.12, 't_stone')
     M.box(0, 0, -1.2, 1.0, 1.0, 2.05, 't_stone_grey', k='cut')
     M.box(0, 0, -0.42, 1.04, 1.04, 0.06, 't_water', k='ins')
@@ -748,6 +749,7 @@ def well_2(M):
     M.lathe(0, 0, [(1.2, 0), (1.2, 0.1), (1.12, 0.14)], 't_stone', n=8, z=-0.06, a0=TAU / 16)
     M.lathe(0, 0, [(0.9, 0), (0.95, 0.06), (0.84, 0.14), (0.84, 0.56), (0.92, 0.62), (0.92, 0.74), (0.86, 0.78)],
             't_stone', n=8, z=0.0, a0=TAU / 16)
+    M.lathe(0, 0, [(0.84, 0), (0.84, 1.05)], 't_stone_grey', n=8, z=-1.0, a0=TAU / 16)
     with batch(M):
         for i in range(8):
             a = TAU * i / 8
@@ -934,9 +936,11 @@ def bridge_0(M):
                 if y > HL - 0.3:
                     break
                 M.box(s * (HW + 0.13), y, -0.48, 0.2, 0.18, 0.16, S)
-    for sy in (-1, 1):                                                # abutment pilasters at the banks
+    for sy in (-1, 1):                                                # abutments out to the quays' ends (x = +-3.5)
         for s in (-1, 1):
-            M.box(s * (HW + 0.06), sy * (HL - 0.35), QF, 0.3, 0.7, -QF - 0.6, S)
+            M.box(s * (HW + 0.155), sy * (a + 0.3 + (HL - a - 0.3) / 2), QF, 0.31, HL - a - 0.3, -QF - 0.6, G)
+            M.box(s * (HW + 0.2), sy * (a + 0.42), QF, 0.3, 0.5, -QF - 0.6, S)
+            M.box(s * (HW + 0.2), sy * (HL - 0.35), QF, 0.3, 0.7, -QF - 0.6, S)
     for s in (-1, 1):
         with M.at(s * HW, 0, 0, PI / 2):
             stone_balustrade(M, -HL + 0.75, HL - 0.75, 0.0, 0.0, h=1.0, step=1.55, tall_ends=True)
