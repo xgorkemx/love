@@ -923,13 +923,14 @@ def build(gender):
     parts += split_body(k, skin)
     bpy.data.objects.remove(body, do_unlink=True)
     # the eight preset faces of each body: shape keys Face1..Face8 on the head pieces
-    # (Body_Head, Eyes, Brows, Hair_*), made by faces_<gender>.py when it exists
+    # (Body_Head, Eyes, Brows, Hair_*), made by faces_<gender>.py when it exists; it returns
+    # the pieces it adds (its sculpted hair), which are exported with the rest
     try:
         fm = __import__('faces_' + gender)
     except ImportError:
         fm = None
     if fm is not None:
-        fm.build(k, [o for o in parts if o.type == 'MESH'], globals())
+        parts += [o for o in (fm.build(k, [o for o in parts if o.type == 'MESH'], globals()) or []) if o not in parts]
     for o in parts:
         if o.type == 'MESH':
             for a in [a.name for a in o.data.color_attributes if a.name]:

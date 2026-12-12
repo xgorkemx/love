@@ -496,31 +496,17 @@ def follow(o, kd, P, Dh, L, k=None):
     return out
 
 
-def _export_with_parts(objs):
-    """build_characters exports the objects in its local list `parts`; the hook passes a copy of
-    it, so the new hair pieces are added to the caller's list itself."""
-    import sys
-    f = sys._getframe(2)
-    while f is not None:
-        p = f.f_locals.get('parts')
-        if isinstance(p, list) and f.f_code.co_name == 'build':
-            p.extend(o for o in objs if o not in p)
-            return True
-        f = f.f_back
-    return False
-
-
 def build(k, meshes, G=None):
     """Shape keys Face1..Face8 on Body_Head, Eyes, Brows and every Hair_* mesh (the face field),
     and on every garment that sits on the head (the skin displacement at its nearest points);
-    the per-face skin and eye textures next to the body's textures."""
+    the per-face skin and eye textures next to the body's textures. Returns the new objects it
+    made (the sculpted hair meshes); build_characters adds them to its export list."""
     import os
     by = {o.name: o for o in meshes if o.type == 'MESH'}
     # the sculpted hair pieces first, so they take the keys like the other head pieces
     hair = make_hair(k, by, G)
     meshes = list(meshes) + hair
     by.update({o.name: o for o in hair})
-    _export_with_parts(hair)
     L = Landmarks(k, by)
     head = by['Body_Head']
     Ph = _world(head)
@@ -568,7 +554,7 @@ def build(k, meshes, G=None):
     print('FACES', len(FACES), 'keys on', [o.name for o in targets(meshes)])
     for n, s in stats.items():
         print('FACE', n, ' '.join('%s=%.2f' % kv for kv in s.items()))
-    return stats
+    return hair
 
 
 def check(k, by, L=None):
@@ -715,8 +701,8 @@ def _hairline(L, P, front=0.048, nape=0.075):
     th = np.degrees(np.abs(np.arctan2(P[:, 0], -(P[:, 1] - 0.01))))
     ez = L.ez
     f = front - 0.006
-    tab_a = [0, 14, 30, 48, 62, 78, 92, 108, 125, 145, 180]
-    tab_z = [ez + f - 0.005, ez + f - 0.001, ez + f + 0.003, ez + f - 0.006, ez + 0.020, ez + 0.006, ez + 0.002, ez + 0.002, ez - 0.03,
+    tab_a = [0, 14, 30, 45, 60, 75, 90, 108, 125, 145, 180]
+    tab_z = [ez + f - 0.005, ez + f - 0.003, ez + f - 0.002, ez + f - 0.007, ez + 0.024, ez + 0.012, ez + 0.004, ez + 0.002, ez - 0.03,
              L.neck + nape + 0.012, L.neck + nape]
     return np.interp(th, tab_a, tab_z)
 
@@ -1020,7 +1006,7 @@ def make_hair(k, by, G=None):
     def under(flow, front=0.060):
         """The thin inner layer under the clumps (no scalp shows), its edge set back behind the
         hairline so the clumps overlap it."""
-        return _shell(G, L, head, flow, 0.0012, 0.0025, grooves=40, amp=0.0003, front=front, cuts=0)
+        return _shell(G, L, head, flow, 0.0015, 0.0055, grooves=40, amp=0.0003, front=front, cuts=0)
 
     def scalp(target, n=8, w0=0.0095, ratio=0.30, sides=4, lay=0.004, keep=None, N=120, front=0.048,
               zfree=None, grav=(0, 0.35, -1), nfree=0, fstep=0.016, stop_r=None, lift=0.0, length=None,
@@ -1042,9 +1028,12 @@ def make_hair(k, by, G=None):
             az = abs(np.arctan2(r_[0], -(r_[1] - 0.01)))
             w = w0 * (0.75 if is_row else rng.uniform(0.8, 1.15)) * (0.7 if 0.8 < az < 1.9 and r_[2] < ez + 0.03 else 1.0)
             nn = n + nfree
-            if is_row:   # the hairline row: roots staggered a few mm down, starting as fine points
-                r_ = r_ + np.array([0.0, 0.0, -rng.uniform(0.0, 0.005)])
-            ly = (0.3 if is_row else rng.uniform(0.15, 1.0)) * lay
+            # near the hairline the roots are staggered a few mm down and every clump starts as a
+            # fine point, so the front edge is a soft zigzag of tips, never a straight line
+            near = r_[2] < _hairline_soft(L, r_[None], front)[0] + 0.014
+            if is_row or near:
+                r_ = r_ + np.array([0.0, 0.0, -rng.uniform(0.0, 0.008 if is_row else 0.005)])
+            ly = (0.3 if is_row else rng.uniform(0.15, 1.0)) * lay * (1 + 1.2 * _ss(ez + 0.04, ez + 0.10, r_[2]))
             off = _offsets(nn, w, ratio, ly, lift=lift, pw=pw)
             step = max(step_min, dist / (n - 1))
             path, th = gr.grow(r_, dirf, nn, step, off, zfree=zfree, grav=grav, stop=stop, curl=curl, rng=rng,
@@ -1054,7 +1043,7 @@ def make_hair(k, by, G=None):
             if len(path) < 3:
                 continue
             out.append(_strand(path, w, th, ratio, sides, rng.normal() * 0.5, int(rng.integers(NB)), 0, pw=pw,
-                               r0=0.1 if is_row else 0.5))
+                               r0=0.08 if is_row else 0.15))
         return out
 
     def hang(starts, n, step, w0, grav, sides=4, ratio=0.4, off=0.006, curl=0.25, inertia=0.6, d0=None, pw=2.5):
@@ -1149,7 +1138,7 @@ def make_hair(k, by, G=None):
     parts = [under('up')]
     parts += scalp(bc, n=9, stop_r=0.012, lay=0.004, keep=upper, N=80)
     parts += scalp(lambda p: np.array([np.sign(p[0]) * 0.25, 0.8, -0.6]), n=6, nfree=8, length=0.06, keep=lambda c: ~upper(c),
-                   N=55, zfree=ez + 0.01, grav=(0, 0.8, -1), w0=0.011, lay=0.003, curl=0.2, step_min=0.012, fstep=0.026, rowr=0.009, pw=3.0)
+                   N=40, zfree=ez + 0.01, grav=(0, 0.8, -1), w0=0.016, ratio=0.42, lay=0.004, curl=0.15, step_min=0.012, fstep=0.026, rowr=0.009, pw=3.0)
     parts += _wrap_bun(bc + (0, 0, 0.008), 0.016, 20, rng)
     parts.append(_sweep(G, np.array([bc + (-0.045, 0.0, 0.012), bc + (0.05, 0.0, 0.012)]), np.array([0.0016, 0.0016]), k=0, amp=0, seg=8, mat=3))
     parts.append(_sweep(G, np.array([bc + (0.05, 0, 0.012), bc + (0.055, 0, 0.012), bc + (0.061, 0, 0.012)]), np.array([0.0035, 0.0055, 0.001]), k=0, amp=0, seg=12, mat=2))
@@ -1166,8 +1155,13 @@ def make_hair(k, by, G=None):
 
     # 6  long straight hair swept back, falling behind the shoulders, locks framing the face
     parts = [under('up')]
-    parts += scalp(lambda p: np.array([np.sign(p[0]) * 0.2 * _ss(0.01, 0.05, abs(p[0])), 0.9, -0.35]), n=7, nfree=9, length=0.08, N=90,
-                   zfree=ez + 0.015, grav=(0, 0.9, -1), w0=0.012, lay=0.0045, curl=0.2, step_min=0.013, fstep=0.038, rowr=0.009, pw=3.0)
+    parts += scalp(lambda p: np.array([np.sign(p[0] + 1e-6) * 0.45, 0.85, -0.3]), n=7, nfree=9, length=0.08, N=60,
+                   zfree=ez + 0.015, grav=(0, 0.9, -1), w0=0.017, ratio=0.42, lay=0.005, curl=0.15, step_min=0.013, fstep=0.038,
+                   rowr=0.009, pw=3.0)
+    # the mass behind the shoulders: broad thick locks from the back of the head
+    starts = [back(z_, x=x_, gap=0.012) for z_ in (ez + 0.02, ez - 0.02) for x_ in np.linspace(-0.06, 0.06, 7)]
+    parts += hang([p_ + (rng.normal() * 0.004, 0, rng.normal() * 0.004) for p_ in starts], 13, 0.026, 0.020,
+                  (0, 0.5, -1), d0=(0, 1, -0.4), off=0.010, ratio=0.45, curl=0.12, pw=3.0)
     for sx in (-1, 1):
         for j in range(4):
             s = (sx * (0.058 + 0.004 * j), -0.040 + 0.003 * j, ez + 0.046 - 0.003 * j)
@@ -1175,7 +1169,7 @@ def make_hair(k, by, G=None):
                          (sx * (0.095 + 0.004 * j), -0.05 + 0.004 * j, 1.52), (sx * (0.10 + 0.005 * j), -0.075 + 0.006 * j, 1.44 - 0.006 * j)], 13)
             c = body.keep_out(c, np.full(len(c), 0.002), 0.003)
             th = np.c_[np.full(len(c), sx), np.full(len(c), -0.5), np.zeros(len(c))]
-            parts.append(_strand(c, 0.0048 * rng.uniform(0.85, 1.15), th, 0.45, 5, rng.normal() * 0.5, int(rng.integers(NB)), 0))
+            parts.append(_strand(c, 0.0068 * rng.uniform(0.85, 1.15), th, 0.45, 5, rng.normal() * 0.5, int(rng.integers(NB)), 0))
     styles['Hair_LongFlowing'] = parts
 
     # 7  a thin long moustache and a small goatee (the master), lying on the skin
