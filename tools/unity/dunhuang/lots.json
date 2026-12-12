@@ -1,0 +1,660 @@
+{
+"houses": [
+{
+"seed": 101,
+"w": 11.7,
+"d": 9.9,
+"tall": false,
+"style": 6,
+"old": "house"
+},
+{
+"seed": 138,
+"w": 11.7,
+"d": 9.9,
+"tall": false,
+"style": 1,
+"old": "house"
+},
+{
+"seed": 175,
+"w": 12.5,
+"d": 9.5,
+"tall": true,
+"style": 3,
+"old": "house_tall"
+},
+{
+"seed": 212,
+"w": 12.5,
+"d": 9.5,
+"tall": true,
+"style": 7,
+"old": "house_tall"
+},
+{
+"seed": 249,
+"w": 12.5,
+"d": 9.5,
+"tall": true,
+"style": 0,
+"old": "house_tall"
+},
+{
+"seed": 286,
+"w": 12.5,
+"d": 9.5,
+"tall": true,
+"style": 2,
+"old": "house_tall"
+},
+{
+"seed": 323,
+"w": 12.5,
+"d": 9.5,
+"tall": true,
+"style": 4,
+"old": "house_tall"
+},
+{
+"seed": 360,
+"w": 11.7,
+"d": 9.9,
+"tall": false,
+"style": 5,
+"old": "house"
+},
+{
+"seed": 397,
+"w": 12.5,
+"d": 9.5,
+"tall": true,
+"style": 2,
+"old": "house_tall"
+},
+{
+"seed": 434,
+"w": 11.7,
+"d": 9.9,
+"tall": false,
+"style": 4,
+"old": "house"
+},
+{
+"seed": 471,
+"w": 12.5,
+"d": 9.5,
+"tall": true,
+"style": 6,
+"old": "house_tall"
+},
+{
+"seed": 508,
+"w": 12.5,
+"d": 9.5,
+"tall": true,
+"style": 5,
+"old": "house_tall"
+},
+{
+"seed": 545,
+"w": 11.7,
+"d": 9.9,
+"tall": false,
+"style": 0,
+"old": "house"
+},
+{
+"seed": 582,
+"w": 11.7,
+"d": 9.9,
+"tall": false,
+"style": 2,
+"old": "house"
+},
+{
+"seed": 619,
+"w": 11.7,
+"d": 9.9,
+"tall": false,
+"style": 5,
+"old": "house"
+},
+{
+"seed": 656,
+"w": 11.7,
+"d": 9.9,
+"tall": false,
+"style": 2,
+"old": "house"
+},
+{
+"seed": 693,
+"w": 11.7,
+"d": 9.9,
+"tall": false,
+"style": 7,
+"old": "house"
+},
+{
+"seed": 730,
+"w": 12.5,
+"d": 9.5,
+"tall": true,
+"style": 1,
+"old": "house_tall"
+},
+{
+"seed": 767,
+"w": 11.7,
+"d": 9.9,
+"tall": false,
+"style": 6,
+"old": "house"
+},
+{
+"seed": 804,
+"w": 11.7,
+"d": 9.9,
+"tall": false,
+"style": 3,
+"old": "house"
+},
+{
+"seed": 841,
+"w": 11.7,
+"d": 9.9,
+"tall": false,
+"style": 4,
+"old": "house"
+},
+{
+"seed": 878,
+"w": 11.7,
+"d": 9.9,
+"tall": false,
+"style": 6,
+"old": "house"
+},
+{
+"seed": 915,
+"w": 12.5,
+"d": 9.5,
+"tall": true,
+"style": 4,
+"old": "house_tall"
+},
+{
+"seed": 952,
+"w": 12.5,
+"d": 9.5,
+"tall": true,
+"style": 5,
+"old": "house_tall"
+},
+{
+"seed": 989,
+"w": 11.7,
+"d": 9.9,
+"tall": false,
+"style": 7,
+"old": "house"
+},
+{
+"seed": 1026,
+"w": 12.5,
+"d": 9.5,
+"tall": true,
+"style": 1,
+"old": "house_tall"
+},
+{
+"seed": 1063,
+"w": 11.7,
+"d": 9.9,
+"tall": false,
+"style": 0,
+"old": "house"
+},
+{
+"seed": 1100,
+"w": 11.7,
+"d": 9.9,
+"tall": false,
+"style": 7,
+"old": "house"
+},
+{
+"seed": 1137,
+"w": 12.5,
+"d": 9.5,
+"tall": true,
+"style": 0,
+"old": "house_tall"
+},
+{
+"seed": 1174,
+"w": 11.7,
+"d": 9.9,
+"tall": false,
+"style": 3,
+"old": "house"
+},
+{
+"seed": 1211,
+"w": 11.7,
+"d": 9.9,
+"tall": false,
+"style": 3,
+"old": "house"
+},
+{
+"seed": 1248,
+"w": 12.5,
+"d": 9.5,
+"tall": true,
+"style": 3,
+"old": "house_tall"
+},
+{
+"seed": 1285,
+"w": 12.5,
+"d": 9.5,
+"tall": true,
+"style": 6,
+"old": "house_tall"
+},
+{
+"seed": 1322,
+"w": 12.5,
+"d": 9.5,
+"tall": true,
+"style": 1,
+"old": "house_tall"
+},
+{
+"seed": 1359,
+"w": 11.7,
+"d": 9.9,
+"tall": false,
+"style": 7,
+"old": "house"
+},
+{
+"seed": 1396,
+"w": 11.7,
+"d": 9.9,
+"tall": false,
+"style": 5,
+"old": "house"
+},
+{
+"seed": 1433,
+"w": 11.7,
+"d": 9.9,
+"tall": false,
+"style": 1,
+"old": "house"
+},
+{
+"seed": 1470,
+"w": 12.5,
+"d": 9.5,
+"tall": true,
+"style": 5,
+"old": "house_tall"
+},
+{
+"seed": 1507,
+"w": 12.5,
+"d": 9.5,
+"tall": true,
+"style": 0,
+"old": "house_tall"
+},
+{
+"seed": 1544,
+"w": 11.7,
+"d": 9.9,
+"tall": false,
+"style": 4,
+"old": "house"
+},
+{
+"seed": 1581,
+"w": 12.5,
+"d": 9.5,
+"tall": true,
+"style": 4,
+"old": "house_tall"
+},
+{
+"seed": 1618,
+"w": 11.7,
+"d": 9.9,
+"tall": false,
+"style": 2,
+"old": "house"
+},
+{
+"seed": 1655,
+"w": 12.5,
+"d": 9.5,
+"tall": true,
+"style": 0,
+"old": "house_tall"
+},
+{
+"seed": 1692,
+"w": 12.5,
+"d": 9.5,
+"tall": true,
+"style": 6,
+"old": "house_tall"
+},
+{
+"seed": 1729,
+"w": 11.7,
+"d": 9.9,
+"tall": false,
+"style": 1,
+"old": "house"
+},
+{
+"seed": 1766,
+"w": 11.7,
+"d": 9.9,
+"tall": false,
+"style": 5,
+"old": "house"
+},
+{
+"seed": 1803,
+"w": 11.7,
+"d": 9.9,
+"tall": false,
+"style": 4,
+"old": "house"
+},
+{
+"seed": 1840,
+"w": 11.7,
+"d": 9.9,
+"tall": false,
+"style": 7,
+"old": "house"
+},
+{
+"seed": 1877,
+"w": 12.5,
+"d": 9.5,
+"tall": true,
+"style": 1,
+"old": "house_tall"
+},
+{
+"seed": 1914,
+"w": 12.5,
+"d": 9.5,
+"tall": true,
+"style": 3,
+"old": "house_tall"
+},
+{
+"seed": 1951,
+"w": 12.5,
+"d": 9.5,
+"tall": true,
+"style": 2,
+"old": "house_tall"
+},
+{
+"seed": 1988,
+"w": 11.7,
+"d": 9.9,
+"tall": false,
+"style": 3,
+"old": "house"
+},
+{
+"seed": 2025,
+"w": 12.5,
+"d": 9.5,
+"tall": true,
+"style": 1,
+"old": "house_tall"
+},
+{
+"seed": 2062,
+"w": 12.5,
+"d": 9.5,
+"tall": true,
+"style": 4,
+"old": "house_tall"
+},
+{
+"seed": 2099,
+"w": 11.7,
+"d": 9.9,
+"tall": false,
+"style": 7,
+"old": "house"
+},
+{
+"seed": 2136,
+"w": 12.5,
+"d": 9.5,
+"tall": true,
+"style": 3,
+"old": "house_tall"
+},
+{
+"seed": 2173,
+"w": 11.7,
+"d": 9.9,
+"tall": false,
+"style": 2,
+"old": "house"
+},
+{
+"seed": 2210,
+"w": 11.7,
+"d": 9.9,
+"tall": false,
+"style": 6,
+"old": "house"
+},
+{
+"seed": 2247,
+"w": 12.5,
+"d": 9.5,
+"tall": true,
+"style": 5,
+"old": "house_tall"
+},
+{
+"seed": 2284,
+"w": 11.7,
+"d": 9.9,
+"tall": false,
+"style": 0,
+"old": "house"
+},
+{
+"seed": 2321,
+"w": 12.5,
+"d": 9.5,
+"tall": true,
+"style": 2,
+"old": "house_tall"
+},
+{
+"seed": 2358,
+"w": 11.7,
+"d": 9.9,
+"tall": false,
+"style": 5,
+"old": "house"
+},
+{
+"seed": 2395,
+"w": 11.7,
+"d": 9.9,
+"tall": false,
+"style": 6,
+"old": "house"
+},
+{
+"seed": 2432,
+"w": 12.5,
+"d": 9.5,
+"tall": true,
+"style": 7,
+"old": "house_tall"
+},
+{
+"seed": 2469,
+"w": 12.5,
+"d": 9.5,
+"tall": true,
+"style": 1,
+"old": "house_tall"
+},
+{
+"seed": 2506,
+"w": 11.7,
+"d": 9.9,
+"tall": false,
+"style": 5,
+"old": "house"
+},
+{
+"seed": 2543,
+"w": 12.5,
+"d": 9.5,
+"tall": true,
+"style": 2,
+"old": "house_tall"
+},
+{
+"seed": 2580,
+"w": 12.5,
+"d": 9.5,
+"tall": true,
+"style": 3,
+"old": "house_tall"
+},
+{
+"seed": 2617,
+"w": 11.7,
+"d": 9.9,
+"tall": false,
+"style": 0,
+"old": "house"
+},
+{
+"seed": 2654,
+"w": 11.7,
+"d": 9.9,
+"tall": false,
+"style": 4,
+"old": "house"
+},
+{
+"seed": 2691,
+"w": 12.5,
+"d": 9.5,
+"tall": true,
+"style": 6,
+"old": "house_tall"
+},
+{
+"seed": 2728,
+"w": 12.5,
+"d": 9.5,
+"tall": true,
+"style": 1,
+"old": "house_tall"
+},
+{
+"seed": 2765,
+"w": 11.7,
+"d": 9.9,
+"tall": false,
+"style": 0,
+"old": "house"
+},
+{
+"seed": 2802,
+"w": 12.5,
+"d": 9.5,
+"tall": true,
+"style": 3,
+"old": "house_tall"
+},
+{
+"seed": 2839,
+"w": 11.7,
+"d": 9.9,
+"tall": false,
+"style": 2,
+"old": "house"
+},
+{
+"seed": 2876,
+"w": 12.5,
+"d": 9.5,
+"tall": true,
+"style": 6,
+"old": "house_tall"
+},
+{
+"seed": 2913,
+"w": 12.5,
+"d": 9.5,
+"tall": true,
+"style": 7,
+"old": "house_tall"
+},
+{
+"seed": 2950,
+"w": 11.7,
+"d": 9.9,
+"tall": false,
+"style": 7,
+"old": "house"
+},
+{
+"seed": 2987,
+"w": 12.5,
+"d": 9.5,
+"tall": true,
+"style": 1,
+"old": "house_tall"
+},
+{
+"seed": 3024,
+"w": 11.7,
+"d": 9.9,
+"tall": false,
+"style": 6,
+"old": "house"
+},
+{
+"seed": 3061,
+"w": 11.7,
+"d": 9.9,
+"tall": false,
+"style": 0,
+"old": "house"
+},
+{
+"seed": 3098,
+"w": 12.5,
+"d": 9.5,
+"tall": true,
+"style": 3,
+"old": "house_tall"
+}
+]
+}
