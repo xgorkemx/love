@@ -5209,5 +5209,317 @@
   "colliders": [],
   "license": "project-original",
   "source": "tools/pc/build_wilds.py"
+ },
+ "watchtower_ruin": {
+  "file": "watchtower_ruin.glb",
+  "size": [
+   9.5,
+   8.7,
+   7.8
+  ],
+  "tris": 367,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     1.9,
+     -0.0
+    ],
+    "size": [
+     6.6,
+     9.8,
+     6.6
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_outskirts.py"
+ },
+ "frontier_wall": {
+  "file": "frontier_wall.glb",
+  "size": [
+   8.6,
+   4.3,
+   2.8
+  ],
+  "tris": 198,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     -0.75,
+     -0.0
+    ],
+    "size": [
+     8.6,
+     7.5,
+     2.4
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_outskirts.py"
+ },
+ "frontier_wall_low": {
+  "file": "frontier_wall_low.glb",
+  "size": [
+   8.6,
+   2.0,
+   5.1
+  ],
+  "tris": 200,
+  "colliders": [
+   {
+    "pos": [
+     -2.6,
+     -1.65,
+     -0.0
+    ],
+    "size": [
+     3.4,
+     5.7,
+     2.4
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     2.6,
+     -1.65,
+     -0.0
+    ],
+    "size": [
+     3.4,
+     5.7,
+     2.4
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_outskirts.py"
+ },
+ "stone_gate": {
+  "file": "stone_gate.glb",
+  "size": [
+   9.0,
+   6.2,
+   3.2
+  ],
+  "tris": 575,
+  "colliders": [
+   {
+    "pos": [
+     -3.7,
+     1.75,
+     -0.0
+    ],
+    "size": [
+     0.9,
+     4.5,
+     1.0
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     -1.6,
+     2.35,
+     -0.0
+    ],
+    "size": [
+     0.9,
+     5.7,
+     1.0
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     1.6,
+     2.35,
+     -0.0
+    ],
+    "size": [
+     0.9,
+     5.7,
+     1.0
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     3.7,
+     1.75,
+     -0.0
+    ],
+    "size": [
+     0.9,
+     4.5,
+     1.0
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_outskirts.py"
+ },
+ "stele": {
+  "file": "stele.glb",
+  "size": [
+   2.2,
+   3.9,
+   3.0
+  ],
+  "tris": 240,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     0.25,
+     -0.0
+    ],
+    "size": [
+     2.0,
+     1.3,
+     2.8
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     0.0,
+     2.1,
+     -0.0
+    ],
+    "size": [
+     1.1,
+     3.0,
+     0.45
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_outskirts.py"
+ },
+ "wayside_shrine": {
+  "file": "wayside_shrine.glb",
+  "size": [
+   1.6,
+   2.4,
+   1.5
+  ],
+  "tris": 149,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     0.8,
+     -0.0
+    ],
+    "size": [
+     1.2,
+     2.2,
+     1.0
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_outskirts.py"
+ },
+ "cliff_temple": {
+  "file": "cliff_temple.glb",
+  "size": [
+   14.1,
+   7.1,
+   7.3
+  ],
+  "tris": 2406,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     -0.7,
+     0.6
+    ],
+    "size": [
+     11.0,
+     1.4,
+     5.3
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     1.4,
+     1.7,
+     -0.75
+    ],
+    "size": [
+     7.0,
+     3.4,
+     4.2
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     0.0,
+     0.5,
+     2.95
+    ],
+    "size": [
+     11.0,
+     1.0,
+     0.4
+    ],
+    "yaw": 0.0
+   },
+   {
+    "pos": [
+     -6.8,
+     -1.9,
+     0.6
+    ],
+    "size": [
+     2.6,
+     2.0,
+     2.0
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_outskirts.py"
+ },
+ "plank_walk": {
+  "file": "plank_walk.glb",
+  "size": [
+   6.0,
+   0.8,
+   2.7
+  ],
+  "tris": 314,
+  "colliders": [
+   {
+    "pos": [
+     0.0,
+     -0.3,
+     0.65
+    ],
+    "size": [
+     6.0,
+     0.3,
+     1.3
+    ],
+    "yaw": 0.0
+   }
+  ],
+  "license": "project-original",
+  "source": "tools/pc/build_outskirts.py"
  }
 }

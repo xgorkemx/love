@@ -383,7 +383,233 @@ func _raw_height(x: float, z: float, pads := true) -> Dictionary:
 		rw = maxf(rw * (1.0 - e.city), e.road)
 	return {"h": h, "north": north, "edge": edge, "desert": desert, "meadow": meadow, "city": city, "inside": maxf(inside, inside2),
 		"road": rw, "bank": bank, "rd": rd, "sd": sd, "canal": canal, "site": site, "site_layer": site_layer,
-		"ravine": rav, "floor": floor_w}
+		"ravine": rav, "floor": floor_w, "mtn": rl.y * (1.0 - city), "mesa": rl.z}
+
+
+## The lowland shaping that follows the mountains: the meadows, the city
+## plateau and its canal, the river valley, the brooks and their ponds.
+## Returns Vector2(height, bank weight).
+func _low(h: float, x: float, z: float, p: Vector2, meadow: float, meadow_h: float, city: float, canal: float, rd: float, sd: float) -> Vector2:
+	h = lerpf(h, meadow_h, meadow * 0.6)
+	h = lerpf(h, CITY_Y, city)
+	h = lerpf(h, RIVER_Y - 1.8, canal)
+	# river valley
+	var bank := 1.0 - smoothstep(RIVER_W * 0.5, RIVER_W * 0.5 + 40.0, rd)
+	h = lerpf(h, minf(h, RIVER_Y + 2.5), bank)
+	var bed := 1.0 - smoothstep(RIVER_W * 0.35, RIVER_W * 0.55, rd)
+	h = lerpf(h, RIVER_Y - 2.2, bed)
+	# brooks: a valley as wide as the land is high (gentle in the lowlands, a
+	# ravine in the foothills), banks just above the water, a pebbly bed
+	if sd < 120.0:
+		var wide := 26.0 + clampf((h - RIVER_Y - 6.0) * 2.2, 0.0, 70.0)
+		var sb := 1.0 - smoothstep(STREAM_W * 0.5, STREAM_W * 0.5 + wide, sd)
+		h = lerpf(h, minf(h, RIVER_Y + 1.5 + _detail.get_noise_2d(x * 0.3, z * 0.3) * 0.4), sb)
+		h = lerpf(h, RIVER_Y - 1.3, 1.0 - smoothstep(STREAM_W * 0.3, STREAM_W * 0.6, sd))
+		bank = maxf(bank, sb)
+	for pd: Vector3 in STREAM_PONDS:
+		var dp := p.distance_to(Vector2(pd.x, pd.y))
+		if dp < pd.z + 40.0:
+			h = lerpf(h, minf(h, RIVER_Y + 1.5), 1.0 - smoothstep(pd.z, pd.z + 30.0, dp))
+			h = lerpf(h, RIVER_Y - 1.6, 1.0 - smoothstep(pd.z * 0.45, pd.z, dp))
+	return Vector2(h, bank)
+
+
+# ------------------------------------------------------------------ the shaped ranges
+## Cellular frequencies (1 / spacing in m) of the karst towers and the knolls.
+const TOWER_FREQ := 0.0042
+const KNOLL_FREQ := 0.011
+
+## Soft steps: flat ledges and short steep risers (`riser`: the share of each
+## step that climbs), so cliffs climb in shelves and the strata read.
+static func _terrace(h: float, step: float, riser: float) -> float:
+	var s := h / step
+	var k := floorf(s)
+	return (k + smoothstep(1.0 - riser, 1.0, s - k)) * step
+
+
+## The coarse maps the relief is shaped from, the same on client and server:
+## which land is open (low ground, valleys round sites and monster grounds,
+## the river, the roads, the ravine and Constantinople's plains), then how far
+## each point lies into the mountains and how far out of them.
+func _relief_maps() -> void:
+	var n := GNX * GNZ
+	var open := PackedByteArray()
+	open.resize(n)
+	_keep.resize(n)
+	for gj in GNZ:
+		var z := Z_MIN + gj * GRID
+		for gi in GNX:
+			var x := X_MIN + gi * GRID
+			var p := Vector2(x, z)
+			var k := 0.0
+			for c: Vector3 in clearings:
+				var d := Vector2(x - c.x, z - c.y).length()
+				k = maxf(k, 1.0 - smoothstep(c.z * 1.15 + 4.0, c.z * 1.15 + 44.0, d))
+			_keep[gj * GNX + gi] = k
+			var wx := _warp.get_noise_2d(x, z) * 55.0
+			var wz := _warp.get_noise_2d(x + 731.0, z - 419.0) * 55.0
+			var north := smoothstep(-200.0, -560.0, z + wz * 0.8)
+			var o := k > 0.5 or maxf(north * 0.9, rim(x, z, wx, wz)) < 0.3 or line_dist(p, RIVER) < 30.0
+			if not o:
+				for r2: Array in ROADS:
+					if line_dist(p, r2) < 14.0:
+						o = true
+						break
+			if not o and x > 470.0:
+				o = PLAINS.grow(6.0).has_point(p) or (x < 1160.0 and line_dist(p, RAVINE) < 22.0)
+				for r: Vector3 in RAVINE_ROOMS:
+					o = o or Vector2(x - r.x, z - r.y).length() < r.z
+			open[gj * GNX + gi] = 1 if o else 0
+	_depth = _dist_map(open, 1)
+	_foot = _dist_map(open, 0)
+
+
+## Metres from every cell to the nearest cell whose `open` is `src` (two-pass chamfer).
+static func _dist_map(open: PackedByteArray, src: int) -> PackedFloat32Array:
+	var n := GNX * GNZ
+	var d := PackedFloat32Array()
+	d.resize(n)
+	for k in n:
+		d[k] = 0.0 if open[k] == src else 1e7
+	var a := GRID
+	var b := GRID * 1.41421
+	for j in GNZ:
+		for i in GNX:
+			var k := j * GNX + i
+			var v := d[k]
+			if v == 0.0:
+				continue
+			if i > 0:
+				v = minf(v, d[k - 1] + a)
+			if j > 0:
+				v = minf(v, d[k - GNX] + a)
+				if i > 0:
+					v = minf(v, d[k - GNX - 1] + b)
+				if i < GNX - 1:
+					v = minf(v, d[k - GNX + 1] + b)
+			d[k] = v
+	for j in range(GNZ - 1, -1, -1):
+		for i in range(GNX - 1, -1, -1):
+			var k := j * GNX + i
+			var v := d[k]
+			if v == 0.0:
+				continue
+			if i < GNX - 1:
+				v = minf(v, d[k + 1] + a)
+			if j < GNZ - 1:
+				v = minf(v, d[k + GNX] + a)
+				if i < GNX - 1:
+					v = minf(v, d[k + GNX + 1] + b)
+				if i > 0:
+					v = minf(v, d[k + GNX - 1] + b)
+			d[k] = v
+	for k in n:
+		if d[k] > 0.0:
+			d[k] = minf(d[k] - GRID * 0.5, 5000.0)
+	return d
+
+
+## The three coarse maps at (x, z), bilinear: Vector3(depth, foot, keep).
+func _maps_at(x: float, z: float) -> Vector3:
+	var fx := clampf((x - X_MIN) / GRID, 0.0, GNX - 1.001)
+	var fz := clampf((z - Z_MIN) / GRID, 0.0, GNZ - 1.001)
+	var i := int(fx)
+	var j := int(fz)
+	var u := fx - i
+	var v := fz - j
+	var k := j * GNX + i
+	var w00 := (1.0 - u) * (1.0 - v)
+	var w10 := u * (1.0 - v)
+	var w01 := (1.0 - u) * v
+	var w11 := u * v
+	return Vector3(
+		_depth[k] * w00 + _depth[k + 1] * w10 + _depth[k + GNX] * w01 + _depth[k + GNX + 1] * w11,
+		_foot[k] * w00 + _foot[k + 1] * w10 + _foot[k + GNX] * w01 + _foot[k + GNX + 1] * w11,
+		_keep[k] * w00 + _keep[k + 1] * w10 + _keep[k + GNX] * w01 + _keep[k + GNX + 1] * w11)
+
+
+## The mountains' share of the height at (x, z): Vector3(metres, how far into
+## the ranges 0..1, how much of it is mesa land 0..1).
+##
+## Away from the open land the ranges climb in rows: each ridge a steep face
+## towards the land with ledges up it, a longer back, a V valley, then the
+## next row higher, crests rising to peaks and dipping to saddles along their
+## length, V valleys cut across them. Out of the rows rise broad karst towers
+## with near-vertical walls. In the west the rows give way to loess mesas:
+## flat tops, stepped walls, canyons. In front of the ranges roll rounded
+## green foothills with a few rocky knolls. Roads climb through passes; the
+## ground of every site and monster ground stays as it was (`old_mt`).
+func _relief(x: float, z: float, wx: float, road: float, old_mt: float) -> Vector3:
+	var g := _maps_at(x, z)
+	var depth := g.x
+	var foot := g.y
+	var keep := g.z
+	var west := smoothstep(-370.0, -470.0, x + wx * 1.2)
+	var mt := 0.0
+	var v := _vall.get_noise_2d(x, z) * 0.5 + 0.5
+	# foothills
+	var fz := (1.0 - smoothstep(40.0, 200.0, foot)) * (1.0 - smoothstep(10.0, 90.0, depth))
+	if fz > 0.0:
+		var hn := _hill.get_noise_2d(x, z) * 0.5 + 0.5
+		mt += hn * hn * (3.0 - 2.0 * hn) * 20.0 * fz * (1.0 - west * 0.7)
+		var kv := _knollv.get_noise_2d(x, z)
+		if kv > 0.3:
+			var kd := (_knoll.get_noise_2d(x, z) + 1.0) / KNOLL_FREQ
+			var kr := 12.0 + 9.0 * fposmod(kv * 7.0, 1.0)
+			var t := kd / kr
+			if t < 1.0:
+				var kh := 6.0 + 9.0 * fposmod(kv * 13.0, 1.0)
+				mt += pow(1.0 - smoothstep(0.35, 1.0, t), 0.7) * kh * fz
+		# lone buttes in the desert, stepped like the mesas
+		if west > 0.3:
+			var cv := _cellv.get_noise_2d(x * 2.3, z * 2.3)
+			if cv > 0.1:
+				var cd := (_cell.get_noise_2d(x * 2.3, z * 2.3) + 1.0) / (TOWER_FREQ * 2.3)
+				var br := 20.0 + 14.0 * fposmod(cv * 7.0, 1.0)
+				var t := cd / br
+				if t < 1.0:
+					var bh := 20.0 + 22.0 * fposmod(cv * 13.0, 1.0)
+					var butte := _terrace((1.0 - smoothstep(0.72, 1.0, t)) * bh, 6.5, 0.4)
+					mt = maxf(mt, butte * smoothstep(0.3, 0.7, west) * smoothstep(30.0, 50.0, road))
+	# the ranges
+	if depth > 0.0:
+		var along := _hill.get_noise_2d(x * 0.45 + 517.0, z * 0.45 - 211.0) * 0.5 + 0.5
+		var period := 80.0 + _hill.get_noise_2d(x * 0.3 - 90.0, z * 0.3 + 40.0) * 22.0
+		var u := (depth + _warp.get_noise_2d(x * 2.5, z * 2.5) * 24.0) / period
+		var f := u - floorf(u)
+		var tri := f / 0.32 if f < 0.32 else (1.0 - f) / 0.68
+		var prof := lerpf(tri, tri * tri * (3.0 - 2.0 * tri), 0.3)
+		var top := minf(20.0 + 50.0 * maxf(u, 0.0), 210.0) * (0.72 + 0.56 * along)
+		var ridges := top - 0.42 * top * (1.0 - prof)
+		ridges *= 1.0 - 0.55 * pow(v, 5.0) * smoothstep(20.0, 120.0, depth)
+		ridges = lerpf(ridges, _terrace(ridges, 15.0, 0.45), 0.5)
+		if west > 0.0:
+			# mesas: tiers of flat tops, each wall a short sheer step, canyons
+			var s := (depth + _warp.get_noise_2d(x * 1.7, z * 1.7) * 18.0) / 62.0
+			var k := floorf(s)
+			var tier := minf((k + smoothstep(0.74, 0.96, s - k)) * 24.0 + 18.0, 125.0)
+			tier = lerpf(tier, 12.0 + tier * 0.12, smoothstep(0.8, 0.9, v) * smoothstep(30.0, 70.0, depth))
+			tier = _terrace(tier, 6.5, 0.35)
+			ridges = lerpf(ridges, tier, west)
+		# karst towers rising out of the rows
+		var tg := smoothstep(40.0, 110.0, depth) * (1.0 - west)
+		if tg > 0.0:
+			var cv := _cellv.get_noise_2d(x, z)
+			if cv > 0.2:
+				var cd := (_cell.get_noise_2d(x, z) + 1.0) / TOWER_FREQ
+				var tr := 40.0 + 26.0 * fposmod(cv * 7.0, 1.0)
+				var t := cd / tr
+				if t < 2.0:
+					var th := (150.0 + 110.0 * fposmod(cv * 13.0, 1.0)) * tg
+					var core := 1.0 - smoothstep(0.58, 1.0, t)
+					var tower := th * sqrt(core) * (1.0 - 0.2 * t * t) + th * 0.2 * (1.0 - smoothstep(0.9, 2.0, t))
+					tower = lerpf(tower, _terrace(tower, 19.0, 0.55), 0.6)
+					ridges = maxf(ridges, ridges * 0.4 + tower)
+		mt += ridges * smoothstep(0.0, 45.0, depth)
+	# passes: near a road the land comes down to the road's own level
+	mt = lerpf(old_mt * 0.15, mt, smoothstep(10.0, 70.0, road))
+	mt = lerpf(mt, old_mt, keep)
+	return Vector3(mt, smoothstep(0.0, 60.0, depth) * (1.0 - keep), west * (1.0 - keep))
 
 
 ## The ravine cut through the eastern mountains and the city plateau at its
@@ -471,7 +697,16 @@ func _bake() -> void:
 			w[2] = smoothstep(0.35, 0.8, r.desert) * 3.0
 			w[7] = smoothstep(0.3, 0.8, r.north) * clampf(1.0 - (h - 60.0) / 40.0, 0.0, 1.0) * 1.5
 			w[2] += smoothstep(RIVER_W * 0.6, RIVER_W * 0.3, r.rd) * 2.0
-			w[3] = smoothstep(0.55, 1.0, slope) * 6.0 + smoothstep(70.0, 120.0, h) * 3.0
+			# the ranges: bare rock on the cliffs and ledges' faces and the high
+			# crests, pine forest on the gentler backs and saddles, dry loess
+			# and sand on the mesa tops
+			var mtn: float = r.mtn
+			var mesa: float = r.mesa
+			var gentle := 1.0 - smoothstep(0.32, 0.7, slope)
+			w[3] = smoothstep(0.55, 1.0, slope) * 6.0 + smoothstep(70.0, 120.0, h) * 3.0 * (1.0 - mtn * gentle * 0.85)
+			w[7] += mtn * gentle * (1.0 - mesa) * (1.0 - smoothstep(150.0, 200.0, h)) * 2.2 * (1.0 - r.desert)
+			w[6] += mtn * mesa * gentle * 2.0
+			w[2] += mtn * mesa * gentle * smoothstep(-0.2, 0.4, n2) * 2.4
 			w[4] = r.road * 4.0 * (1.0 - r.inside)
 			w[4] += smoothstep(STREAM_W * 0.75, STREAM_W * 0.35, r.sd) * 3.0   # pebbles in the brooks
 			w[5] = r.inside * 8.0 * (1.0 - r.canal)

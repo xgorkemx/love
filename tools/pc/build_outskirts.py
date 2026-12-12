@@ -1073,7 +1073,7 @@ def _rammed_run(b, L, base, top_w, z_bot, heights, m='rammed', reeds=True):
         for z in (0.55, 1.5, 2.45, 3.4):
             for i in range(n):
                 if heights[i] > z + 0.15:
-                    w = hw(z) + 0.025
+                    w = hw(z) + 0.004
                     b.face([(xs[i], -w, z), (xs[i + 1], -w, z), (xs[i + 1], -w, z + 0.09), (xs[i], -w, z + 0.09)], 'thatch')
                     b.face([(xs[i + 1], w, z), (xs[i], w, z), (xs[i], w, z + 0.09), (xs[i + 1], w, z + 0.09)], 'thatch')
 
@@ -1111,7 +1111,7 @@ def _stone_roof(b, W, D, z, h, m='granite'):
         b.face([(s * (W / 2 + 0.25), -s * (D / 2 + 0.25), z + 0.18), (s * (W / 2 + 0.25), s * (D / 2 + 0.25), z + 0.18), (s * (W / 2 - 0.2), 0, z + h)], m)
     b.box(0, 0, z + h - 0.06, W - 0.2, 0.26, 0.24, m)
     for s in (-1, 1):                                  # the ridge ends curl up
-        b.box(s * (W / 2 - 0.1), 0, z + h - 0.06, 0.24, 0.26, 0.5, m)
+        b.box(s * (W / 2 - 0.1), 0, z + h - 0.06, 0.24, 0.32, 0.5, m)
 
 
 def stone_gate(b):

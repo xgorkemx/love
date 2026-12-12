@@ -1044,7 +1044,7 @@ def make_hair(k, by, G=None):
                 pass
             if len(path) < 3:
                 continue
-            out.append(_strand(path, w, th, ratio, sides, rng.normal() * 0.5, int(rng.integers(NB)), 0, pw=pw,
+            out.append(_strand(path, w, th, ratio, sides, rng.normal() * 0.12, int(rng.integers(NB)), 0, pw=pw,
                                r0=rng.uniform(0.05, 0.35) if (is_row or near) else 0.3))
         return out
 
@@ -1156,9 +1156,9 @@ def make_hair(k, by, G=None):
     styles['Hair_WarriorCut'] = parts
 
     # 6  long straight hair swept back, falling behind the shoulders, locks framing the face
-    parts = [under('up', front=0.050)]
-    parts += scalp(lambda p: np.array([np.sign(p[0] + 1e-6) * 0.3 * (1 - _ss(0.03, 0.07, abs(p[0]))), 0.9, -0.3]), n=7, nfree=9, length=0.08, N=70,
-                   zfree=ez + 0.015, grav=(0, 0.9, -1), w0=0.017, ratio=0.42, lay=0.005, curl=0.15, step_min=0.013, fstep=0.038,
+    parts = [under('up', front=0.062)]
+    parts += scalp(lambda p: np.array([np.sign(p[0] + 1e-6) * 0.3 * (1 - _ss(0.03, 0.07, abs(p[0]))), 0.9, -0.3]), n=7, nfree=9, length=0.08, N=100,
+                   zfree=ez + 0.015, grav=(0, 1.3, -1), w0=0.012, ratio=0.35, lay=0.0045, curl=0.12, step_min=0.013, fstep=0.038,
                    rowr=0.009, pw=3.0)
     # the mass behind the shoulders: broad thick locks from the back of the head
     starts = [back(z_, x=x_, gap=0.012) for z_ in (ez + 0.02, ez - 0.02) for x_ in np.linspace(-0.06, 0.06, 7)]
