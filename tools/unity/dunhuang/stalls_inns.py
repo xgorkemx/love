@@ -34,9 +34,16 @@ def post(M, x, y, h, m='t_timber_dark', s=0.1, z=-0.2):
     M.box(x, y, z, s, s, h - z, m)
 
 
+def base(M, m='t_paving'):
+    """The stall's plot: a slab of paving just proud of the street that
+    everything stands on (so the stall is one connected piece)."""
+    M.box(0, 0.05, -0.3, 4.5, 3.1, 0.33, m)
+
+
 def trestle(M, y=-0.1, w=3.5, d=0.95, h=0.92, top='t_timber', leg='t_timber_dark', skirt=None):
     """A trestle counter: a thick board on two splayed A-legs, a stretcher
     and an optional cloth skirt hanging in front.  Returns the top z."""
+    base(M)
     M.box(0, y, h - 0.08, w, d, 0.08, top)
     for sx in (-1, 1):
         x = sx * (w / 2 - 0.3)
@@ -46,8 +53,8 @@ def trestle(M, y=-0.1, w=3.5, d=0.95, h=0.92, top='t_timber', leg='t_timber_dark
         M.box(x, y, h * 0.35, 0.08, d * 0.75, 0.08, leg)
     M.box(0, y, h * 0.35 + 0.01, w - 0.5, 0.07, 0.07, leg)
     if skirt:
-        M.box(0, y - d / 2 - 0.02, h - 0.45, w - 0.1, 0.03, 0.4, skirt)
-        M.box(0, y - d / 2 - 0.04, h - 0.12, w - 0.05, 0.05, 0.07, 't_timber_dark')
+        M.box(0, y - d / 2 + 0.01, h - 0.45, w - 0.1, 0.04, 0.42, skirt)
+        M.box(0, y - d / 2 - 0.01, h - 0.12, w - 0.05, 0.06, 0.07, 't_timber_dark')
     M.collide(0, 0.2, 0, 3.6, 1.8, 1.0)
     return h
 
@@ -92,11 +99,11 @@ def stall_0(M):
     for i, x in enumerate((-1.2, -0.4, 0.4, 1.2)):
         S.basket(M, x, y + 0.25, h + 0.19, r=0.2, h=0.14, m='t_straw',
                  top=('t_glaze_green', 't_cloth_ochre', 't_herb', 't_cloth_red')[i], n=8)
-    for x, yy, zz in ((-0.18, -0.25, 0), (0.12, -0.15, 0), (-0.03, -0.3, 0.2)):
+    for x, yy, zz in ((-0.18, -0.25, 0), (0.12, -0.15, 0), (-0.03, -0.22, 0.15)):
         ball(M, x, y + yy, h + zz, 0.13, 't_glaze_green', sq=0.75)
     # melons and crates on the ground at the right
     S.crate(M, 2.0, -0.7, 0, 0.55)
-    for x, yy, zz in ((1.85, -0.8, 0.43), (2.1, -0.6, 0.43), (1.95, -0.65, 0.62)):
+    for x, yy, zz in ((1.85, -0.8, 0.43), (2.1, -0.6, 0.43), (1.95, -0.68, 0.56)):
         ball(M, x, yy, zz, 0.14, 't_glaze_amber', sq=0.75)
     S.basket(M, -2.0, -0.75, 0, r=0.3, h=0.35, m='t_straw', top='t_cloth_ochre', n=8)
     # posts and awning
@@ -109,8 +116,8 @@ def stall_0(M):
     valance(M, -2.3, 2.3, -1.68, 2.08, 0.3, ('t_cloth_red', 't_cloth_ochre'))
     # a hanging string of gourds at the left front post
     for i in range(3):
-        ball(M, -1.95, -1.35 - 0.12, 1.75 - i * 0.24, 0.1, 't_glaze_amber', n=6, sq=1.1)
-    M.box(-1.95, -1.47, 1.1, 0.02, 0.02, 0.95, 't_straw')
+        ball(M, -1.9, -1.35, 1.75 - i * 0.24, 0.1, 't_glaze_amber', n=6, sq=1.1)
+    M.box(-1.9, -1.35, 1.1, 0.02, 0.02, 0.98, 't_straw')
 
 
 def stall_1(M):
@@ -137,13 +144,13 @@ def stall_1(M):
     for s, m in ((-1, 't_cloth_red'), (1, 't_cloth_ochre')):
         M.prism([(0.0, 2.86), (s * 1.6, 2.0), (s * 1.6, 1.95), (0.0, 2.81)], -2.3, 2.3, m, axis='x')
     for sx in (-1, 1):                                   # gable flaps
-        M.prism([(-1.55, 1.98), (1.55, 1.98), (0.0, 2.8)], sx * 2.28 - 0.02, sx * 2.28 + 0.02, 't_cloth_ochre')
-    valance(M, -2.3, 2.3, -1.62, 2.0, 0.22, ('t_cloth_white', 't_cloth_red'))
+        M.prism([(-1.55, 1.98), (1.55, 1.98), (0.0, 2.8)], sx * 2.28 - 0.02, sx * 2.28 + 0.02, 't_cloth_ochre', axis='x')
+    valance(M, -2.3, 2.3, -1.585, 2.0, 0.22, ('t_cloth_white', 't_cloth_red'))
     # lengths of cloth hung from the side rails
     for sx in (-1, 1):
         M.box(sx * 2.1, -0.65, 1.95, 0.08, 1.3, 0.08, 't_timber_dark')
         for j, m in enumerate(('t_cloth_green', 't_cloth_indigo', 't_cloth_white')):
-            M.box(sx * (2.1 + 0.03 * j), -1.1 + j * 0.42, 1.15, 0.03, 0.34, 0.85, m)
+            M.box(sx * (2.1 + 0.02 * (j - 1)), -1.1 + j * 0.42, 1.15, 0.03, 0.34, 0.85, m)
 
 
 def stall_2(M):
@@ -151,6 +158,7 @@ def stall_2(M):
     green- and amber-glazed jars, vases and stacked bowls."""
     h = 0.55
     y = -0.05
+    base(M, 't_stone')
     M.box(0, 0.35, -0.03, 3.9, 1.9, 0.05, 't_straw')                  # mat
     for sx in (-1, 1):                                                  # low benches
         M.box(sx * 0.95, y, h - 0.07, 1.5, 0.7, 0.07, 't_timber')
@@ -162,7 +170,7 @@ def stall_2(M):
         S.vase(M, x, y - 0.1, h, s=0.9 + 0.25 * (i % 2), m=gl[i % 4], n=8)
     for x in (-0.3, 0.3):                                               # stacked bowls
         for k in range(3):
-            M.lathe(x, y + 0.1, [(0.07, 0), (0.17, 0.08), (0.16, 0.1), (0.06, 0.03)], gl[k], n=8, z=h - 0.01 + k * 0.07)
+            M.lathe(x, y + 0.1, [(0.07, 0), (0.17, 0.09), (0.15, 0.1)], gl[k], n=8, z=h - 0.01 + k * 0.06)
     for x, s in ((-1.7, 1.2), (-1.15, 1.0), (1.2, 1.1), (1.75, 1.3)):
         S.jar(M, x, -0.85, 0, s=s, m='t_pottery' if s > 1.1 else 't_glaze_amber', lid=None, n=8)
     S.jar(M, 0.0, -0.95, 0, s=0.9, m='t_glaze_green', lid='t_cloth_red', n=8)
@@ -211,14 +219,14 @@ def stall_4(M):
         M.box(sx * 2.05, 0.0, 2.55, 0.12, 2.6, 0.12, 't_red')
     for yy in (-1.2, 1.2):
         M.box(0, yy, 2.55, 4.3, 0.12, 0.12, 't_red')
-    M.box(0, -0.55, 2.3, 4.2, 0.08, 0.08, 't_timber_dark')
+    M.box(0, -0.55, 2.55, 4.2, 0.08, 0.1, 't_timber_dark')
     M.box(0, 0.0, 2.66, 4.4, 2.75, 0.05, 't_cloth_green')
     valance(M, -2.2, 2.2, -1.38, 2.68, 0.25, ('t_cloth_green', 't_cloth_ochre'))
     lm = ['t_lantern_red', 't_paper_lit', 't_lantern_red', 't_fire', 't_lantern_red', 't_paper_lit']
     for i, x in enumerate((-1.75, -1.05, -0.35, 0.35, 1.05, 1.75)):
         T.lantern(M, x, -1.2, 2.57, r=0.18 + 0.05 * (i % 2), m=lm[i], light=i in (1, 4), cord=0.1 + 0.12 * (i % 3), n=8)
     for i, x in enumerate((-1.4, -0.7, 0.7, 1.4)):
-        T.lantern(M, x, -0.55, 2.32, r=0.15, m=lm[(i + 2) % 6], light=False, cord=0.15 + 0.1 * (i % 2), n=6)
+        T.lantern(M, x, -0.55, 2.57, r=0.15, m=lm[(i + 2) % 6], light=False, cord=0.15 + 0.1 * (i % 2), n=6)
     for i, x in enumerate((-1.3, -0.65, 0.65)):                 # lanterns on the counter (unlit)
         M.lathe(x, y - 0.1, [(0.08, 0), (0.17, 0.12), (0.17, 0.28), (0.08, 0.4)], ('t_lantern_red', 't_paper', 't_cloth_ochre')[i],
                 n=8, z=h - 0.01)
@@ -371,11 +379,11 @@ def inn_0(M):
         with M.side(W, D, 0):
             T.door(M, 0, 1.7, 2.5, z=PH, leaf='t_red_dull', studs=3)
             for x in (-4.8, -2.5, 2.5, 4.8):
-                T.lattice_window(M, x, PH + 1.0, 1.5, 1.6, 'grid', lit=abs(x) < 3)
+                T.lattice_window(M, x, PH + 1.0, 1.5, 1.6, 'bars', gap=0.2, lit=abs(x) < 3)
             for x in (-6.8, -3.6, -1.25, 1.25, 3.6, 6.8):
                 M.box(x, -0.05, PH, 0.26, 0.2, H, 't_red')
             S.hanging_sign(M, 1.25, zg - 1.2, 'cup', out=0.95, w=0.55, h=1.0)
-        T.bracket_band(M, W, D, zg, step=2.3, out=0.5, hb=0.62, sides=(0,))
+        T.bracket_band(M, W, D, zg, step=2.7, out=0.5, hb=0.62, sides=(0,))
         info = T.roof(M, 'skirt', 0, 0, zg, W + 2.4, D + 2.4, 5.0, tile='t_tile_grey', over=1.2, u_top=0.42)
         cw, cd, cz = info['cap']
         # balcony: a deck on the pent roof's cap, railed, the upper storey set back
@@ -396,7 +404,7 @@ def inn_0(M):
             with M.side(uw, ud, 2):
                 for x in (-2.5, 2.5):
                     T.lattice_window(M, x, cz + 0.8, 1.2, 1.0, 'bars', gap=0.2)
-            T.bracket_band(M, uw, ud, z2, step=2.2, out=0.45, hb=0.55)
+            T.bracket_band(M, uw, ud, z2, step=2.6, out=0.45, hb=0.55, sides=(0,))
             T.roof(M, 'xieshan', 0, 0, z2, uw + 2.4, ud + 2.4, 2.6, tile='t_tile_grey', over=1.2, ornament='chiwei')
     M.collide(0, hy - 0.15, 0, 15.8, 6.9, PH)
     M.collide(0, hy, PH, W, D, z2 + 2.0)
@@ -441,7 +449,7 @@ def inn_1(M):
                 with M.at(sx * (W / 2 + 0.05), -1.28, 0, -math.pi / 2 * sx):
                     T.railing(M, 0.0, 1.25, 0.0, zb + 0.15, h=0.9, m='t_red', step=1.25)
             for i, x in enumerate((-6.4, -3.2, 0.0, 3.2, 6.4)):                               # lanterns under it
-                T.lantern(M, x, -1.0, zb - 0.3, r=0.24, light=i in (1, 3))
+                T.lantern(M, x, -1.0, zb - 0.02, r=0.24, light=i in (1, 3))
         # upper storey
         H2 = 2.8
         z2 = zb + 0.15 + H2
@@ -458,7 +466,7 @@ def inn_1(M):
         T.roof(M, 'gable', 0, 0, z2, W + 2.0, D + 3.0, 2.9, tile='t_tile_dark', over=1.0, ornament='chiwei',
                body=(W, D, 't_plaster_white'))
     M.collide(0, by, PH, W, D, z2 + 2.5)
-    wine_flag(M, -7.9, -5.9, H=8.2, arm_dir=1, cloth='t_cloth_white', band='t_cloth_red', glyph='t_black_lac')
+    wine_flag(M, -8.1, -6.1, H=5.8, arm_dir=-1, cloth='t_cloth_white', band='t_cloth_red', glyph='t_black_lac')
     # --- rear yard: walls, the courtyard gate on the right side
     wall_run(M, -8.15, 0.3, -8.15, 6.2, 2.6)
     wall_run(M, -8.4, 6.15, 8.4, 6.15, 2.6)
@@ -470,10 +478,10 @@ def inn_1(M):
             M.box(sx * 1.0, 0.95, PH, 0.08, 1.2, 2.3, 't_red_dull')
             M.collide(sx * 1.35, 0.0, 0, 0.4, 0.6, 3.2)
         M.box(0, 0, PH + 2.45, 3.1, 0.3, 0.35, 't_red')
-        M.box(0, -0.18, PH + 2.0, 1.4, 0.1, 0.4, 't_black_lac')
+        M.box(0, -0.18, PH + 2.1, 1.4, 0.1, 0.42, 't_black_lac')
         T.roof(M, 'gable', 0, 0, PH + 3.0, 3.9, 1.9, 0.9, tile='t_tile_dark', over=0.3, res=0, ornament='simple',
                body=(3.0, 0.5, 't_earth'))
-        T.lantern(M, -0.9, -0.3, PH + 2.5, r=0.2, light=True)
+        T.lantern(M, -0.9, -0.05, PH + 2.5, r=0.2, light=True)
     # stable shed along the back wall
     for x in (-7.5, -4.5, -1.5):
         post(M, x, 4.6, PH + 2.45, s=0.16)
