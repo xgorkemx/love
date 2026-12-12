@@ -765,6 +765,8 @@ def _shell(G, L, head, flow, t0, t1, grooves=40, amp=0.0008, front=0.048, nape=0
     else:
         coord = np.arctan2(P[:, 0], P[:, 2] - flow)
     g = 0.5 + 0.5 * np.cos(grooves * coord)
+    de = np.linalg.norm(np.abs(P) * [1, 0, 0] + P * [0, 1, 1] - ear, axis=1)
+    rise = rise * _ss(0.026, 0.042, de)     # thin out round the ear opening (no ring round the ear)
     t = (t0 + t1 * top) * rise + 0.0003 + amp * (g - 0.5) * 2 * rise
     for v, d, n_ in zip(bm.verts, t, Nn):
         v.co += mathvec(n_ * d)
@@ -828,7 +830,7 @@ def make_hair(k, by, G=None):
         """A side lock from the temple down in front of the ear."""
         c = [(sx * 0.064, -0.040, ez + 0.044), (sx * (0.078 + out), -0.026, ez + 0.006),
              (sx * (0.081 + out), -0.020, z0 + 0.5 * (z1 - z0) + 0.02), (sx * (0.080 + out), -0.022, z1)]
-        return tail(c, r0 * 0.8, r1, ratio=0.65, k_=6, amp=0.15, side=(0.4 * sx, -1, 0), gap=0.002)
+        return tail(c, r0 * 0.7, r1, ratio=0.8, k_=6, amp=0.15, side=(0.4 * sx, -1, 0), gap=0.002)
 
     styles = {}
     # 1  high topknot with a cloth band and a long tail
@@ -894,7 +896,7 @@ def make_hair(k, by, G=None):
                            back(1.30, x=x * 1.4, gap=0.02)], 0.015, 0.004, ratio=0.45, k_=8, amp=0.12, side=(x, y - 0.01, 0)))
     for sx in (-1, 1):
         parts.append(tail([(sx * 0.064, -0.040, ez + 0.044), (sx * 0.080, -0.026, ez + 0.0), (sx * 0.084, -0.022, nz - 0.04),
-                           (sx * 0.09, -0.05, 1.52), (sx * 0.10, -0.08, 1.44)], 0.011, 0.005, ratio=0.65, k_=5, amp=0.15,
+                           (sx * 0.09, -0.05, 1.52), (sx * 0.10, -0.08, 1.44)], 0.008, 0.004, ratio=0.8, k_=5, amp=0.15,
                           side=(0.4 * sx, -1, 0), gap=0.003))
     styles['Hair_LongFlowing'] = parts
     # 7  a thin long moustache and a small goatee (the mature master)
