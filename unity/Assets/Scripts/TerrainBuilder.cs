@@ -172,6 +172,10 @@ namespace Jade
         }
 
         /// <summary>Small waves as a normal map (rgb = normal * 0.5 + 0.5, y up in b), repeating at the edges.</summary>
+        static Texture2D waves;
+        /// <summary>The wave normals every water surface shares.</summary>
+        public static Texture2D Waves => waves != null ? waves : (waves = MakeWaves(256));
+
         static Texture2D MakeWaves(int size)
         {
             var hgt = new float[size * size];
@@ -277,7 +281,7 @@ namespace Jade
             if (water != null && water.isSupported)
             {
                 mat = new Material(water);
-                mat.SetTexture("_Waves", MakeWaves(256));
+                mat.SetTexture("_Waves", Waves);
             }
             else
             {
@@ -291,6 +295,7 @@ namespace Jade
             var mr = go.AddComponent<MeshRenderer>();
             mr.sharedMaterial = mat;
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            if (water != null && water.isSupported) go.AddComponent<MirrorWater>().Everywhere = true;
         }
     }
 }

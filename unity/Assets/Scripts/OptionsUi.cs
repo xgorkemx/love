@@ -78,7 +78,7 @@ namespace Jade
 
         static readonly string[][] TabFields =
         {
-            new[] { "Width", "Height", "FullScreen", "Brightness", "Quality", "Shadows", "ViewRange", "ActorRange", "Grass", "Textures", "Filtering", "Bloom", "SoftShade", "Smooth", "Msaa", "VSync", "FrameLimit" },
+            new[] { "Width", "Height", "FullScreen", "Brightness", "Quality", "Shadows", "ViewRange", "ActorRange", "Grass", "Reflections", "Textures", "Filtering", "Bloom", "SoftShade", "Smooth", "Msaa", "VSync", "FrameLimit" },
             new[] { "Music", "Effects", "Ambience", "MusicOn", "EffectsOn", "AmbienceOn" },
             new string[0],
             new[] { "MyName", "PlayerNames", "MonsterNames", "NpcNames", "PetNames", "DropNames", "Damage", "MiniMap", "Tracker", "Hints", "Fps", "LowHealth", "Shake", "InvertY", "TurnSpeed" },
@@ -301,6 +301,7 @@ namespace Jade
             Edit.Msaa = Choice(new Rect(x2, y, half, RowH), "o.msaa", "Anti-aliasing", "Smooths the outlines of models while they are drawn. 4x is the cleanest and the slowest.", Options.MsaaNames, Edit.Msaa);
             y += RowH + RowGap;
             Edit.Grass = Choice(new Rect(a.x, y, half, RowH), "o.grass", "Grass", "How thick the grass stands and how far from you it grows. Off draws none.", Options.GrassNames, Edit.Grass);
+            Edit.Reflections = Choice(new Rect(x2, y, half, RowH), "o.refl", "Reflections", "What shiny surfaces mirror: the sky only; the city's walls and roofs too; and still water as a true mirror (the slowest).", Options.ReflectionNames, Edit.Reflections);
             y += RowH + RowGap;
             Edit.VSync = Choice(new Rect(a.x, y, half, RowH), "o.vsync", "Vertical sync", "Draws in step with the screen: no tearing. Off lets the frame limit decide.", Options.OnOff, Edit.VSync ? 1 : 0) == 1;
             Edit.FrameLimit = Choice(new Rect(x2, y, half, RowH), "o.limit", "Frame limit", "The most frames drawn in a second while vertical sync is off.", Options.LimitNames, Edit.FrameLimit);

@@ -25,6 +25,7 @@ namespace Jade
             public int ViewRange = 4;                // 0 (near) to 4 (far): land, buildings, plants
             public int ActorRange = 4;               // 0 to 4: people and monsters
             public int Grass = 3;                    // 0 none, 1 to 3: how thick and how far the grass stands
+            public int Reflections = 2;              // 0 the sky only, 1 the city in shiny surfaces, 2 and still water a true mirror
             public int Textures = 2;                 // 0 low, 1 medium, 2 high
             public bool Filtering = true;            // sharp textures at a slant
             public bool Bloom = true;                // glow round what is brighter than white
@@ -120,6 +121,7 @@ namespace Jade
         public static readonly string[] RangeNames = { "1", "2", "3", "4", "5" };
         public static readonly string[] TextureNames = { "Low", "Medium", "High" };
         public static readonly string[] GrassNames = { "Off", "Low", "Medium", "High" };
+        public static readonly string[] ReflectionNames = { "Sky only", "City", "City + water" };
         public static readonly string[] BrightNames = { "Dark", "Normal", "Bright", "Very bright" };
         public static readonly string[] MsaaNames = { "Off", "2x", "4x" };
         public static readonly string[] LimitNames = { "30", "60", "120", "No limit" };
@@ -131,10 +133,10 @@ namespace Jade
             s.Quality = quality;
             switch (quality)
             {
-                case 0: s.Grass = 1; s.Shadows = 0; s.ViewRange = 1; s.ActorRange = 1; s.Textures = 0; s.Filtering = false; s.Bloom = false; s.SoftShade = false; s.Smooth = false; s.Msaa = 0; break;
-                case 1: s.Grass = 2; s.Shadows = 1; s.ViewRange = 2; s.ActorRange = 2; s.Textures = 1; s.Filtering = true; s.Bloom = true; s.SoftShade = false; s.Smooth = true; s.Msaa = 0; break;
-                case 2: s.Grass = 3; s.Shadows = 2; s.ViewRange = 3; s.ActorRange = 3; s.Textures = 2; s.Filtering = true; s.Bloom = true; s.SoftShade = true; s.Smooth = true; s.Msaa = 0; break;
-                case 3: s.Grass = 3; s.Shadows = 3; s.ViewRange = 4; s.ActorRange = 4; s.Textures = 2; s.Filtering = true; s.Bloom = true; s.SoftShade = true; s.Smooth = true; s.Msaa = 1; break;
+                case 0: s.Reflections = 0; s.Grass = 1; s.Shadows = 0; s.ViewRange = 1; s.ActorRange = 1; s.Textures = 0; s.Filtering = false; s.Bloom = false; s.SoftShade = false; s.Smooth = false; s.Msaa = 0; break;
+                case 1: s.Reflections = 1; s.Grass = 2; s.Shadows = 1; s.ViewRange = 2; s.ActorRange = 2; s.Textures = 1; s.Filtering = true; s.Bloom = true; s.SoftShade = false; s.Smooth = true; s.Msaa = 0; break;
+                case 2: s.Reflections = 2; s.Grass = 3; s.Shadows = 2; s.ViewRange = 3; s.ActorRange = 3; s.Textures = 2; s.Filtering = true; s.Bloom = true; s.SoftShade = true; s.Smooth = true; s.Msaa = 0; break;
+                case 3: s.Reflections = 2; s.Grass = 3; s.Shadows = 3; s.ViewRange = 4; s.ActorRange = 4; s.Textures = 2; s.Filtering = true; s.Bloom = true; s.SoftShade = true; s.Smooth = true; s.Msaa = 1; break;
             }
         }
 
@@ -145,7 +147,7 @@ namespace Jade
             {
                 var t = s.Copy();
                 Preset(t, q);
-                if (t.Shadows == s.Shadows && t.ViewRange == s.ViewRange && t.ActorRange == s.ActorRange && t.Textures == s.Textures && t.Filtering == s.Filtering && t.Grass == s.Grass
+                if (t.Shadows == s.Shadows && t.Reflections == s.Reflections && t.ViewRange == s.ViewRange && t.ActorRange == s.ActorRange && t.Textures == s.Textures && t.Filtering == s.Filtering && t.Grass == s.Grass
                     && t.Bloom == s.Bloom && t.SoftShade == s.SoftShade && t.Smooth == s.Smooth && t.Msaa == s.Msaa) return q;
             }
             return 4;
@@ -199,6 +201,7 @@ namespace Jade
             s.ViewRange = Mathf.Clamp(s.ViewRange, 0, 4);
             s.ActorRange = Mathf.Clamp(s.ActorRange, 0, 4);
             s.Grass = Mathf.Clamp(s.Grass, 0, 3);
+            s.Reflections = Mathf.Clamp(s.Reflections, 0, 2);
             s.Textures = Mathf.Clamp(s.Textures, 0, 2);
             s.Msaa = Mathf.Clamp(s.Msaa, 0, 2);
             s.FrameLimit = Mathf.Clamp(s.FrameLimit, 0, 3);
@@ -270,6 +273,7 @@ namespace Jade
             // the ground and what grows on it: plain colour maps with Low textures, else the full surface
             TerrainBuilder.Detail(s.Textures > 0);
             GrassField.Level = s.Grass;
+            Reflections.Apply(s.Reflections);
             // Low textures: trees and plants never in their heaviest form
             QualitySettings.maximumLODLevel = s.Textures > 0 ? 0 : 1;
 

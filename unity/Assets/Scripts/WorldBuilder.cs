@@ -22,7 +22,7 @@ namespace Jade
             {
                 string path = J.S(d, "m");
                 var at = J.L(J.Get(d, "p"));
-                if (at.Count > 0 && City2.Replaces(path, J.F(at[0]))) continue;      // rebuilt below
+                if (at.Count > 2 && Cities.Replaces(path, J.F(at[0]), J.F(at[2]))) continue;      // rebuilt below
                 var prefab = G.Prefab(path);
                 if (prefab == null) continue;
                 var go = Object.Instantiate(prefab, G.P(J.Get(d, "p")), G.Q(J.Get(d, "q")), root);
@@ -37,19 +37,24 @@ namespace Jade
                 }
                 if (++n % 60 == 0) yield return null;
             }
-            // Constantinople, rebuilt from the Blender kit (tools/unity/city)
-            foreach (object d in City2.Models)
+            // the two cities, rebuilt from the Blender kits (tools/unity/dunhuang, tools/unity/city)
+            foreach (var kit in Cities.All)
             {
-                string path = J.S(d, "m");
-                var prefab = G.Prefab(path);
-                if (prefab == null) continue;
-                string name = Path.GetFileNameWithoutExtension(path);
-                var go = Object.Instantiate(prefab, G.P(J.Get(d, "p")), G.Q(J.Get(d, "q")), root);
-                go.transform.localScale = Vector3.Scale(prefab.transform.localScale, G.Scale(J.Get(d, "s")));
-                City2.Fix(go, name);
-                Colliders(go.transform, City2.Entry(name));
-                if (++n % 30 == 0) yield return null;
+                foreach (object d in kit.Models)
+                {
+                    string path = J.S(d, "m");
+                    var prefab = G.Prefab(path);
+                    if (prefab == null) continue;
+                    string name = Path.GetFileNameWithoutExtension(path);
+                    var go = Object.Instantiate(prefab, G.P(J.Get(d, "p")), G.Q(J.Get(d, "q")), root);
+                    go.transform.localScale = Vector3.Scale(prefab.transform.localScale, G.Scale(J.Get(d, "s")));
+                    kit.Fix(go, name);
+                    Colliders(go.transform, kit.Entry(name));
+                    if (++n % 30 == 0) yield return null;
+                }
+                foreach (object w in kit.Water) Reflections.Pool(w, root);
             }
+            Reflections.CityProbes();
         }
 
         /// <summary>The box colliders a manifest lists for a model.</summary>

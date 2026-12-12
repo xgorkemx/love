@@ -2,6 +2,8 @@
 // each other, the sky mirrored more the flatter the eye looks along the water,
 // the sun's glitter, the bed showing through the shallows and a line of foam
 // where the water meets the bank (from the depth of what lies behind it).
+// With a mirror picture (Reflections, level 2) the world above the water is
+// seen upside down in it instead of the sky alone.
 Shader "Jade/Water"
 {
     Properties
@@ -14,6 +16,9 @@ Shader "Jade/Water"
         _Speed ("Wave speed", Float) = 0.035
         _Strength ("Wave height", Float) = 0.55
         _UseDepth ("Depth texture present", Float) = 1
+        _ReflTex ("Mirror picture", 2D) = "black" {}
+        _ReflOn ("Mirror picture present", Float) = 0
+        _ReflRipple ("How far the waves bend the mirror", Float) = 0.035
     }
     SubShader
     {
@@ -34,6 +39,8 @@ Shader "Jade/Water"
 
             sampler2D _Waves;
             sampler2D_float _CameraDepthTexture;
+            sampler2D _ReflTex;
+            float _ReflOn, _ReflRipple;
             fixed4 _Shallow, _Deep;
             float _Clear, _Scale, _Speed, _Strength, _UseDepth;
 
@@ -96,6 +103,14 @@ Shader "Jade/Water"
                 R.y = abs(R.y) + 0.02;
                 float4 env = UNITY_SAMPLE_TEXCUBE_LOD(unity_SpecCube0, normalize(R), 0.0);
                 float3 sky = DecodeHDR(env, unity_SpecCube0_HDR);
+                if (_ReflOn > 0.5)
+                {
+                    // the mirror picture is drawn with this eye's projection: read it where this
+                    // pixel lies on the screen, moved a little by the slope of the waves
+                    float2 muv = i.screen.xy / i.screen.w + N.xz * _ReflRipple * calm;
+                    float3 mirror = tex2D(_ReflTex, muv).rgb;
+                    sky = mirror;
+                }
 
                 float3 H = normalize(L + V);
                 float glint = pow(saturate(dot(N, H)), 380.0) * 6.0 * day;

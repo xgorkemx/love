@@ -38,13 +38,17 @@ if os.path.exists(pets_file):
 copy("fonts", only={"Cinzel.ttf", "OFL.txt"})  # the start screens' lettering (SIL Open Font License)
 copy("materials", only={"diff.jpg"})          # texture sets: the colour maps only
 copy("data", base=os.path.join(root, "pc"))   # game data (monsters, items, ...)
-# Constantinople as this client builds it: the Blender kit (tools/unity/city/out)
-# and, for its surfaces, the texture sets' normal and AO/roughness/metal maps
-kit = os.path.join(root, "tools", "unity", "city", "out")
-if os.path.isdir(kit):
+# The two cities as this client builds them: the Blender kits (Dunhuang in
+# tools/unity/dunhuang/out -> G/city1, Constantinople in tools/unity/city/out
+# -> G/city2) and, for their surfaces, the texture sets' normal and
+# AO/roughness/metal maps
+for kit_dir, folder in (("dunhuang", "city1"), ("city", "city2")):
+    kit = os.path.join(root, "tools", "unity", kit_dir, "out")
+    if not os.path.isdir(kit):
+        continue
     for f in sorted(os.listdir(kit)):
-        if f.endswith((".glb", "_ao.jpg")) or f in ("city2.json", "materials.json"):
-            s, t = os.path.join(kit, f), os.path.join(dst, "city2", f)
+        if f.endswith((".glb", "_ao.jpg")) or f in (folder + ".json", "materials.json"):
+            s, t = os.path.join(kit, f), os.path.join(dst, folder, f)
             os.makedirs(os.path.dirname(t), exist_ok=True)
             if not os.path.exists(t) or os.path.getmtime(s) > os.path.getmtime(t) or os.path.getsize(s) != os.path.getsize(t):
                 shutil.copy2(s, t)
