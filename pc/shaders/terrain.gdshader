@@ -74,6 +74,20 @@ void fragment() {
 		vec3 a2 = texture(albedo_layers, vec3(uv * 0.23 + 0.37, float(k))).rgb;
 		vec3 n1 = texture(normal_layers, vec3(uv, float(k))).rgb;
 		vec3 r1 = texture(arm_layers, vec3(uv, float(k))).rgb;
+		if (k == 3) {
+			// rock is laid on from the sides as well (triplanar), so cliffs and
+			// ledges show the stone's grain instead of streaks stretched down them
+			vec3 bw = pow(abs(wnorm), vec3(4.0));
+			bw /= bw.x + bw.y + bw.z;
+			vec2 ux = wpos.zy * s * 1.4;
+			vec2 uz = wpos.xy * s * 1.4;
+			a1 = a1 * bw.y + texture(albedo_layers, vec3(ux, 3.0)).rgb * bw.x + texture(albedo_layers, vec3(uz, 3.0)).rgb * bw.z;
+			a2 = a2 * bw.y + texture(albedo_layers, vec3(ux * 0.23 + 0.37, 3.0)).rgb * bw.x + texture(albedo_layers, vec3(uz * 0.23 + 0.37, 3.0)).rgb * bw.z;
+			n1 = n1 * bw.y + texture(normal_layers, vec3(ux, 3.0)).rgb * bw.x + texture(normal_layers, vec3(uz, 3.0)).rgb * bw.z;
+			r1 = r1 * bw.y + texture(arm_layers, vec3(ux, 3.0)).rgb * bw.x + texture(arm_layers, vec3(uz, 3.0)).rgb * bw.z;
+			// strata: faint bands along the height
+			a1 *= mix(0.8, 1.08, vnoise(vec2(wpos.y * 0.25, (wpos.x + wpos.z) * 0.004)));
+		}
 		vec3 c = mix(a1, mix(a1, a2, 0.5), far_mix) * layer_tint[k];
 		if (k == 3) {
 			// the ranges' rock: the sandstone greyed to cool ink tones away from the desert
