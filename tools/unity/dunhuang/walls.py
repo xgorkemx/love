@@ -635,7 +635,7 @@ def gate(M, v):
     zf, Wt, Dt = gate_platform(M, v)
     for sx in (-1, 1):                           # banners on the end parapets, clear of the eaves
         for y in (-5.6, -2.6):
-            flag(M, sx * (Wt / 2 - 0.31), y, zf + 1.3, 6.6, 't_cloth_red' if v == 0 else 't_cloth_ochre', yaw=math.pi / 2)
+            flag(M, sx * (Wt / 2 - 0.31), y, zf + 0.95, 6.9, 't_cloth_red' if v == 0 else 't_cloth_ochre', yaw=math.pi / 2)
     if v == 0:                                     # seven bays, two storeys, hip roof
         BW, BD, G = 5 * 3.8, 3 * 3.2, 2.0
         bxs, bys = grid(5, 3.8), grid(3, 3.2)
