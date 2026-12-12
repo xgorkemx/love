@@ -1153,24 +1153,39 @@ def make_hair(k, by, G=None):
     parts = [under(ez - 0.01, front=0.050)]
     parts += scalp(lambda p: np.array([0.0, 0.18, ez + 0.06]) - p, n=8, length=0.075, lay=0.002, lift=0.0005, N=150, w0=0.0085)
     for sx in (-1, 1):
-        parts += lockset(sx, nz - 0.03, 3, 0.004)
+        parts += lockset(sx, ez - 0.045, 3, 0.0075)     # a short sideburn lock
     styles['Hair_WarriorCut'] = parts
 
-    # 6  long straight hair swept back: the ponytail cap combed back to a loose gather low at the
-    #    back of the head, a full fall from it down the back, wide locks framing the face
+    # 6  long straight hair: a centre-parted fringe of a few wide overlapping clumps sweeping to
+    #    the temples, the cap combed back to a loose gather low at the back, a full mane falling
+    #    behind the shoulders (also from behind the ears), two wide tapered locks per side in front
     g0 = back(ez - 0.045, gap=0.012)
     parts = [under(ez - 0.06)]
-    parts += scalp(g0 + (0, -0.006, 0), n=9, stop_r=0.022, lay=0.0045, upfront=1.5, N=105)
-    parts += hang([g0 + (rng.uniform(-0.06, 0.06), 0.0, rng.uniform(-0.015, 0.01)) for _ in range(28)], 14, 0.024, 0.0135,
-                  (0, 0.45, -1), d0=(0, 0.7, -1), off=0.008, ratio=0.4, curl=0.15, pw=3.0)
+    parts += scalp(g0 + (0, -0.006, 0), n=9, stop_r=0.022, lay=0.0022, upfront=1.5, N=105, w0=0.0095, ratio=0.28)
+    for sx in (-1, 1):            # the parted fringe: wide clumps from the part line to the temples
+        for j in range(6):
+            r0 = np.array([sx * (0.004 + 0.003 * j), -0.072 + 0.010 * j, ez + 0.095 - 0.004 * j])
+            tgt = np.array([sx * (0.060 + 0.006 * j), -0.055 + 0.012 * j, ez + 0.030 - 0.002 * j + rng.uniform(-0.004, 0.004)])
+            nn = 9 + int(rng.integers(0, 3))
+            w = 0.015 * rng.uniform(0.85, 1.15)
+            off = _offsets(nn, w, 0.32, 0.0025 + 0.0006 * j, base=0.0035, pw=2.2)
+            path, th = gr.grow(r0, lambda p, t=tgt: t - p, nn, np.linalg.norm(tgt - r0) * 1.15 / (nn - 1), off)
+            parts.append(_strand(path, w, th, 0.32, 5, rng.normal() * 0.1, int(rng.integers(NB)), 0, pw=2.2, r0=0.6))
+    # the mane: the back fall from the gather and from behind the ears, over the back of the shoulders
+    parts += hang([g0 + (rng.uniform(-0.06, 0.06), 0.0, rng.uniform(-0.015, 0.01)) for _ in range(24)], 14, 0.024, 0.016,
+                  (0, 0.45, -1), d0=(0, 0.7, -1), off=0.009, ratio=0.38, curl=0.12, pw=3.0)
     for sx in (-1, 1):
-        for j in range(3):
-            s = (sx * (0.058 + 0.004 * j), -0.040 + 0.003 * j, ez + 0.046 - 0.003 * j)
-            c = _spline([s, (sx * (0.078 + 0.002 * j), -0.030 + 0.003 * j, ez), (sx * (0.086 + 0.003 * j), -0.026, nz - 0.04),
-                         (sx * (0.095 + 0.004 * j), -0.05 + 0.004 * j, 1.52), (sx * (0.10 + 0.005 * j), -0.075 + 0.006 * j, 1.44 - 0.006 * j)], 13)
-            c = body.keep_out(c, np.full(len(c), 0.002), 0.003)
+        for j in range(5):
+            p0 = np.array([sx * (0.074 + 0.004 * rng.random()), 0.030 + 0.012 * j, ez - 0.005 - 0.004 * j])
+            parts += hang([p0], 13, 0.025, 0.016, (sx * 0.15, 0.55, -1), d0=(sx * 0.3, 0.5, -1), off=0.010, ratio=0.38,
+                          curl=0.1, pw=3.0)
+        for j in range(2):        # two wide tapered locks in front of the ear
+            s0 = (sx * (0.060 + 0.006 * j), -0.040 + 0.004 * j, ez + 0.040 - 0.004 * j)
+            c = _spline([s0, (sx * (0.079 + 0.003 * j), -0.028 + 0.004 * j, ez - 0.004), (sx * (0.087 + 0.004 * j), -0.024, nz - 0.04),
+                         (sx * (0.096 + 0.005 * j), -0.048 + 0.006 * j, 1.52), (sx * (0.102 + 0.006 * j), -0.070 + 0.008 * j, 1.45 - 0.012 * j)], 13)
+            c = body.keep_out(c, np.full(len(c), 0.003), 0.003)
             th = np.c_[np.full(len(c), sx), np.full(len(c), -0.5), np.zeros(len(c))]
-            parts.append(_strand(c, 0.0135 * rng.uniform(0.85, 1.15), th, 0.5, 5, rng.normal() * 0.5, int(rng.integers(NB)), 0, pw=2.5))
+            parts.append(_strand(c, 0.016 * rng.uniform(0.9, 1.1), th, 0.4, 5, rng.normal() * 0.2, int(rng.integers(NB)), 0, pw=2.2))
     styles['Hair_LongFlowing'] = parts
 
     # 7  a thin long moustache and a small goatee (the master), lying on the skin

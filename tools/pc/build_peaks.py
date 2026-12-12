@@ -813,9 +813,9 @@ def crag_balanced():
     x, z = b.v[:, 0].copy(), b.v[:, 2].copy()
     b.v[:, 0] = x * math.cos(a_) + z * math.sin(a_)
     b.v[:, 2] = -x * math.sin(a_) + z * math.cos(a_)
-    top = ped.v[np.hypot(ped.v[:, 0] - 1.6, ped.v[:, 1] + 0.8) < 2.0, 2].max()
+    top = ped.v[np.hypot(ped.v[:, 0] - 2.5, ped.v[:, 1] + 1.0) < 1.5, 2].max()
     low = b.v[np.argmin(b.v[:, 2])]
-    b.v += np.array([1.6 - low[0] + 3.0, -0.8 - low[1], top - low[2] - 0.8])
+    b.v += np.array([2.5 - low[0], -1.0 - low[1], top - low[2] - 0.8])
     hi = remesh(ped.add(b), 0.45)
     H = float(hi.v[:, 2].max())
     col = lambda mm: colour_karst(mm, H, 61, moss=0.45, grey=np.array([0.58, 0.56, 0.54]), alpha=0.4)
