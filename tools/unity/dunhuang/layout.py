@@ -34,8 +34,8 @@ BOX = [-150.0, 150.0, -150.0, 150.0]
 NSTYLES = 8
 
 ONE = {'temple_jade': 'temple_jade', 'drum_tower': 'drum_tower', 'caravanserai': 'caravanserai', 'temple': 'temple',
-       'palace': 'palace', 'hall': 'hall', 'herb_shop': 'herb_shop', 'jewel_shop': 'jewel_shop',
-       'weapon_shop': 'weapon_shop', 'tailor_shop': 'tailor_shop', 'stage_dais': 'plaza'}
+       'palace': 'palace', 'hall': 'hall', 'herb_shop': 'shop_herb', 'jewel_shop': 'shop_jewel',
+       'weapon_shop': 'shop_weapon', 'tailor_shop': 'shop_tailor', 'stage_dais': 'plaza'}
 MANY = {'city_wall': ['wall_%d' % i for i in range(4)],
         'wall_tower': ['wtower_%d' % i for i in range(3)],
         'gate_tower': ['gate_0', 'gate_1'],
