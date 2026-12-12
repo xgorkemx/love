@@ -468,15 +468,13 @@ def _gable(M, W, D, h, ze, z, t, over, u_w, lift, flare, S, tile, under, ridge, 
         bw, bd, bm = body
         # the gable triangle under the slab, reaching 5 cm into it
         prof = [(-bd / 2, z - 0.05), (bd / 2, z - 0.05)]
-        for u in reversed(us):
+        for u in us:                                  # up the back slope to the ridge
             yy = hD * (1 - u)
-            if yy < bd / 2:
+            if yy < bd / 2 - 1e-4:
                 prof.append((yy, ze + h * _f(u) - t + 0.05))
-        for u in us:
+        for u in reversed(us):                        # and down the front one
             yy = -hD * (1 - u)
-            if -yy < bd / 2 and u > 0.999:
-                continue
-            if -yy < bd / 2:
+            if u < 0.999 and -yy < bd / 2 - 1e-4:
                 prof.append((yy, ze + h * _f(u) - t + 0.05))
         M.prism(prof, -bw / 2, bw / 2, bm, axis='x')
     rw, rh = 0.3 * sc, (ridge_h or 0.36 * sc)
