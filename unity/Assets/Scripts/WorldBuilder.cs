@@ -95,7 +95,10 @@ namespace Jade
                 if (prefab != null)
                 {
                     if (path.StartsWith("architecture/")) Mats.Fix(prefab);
-                    foreach (var t in prefab.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = G.ScatterLayer;
+                    // the cliff pines clothe the slopes seen from the plain, so they keep the far
+                    // distance of the land; the rest of the scatter is cut off sooner
+                    int layer = path.Contains("mountain_pine") ? 0 : G.ScatterLayer;
+                    foreach (var t in prefab.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = layer;
                 }
                 // trees, bushes, rocks and plants: the scans from nature where this build has them (Nature)
                 var swap = prefab != null && Nature.Ready ? Nature.For(path) : null;

@@ -5080,7 +5080,7 @@ namespace Jade
                 ("peaks_north_gate", 5f, -200f, 180f, 3f, 12f),
                 ("peaks_south_road", -25f, 400f, 0f, 3f, 12f),
                 ("peaks_west_desert", 400f, -5f, 90f, 3f, 12f),
-                ("peaks_ravine", -470f, -20f, 270f, 3f, 12f),
+                ("peaks_ravine", -560f, -40f, 200f, 3f, 12f),       // up onto the rim by the ravine mouth
                 ("peaks_plains", -1300f, -230f, 180f, 3f, 12f),
             };
             foreach (var v in views)
@@ -5110,31 +5110,66 @@ namespace Jade
                 yield return Shot("scene_" + v.name, 14);
                 Note("scene " + v.name + " at " + at + " patches " + (GrassField.I != null ? GrassField.I.PatchCount : 0));
             }
-            // the heights (LANDMARKS): the frontier wall on its ridge, a ruined watchtower, the cliff
-            // temple and its stair, the stone gate at the foot of the path, a shrine, the pine slopes
-            // and the valley mist, each looked at from the plain's side of it
-            Vector3 LmStand(float x, float z)
-            {
-                for (int r = 0; r < 30; r++)
-                    for (int k = 0; k < 16; k++)
-                    {
-                        float ang = k * Mathf.PI / 8f;
-                        float tx = x + Mathf.Cos(ang) * r * 2f, tz = z + Mathf.Sin(ang) * r * 2f;
-                        float ty = G.TerrainAt(tx, tz);
-                        if (ty > G.WaterY + 0.15f && Mathf.Abs(G.TerrainAt(tx + 2f, tz) - ty) < 1.4f && Mathf.Abs(G.TerrainAt(tx, tz + 2f) - ty) < 1.4f)
-                            return new Vector3(tx, ty + 0.05f, tz);
-                    }
-                return new Vector3(x, G.TerrainAt(x, z) + 0.05f, z);
-            }
+            // the heights (LANDMARKS): each landmark framed from 25-40 m at eye height, centred, from
+            // the side where the ground does not hide it (the terrain is sampled along the line of
+            // sight); the rig is held still while the picture is taken
             var lmMarks = J.L(J.Get(G.World, "landmarks"));
             Note("scene: landmarks " + lmMarks.Count + ", mist cards " + Mist.Cards);
             Check(lmMarks.Count > 10, "only " + lmMarks.Count + " landmarks stand on the heights");
             Check(Mist.Cards > 10, "only " + Mist.Cards + " mist cards lie in the valleys");
-            var lmLooks = new (string name, string kind, float back, float pitch, float dist)[]
+            bool LmClear(Vector3 eye, Vector3 at)
             {
-                ("lm_wall", "frontier_wall", 70f, 4f, 12f), ("lm_tower", "watchtower_ruin", 40f, 4f, 10f),
-                ("lm_temple", "cliff_temple", 50f, 2f, 12f), ("lm_gate", "stone_gate", 18f, 6f, 8f),
-                ("lm_shrine", "wayside_shrine", 9f, 10f, 5f), ("lm_pine_slopes", "frontier_wall", 220f, 3f, 12f),
+                for (int i = 1; i < 40; i++)
+                {
+                    Vector3 q = Vector3.Lerp(eye, at, i / 40f);
+                    if (G.TerrainAt(q.x, q.z) > q.y - 0.4f) return false;
+                }
+                return true;
+            }
+            // the eye: tried round the landmark, the plain's side first, near distances first
+            bool LmEye(Vector3 at, float[] dists, float lift, out Vector3 eye)
+            {
+                float home = Mathf.Atan2(-at.x, -at.z);
+                foreach (float d in dists)
+                    for (int k = 0; k < 24; k++)
+                    {
+                        float ang = home + ((k % 2 == 0 ? 1 : -1) * ((k + 1) / 2)) * Mathf.PI / 12f;
+                        float x = at.x + Mathf.Sin(ang) * d, z = at.z + Mathf.Cos(ang) * d;
+                        float gy = G.TerrainAt(x, z);
+                        if (gy < G.WaterY + 0.2f) continue;
+                        eye = new Vector3(x, gy + lift, z);
+                        if (LmClear(eye, at)) return true;
+                    }
+                eye = Vector3.zero;
+                return false;
+            }
+            IEnumerator LmShoot(string name, Vector3 at, float[] dists, float lift)
+            {
+                if (!LmEye(at, dists, lift, out Vector3 eye))
+                {
+                    Note("scene " + name + ": no clear line of sight to " + at);
+                    yield break;
+                }
+                p.Place(new Vector3(eye.x, G.TerrainAt(eye.x, eye.z) + 0.05f, eye.z), Quaternion.LookRotation(new Vector3(at.x - eye.x, 0f, at.z - eye.z)));
+                CameraRig.I.Snap();
+                CameraRig.I.enabled = false;
+                var cam = CameraRig.I.GetComponent<Camera>();
+                cam.transform.position = eye;
+                cam.transform.LookAt(at);
+                yield return Shot("scene_" + name, 14);
+                CameraRig.I.enabled = true;
+                Note("scene " + name + " eye " + eye + " looking at " + at + " (" + Vector3.Distance(eye, at).ToString("0") + " m)");
+            }
+            var lmLooks = new (string name, string kind, float up, float[] dists, float lift)[]
+            {
+                ("lm_wall", "frontier_wall", 2.5f, new[] { 34f, 40f, 28f, 48f }, 1.7f),
+                ("lm_tower", "watchtower_ruin", 4f, new[] { 32f, 38f, 26f, 46f }, 1.7f),
+                ("lm_temple", "cliff_temple", 3f, new[] { 34f, 40f, 28f, 50f }, 1.7f),
+                ("lm_gate", "stone_gate", 3f, new[] { 22f, 28f, 18f }, 1.7f),
+                ("lm_shrine", "wayside_shrine", 1.2f, new[] { 9f, 12f, 7f }, 1.7f),
+                ("lm_stele", "stele", 1.8f, new[] { 10f, 14f, 8f }, 1.7f),
+                // the pine slopes: the wall's ridge from further out, so the clothed slopes fill the frame
+                ("lm_pine_slopes", "frontier_wall", 0f, new[] { 130f, 160f, 110f, 190f }, 6f),
             };
             foreach (var lmK in lmLooks)
             {
@@ -5144,22 +5179,15 @@ namespace Jade
                 {
                     var lmL = J.L(lmO);
                     if (lmL.Count < 4 || J.S(lmL[0]) != lmK.kind) continue;
-                    lmTarget = G.P(J.F(lmL[1]), J.F(lmL[2]), J.F(lmL[3]));
+                    lmTarget = G.P(J.F(lmL[1]), J.F(lmL[2]), J.F(lmL[3])) + Vector3.up * lmK.up;
                     lmHave = true;
                     break;
                 }
                 if (!lmHave) { Note("scene " + lmK.name + ": no " + lmK.kind); continue; }
-                Vector2 lmHome = -new Vector2(lmTarget.x, lmTarget.z).normalized;
-                Vector3 lmAt = LmStand(lmTarget.x + lmHome.x * lmK.back, lmTarget.z + lmHome.y * lmK.back);
-                float lmYaw = Mathf.Atan2(lmTarget.x - lmAt.x, lmTarget.z - lmAt.z) * Mathf.Rad2Deg;
-                p.Place(lmAt, Quaternion.Euler(0f, lmYaw, 0f));
-                CameraRig.I.SetView(lmYaw, lmK.pitch, lmK.dist);
-                CameraRig.I.Snap();
-                yield return Shot("scene_" + lmK.name, 14);
-                Note("scene " + lmK.name + " at " + lmAt + " looking at " + lmTarget);
+                yield return LmShoot(lmK.name, lmTarget, lmK.dists, lmK.lift);
             }
             {
-                // the mist: the card nearest the plain, from 160 m off on the plain's side
+                // the mist: the card nearest the plain, from 60-120 m off, a little above the ground
                 Vector3 lmBest = Vector3.zero;
                 float lmLeast = float.MaxValue;
                 foreach (object lmO in J.L(J.Get(G.World, "mist")))
@@ -5170,17 +5198,7 @@ namespace Jade
                     float lmD = new Vector2(lmC.x, lmC.z).magnitude;
                     if (lmD < lmLeast) { lmLeast = lmD; lmBest = lmC; }
                 }
-                if (lmLeast < float.MaxValue)
-                {
-                    Vector2 lmHome = -new Vector2(lmBest.x, lmBest.z).normalized;
-                    Vector3 lmAt = LmStand(lmBest.x + lmHome.x * 160f, lmBest.z + lmHome.y * 160f);
-                    float lmYaw = Mathf.Atan2(lmBest.x - lmAt.x, lmBest.z - lmAt.z) * Mathf.Rad2Deg;
-                    p.Place(lmAt, Quaternion.Euler(0f, lmYaw, 0f));
-                    CameraRig.I.SetView(lmYaw, 3f, 12f);
-                    CameraRig.I.Snap();
-                    yield return Shot("scene_lm_mist", 14);
-                    Note("scene lm_mist at " + lmAt + " looking at " + lmBest);
-                }
+                if (lmLeast < float.MaxValue) yield return LmShoot("lm_mist", lmBest, new[] { 80f, 100f, 60f, 120f }, 4f);
             }
             Note("scene: peaks " + Peaks.Placed + " placed, " + Peaks.Solid + " solid, from " + Peaks.Templates + " models");
             Check(Peaks.Placed > 60, "only " + Peaks.Placed + " rock towers and cliffs stand round the region");
