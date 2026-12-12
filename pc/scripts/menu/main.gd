@@ -560,10 +560,16 @@ func _enter_world() -> void:
 
 
 # ------------------------------------------------------------------ create
+var _create_near := false          # the camera on the face (the "Face" button)
+
+
 func _create() -> void:
 	stage.shot("create")
 	if _app.is_empty():
 		_app = {"archetype": "eastern", "gender": "male", "hair": 0, "hairColor": 4, "skin": 0, "outfit": 0, "hat": false}
+		# a new traveller starts as the first of the preset characters of the body
+		if not Avatar.presets_for(_app.gender).is_empty():
+			Avatar.take_preset(_app, 0)
 	stage.spin = 0.0
 	_create_avatar = stage.show_single(_app)
 	var c := _full()
@@ -594,20 +600,31 @@ func _create() -> void:
 	v.add_child(desc)
 	v.add_child(UI.divider())
 	var pick_look := func(i: int):
-		# a look brings its own hairstyle and hair colour (both can still be changed)
+		# a look brings its own hairstyle and hair colour (both can still be changed);
+		# a preset character keeps its own
 		var lk: Dictionary = Avatar.looks_for(_app.gender)[i]
 		_app.outfit = i
-		_app.hair = lk.hair
-		_app.hairColor = lk.hairColor
+		if int(_app.get("preset", -1)) < 0:
+			_app.hair = lk.hair
+			_app.hairColor = lk.hairColor
 	v.add_child(_cycler("Body", func(): return "Male" if _app.gender == "male" else "Female", func(d):
 		_app.gender = "female" if _app.gender == "male" else "male"
+		var n := Avatar.presets_for(_app.gender).size()
+		if n > 0:
+			Avatar.take_preset(_app, clampi(int(_app.get("preset", 0)), 0, n - 1))
 		pick_look.call(clampi(int(_app.outfit), 0, 2))
 		go("create")))
+	# the preset characters: eight faces and fit builds for each body
+	var presets := Avatar.presets_for(_app.gender)
+	if not presets.is_empty():
+		v.add_child(_cycler("Face", func(): return String(Avatar.preset_of(_app).get("name", "Plain")), func(d):
+			Avatar.take_preset(_app, posmod(int(_app.get("preset", -1)) + d, presets.size()))
+			go("create")))
 	v.add_child(_cycler("Character", func(): return Avatar.looks_for(_app.gender)[_app.outfit].name, func(d):
 		pick_look.call(posmod(_app.outfit + d, Avatar.looks_for(_app.gender).size()))
 		go("create")))
 	v.add_child(_cycler("Hair", func(): return Avatar.HAIR_NAMES[_app.gender][_app.hair], func(d):
-		_app.hair = posmod(_app.hair + d, 4)
+		_app.hair = posmod(_app.hair + d, Avatar.HAIRS[_app.gender].size())
 		_create_avatar.appearance = _app.duplicate()
 		_create_avatar.apply_appearance()))
 	v.add_child(_cycler("Hair colour", func(): return "%d / %d" % [_app.hairColor + 1, Avatar.HAIR_COLORS.size()], func(d):
@@ -646,6 +663,9 @@ func _create() -> void:
 		var lk: Dictionary = Avatar.looks_for(gd)[o]
 		_app = {"archetype": Game.ARCHETYPES.keys().pick_random(), "gender": gd, "hair": lk.hair if randf() < 0.7 else randi() % 4,
 			"hairColor": lk.hairColor if randf() < 0.7 else randi() % Avatar.HAIR_COLORS.size(), "skin": randi() % 4, "outfit": o, "hat": randf() < 0.15}
+		var n := Avatar.presets_for(gd).size()
+		if n > 0:
+			Avatar.take_preset(_app, randi() % n)
 		go("create")))
 	var create_btn := UI.button("Create", func():
 		var err := Game.name_error(name_edit.text)
@@ -668,6 +688,16 @@ func _create() -> void:
 	p.set_anchors_preset(Control.PRESET_CENTER_LEFT)
 	p.position = Vector2(40, -330)
 	c.add_child(p)
+	var near := UI.button("Face" if not _create_near else "Whole", func(): pass)
+	near.pressed.connect(func():
+		_create_near = not _create_near
+		near.text = "Whole" if _create_near else "Face"
+		stage.shot("create_face" if _create_near else "create"))
+	near.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	near.position = Vector2(-40, -100)
+	c.add_child(near)
+	if _create_near:
+		stage.shot("create_face")
 	var tip := UI.label("Drag to turn the character", 13, UI.MUTED)
 	tip.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	tip.position = Vector2(-80, -60)

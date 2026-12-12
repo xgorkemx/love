@@ -54,6 +54,10 @@ func _run() -> void:
 				main().go("select")
 			"create":
 				main()._app = {"archetype": a[1], "gender": a[2], "hair": int(a[3]), "hairColor": int(a[4]), "skin": int(a[5]), "outfit": int(a[6]), "hat": a[7] == "1"}
+				if a.size() > 8:                 # a preset character (its hair, colour and skin)
+					Avatar.take_preset(main()._app, int(a[8]))
+				if a.size() > 9:
+					main()._create_near = a[9] == "face"
 				main().go("create")
 			"spin":
 				main().stage.spin = float(a[1])

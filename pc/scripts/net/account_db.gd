@@ -118,7 +118,7 @@ func create_character(u: String, app: Dictionary, char_name: String) -> Dictiona
 	if not Game.ARCHETYPES.has(String(app.get("archetype", ""))) or not String(app.get("gender", "")) in ["male", "female"]:
 		return {"ok": false, "msg": "Invalid appearance."}
 	var clean := {"archetype": String(app.archetype), "gender": String(app.gender),
-		"hair": clampi(int(app.get("hair", 0)), 0, 3), "hairColor": clampi(int(app.get("hairColor", 0)), 0, 15),
+		"hair": clampi(int(app.get("hair", 0)), 0, 15), "hairColor": clampi(int(app.get("hairColor", 0)), 0, 15),
 		"skin": clampi(int(app.get("skin", 0)), 0, 3), "outfit": clampi(int(app.get("outfit", 0)), 0, 2),
 		"hat": bool(app.get("hat", false)),
 		# the body: five heights and five weights, 2 is the middle one

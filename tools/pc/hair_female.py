@@ -1062,8 +1062,9 @@ BUILDERS = {'Hair_Chignon': style_chignon, 'Hair_TwinBuns': style_twinbuns, 'Hai
 
 # ------------------------------------------------------------------ Blender objects
 def _strand_png(path):
-    """Grey strand texture (fine lighter / darker strands along v), mean about 0.45 like the
-    kit's hair textures, so the game's hair tint gives the same brightness."""
+    """Grey strand texture (fine lighter / darker strands along v), mean 0.59 (about 0.31 in
+    linear light, like the man's T_HairSculptM and close to the kit's hair textures), the
+    texture colour the game's hair tint is worked out against (Unity: Looks.hairOwn)."""
     import bpy
     W = H = 128
     rng = np.random.default_rng(5)
@@ -1073,6 +1074,7 @@ def _strand_png(path):
     img = np.tile(col[None, :], (H, 1))
     img = img * (1 + 0.04 * np.sin(2 * math.pi * np.arange(H)[:, None] / H))
     arr = np.ones((H, W, 4), np.float32)
+    img = img * (0.59 / img.mean())
     arr[..., :3] = np.clip(img, 0, 1)[..., None]
     im = bpy.data.images.new('T_HairSculpt', W, H, alpha=False)
     im.pixels.foreach_set(arr.ravel())

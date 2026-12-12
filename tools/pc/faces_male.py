@@ -1342,12 +1342,14 @@ def _hair_material():
     v = bright * (0.9 + 0.07 * np.sin(x * 2 * np.pi * NB * 5 + ph * 6) + 0.03 * np.sin(x * 2 * np.pi * 173))
     v = v * (0.84 + 0.16 * _ss(0.0, 0.3, y)) * (1 + 0.06 * _ss(0.75, 1.0, y))
     v = np.clip(v * (0.59 / v.mean()), 0, 1)   # own colour ~0.31 linear grey, as Looks.HairTint expects
-    img = bpy.data.images.new('T_HairSculpt', s, s)
+    # the man's strand texture has a name of its own: the woman's build writes T_HairSculpt.png
+    # into the same textures folder (hair_female.py), and the two must not overwrite each other
+    img = bpy.data.images.new('T_HairSculptM', s, s)
     px = np.dstack([v, v, v, np.ones_like(v)]).astype(np.float32)
     img.pixels.foreach_set(px.ravel())
     out = os.environ.get('CHAR_OUT') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'pc', 'assets', 'characters')
     os.makedirs(os.path.join(out, 'textures'), exist_ok=True)
-    img.filepath_raw = os.path.join(out, 'textures', 'T_HairSculpt.png')
+    img.filepath_raw = os.path.join(out, 'textures', 'T_HairSculptM.png')
     img.file_format = 'PNG'
     img.save()
     n = m.node_tree.nodes.new('ShaderNodeTexImage')

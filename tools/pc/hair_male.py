@@ -22,7 +22,7 @@ The hairline is a smooth closed curve around the head (about 5.5 cm above the br
 centre, mildly receding at the temples, a sideburn in front of the ear, over the ear, down
 to the nape), measured from the eye centre, so it fits the male head.
 
-UVs follow the male T_HairSculpt texture (faces_male._hair_material): u picks one of NB
+UVs follow the male T_HairSculptM texture (faces_male._hair_material): u picks one of NB
 brightness bands per clump (fine strands inside the band), v runs 0 at the root to 1 at the
 tip. Materials: M_HairSculpt (tinted by the game with the hair colour), M_Orn_Gold,
 M_Orn_Jade, M_Orn_Ribbon (ornaments; the game should leave M_Orn_* untinted). Weights: Head,

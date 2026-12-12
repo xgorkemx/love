@@ -17,7 +17,10 @@ Shader "Jade/Horizon"
     {
         Tags { "Queue" = "Geometry+501" "RenderType" = "Opaque" "IgnoreProjector" = "True" }
         Cull Off
-        ZWrite On
+        // no depth of their own: all lie at one depth, so the order they are
+        // drawn in (far row first, outer triangles first) decides what covers
+        // what, and the test against the ground keeps them behind it
+        ZWrite Off
         ZTest LEqual
         Pass
         {

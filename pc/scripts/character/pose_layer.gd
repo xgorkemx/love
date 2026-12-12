@@ -45,8 +45,26 @@ func _ready() -> void:
 		_out = 1.0 if sk.get_bone_global_rest(tl).origin.dot(_side) > 0.0 else -1.0
 
 
+## A preset's fit build: bone index -> its own uniform local scale (Avatar.build_scales),
+## set again every frame after the clip.
+var _build := {}
+
+
+func set_build(scales: Dictionary) -> void:
+	var sk := get_skeleton()
+	if sk:
+		for i: int in _build:
+			if not scales.has(i):
+				sk.set_bone_pose_scale(i, Vector3.ONE)
+	_build = scales.duplicate()
+
+
 func _process_modification_with_delta(delta: float) -> void:
 	var sk := get_skeleton()
+	if sk:
+		for i: int in _build:
+			var f: float = _build[i]
+			sk.set_bone_pose_scale(i, Vector3(f, f, f))
 	if not sk or _ids.is_empty():
 		return
 	var running := false

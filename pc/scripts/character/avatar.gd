@@ -13,13 +13,40 @@ const BODY := {
 const ANIM_LIBS := ["res://assets/animations/UAL1.glb", "res://assets/animations/UAL2.glb"]
 const TEX := "res://assets/characters/textures/"
 
+## Hairstyles by the index stored in appearance.hair: the kit's four first (saved
+## characters keep them), then the sculpted styles of the preset characters
+## (tools/pc/hair_<gender>.py). Only one is shown at a time.
 const HAIRS := {
-	"male": ["Hair_SimpleParted", "Hair_Buzzed", "Hair_Long", "Hair_Beard"],
-	"female": ["Hair_Long", "Hair_Buns", "Hair_BuzzedFemale", "Hair_SimpleParted"],
+	"male": ["Hair_SimpleParted", "Hair_Buzzed", "Hair_Long", "Hair_Beard",
+		"Hair_Topknot", "Hair_LowPonytail", "Hair_SlickedKnot", "Hair_CrownBun", "Hair_WarriorCut", "Hair_LongFlowing"],
+	"female": ["Hair_Long", "Hair_Buns", "Hair_BuzzedFemale", "Hair_SimpleParted",
+		"Hair_Chignon", "Hair_TwinBuns", "Hair_StraightBangs", "Hair_HighPonytail", "Hair_SideSwept", "Hair_HalfUp", "Hair_SideBraid"],
 }
 const HAIR_NAMES := {
-	"male": ["Parted", "Close Crop", "Long Mane", "Bearded"],
-	"female": ["Long Flowing", "Twin Buns", "Close Crop", "Parted"],
+	"male": ["Parted", "Close Crop", "Long Mane", "Bearded",
+		"Topknot", "Low Ponytail", "Slicked Knot", "Crown Bun", "Warrior Cut", "Flowing Mane"],
+	"female": ["Long Flowing", "Twin Buns", "Close Crop", "Parted",
+		"Chignon", "Double Buns", "Straight Bangs", "High Ponytail", "Side Swept", "Half Up", "Side Braid"],
+}
+## Facial hair is worn together with a hairstyle (a preset's "facialHair"); only a
+## mask-like hat hides it, a helmet does not.
+const FACIAL_HAIRS := ["Hair_Beard", "Hair_MoustacheGoatee"]
+## Styles the bamboo straw hat cannot sit over (a knot, bun or tail through the
+## crown, or long hair made for a bare head): hidden while it is worn.
+const HAT_HIDES := ["Hair_Long", "Hair_Topknot", "Hair_CrownBun", "Hair_Chignon", "Hair_TwinBuns", "Hair_HighPonytail", "Hair_HalfUp"]
+## The sculpted men's styles bring their own knot, band or pin: the look's cloth
+## topknot wrap (L_Topknot) is not put over them.
+const OWN_KNOT := ["Hair_Topknot", "Hair_LowPonytail", "Hair_SlickedKnot", "Hair_CrownBun", "Hair_WarriorCut", "Hair_LongFlowing"]
+## The preset characters (tools/pc/presets_<gender>.json, written here by
+## body_presets.write_presets): a face (blend shape FaceN on the head pieces), a
+## face and an eye texture, a hairstyle, facial hair and a fit build.
+const PRESETS_FILE := "res://assets/characters/presets.json"
+## build parameter -> the bones it scales (tools/pc/body_presets.py PARAMS)
+const BUILD_BONES := {
+	"head": ["Head"], "neck": ["neck_01"], "chest": ["spine_03"], "waist": ["spine_01"], "belly": ["spine_02"],
+	"hips": ["pelvis"], "shoulders": ["clavicle_l", "clavicle_r"], "upperarm": ["upperarm_l", "upperarm_r"],
+	"forearm": ["lowerarm_l", "lowerarm_r"], "hand": ["hand_l", "hand_r"], "thigh": ["thigh_l", "thigh_r"],
+	"calf": ["calf_l", "calf_r"], "foot": ["foot_l", "foot_r"],
 }
 const HAIR_COLORS := [Color("17110e"), Color("3b2416"), Color("6b4423"), Color("a8783f"), Color("d9c28d"), Color("8c8c8c"), Color("7a231c"), Color("25324f"), Color("2a6b66")]
 const SKIN_TONES := [Color(1.0, 0.93, 0.86), Color(1.06, 0.98, 0.9), Color(0.92, 0.82, 0.74), Color(0.78, 0.66, 0.56)]
@@ -95,6 +122,7 @@ const ZONE := {
 static var _anim_lib: AnimationLibrary
 static var _tex_cache := {}
 static var _mat_cache := {}
+static var _presets := {}
 
 var appearance := {}
 var model: Node3D
@@ -248,6 +276,41 @@ func _attach(bone: String) -> BoneAttachment3D:
 	return b
 
 
+## The preset characters of a body (Dictionaries; empty without the file).
+static func presets_for(gender: String) -> Array:
+	if _presets.is_empty():
+		_presets = {"male": [], "female": []}
+		var f := FileAccess.open(PRESETS_FILE, FileAccess.READ)
+		if f:
+			var d: Variant = JSON.parse_string(f.get_as_text())
+			if d is Dictionary:
+				for g in ["male", "female"]:
+					if d.get(g) is Array:
+						_presets[g] = d[g]
+	return _presets.get(gender, [])
+
+
+## The preset of an appearance, or {} (preset -1: the plain body of the characters made before them).
+static func preset_of(app: Dictionary) -> Dictionary:
+	var ps := presets_for(app.get("gender", "male"))
+	var i := int(app.get("preset", -1))
+	return ps[i] if i >= 0 and i < ps.size() else {}
+
+
+## Choose preset `i` for an appearance: its face and build, and its hairstyle,
+## hair colour and complexion to start with (the player can still change those).
+static func take_preset(app: Dictionary, i: int) -> void:
+	app.preset = i
+	var p := preset_of(app)
+	if p.is_empty():
+		return
+	var hi: int = HAIRS[app.get("gender", "male")].find(String(p.get("hair", "")))
+	if hi >= 0:
+		app.hair = hi
+	app.hairColor = clampi(int(p.get("hairColour", 0)), 0, HAIR_COLORS.size() - 1)
+	app.skin = clampi(int(p.get("skin", 0)), 0, SKIN_TONES.size() - 1)
+
+
 static func looks_for(gender: String) -> Array:
 	return LOOKS.get(gender, LOOKS.male)
 
@@ -293,6 +356,11 @@ func apply_appearance() -> void:
 	var hide_hair: bool = worn.has("head") or (not mall_hat.is_empty() and not mall_hat.get("hair", false))
 	var hide_beard: bool = mall_hat.get("face", false)
 	var hat: bool = appearance.get("hat", false) and not helmet
+	var preset := preset_of(appearance)
+	var face: String = preset.get("face", "")
+	var facial: String = preset.get("facialHair", "")
+	var face_tex: Texture2D = texture(preset.faceTex) if String(preset.get("faceTex", "")) != "" else null
+	var eye_tex: Texture2D = texture(preset.eyeTex) if String(preset.get("eyeTex", "")) != "" else null
 	var shown := {}
 	for p: String in looks:
 		var zone: String = ZONE.get(p, "")
@@ -309,14 +377,20 @@ func apply_appearance() -> void:
 		var n := String(mi.name)
 		var show := false
 		var armour := ""
+		_set_face(mi, face)
 		if n in ["Eyes", "Brows"]:
 			show = true
 		elif n.begins_with("Body_"):
 			show = not covered.has(n.substr(5))
+		elif n in FACIAL_HAIRS:
+			# worn with the hair (a helmet leaves it); only a mask-like hat hides it
+			show = (n == hair_name or n == facial) and not hide_beard
 		elif n.begins_with("Hair_"):
-			show = n == hair_name and not (hat and n == "Hair_Long") and not (hide_hair and n != "Hair_Beard") and not (hide_beard and n == "Hair_Beard")
+			show = n == hair_name and not hide_hair and not (hat and n in HAT_HIDES)
 		elif n == "East_StrawHat":
 			show = hat
+		elif n == "L_Topknot":
+			show = shown.has(n) and not hair_name in OWN_KNOT
 		elif n.begins_with("L_"):
 			show = shown.has(n)
 		elif n.begins_with("A_"):
@@ -343,18 +417,24 @@ func apply_appearance() -> void:
 			elif n.begins_with("L_"):
 				var cols: Array = shown[n]
 				m = _tinted(base, cols[mini(s, cols.size() - 1)] if cols.size() > 0 else Color.WHITE)
+			elif mname.begins_with("M_Orn_"):
+				m = null                          # the hair's gold, jade and ribbon keep their own colours
 			elif n.begins_with("Hair_") or n == "Brows":
 				m = _tinted(base, hair_col * 2.2)
 			elif mname.contains("Superhero") or mname.contains("Regular"):
 				m = _tinted(base, skin)
+				if n == "Body_Head" and face_tex:
+					m = _retextured(m, face_tex)  # the preset's face painted on the head
 			elif n == "East_StrawHat":
 				m = _tinted(base, Color.WHITE)
+			if n == "Eyes" and eye_tex:
+				m = _retextured(base, eye_tex)    # the preset's eye colour
 			# Ultra: rim light, metal clearcoat, skin subsurface scattering
 			if n != "Eyes":
 				var kind := ""
 				if mname.contains("Superhero") or mname.contains("Regular"):
 					kind = "skin"
-				elif n.begins_with("Hair_") or n == "Brows" or n == "L_Topknot":
+				elif (n.begins_with("Hair_") or n == "Brows" or n == "L_Topknot") and not mname.begins_with("M_Orn_"):
 					kind = "hair"
 				m = Gfx.dress(m if m else base, kind)
 				if m == base:
@@ -363,6 +443,50 @@ func apply_appearance() -> void:
 	JewelryVisual.apply(self)          # earrings and necklace, over the clothes
 	if model:
 		model.scale = body_scale(appearance)
+	if pose:
+		pose.set_build(build_scales(preset.get("build", {}), skeleton))
+
+
+## The preset's face on a mesh: its blend shape FaceN full, the other faces off
+## ("" leaves them all off: the plain head).
+static func _set_face(mi: MeshInstance3D, face: String) -> void:
+	var mesh := mi.mesh as ArrayMesh
+	if mesh == null or mesh.get_blend_shape_count() == 0:
+		return
+	for i in mesh.get_blend_shape_count():
+		var bn := String(mesh.get_blend_shape_name(i))
+		if bn.begins_with("Face"):
+			mi.set_blend_shape_value(i, 1.0 if bn == face else 0.0)
+
+
+## bone index -> its own uniform local scale for a build: each bone's factor over
+## its parent's, as in Blender (tools/pc/body_presets.apply_blender) and Unity (PhysiqueBones).
+static func build_scales(build: Dictionary, sk: Skeleton3D) -> Dictionary:
+	var own := {}
+	for k: String in build:
+		for b: String in BUILD_BONES.get(k, []):
+			own[b] = clampf(float(build[k]), 0.85, 1.15)
+	var out := {}
+	if own.is_empty() or sk == null:
+		return out
+	for i in sk.get_bone_count():
+		var mine: float = own.get(sk.get_bone_name(i), 1.0)
+		var par := sk.get_bone_parent(i)
+		var pf: float = own.get(sk.get_bone_name(par), 1.0) if par >= 0 else 1.0
+		if absf(mine / pf - 1.0) > 1e-4:
+			out[i] = mine / pf
+	return out
+
+
+## A shared, cached copy of `base` showing another albedo texture.
+static func _retextured(base: BaseMaterial3D, tex: Texture2D) -> BaseMaterial3D:
+	var key := "%d|tex%d" % [base.get_instance_id(), tex.get_instance_id()]
+	if _mat_cache.has(key):
+		return _mat_cache[key]
+	var m: BaseMaterial3D = base.duplicate()
+	m.albedo_texture = tex
+	_mat_cache[key] = m
+	return m
 
 
 ## The size of a body: five heights (3 % apart) and five weights (5 % apart in

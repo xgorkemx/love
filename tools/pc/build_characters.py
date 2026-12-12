@@ -962,3 +962,6 @@ if __name__ == '__main__':
     old = json.load(open(jp)) if os.path.exists(jp) else {}
     old.update(man)
     json.dump(old, open(jp, 'w'), indent=1)
+    # the preset characters (face, textures, hair and build of each) for both games
+    import body_presets
+    print('PRESETS', body_presets.write_presets(OUT))

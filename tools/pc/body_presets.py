@@ -66,3 +66,29 @@ def apply_blender(arm, build):
 def reset_blender(arm):
     for pb in arm.pose.bones:
         pb.scale = (1.0, 1.0, 1.0)
+
+
+def write_presets(out_dir, here=None):
+    """presets.json for the games: {"male": [...], "female": [...]} from presets_<gender>.json,
+    each preset with the same fields (face, faceTex, eyeTex, build, hair, facialHair, hairColour,
+    skin, name, note). Godot reads it from pc/assets/characters, Unity from
+    Resources/G/characters (tools/unity/sync_assets.sh copies it)."""
+    import json
+    import os
+    here = here or os.path.dirname(os.path.abspath(__file__))
+    out = {}
+    for g in ('male', 'female'):
+        rows = []
+        for p in json.load(open(os.path.join(here, 'presets_%s.json' % g))):
+            bone_scales(p.get('build'))                     # inside LIMITS, or raise
+            rows.append({'name': p['name'], 'face': p['face'], 'faceTex': p.get('faceTex') or '',
+                         'eyeTex': p.get('eyeTex') or '', 'hair': p.get('hair') or '',
+                         'facialHair': p.get('facialHair') or '', 'hairColour': int(p.get('hairColour', 0)),
+                         'skin': int(p.get('skin', 0)), 'build': p.get('build', {}), 'note': p.get('note', '')})
+        out[g] = rows
+    os.makedirs(out_dir, exist_ok=True)
+    path = os.path.join(out_dir, 'presets.json')
+    with open(path, 'w', newline='\n') as f:
+        json.dump(out, f, indent=1)
+        f.write('\n')
+    return path

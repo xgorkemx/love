@@ -4964,7 +4964,7 @@ namespace Jade
             {
                 // the ranges (TERRAIN): from the plain, the foothills, toward the mesas, the karst, the far rows
                 ("mtn_north_plain", 0f, -170f, 180f, 4f, 10f),
-                ("mtn_foothills", 100f, -280f, 200f, 6f, 10f),
+                ("mtn_foothills", 120f, -220f, 210f, 4f, 10f),
                 ("mtn_mesas", 330f, 60f, 90f, 5f, 10f),
                 ("mtn_mesas_sw", 300f, 250f, 45f, 5f, 10f),
                 ("mtn_south", -60f, 330f, 0f, 5f, 10f),
