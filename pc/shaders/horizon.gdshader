@@ -14,12 +14,14 @@ const float COMPRESS = 0.2;
 varying float dist;
 varying float row;
 varying float height;
+varying float up;
 
 void vertex() {
 	vec3 v = VERTEX - CAMERA_POSITION_WORLD;
 	dist = length(v.xz);
 	row = COLOR.a;
 	height = VERTEX.y;
+	up = NORMAL.y;
 	if (dist > COMPRESS_FROM) {
 		float d2 = COMPRESS_FROM + (dist - COMPRESS_FROM) * COMPRESS;
 		VERTEX = CAMERA_POSITION_WORLD + v * (d2 / dist);
@@ -28,6 +30,10 @@ void vertex() {
 
 void fragment() {
 	ALBEDO = pow(COLOR.rgb, vec3(2.2));   // vertex colours are sRGB
+	// snow on the tallest summits only, where the slope can hold it (Horizon.SNOW_H)
+	float snow_h = row < 0.25 ? 430.0 : (row < 0.75 ? 470.0 : 560.0);
+	float snow = smoothstep(snow_h, snow_h + 25.0, height) * smoothstep(0.35, 0.7, abs(up));
+	ALBEDO = mix(ALBEDO, vec3(0.82, 0.85, 0.9), snow * 0.9);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.05;
 	// aerial perspective by distance, and by row (ink: each row behind paler)

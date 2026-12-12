@@ -388,10 +388,98 @@ def pine_templates():
         rot = np.array([[math.cos(a), -math.sin(a), 0], [math.sin(a), math.cos(a), 0], [0, 0, 1]])
         h = m.v[:, 2].max()
         m.v = (m.v @ rot.T) / h
-        lod0 = recolour(decimate(m, 230), m)
-        lod1 = recolour(decimate(m, 48), m)
+        # the model is a hundred small intersecting cones and blades: fuse them into one skin
+        # (voxel remesh, ~8 cm at its own size), then cut that down; loose bits snap back on
+        fused = remesh(m, float(os.environ.get("PINE_VOXEL", "0.011")))
+        lod0 = snap_islands(drop_crumbs(recolour(decimate(fused, int(os.environ.get("PINE_TRIS", "200"))), m)))
+        lod1 = snap_islands(drop_crumbs(recolour(decimate(fused, 84), m), 4))
         _PINES.append((lod0, lod1))
     return _PINES
+
+
+def drop_crumbs(m, min_faces=8):
+    """Remove the small islands decimation leaves (a needle clump shrunk to a few faces)."""
+    par = list(range(len(m.v)))
+
+    def root(i):
+        while par[i] != i:
+            par[i] = par[par[i]]
+            i = par[i]
+        return i
+    for f in m.f:
+        for i in f[1:]:
+            a, b = root(f[0]), root(i)
+            if a != b:
+                par[a] = b
+    count = {}
+    for f in m.f:
+        count[root(f[0])] = count.get(root(f[0]), 0) + 1
+    keep = [f for f in m.f if count[root(f[0])] >= min_faces]
+    used = sorted({i for f in keep for i in f})
+    remap = {o: n for n, o in enumerate(used)}
+    return M(m.v[used], [tuple(remap[i] for i in f) for f in keep], m.c[used])
+
+
+def islands(m):
+    par = list(range(len(m.v)))
+
+    def root(i):
+        while par[i] != i:
+            par[i] = par[par[i]]
+            i = par[i]
+        return i
+    for f in m.f:
+        for i in f[1:]:
+            a, b = root(f[0]), root(i)
+            if a != b:
+                par[a] = b
+    groups = {}
+    for i in {i for f in m.f for i in f}:
+        groups.setdefault(root(i), []).append(i)
+    return sorted(groups.values(), key=len, reverse=True)
+
+
+def snap_islands(m):
+    """Decimation shrinks the needle clumps off their branches: move each loose clump onto
+    the nearest part already held (it goes 15% past the gap, so it sits a little inside)."""
+    parts = islands(m)
+    held = list(parts[0])
+    rest = parts[1:]
+    while rest:
+        kd = KDTree(len(held))
+        for i in held:
+            kd.insert(Vector(m.v[i]), i)
+        kd.balance()
+        best = None
+        for k, part in enumerate(rest):
+            for i in part:
+                co, j, d = kd.find(Vector(m.v[i]))
+                if best is None or d < best[0]:
+                    best = (d, k, np.array(co) - m.v[i])
+        d, k, gap = best
+        part = rest.pop(k)
+        if d > 0.002:
+            m.v[part] += gap * 1.15
+        held += part
+    return m
+
+
+def far_pine(m, leaf):
+    """The far cut of a pine: three green lumps where its canopy masses are, each drawn down
+    to a point at the trunk's foot (so it stands in the rock), 24 triangles."""
+    p = m.v[leaf]
+    order = np.argsort(p[:, 0])
+    out = M()
+    for part in np.array_split(order, 3):
+        q = p[part]
+        c = q.mean(axis=0)
+        e = np.maximum(q.std(axis=0) * 1.7, 0.04)
+        v = [(c[0] + e[0], c[1], c[2]), (c[0], c[1] + e[1], c[2]), (c[0] - e[0], c[1], c[2]),
+             (c[0], c[1] - e[1], c[2]), (c[0], c[1], c[2] + e[2]), (0.0, 0.0, -0.05)]
+        f = [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4), (1, 0, 5), (2, 1, 5), (3, 2, 5), (0, 3, 5)]
+        g = tuple(m.c[leaf][:, :3].mean(axis=0)) + (1.0,)
+        out.add(M(v, f, [g] * 5 + [tuple(m.c[~leaf][:, :3].mean(axis=0)) + (1.0,)]))
+    return out
 
 
 def pine(base, height, rng, lod=0, lean=(0.0, 0.0)):
@@ -422,7 +510,7 @@ def shrub(base, size, rng, lod=0):
     oct_v = [(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)]
     oct_f = [(0, 2, 4), (2, 1, 4), (1, 3, 4), (3, 0, 4), (2, 0, 5), (1, 2, 5), (3, 1, 5), (0, 3, 5)]
     v, f = [np.array(p, float) for p in oct_v], list(oct_f)
-    if lod == 0:
+    if lod == 0 and size > 2.6:
         mid = {}
 
         def mp(i, j):
@@ -452,9 +540,13 @@ def shrub(base, size, rng, lod=0):
 def plant(rock_mesh, rng, spots, lod):
     """The pines and shrubs at the chosen spots [(kind, point, size, lean)]."""
     m = M()
+    npine = 0
     for kind, p, size, lean in spots:
         r2 = random.Random(hash((round(p[0], 2), round(p[1], 2))) & 0xFFFF)
         if kind == "pine":
+            npine += 1
+            if lod == 1 and npine % 2 == 0:      # far away every other pine is enough
+                continue
             m.add(pine(p, size, r2, lod, lean))
         elif lod == 0 or size > 2.5:
             m.add(shrub(p, size, r2, lod))
@@ -469,8 +561,8 @@ def find_spots(rock, rng, H, n_pines, n_shrubs, top_frac=0.8, pine_h=(7, 12), sh
     lo, hi = rock.v.min(axis=0), rock.v.max(axis=0)
     spots = []
     tries = 0
-    n_pines = max(1, round(n_pines * 0.45))
-    side_pines = min(side_pines, 3)
+    n_pines = max(1, round(n_pines * 0.4))
+    side_pines = min(side_pines, 2)
     want = [("pine", n_pines), ("shrub", n_shrubs)]
     for kind, count in want:
         got = 0

@@ -139,7 +139,7 @@ func _go() -> void:
 	check("every piece within reach of the walk limit has colliders", loose.is_empty(), str(loose))
 	var a_cols: Array = server.colliders.get_children()
 	var b_cols: Array = client.colliders.get_children()
-	var same := a_cols.size() == b_cols.size() and server.placed.size() == placed.size()
+	var same: bool = a_cols.size() == b_cols.size() and server.placed.size() == placed.size()
 	if same:
 		for i in a_cols.size():
 			if (a_cols[i] as Node3D).position.distance_to((b_cols[i] as Node3D).position) > 0.001:

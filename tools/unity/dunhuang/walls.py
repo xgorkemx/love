@@ -786,7 +786,7 @@ def gate(M, v):
         # watch boxes on the two field-side corners of the platform
         for sx in (-1, 1):
             with M.at(sx * (Wt / 2 - 1.9), -Dt / 2 + 2.0, 0):
-                M.box(0, 0, zf - 0.05, 2.4, 2.4, 2.55, 't_plaster_white')
+                M.box(0, 0, zf - 0.05, 2.4, 2.4, 2.66, 't_plaster_white')
                 M.box(0, 0, zf - 0.05, 2.46, 2.46, 0.5, 't_red_dull')
                 columns(M, [(a * 1.2, b * 1.2) for a in (-1, 1) for b in (-1, 1)], zf, 2.5, r=0.13)
                 with M.side(2.4, 2.4, 0):

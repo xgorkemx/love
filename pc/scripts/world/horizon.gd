@@ -22,7 +22,9 @@ const ROWS := [
 	[650.0, 1500.0, 16, 250.0, 450.0, Color(0.43, 0.50, 0.61), 170.0, 0.0017],
 	[1300.0, 2300.0, 14, 320.0, 560.0, Color(0.61, 0.68, 0.80), 260.0, 0.0012],
 ]
-const SNOW_H := 760.0       # only the far row's few tallest peaks reach it
+## Snow line of each row (the shaders lay the snow on by height and slope):
+## only the tallest summits of the middle and far rows carry any
+const SNOW_H := [430.0, 470.0, 560.0]
 
 
 ## Distance from C to the land's border along the bearing `d`.
@@ -57,18 +59,26 @@ func build(t: Terrain) -> void:
 			var r0 := border(d)
 			var e := C + d * r0
 			var h0 := t.height_at(clampf(e.x, Terrain.X_MIN, Terrain.X_MAX), clampf(e.y, Terrain.Z_MIN, Terrain.Z_MAX))
-			# this bearing's crest: where across the row, how tall, a pointed peak or not
+			# this bearing's crest. The crest line is read from a warped field,
+			# so the peaks stand at uneven spacings: broad massifs (a slow
+			# swell), each either rounded or sharp (a third, slow field), the
+			# sharp ones with a few tall pointed summits
 			var cp := C + d * (r0 + lerpf(row[0], row[1], 0.4))
+			var cw := cp + Vector2(lump.get_noise_2d(cp.x * 1.7, cp.y * 1.7 + 300.0 * ri), lump.get_noise_2d(cp.x * 1.7 + 900.0, cp.y * 1.7)) * 420.0
 			var sc := 0.3 + 0.22 * (lump.get_noise_2d(cp.x + 500.0 * ri, cp.y) * 0.5 + 0.5)
-			var rn := ridge.get_noise_2d(cp.x, cp.y) * 0.5 + 0.5
-			var crest: float = lerpf(row[3], row[4], rn * rn * 0.8 + (lump.get_noise_2d(cp.x, cp.y) * 0.5 + 0.5) * 0.2)
-			var sp := maxf(spike.get_noise_2d(cp.x * (1.0 + ri * 0.4), cp.y * (1.0 + ri * 0.4)), 0.0)
-			crest += pow(clampf(sp * 1.8, 0.0, 1.0), 2.5) * float(row[6])
-			# jagged: small sharp teeth along every crest
-			crest *= 0.86 + 0.28 * absf(spike.get_noise_2d(cp.x * 5.0 + 77.0, cp.y * 5.0))
+			var massif := 0.3 + 0.7 * smoothstep(-0.5, 0.5, lump.get_noise_2d(cw.x * 0.7 - 200.0 * ri, cw.y * 0.7))
+			var sharpness := smoothstep(-0.35, 0.45, lump.get_noise_2d(cw.x * 0.5 + 1700.0, cw.y * 0.5 - 900.0 * ri))
+			var rn := ridge.get_noise_2d(cw.x, cw.y) * 0.5 + 0.5
+			var soft := spike.get_noise_2d(cw.x * 0.35, cw.y * 0.35) * 0.5 + 0.5
+			var shape := lerpf(soft * soft * (3.0 - 2.0 * soft), pow(rn, 1.5 + sharpness * 2.5), sharpness)
+			var crest: float = lerpf(row[3], row[4], massif * (0.35 + 0.65 * shape))
+			var sp := maxf(spike.get_noise_2d(cw.x * (1.0 + ri * 0.4), cw.y * (1.0 + ri * 0.4)), 0.0)
+			crest += pow(clampf(sp * 1.8, 0.0, 1.0), 2.5) * float(row[6]) * sharpness * massif
 			for k in rows + 1:
 				var f := float(k) / rows
-				var p := C + d * (r0 + lerpf(row[0], row[1], f))
+				# (the near row starts a little inside the border and below the
+				# ground there, so no seam shows where it meets the land)
+				var p := C + d * (r0 + lerpf(row[0] - (30.0 if ri == 0 else 0.0), row[1], f))
 				var h: float
 				if f <= sc:
 					# the face towards the land: steep high up, a long foot in the mist
@@ -82,13 +92,12 @@ func build(t: Terrain) -> void:
 				h *= 0.78 + 0.3 * g * g
 				if ri == 0:
 					# the near row grows out of the land's own border mountains
-					h = lerpf(h0 - 0.5, maxf(h, h0), smoothstep(0.0, 0.25, f))
+					h = lerpf(h0 - 25.0, maxf(h, h0), smoothstep(0.0, 0.25, f))
 				else:
 					# the further rows' feet sink below the row in front
 					h -= 120.0 * (1.0 - smoothstep(0.0, sc, f))
 				# ink: darker towards the crests and down the gullies, paler on the spurs
 				var c := col.darkened(0.14 * smoothstep(0.45, 1.0, h / maxf(crest, 1.0)) + 0.12 * (1.0 - g))
-				c = c.lerp(Color(0.9, 0.92, 0.95), smoothstep(SNOW_H, SNOW_H + 20.0, h) * 0.8)
 				c.a = float(ri) / 2.0          # which row (the shader's haze and mist)
 				st.set_color(c)
 				st.set_uv(Vector2(float(i) / SEGMENTS, f))

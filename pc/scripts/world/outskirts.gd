@@ -455,29 +455,23 @@ func _heights() -> void:
 	_trail_marks()
 
 
-## The clusters of rock pillars, if the Peaks kit is in the game: [Vector2, radius].
+## The rock pillars of the Peaks kit (pc/scripts/world/peaks.gd), if it is
+## in the game: [Vector2, radius] of every piece of its CLUSTERS ([name,
+## centre, [[piece, dx, dz, yaw, scale, sink], ...]]), about 18 m a piece at
+## scale 1. Read from the script's constants, so the order of building does
+## not matter.
 static func _peak_spots() -> Array:
 	var out := []
 	for c: Dictionary in ProjectSettings.get_global_class_list():
 		if String(c.class) != "Peaks":
 			continue
-		var s: Script = load(String(c.path))
-		var consts := s.get_script_constant_map()
-		for key in ["CLUSTERS", "SPOTS", "SITES", "PEAKS"]:
-			if not consts.has(key):
+		var consts: Dictionary = (load(String(c.path)) as Script).get_script_constant_map()
+		for cl in consts.get("CLUSTERS", []):
+			if not (cl is Array) or cl.size() < 3 or not (cl[1] is Vector2):
 				continue
-			for e in consts[key]:
-				if e is Vector3:
-					out.append([Vector2(e.x, e.y), e.z])
-				elif e is Vector2:
-					out.append([e, 25.0])
-				elif e is Dictionary and e.has("x"):
-					out.append([Vector2(float(e.x), float(e.get("z", e.get("y", 0.0)))), float(e.get("r", 25.0))])
-				elif e is Array and e.size() >= 2:
-					if e[0] is Vector2:
-						out.append([e[0], float(e[1]) if e.size() > 1 and (e[1] is float or e[1] is int) else 25.0])
-					else:
-						out.append([Vector2(float(e[0]), float(e[1])), float(e[2]) if e.size() > 2 else 25.0])
+			for pc in cl[2]:
+				if pc is Array and pc.size() >= 5:
+					out.append([(cl[1] as Vector2) + Vector2(float(pc[1]), float(pc[2])), 18.0 * float(pc[4])])
 	return out
 
 

@@ -580,14 +580,16 @@ func _relief(x: float, z: float, wx: float, road: float, old_mt: float) -> Vecto
 		var along := _hill.get_noise_2d(x * 0.45 + 517.0, z * 0.45 - 211.0) * 0.5 + 0.5
 		var sharp := _ridge.get_noise_2d(x, z) * 0.5 + 0.5
 		var period := 80.0 + _hill.get_noise_2d(x * 0.3 - 90.0, z * 0.3 + 40.0) * 22.0
-		var u := (depth + _warp.get_noise_2d(x * 2.5, z * 2.5) * 24.0) / period
+		# buttresses and recesses: the rows' lines bent in and out by up to ~80 m
+		var bend := _warp.get_noise_2d(x * 2.5, z * 2.5) * 24.0 + _hill.get_noise_2d(x * 0.55 - 400.0, z * 0.55 + 250.0) * 70.0
+		var u := (depth + bend) / period
 		var f := u - floorf(u)
 		var tri := f / 0.32 if f < 0.32 else (1.0 - f) / 0.68
 		var prof := lerpf(tri, tri * tri * (3.0 - 2.0 * tri), 0.3)
 		# crests rise to pointed peaks where the ridged noise's lines cross them
 		var top := minf(26.0 + 56.0 * maxf(u, 0.0), 230.0) * (0.68 + 0.42 * along + 0.4 * sharp * sharp * sharp)
 		var ridges := top - 0.42 * top * (1.0 - prof)
-		ridges *= 1.0 - 0.55 * pow(v, 5.0) * smoothstep(20.0, 120.0, depth)
+		ridges *= 1.0 - 0.6 * pow(v, 4.0) * smoothstep(20.0, 120.0, depth)
 		# ledges up the steep faces (the backs stay smooth)
 		ridges = lerpf(ridges, _terrace(ridges, 14.0, 0.45), 0.6 * (1.0 - smoothstep(0.2, 0.42, f)))
 		if west > 0.0:
