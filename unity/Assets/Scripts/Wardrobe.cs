@@ -144,8 +144,20 @@ namespace Jade
             string cat = J.S(it, "category");
             int band = J.I(it, "band", 0);
             if (cat == "" && !Plain(key, J.I(it, "level", 1), out cat, out band)) return "";
-            string set = cat + "/" + Mathf.Clamp(band, 0, 2);
+            string set = cat + "/" + Mathf.Clamp(band, 0, 5);
             return Looks.Armours.ContainsKey(set) && J.Has(J.Get(Data, "armour"), set) ? set : "";
+        }
+
+        /// <summary>
+        /// How the body parts of a set are named: "A_armor_" for the first three
+        /// sets of a kind (one mesh, three colourings), "A_armor4_" and on for the
+        /// Constantinople sets, each a mesh of its own.
+        /// </summary>
+        public static string Prefix(string set)
+        {
+            string[] p = set.Split('/');
+            int band = p.Length > 1 && int.TryParse(p[1], out int b) ? b : 0;
+            return "A_" + p[0] + (band >= 3 ? (band + 1).ToString() : "") + "_";
         }
 
         /// <summary>
@@ -245,7 +257,7 @@ namespace Jade
                 else if (n.StartsWith("A_"))
                 {
                     foreach (var s in worn)
-                        if (n.StartsWith("A_" + s.Value.Split('/')[0] + "_" + s.Key)) armour = Looks.Armours[s.Value];
+                        if (n.StartsWith(Prefix(s.Value) + s.Key)) armour = Looks.Armours[s.Value];
                     show = armour != null;
                 }
                 else if (n.StartsWith("X_"))

@@ -32,6 +32,7 @@ namespace Jade
             string name = J.S(person, "name"), shop = J.S(person, "shop"), id = J.S(person, "npc_id");
             var at = J.L(J.Get(person, "p"));
             bool second = at.Count > 0 && J.F(at[0]) > 600f;         // the western city
+            if (shop.StartsWith("c_")) shop = shop.Substring(2);      // its merchants keep shops of their own (c_armorer, ...)
             var f = new Folk();
             f.Gender = look != null ? (J.S(look, "gender", "male") == "female" ? 1 : 0) : (name.Contains("Lan Yue") || name.Contains("Leyla") ? 1 : 0);
             // a face of their own
@@ -89,7 +90,7 @@ namespace Jade
                 f.Gender = 0;
                 f.Outfit = second ? 3 : 0;
                 f.Dye = second ? 6 : 1;
-                f.Armour = second ? "armor/0" : "protector/1";
+                f.Armour = second ? "armor/4" : "protector/1";       // Constantinople's armourer shows his own Cataphract scale
                 f.Slots = second ? "chest,shoulders,hands" : "chest,hands";
                 f.Headwear = 1;
                 f.Hair = 2;
@@ -184,7 +185,7 @@ namespace Jade
         {
             object look = LookOf(person);
             if (look != null) return J.L(J.Get(look, "held"));
-            if (J.S(person, "shop") != "weaponsmith") return new List<object>();
+            if (!J.S(person, "shop").EndsWith("weaponsmith")) return new List<object>();
             foreach (object l in J.L(J.Get(G.World, "looks")))
             {
                 var held = J.L(J.Get(l, "held"));
@@ -391,7 +392,7 @@ namespace Jade
                 else if (n.StartsWith("A_"))
                 {
                     foreach (var s in worn)
-                        if (n.StartsWith("A_" + s.Value.Split('/')[0] + "_" + s.Key)) armour = Looks.Armours[s.Value];
+                        if (n.StartsWith(Wardrobe.Prefix(s.Value) + s.Key)) armour = Looks.Armours[s.Value];
                     show = armour != null;
                 }
                 else if (n.StartsWith("X_"))

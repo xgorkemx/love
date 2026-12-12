@@ -110,7 +110,7 @@ func _wardrobe(w, G) -> Dictionary:
 	var armour := {}
 	var covers := {}
 	for cat in AVis.LOOKS:
-		for band in 3:
+		for band in AVis.LOOKS[cat].size():
 			var equip := {}
 			for k in all:
 				var it: Dictionary = all[k]
@@ -218,7 +218,7 @@ func _items(dir: String, G) -> void:
 	var DG = load("res://scripts/logic/drop_gear.gd")
 	var all: Dictionary = G.data.items.ITEMS
 	var shops := {}
-	for shop in ["armorer", "weaponsmith", "jeweller", "apothecary", "alchemist"]:
+	for shop in S.all():
 		var tabs := []
 		for cat in S.order(shop):
 			var list := []

@@ -356,7 +356,7 @@ namespace Jade
             }
             else return null;
 
-            string prefix = "A_" + cat + "_" + slot;
+            string prefix = (set != "" ? Wardrobe.Prefix(set) : "A_" + cat + "_") + slot;
             bool oneSide = parts.ContainsKey(prefix + "_L");          // a pair of pauldrons: the left one is shown
             bool any = false;
             var box = new Bounds();

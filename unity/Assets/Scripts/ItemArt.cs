@@ -50,6 +50,7 @@ namespace Jade
             {"jewel_earring_1", () => Earrings(0)}, {"jewel_earring_2", () => Earrings(1)}, {"jewel_earring_3", () => Earrings(2)},
             {"jewel_necklace_1", () => Necklace(0)}, {"jewel_necklace_2", () => Necklace(1)}, {"jewel_necklace_3", () => Necklace(2)},
             {"jewel_ring_1", () => SetRing(0)}, {"jewel_ring_2", () => SetRing(1)}, {"jewel_ring_3", () => SetRing(2)},
+            {"jewel_ring_4", () => CityRing(0)}, {"jewel_ring_5", () => CityRing(1)}, {"jewel_ring_6", () => CityRing(2)},
             {"ring_1", () => Seal(0)}, {"ring_2", () => Seal(1)}, {"ring_3", () => Seal(2)}, {"ring_4", () => Seal(3)}, {"ring_5", () => Seal(4)}, {"ring_6", () => Seal(5)},
         };
 
@@ -1346,6 +1347,72 @@ namespace Jade
                 for (int s = -1; s <= 1; s += 2) Bow(32f, 25f, 32f + s * 9f, 14f, 32f + s * 15f, 19f, 2.6f, 0.5f, metal, 0.9f);
                 Gem(new[] { 32f, 13f, 39f, 22f, 32f, 31f, 25f, 22f }, stone, 0.45f, 0.55f);
                 Spark(27f, 17f, 4f, White);
+            }
+        }
+
+        /// <summary>Constantinople's three rings: the pearl in its shell, the porphyry signet, the amber sun in its halo.</summary>
+        static void CityRing(int n)
+        {
+            Color pearl = H("f6f0e2"), aqua = H("22b8bc"), porphyry = H("8a22a2"), ruby = H("e0243a"), whiteGold = H("f6eccc"), amber = H("ff9a1a");
+            if (n == 0)
+            {
+                // two thin bands crossing like waves
+                Ring(30f, 40f, 16f, 14f, 2.4f, Sh(Silver, 0.7f), 0.6f, -3.2f, 0f);
+                Ring(34f, 40f, 16f, 14f, 2.4f, Sh(Silver, 0.62f), 0.6f, -3.2f, 0f);
+                Ring(34f, 40f, 16f, 14f, 2.4f, Sh(Silver, 0.92f), 0.9f, 0f, 3.2f);
+                Ring(30f, 40f, 16f, 14f, 2.4f, Silver, 0.9f, 0f, 3.2f);
+                // the shell: a ribbed fan behind the pearl
+                Flat(Smooth(new[] { 32f, 30f, 20f, 24f, 19f, 15f, 25f, 9f, 32f, 7f, 39f, 9f, 45f, 15f, 44f, 24f }, 1), Sh(Silver, 0.95f), 0.3f);
+                for (int i = -3; i <= 3; i++) Line(32f, 29f, 32f + i * 4.2f, 11f + Mathf.Abs(i) * 1.6f, 0.9f, Sh(Silver, 0.62f));
+                Ball(32f, 20f, 7.2f, 7.2f, pearl, 1f);
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    Gem(Round(32f + s * 15.5f, 31f, 3.4f, 3.4f, 6), aqua, 0.45f, 0.5f);
+                    Ring(32f + s * 15.5f, 31f, 3.8f, 3.8f, 1.1f, Silver, 0.9f);
+                }
+                Spark(28.5f, 16.5f, 3.6f, White);
+            }
+            else if (n == 1)
+            {
+                Band(Gold, 6.4f);
+                Ring(32f, 40f, 17f, 14f, 1.2f, Sh(Gold, 0.6f), 0.5f, 0f, 3.2f);
+                // the oval table in its beaded bezel
+                Disc(32f, 21f, 13.5f, 10.5f, Sh(Gold, 0.7f));
+                Ring(32f, 21f, 12.6f, 9.6f, 2.4f, Gold, 0.9f);
+                Ball(32f, 21f, 10.6f, 7.6f, porphyry, 0.9f);
+                for (int i = 0; i < 16; i++)
+                {
+                    float a = i * Mathf.PI / 8f;
+                    Ball(32f + Mathf.Sin(a) * 13.4f, 21f - Mathf.Cos(a) * 10.4f, 1.25f, 1.25f, Sh(Gold, 1.1f), 0.9f);
+                }
+                // the seal: a rosette of four leaves
+                for (int i = 0; i < 4; i++)
+                {
+                    float a = i * Mathf.PI / 2f + Mathf.PI / 4f, sx = Mathf.Sin(a), cy = -Mathf.Cos(a);
+                    Flat(new[] { 32f, 21f, 32f + (sx * 0.5f - cy * 0.3f) * 5.4f, 21f + (cy * 0.5f + sx * 0.3f) * 4.2f, 32f + sx * 5.6f, 21f + cy * 4.4f, 32f + (sx * 0.5f + cy * 0.3f) * 5.4f, 21f + (cy * 0.5f - sx * 0.3f) * 4.2f }, Sh(Gold, 1.08f), 0.3f);
+                }
+                Ball(32f, 21f, 1.5f, 1.5f, Gold, 1f);
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    Ball(32f + s * 16.5f, 34f, 2.8f, 2.8f, ruby, 1f);
+                    Ring(32f + s * 16.5f, 34f, 3.3f, 3.3f, 1f, Sh(Gold, 0.85f), 0.9f);
+                }
+                Spark(27f, 17f, 3.4f, White);
+            }
+            else
+            {
+                Band(whiteGold, 3.8f);
+                Ring(32f, 40f, 18.6f, 15.6f, 1f, Gold, 0.9f, 0f, 3.2f);
+                Glow(32f, 20f, 19f, amber, 0.55f);
+                // twelve rays, every other one long
+                for (int i = 0; i < 12; i++)
+                {
+                    float a = i * Mathf.PI / 6f, sx = Mathf.Sin(a), cy = -Mathf.Cos(a), r1 = i % 2 == 0 ? 17f : 13.5f;
+                    Flat(new[] { 32f + sx * r1, 20f + cy * r1, 32f + sx * 9f - cy * 1.5f, 20f + cy * 9f + sx * 1.5f, 32f + sx * 9f + cy * 1.5f, 20f + cy * 9f - sx * 1.5f }, i % 2 == 0 ? Gold : whiteGold, 0.3f);
+                }
+                Ring(32f, 20f, 9.6f, 9.6f, 2f, Gold, 0.9f);
+                Gem(Round(32f, 20f, 7.6f, 7.6f, 10), amber, 0.5f, 0.5f);
+                Spark(29f, 17f, 3.6f, White);
             }
         }
 

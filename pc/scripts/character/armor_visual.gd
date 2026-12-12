@@ -7,6 +7,11 @@ class_name ArmorVisual
 ## sets the cut and texture (Armor = laced lamellar plates, Protector = leather,
 ## Garment = cloth / silk robes) and the set (Lv 1-8, 9-16, 17-24) the colours:
 ## materials AM_main / AM_trim / AM_accent are recoloured here.
+##
+## The three Constantinople sets of each category (Lv 32, 42, 52) are meshes of
+## their own, A_<category><4..6>_<slot> (tools/pc/city_armour.py): Tidewatch
+## (sea steel, silver, teal), Porphyry (purple and gold) and Sunfire (white
+## gold and amber), so their looks below also name the grain they are made of.
 
 ## [main, trim, accent] colours, metallic, roughness per category and set.
 const LOOKS := {
@@ -14,16 +19,25 @@ const LOOKS := {
 		{"main": Color(0.56, 0.57, 0.6), "trim": Color(0.42, 0.3, 0.17), "accent": Color(0.35, 0.36, 0.38), "metal": 0.6, "rough": 0.45},
 		{"main": Color(0.42, 0.07, 0.05), "trim": Color(0.82, 0.62, 0.25), "accent": Color(0.08, 0.07, 0.07), "metal": 0.35, "rough": 0.3},
 		{"main": Color(0.1, 0.36, 0.3), "trim": Color(0.95, 0.75, 0.3), "accent": Color(0.75, 0.6, 0.22), "metal": 0.75, "rough": 0.28},
+		{"main": Color(0.36, 0.46, 0.56), "trim": Color(0.82, 0.84, 0.88), "accent": Color(0.05, 0.5, 0.52), "metal": 0.8, "rough": 0.34, "grain": "T_Grain_Metal.png", "glow": 0.25},
+		{"main": Color(0.34, 0.1, 0.42), "trim": Color(0.9, 0.68, 0.22), "accent": Color(0.55, 0.07, 0.12), "metal": 0.55, "rough": 0.36, "grain": "T_Grain_Metal.png", "glow": 0.3},
+		{"main": Color(0.93, 0.9, 0.8), "trim": Color(0.98, 0.78, 0.26), "accent": Color(1.0, 0.55, 0.1), "metal": 0.85, "rough": 0.24, "grain": "T_Grain_Metal.png", "glow": 0.8},
 	],
 	"protector": [
 		{"main": Color(0.42, 0.27, 0.15), "trim": Color(0.25, 0.16, 0.09), "accent": Color(0.55, 0.55, 0.55), "metal": 0.0, "rough": 0.85},
 		{"main": Color(0.14, 0.19, 0.3), "trim": Color(0.5, 0.36, 0.18), "accent": Color(0.8, 0.62, 0.3), "metal": 0.1, "rough": 0.7},
 		{"main": Color(0.4, 0.37, 0.33), "trim": Color(0.88, 0.86, 0.8), "accent": Color(0.5, 0.42, 0.3), "metal": 0.25, "rough": 0.6},
+		{"main": Color(0.12, 0.3, 0.29), "trim": Color(0.76, 0.78, 0.82), "accent": Color(0.74, 0.63, 0.44), "metal": 0.05, "rough": 0.75},
+		{"main": Color(0.28, 0.09, 0.35), "trim": Color(0.9, 0.68, 0.22), "accent": Color(0.78, 0.55, 0.26), "metal": 0.1, "rough": 0.65},
+		{"main": Color(0.9, 0.86, 0.76), "trim": Color(0.95, 0.74, 0.25), "accent": Color(1.0, 0.6, 0.14), "metal": 0.2, "rough": 0.55, "glow": 0.5},
 	],
 	"garment": [
 		{"main": Color(0.82, 0.76, 0.62), "trim": Color(0.45, 0.3, 0.18), "accent": Color(0.6, 0.45, 0.3), "metal": 0.0, "rough": 0.95},
 		{"main": Color(0.1, 0.42, 0.45), "trim": Color(0.85, 0.66, 0.28), "accent": Color(0.6, 0.12, 0.1), "metal": 0.0, "rough": 0.55},
 		{"main": Color(0.78, 0.76, 0.92), "trim": Color(0.82, 0.84, 0.9), "accent": Color(0.35, 0.3, 0.6), "metal": 0.2, "rough": 0.4},
+		{"main": Color(0.66, 0.86, 0.82), "trim": Color(0.93, 0.94, 0.96), "accent": Color(0.05, 0.42, 0.48), "metal": 0.0, "rough": 0.6},
+		{"main": Color(0.36, 0.08, 0.43), "trim": Color(0.92, 0.7, 0.23), "accent": Color(0.94, 0.92, 0.88), "metal": 0.0, "rough": 0.5},
+		{"main": Color(0.96, 0.92, 0.8), "trim": Color(0.98, 0.8, 0.28), "accent": Color(1.0, 0.6, 0.12), "metal": 0.1, "rough": 0.4, "glow": 0.9},
 	],
 }
 const TEXTURE := {
@@ -43,14 +57,14 @@ static func worn(equip: Dictionary) -> Dictionary:
 			continue
 		var it := Items.item(String(k))
 		if it.has("category") and LOOKS.has(String(it.category)):
-			out[slot] = [String(it.category), clampi(int(it.get("band", 0)), 0, 2)]
+			out[slot] = [String(it.category), clampi(int(it.get("band", 0)), 0, LOOKS[String(it.category)].size() - 1)]
 	return out
 
 
 ## Slot shown by armour mesh `n` (A_<category>_<slot>...), or "" when not worn.
 static func slot_of(n: String, worn_now: Dictionary) -> String:
 	for slot: String in worn_now:
-		if n.begins_with("A_%s_%s" % [worn_now[slot][0], slot]):
+		if n.begins_with(ArmorShop.mesh_prefix(worn_now[slot][0], worn_now[slot][1]) + slot):
 			return slot
 	return ""
 
@@ -82,7 +96,15 @@ static func material(cat: String, band: int, role: String) -> StandardMaterial3D
 	m.roughness = l.rough if role == "main" else maxf(0.25, l.rough - 0.2)
 	if role == "trim" and (cat == "armor" or band > 0):
 		m.metallic = maxf(m.metallic, 0.7)
-	var tex: String = TEXTURE[cat] if role == "main" else ("T_Grain_Trim.png" if role == "trim" else "T_Grain_Leather.png")
+	var tex: String = l.get("grain", TEXTURE[cat]) if role == "main" else ("T_Grain_Trim.png" if role == "trim" else "T_Grain_Leather.png")
+	if band >= ArmorShop.OWN_MESH_FROM and role == "accent":
+		tex = "T_Grain_Silk.png"                 # gems, plumes and sashes, not leather
+		m.metallic = 0.0
+		m.roughness = 0.3
+		if l.has("glow"):
+			m.emission_enabled = true
+			m.emission = l.accent
+			m.emission_energy_multiplier = l.glow
 	m.albedo_texture = Avatar.texture(tex)
 	if cat == "garment" and band == 2 and role == "trim":
 		m.emission_enabled = true

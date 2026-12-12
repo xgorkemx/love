@@ -8,6 +8,9 @@ class_name WeaponShop
 ##   Iron Knight (western):  longsword + kite shield
 ##   Wind Archer (archer):   bow
 ## The older G1-G6 weapons stay in the game as monster drops.
+## Tiers 4-6 (Lv 32, 42 and 52) are the work of Constantinople's swordsmith
+## ("c_weaponsmith"): Tidewatch sea-steel, Porphyry purple and gold, Sunfire
+## white-gold. The Dunhuang forge keeps the first three.
 
 const SHOP := "weaponsmith"
 const CATEGORIES := {
@@ -17,28 +20,47 @@ const CATEGORIES := {
 	"shield": {"label": "SHIELD"},
 }
 const CATEGORY_ORDER := ["blade", "sword", "bow", "shield"]
-const LEVELS := [1, 8, 20]
-const RARITY := ["common", "fine", "rare"]
-const ATK := [10, 25, 52]
-const PRICE := [75, 430, 1880]
+const LEVELS := [1, 8, 20, 32, 42, 52]
+const RARITY := ["common", "fine", "rare", "epic", "epic", "legendary"]
+const ATK := [10, 25, 52, 80, 112, 150]
+const PRICE := [75, 430, 1880, 5200, 9800, 17500]
+## shop key -> the tiers (indices into LEVELS) its merchant sells
+const SHOPS := {"weaponsmith": [0, 1, 2], "c_weaponsmith": [3, 4, 5]}
 
 ## line -> [category, slot, class, model prefix, names per level, description]
 const LINES := {
-	"blade": ["blade", "weapon", "eastern", "blade_", ["Bamboo Grove Jian", "Azure Cloud Jian", "Crimson Phoenix Jian"],
-		["A plain jian with a bamboo grip and a red tassel.", "A blued blade inlaid with gold clouds.", "A crimson blade with a phoenix guard and a ruby pommel."]],
-	"sword": ["sword", "weapon", "western", "sword_", ["Militia Arming Sword", "Knight-Captain's Sword", "Dawnbreaker Claymore"],
-		["A sturdy arming sword with a wheel pommel.", "A gilt-hilted sword for an officer of the guard.", "A great winged claymore set with sun gems."]],
-	"bow": ["bow", "weapon", "archer", "bow_", ["Hunter's Shortbow", "Crimson Lacquer Recurve", "Celestial Dragon Bow"],
-		["A carved yew bow with sinew bindings and a feather charm.", "Red lacquer limbs with stepped gold guards and a sapphire.", "A gold dragon bow with blue enamel, blade fins and a sky orb."]],
-	"round": ["shield", "shield", "eastern", "shield_round_", ["Rattan Shield", "Horned Qilin Ward", "Vermilion Sun Shield"],
-		["Coiled cane bound with leather round a bronze lotus boss.", "A lacquered beast mask with ivory horns on an iron disc.", "A crimson sun with gold rays inside a crown of flame."]],
-	"kite": ["shield", "shield", "western", "shield_kite_", ["Oak Heater", "Lion Kite", "Aegis of Dawn"],
-		["Oak planks with riveted iron straps.", "Azure and silver with a gilt cross and a lion medallion.", "Pearl and gold with sculpted wings and rose crystals."]],
+	"blade": ["blade", "weapon", "eastern", "blade_", ["Bamboo Grove Jian", "Azure Cloud Jian", "Crimson Phoenix Jian",
+			"Tidewatch Jian", "Porphyry Court Jian", "Sunfire Seraph Jian"],
+		["A plain jian with a bamboo grip and a red tassel.", "A blued blade inlaid with gold clouds.", "A crimson blade with a phoenix guard and a ruby pommel.",
+			"Sea-steel with a wave-cut silver guard, a teal grip and a pearl pommel.", "A gold laurel guard, a purple lacquer grip and an amethyst over a gold-inlaid fuller.",
+			"A sunburst guard, a winged pommel and a slim blade with a glowing amber fuller."]],
+	"sword": ["sword", "weapon", "western", "sword_", ["Militia Arming Sword", "Knight-Captain's Sword", "Dawnbreaker Claymore",
+			"Wall-Guard Longsword", "Purple-Born Longsword", "Seraph Flame Longsword"],
+		["A sturdy arming sword with a wheel pommel.", "A gilt-hilted sword for an officer of the guard.", "A great winged claymore set with sun gems.",
+			"A wide fullered blade, a crossguard with ring ends and a teal-inlaid disc pommel.", "Gold quillons ending in lion heads, a purple grip and an amethyst wheel pommel.",
+			"A waving flame blade on a winged crossguard under a sun pommel."]],
+	"bow": ["bow", "weapon", "archer", "bow_", ["Hunter's Shortbow", "Crimson Lacquer Recurve", "Celestial Dragon Bow",
+			"Sea-Horn Bow", "Porphyry Recurve", "Sunfire Wing Bow"],
+		["A carved yew bow with sinew bindings and a feather charm.", "Red lacquer limbs with stepped gold guards and a sapphire.", "A gold dragon bow with blue enamel, blade fins and a sky orb.",
+			"Horn and sinew with silver tips that curl like waves.", "Purple lacquer limbs banded in gold, with a carved riser and lion-paw tips.",
+			"Limbs of layered feathers round a sun disc, tipped with amber."]],
+	"round": ["shield", "shield", "eastern", "shield_round_", ["Rattan Shield", "Horned Qilin Ward", "Vermilion Sun Shield",
+			"Tidewatch Buckler", "Porphyry Medallion", "Sunfire Halo Shield"],
+		["Coiled cane bound with leather round a bronze lotus boss.", "A lacquered beast mask with ivory horns on an iron disc.", "A crimson sun with gold rays inside a crown of flame.",
+			"Steel wave rings round a domed aquamarine boss, with a rope rim.", "Purple enamel in a gold laurel wreath round a lion mask.",
+			"A sun of rays round a glowing amber core, inside a standing halo."]],
+	"kite": ["shield", "shield", "western", "shield_kite_", ["Oak Heater", "Lion Kite", "Aegis of Dawn",
+			"Sea-Wall Kite", "Imperial Laurel Kite", "Seraph Wing Aegis"],
+		["Oak planks with riveted iron straps.", "Azure and silver with a gilt cross and a lion medallion.", "Pearl and gold with sculpted wings and rose crystals.",
+			"A teal field under a band of wall stones, with a silver trident rib.", "A purple field in a studded gold border with a great laurel.",
+			"Two folded wings that meet at a sun gem."]],
 }
 ## shield stats per level: round shields favour HP, kite shields defence
 const SHIELD_STATS := {
-	"round": [{"def": 5, "hp": 14}, {"def": 12, "hp": 32}, {"def": 25, "hp": 66}],
-	"kite": [{"def": 6, "hp": 10}, {"def": 15, "hp": 24}, {"def": 30, "hp": 50}],
+	"round": [{"def": 5, "hp": 14}, {"def": 12, "hp": 32}, {"def": 25, "hp": 66},
+		{"def": 40, "hp": 104}, {"def": 56, "hp": 146}, {"def": 76, "hp": 198}],
+	"kite": [{"def": 6, "hp": 10}, {"def": 15, "hp": 24}, {"def": 30, "hp": 50},
+		{"def": 48, "hp": 80}, {"def": 67, "hp": 112}, {"def": 90, "hp": 150}],
 }
 
 static var _catalogue := {}       # item key -> entry
@@ -63,13 +85,14 @@ static func register(items: Dictionary) -> void:
 				"stats": stats, "price": price, "value": roundi(price * 0.3),
 				"model": "shop/%s%d" % [d[3], i + 1], "desc": d[5][i],
 			}
-			_catalogue[k] = {"key": k, "category": d[0], "price": price}
+			_catalogue[k] = {"key": k, "category": d[0], "price": price, "tier": i}
 
 
-## Item keys of one tab, by level (the shield tab: round and kite side by side).
-static func list(cat: String) -> Array:
+## Item keys of one tab of a merchant, by level (the shield tab: round and
+## kite side by side).
+static func list(cat: String, shop := SHOP) -> Array:
 	var out: Array = []
-	for i in LEVELS.size():
+	for i in SHOPS.get(shop, []):
 		for line in LINES:
 			if LINES[line][0] == cat:
 				out.append(key_for(line, i))
@@ -77,6 +100,5 @@ static func list(cat: String) -> Array:
 
 
 static func entry(shop: String, k: String) -> Dictionary:
-	if shop != SHOP:
-		return {}
-	return _catalogue.get(k, {})
+	var e: Dictionary = _catalogue.get(k, {})
+	return e if not e.is_empty() and int(e.tier) in SHOPS.get(shop, []) else {}

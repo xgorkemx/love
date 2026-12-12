@@ -243,8 +243,17 @@ namespace Jade
                 { "cls", new List<object> { "eastern" } }, { "stats", new Dictionary<string, object> { { "atk", (double)atk } } },
             };
 
-        static readonly int[] Levels = { 1, 8, 20 }, Atk = { 10, 25, 52 }, Price = { 75, 430, 1880 };
-        static readonly string[] Rarity = { "common", "fine", "rare" };
+        // the first three are Dunhuang's weaponsmith's, the last three Constantinople's (as pc/scripts/logic/weapon_shop.gd)
+        static readonly int[] Levels = { 1, 8, 20, 32, 42, 52 }, Atk = { 10, 25, 52, 80, 112, 150 }, Price = { 75, 430, 1880, 5200, 9800, 17500 };
+        static readonly string[] Rarity = { "common", "fine", "rare", "epic", "epic", "legendary" };
+        static readonly Dictionary<string, int[]> smiths = new Dictionary<string, int[]> { { "weaponsmith", new[] { 0, 1, 2 } }, { "c_weaponsmith", new[] { 3, 4, 5 } } };
+
+        const string DAO4 = "A sea-steel cutlass with a wave-cut back, a silver shell guard, a rope-bound grip and a mooring ring.",
+            DAO5 = "A broad clipped blade with a purple fuller, a porphyry grip wound in gold wire and a gold lion's head for a pommel.",
+            DAO6 = "A white-gold crescent blade feathered along its back, a sunburst guard and an amber stone held in gold claws.",
+            SPEAR4 = "A sea-steel leaf blade over two silver hooks hung with chain, a teal tassel and a tarred shaft bound in rope.",
+            SPEAR5 = "A long gold-lined blade over a gilded crossbar with two purple banners, on a shaft of imperial purple.",
+            SPEAR6 = "A white-gold flame blade rising between two spread wings, with an amber heart and a pale banded shaft.";
 
         /// <summary>Add the dao and the spear to the items, the models, the weaponsmith and the field drops (once, after the items are read).</summary>
         public static void Register()
@@ -256,15 +265,21 @@ namespace Jade
                 new[] { "Garrison Dao", "A soldier's willow-leaf sabre: an iron disc guard, a corded grip and a red cloth on the ring." },
                 new[] { "Tiger-Fang Dao", "Dark steel with a bright edge, a fanged bronze guard and a grip striped like a tiger." },
                 new[] { "Nine-Ring Stormbreaker", "A broad blade with nine rings along its gilded back, a jade guard and storm gems." },
+                new[] { "Galley Cutter Dao", DAO4 },
+                new[] { "Purple Lion Dao", DAO5 },
+                new[] { "Sunfire Crescent Dao", DAO6 },
             };
             string[][] spear =
             {
                 new[] { "Ash Spear", "An ash shaft, a leaf of iron and a red horsehair tassel." },
                 new[] { "Serpent Spear", "A winding blued blade with a forked tip, a brass serpent and a black lacquer shaft." },
                 new[] { "Skyward Dragon Spear", "A gold dragon holds the white blade; a crescent rides beside it on a red shaft wound with gold." },
+                new[] { "Harbour Chain Spear", SPEAR4 },
+                new[] { "Imperial Standard Spear", SPEAR5 },
+                new[] { "Seraph Wing Spear", SPEAR6 },
             };
             var models = J.D(J.Get(Wardrobe.Data, "models"));
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < Levels.Length; i++)
             {
                 models["shop/saber_" + (i + 1)] = new Dictionary<string, object> { { "kind", "blade" }, { "m", "weapons/shop/saber_" + (i + 1) + ".glb" } };
                 models["shop/spear_" + (i + 1)] = new Dictionary<string, object> { { "kind", "blade" }, { "m", "weapons/shop/spear_" + (i + 1) + ".glb" } };
@@ -275,17 +290,18 @@ namespace Jade
             Items.Register("recruit_dao", Item("Recruit Dao", "A plain sabre from the garrison's racks.", "sword", "shop/saber_1", 1, 9, 60, "common"));
             Items.Register("recruit_spear", Item("Recruit Spear", "An ash spear from the garrison's racks.", "spear", "shop/spear_1", 1, 9, 60, "common"));
 
-            // the weaponsmith: a tab for each of the five weapons, and the shields
-            object shop = J.Get(J.Get(Items.Data, "shops"), "weaponsmith");
-            var tabs = J.L(J.Get(shop, "tabs"));
-            if (tabs.Count > 0)
+            // the weaponsmiths: a tab for each of the five weapons, and the shields
+            foreach (var smith in smiths)
             {
+                object shop = J.Get(J.Get(Items.Data, "shops"), smith.Key);
+                var tabs = J.L(J.Get(shop, "tabs"));
+                if (tabs.Count == 0) continue;
                 var named = new Dictionary<string, object>();
                 foreach (var t in tabs) named[J.S(t, "label")] = t;
                 List<object> Line(string line)
                 {
                     var l = new List<object>();
-                    for (int i = 0; i < 3; i++) l.Add(new List<object> { "smith_" + line + "_" + (i + 1), (double)Price[i] });
+                    foreach (int i in smith.Value) l.Add(new List<object> { "smith_" + line + "_" + (i + 1), (double)Price[i] });
                     return l;
                 }
                 object Tab(string label, string old, string line)
@@ -327,7 +343,7 @@ namespace Jade
                         }
                         string key = "drop_" + kind + "_" + (i + 1);
                         var it = new Dictionary<string, object>(J.D(Items.Item(src)));
-                        int lv = J.I(it, "level", 1), tier = lv >= 20 ? 3 : lv >= 8 ? 2 : 1;
+                        int lv = J.I(it, "level", 1), tier = lv >= 52 ? 6 : lv >= 42 ? 5 : lv >= 32 ? 4 : lv >= 20 ? 3 : lv >= 8 ? 2 : 1;
                         string word = kind == "saber" ? "Dao" : "Spear", name = J.S(it, "name");
                         it["name"] = name.Contains("Jian") ? name.Replace("Jian", word) : name + " " + word;
                         it["arm"] = kind == "saber" ? "sword" : "spear";

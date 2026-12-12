@@ -65,10 +65,10 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(SAVE_DIR)
 
 
-## Chapter 1 is a test version: characters stop at level 24 (SkillData.
-## CHAPTER_CAP). Saved levels above it are kept, and count as 24.
+## Characters grow to the level cap of the config (60). The masteries and
+## skills of chapter 1 stop at 24 (SkillData.CHAPTER_CAP) on their own.
 func level_cap() -> int:
-	return mini(int(data.config.get("LEVEL_CAP", 60)), SkillData.CHAPTER_CAP)
+	return int(data.config.get("LEVEL_CAP", 60))
 
 
 # ------------------------------------------------------------------ login

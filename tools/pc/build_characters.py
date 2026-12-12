@@ -542,7 +542,7 @@ def finish(o, k, mats, solid=0.0):
     return o
 
 
-def garment(k, name, sel, off, mats, trim=0, smooth=4, uvs=3.0, solid=0.0, uvfn=None, cuts=()):
+def garment(k, name, sel, off, mats, trim=0, smooth=4, uvs=3.0, solid=0.0, uvfn=None, cuts=(), subdiv=0):
     """Cut the faces `sel(centre, region)` from the body (after slicing it along
     `cuts`), relax them (washes out muscles), push them out along the normals by
     `off(pos, region)` metres and keep the body's skin weights. Faces within
@@ -553,6 +553,9 @@ def garment(k, name, sel, off, mats, trim=0, smooth=4, uvs=3.0, solid=0.0, uvfn=
         bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=co, plane_no=no)
     mw = k.mw
     bmesh.ops.delete(bm, geom=[f for f in bm.faces if not sel(mw @ f.calc_center_median(), k.region(mw @ f.calc_center_median()))], context='FACES')
+    if subdiv:
+        # a finer surface, for garments whose offset carries a pattern (scales, flutes)
+        bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=subdiv, use_grid_fill=True)
     reg = {v: k.region(mw @ v.co) for v in bm.verts}
     inner = [v for v in bm.verts if not v.is_boundary]
     for _ in range(smooth):
@@ -904,6 +907,9 @@ def build(gender):
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import mall_models
     parts += mall_models.build(k, M, globals())
+    # the nine Constantinople sets (Lv 32/42/52), each with a mesh of its own per slot
+    import city_armour
+    parts += city_armour.build(k, A, globals(), mall_models)
     straw = material('M_Straw', (0.78, 0.66, 0.42), 0.85, tex=fabric_png(os.path.join(tex, 'T_Straw.png'), (0.8, 0.68, 0.43), (0.66, 0.54, 0.32), (0.55, 0.42, 0.25), 'stripes'))
     parts.append(straw_hat(arm, 'East_StrawHat', k.Hd, straw))
     parts += split_body(k, skin)

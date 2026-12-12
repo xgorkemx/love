@@ -31,6 +31,8 @@ namespace Jade
         /// <summary>The longest way the server has pulled the player back, in metres.</summary>
         public static float BiggestFix;
         public static string LastChat = "", LastChatFrom = "";
+        /// <summary>The last chat lines heard, "from\ttext" (the newest last).</summary>
+        public static readonly List<string> Heard = new List<string>();
         /// <summary>How the last character asked for came out: 1 made, -1 refused, 0 not answered yet.</summary>
         public static int CreateResult;
         // the answer to the last name check
@@ -414,6 +416,8 @@ namespace Jade
                     Chats++;
                     LastChat = J.S(m, "text");
                     LastChatFrom = J.S(m, "from");
+                    Heard.Add(LastChatFrom + "\t" + LastChat);
+                    if (Heard.Count > 16) Heard.RemoveAt(0);
                     Hud.Log("[" + LastChatFrom + "] " + LastChat);
                     break;
                 case "drop_add":

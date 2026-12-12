@@ -19,8 +19,10 @@ namespace Jade
         public class Design
         {
             public string Name, Metal, Stone, Form;
+            public string Stone2 = "";                       // a second kind of stone (the small ones on the shoulders)
             public Color MetalColour => CharMat.Hex(Metal);
             public Color StoneColour => CharMat.Hex(Stone);
+            public Color Stone2Colour => CharMat.Hex(Stone2);
         }
 
         class Fit
@@ -41,6 +43,10 @@ namespace Jade
             new Design { Name = "Caravan Copper", Metal = "c47a3c", Stone = "2fb0a8", Form = "hoop" },
             new Design { Name = "Silver Lotus", Metal = "e2e6ee", Stone = "f08ab0", Form = "lotus" },
             new Design { Name = "Golden Phoenix", Metal = "f4c542", Stone = "e0243a", Form = "phoenix" },
+            // Constantinople's jeweller (rings only): Lv 32, 42, 52
+            new Design { Name = "Tidewatch Pearl", Metal = "e2e6ee", Stone = "f6f0e2", Stone2 = "22b8bc", Form = "pearl" },
+            new Design { Name = "Porphyry Signet", Metal = "f4c542", Stone = "7a1a90", Stone2 = "e0243a", Form = "porphyry" },
+            new Design { Name = "Sunfire Halo", Metal = "f6eccc", Stone = "ff9a1a", Stone2 = "f4c542", Form = "halo" },
         };
         static readonly Design[] seals =
         {
@@ -646,6 +652,7 @@ namespace Jade
             up = (up - along * Vector3.Dot(up, along)).normalized;
             var metal = new MeshKit();
             var stone = new MeshKit();
+            var stone2 = new MeshKit();
             // the finger's own middle and thickness where the ring sits (baked from the model)
             object finger = J.Get(J.Get(J.Get(Body, Looks.GenderName), "fingers"), bone);
             float wire = d.Form == "band" ? 0.0026f : 0.0021f;
@@ -658,8 +665,57 @@ namespace Jade
                 middle -= along * Vector3.Dot(middle, along);
             }
             RingRadius = R;
-            metal.Torus(Vector3.zero, along, R, wire, 20, 7);
             Vector3 seat = up * (R + wire * 0.6f);
+            Vector3 side = Vector3.Cross(up, along).normalized;
+            if (d.Form == "pearl")
+            {
+                // two thin bands leaning apart like crossing waves, a pearl in a ribbed shell, an aquamarine each side
+                foreach (int s in new[] { -1, 1 }) metal.Torus(Vector3.zero, (along + side * (0.2f * s)).normalized, R, wire * 0.6f, 22, 6);
+                metal.Disc(seat, up, 0.0062f, 0.0014f, 14);
+                for (int i = 0; i < 7; i++)
+                {
+                    float a = (i - 3) * 0.36f;
+                    metal.Leaf(seat + along * 0.005f, (-along * Mathf.Cos(a) + side * Mathf.Sin(a) + up * 0.12f).normalized, up, 0.0108f, 0.0016f);
+                }
+                stone.Ellipsoid(seat + up * 0.0042f, up, 0.0042f, 0.0042f, 12, 8);
+                foreach (int s in new[] { -1, 1 })
+                    stone2.Gem(up * (R * 0.72f) + side * (s * (R * 0.78f)), (up * 0.7f + side * s).normalized, 0.0019f, 0.0022f, 8);
+            }
+            else if (d.Form == "porphyry")
+            {
+                // a broad signet: an oval of purple stone in a beaded bezel, a gold rosette on it, a ruby each side
+                metal.Torus(Vector3.zero, along, R, wire, 22, 7);
+                foreach (int s in new[] { -1, 1 }) metal.Torus(along * (0.0022f * s), along, R + 0.0003f, wire * 0.45f, 22, 5);
+                metal.Disc(seat, up, 0.0064f, 0.0026f, 16);
+                stone.Ellipsoid(seat + up * 0.0018f, up, 0.0052f, 0.0014f, 14, 5);
+                for (int i = 0; i < 16; i++)
+                {
+                    float a = i * Mathf.PI / 8f;
+                    metal.Sphere(seat + up * 0.0016f + (along * Mathf.Cos(a) + side * Mathf.Sin(a)) * 0.0061f, 0.0007f, 6, 4);
+                }
+                for (int i = 0; i < 4; i++)
+                {
+                    float a = i * Mathf.PI / 2f + Mathf.PI / 4f;
+                    metal.Leaf(seat + up * 0.0031f, (along * Mathf.Cos(a) + side * Mathf.Sin(a)).normalized, up, 0.0034f, 0.0016f);
+                }
+                foreach (int s in new[] { -1, 1 })
+                    stone2.Ellipsoid(up * (R * 0.66f) + side * (s * (R * 0.84f)), (up * 0.6f + side * s).normalized, 0.0019f, 0.0013f, 8, 5);
+            }
+            else if (d.Form == "halo")
+            {
+                // white gold: an amber sun in a halo of twelve rays
+                metal.Torus(Vector3.zero, along, R, wire * 0.9f, 22, 7);
+                stone2.Torus(Vector3.zero, along, R + wire * 0.75f, wire * 0.3f, 22, 5);
+                stone.Gem(seat + up * 0.0018f, up, 0.0046f, 0.0056f, 10);
+                stone2.Torus(seat + up * 0.0022f, up, 0.0064f, 0.0007f, 18, 5);
+                for (int i = 0; i < 12; i++)
+                {
+                    float a = i * Mathf.PI / 6f;
+                    Vector3 o = along * Mathf.Cos(a) + side * Mathf.Sin(a);
+                    (i % 2 == 0 ? stone2 : metal).Leaf(seat + up * 0.0022f + o * 0.0062f, o, up, i % 2 == 0 ? 0.0038f : 0.0022f, 0.0012f);
+                }
+            }
+            else metal.Torus(Vector3.zero, along, R, wire, 20, 7);
             if (d.Form == "hoop") stone.Ellipsoid(seat, up, 0.0036f, 0.0026f);
             else if (d.Form == "lotus")
             {
@@ -689,6 +745,7 @@ namespace Jade
             go.transform.localScale = w.Rest(bone).lossyScale;                 // the skeleton is not in metres
             Part(go, "Metal", metal, CharMat.Make("jewel", d.MetalColour));
             if (d.Stone != "") Part(go, "Stone", stone, CharMat.Make("stone", d.StoneColour));
+            if (d.Stone2 != "") Part(go, "Stone2", stone2, CharMat.Make(d.Form == "halo" ? "jewel" : "stone", d.Stone2Colour));
             Finish(go, plus);
             return true;
         }

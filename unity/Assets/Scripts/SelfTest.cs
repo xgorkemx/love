@@ -761,6 +761,13 @@ namespace Jade
             var tabs = Economy.Tabs("weaponsmith");
             var models = new HashSet<string>();
             string lines = "", wrong = "";
+            int smithTabs = 0;
+            foreach (string smithShop in new[] { "weaponsmith", "c_weaponsmith" })
+            {
+            tabs = Economy.Tabs(smithShop);
+            smithTabs += tabs.Count;
+            string expect = smithShop == "weaponsmith" ? "1 8 20" : "32 42 52";
+            lines += "[" + smithShop + "] ";
             for (int i = 0; i < Arms.Types.Count && i < tabs.Count; i++)
             {
                 var t = Arms.Types[i];
@@ -778,11 +785,12 @@ namespace Jade
                     if (piece != null) Destroy(piece);
                     if (Icons.For(e.Key) == null) wrong += " " + e.Key + " has no icon;";
                 }
-                if (levels.Trim() != "1 8 20") wrong += " " + tabs[i].Label + " is not at levels 1, 8, 20 (" + levels.Trim() + ");";
+                if (levels.Trim() != expect) wrong += " " + smithShop + " " + tabs[i].Label + " is not at levels " + expect + " (" + levels.Trim() + ");";
                 lines += tabs[i].Label + ": " + names.TrimEnd(',', ' ') + ".  ";
             }
-            Note("1  weaponsmith, " + tabs.Count + " tabs, " + models.Count + " different weapon models. " + lines);
-            Check(tabs.Count == 6 && models.Count == 15 && wrong == "", "1: the weaponsmith's lines:" + wrong + " (" + tabs.Count + " tabs, " + models.Count + " models)");
+            }
+            Note("1  two weaponsmiths, " + smithTabs + " tabs, " + models.Count + " different weapon models. " + lines);
+            Check(smithTabs == 12 && models.Count == 30 && wrong == "", "1: the weaponsmiths' lines:" + wrong + " (" + smithTabs + " tabs, " + models.Count + " models)");
             int drops = 0;
             foreach (var kv in J.D(J.Get(Items.Data, "items")))
                 if (kv.Key.StartsWith("drop_saber_") || kv.Key.StartsWith("drop_spear_")) drops++;
@@ -2382,7 +2390,7 @@ namespace Jade
                 yield return Seconds(1.5f);
                 float t0 = Time.time, moved = 0f, facing = 0f;
                 int n = 0;
-                Vector3 last = other.transform.position;
+                Vector3 last = other.transform.position, lastWay = Vector3.zero;
                 while (Time.time - t0 < 5f)
                 {
                     yield return null;
@@ -2391,8 +2399,13 @@ namespace Jade
                     if (d.magnitude > 0.05f)
                     {
                         moved += d.magnitude;
-                        facing += Vector3.Dot(other.transform.forward, d.normalized);
-                        n++;
+                        // only along a straight stretch: at a few frames a second every other frame is a corner of its round
+                        if (Vector3.Dot(d.normalized, lastWay) > 0.9f)
+                        {
+                            facing += Vector3.Dot(other.transform.forward, d.normalized);
+                            n++;
+                        }
+                        lastWay = d.normalized;
                     }
                     last = other.transform.position;
                 }
@@ -2413,8 +2426,9 @@ namespace Jade
                 Check(Online.LastChatFrom == other.Title, "no chat line from the other player");
                 Note("  chat heard: [" + Online.LastChatFrom + "] " + Online.LastChat);
                 Online.Chat("hello from the Unity client");
-                yield return WaitFor(() => Online.LastChat == "hello from the Unity client", 10f);
-                Check(Online.LastChat == "hello from the Unity client" && Online.LastChatFrom == name, "the own chat line did not come back from the server");
+                string mine = name + "\thello from the Unity client";
+                yield return WaitFor(() => Online.Heard.Contains(mine), 20f);
+                Check(Online.Heard.Contains(mine), "the own chat line did not come back from the server (the last heard: " + Online.LastChatFrom + ": " + Online.LastChat + ")");
             }
 
             // out to the nearest of the server's monsters, on foot
@@ -2643,6 +2657,9 @@ namespace Jade
             CharacterWindowController.Open = false;
 
             // its own file beside the profile; the same ID with another password stays out, with the right one it is read back
+            // (a test walk writes no files: only here, where the file is the profile's own, which is deleted at the end)
+            bool saveWas = Save.Enabled;
+            Save.Enabled = true;
             Save.Write(p, true);
             Check(System.IO.File.Exists(TestHero.CharacterPath(user)), "the test character has no file of its own");
             LoginUi.Open = true;
@@ -2664,6 +2681,7 @@ namespace Jade
             // out, and everything as before
             Online.Close();
             LoginUi.Open = false;
+            Save.Enabled = saveWas;
             TestHero.End(p);
             TestHero.Forget(user);
             yield return Frames(4);
@@ -4202,6 +4220,67 @@ namespace Jade
                 Check(wd.Shown("A_" + cat + "_chest") && wd.Shown("A_" + cat + "_legs") && wd.Kinds("A_" + cat + "_chest") != "", "armour " + set + " does not show");
                 yield return Shot("53_armour_f_" + cat + "_" + band, 8);
             }
+
+            // the gear of Constantinople: nine sets (Lv 32, 42, 52) with meshes of their own, on both bodies
+            int cityGender = Looks.Gender;
+            var cityNames = new HashSet<string>();
+            for (int g = 0; g < 2; g++)
+            {
+                Looks.SetGender(g);
+                Looks.Touch();
+                yield return Frames(3);
+                wd = Wardrobe.Me;
+                foreach (string cat in new[] { "armor", "protector", "garment" })
+                    for (int band = 3; band <= 5; band++)
+                    {
+                        string set = cat + "/" + band, prefix = Wardrobe.Prefix(set), missing = "";
+                        foreach (string slot in new[] { "head", "shoulders", "chest", "legs", "hands", "feet" })
+                        {
+                            string key = Gear(slot, cat, band);
+                            if (key == "") { missing += " no item for " + slot + ";"; continue; }
+                            cityNames.Add(J.S(Items.Item(key), "name"));
+                            if (J.I(Items.Item(key), "level", 1) != new[] { 32, 42, 52 }[band - 3]) missing += " " + key + " is at level " + J.I(Items.Item(key), "level", 1) + ";";
+                            if (Icons.For(key) == null) missing += " " + key + " has no icon;";
+                            Wear(slot, key);
+                        }
+                        yield return Frames(2);
+                        foreach (string slot in new[] { "head", "shoulders", "chest", "legs", "hands", "feet" })
+                            if (!wd.Shown(prefix + slot)) missing += " " + prefix + slot + " not shown;";
+                        if (wd.Shown("A_" + cat + "_chest")) missing += " the Dunhuang mesh shows too;";
+                        Note("  city armour " + Looks.GenderName + " " + set + " (" + Looks.Armours[set].Name + "): chest " + wd.Kinds(prefix + "chest") + "; outfit parts still shown: " + CountShown(wd, "L_") + (missing == "" ? "" : " WRONG:" + missing));
+                        Check(missing == "", "city armour " + set + " on " + Looks.GenderName + ":" + missing);
+                        yield return Portrait("57_city_" + (g == 0 ? "m" : "f") + "_" + cat + "_" + (band + 1), false, 205f);
+                    }
+                foreach (string slot in new[] { "head", "shoulders", "chest", "legs", "hands", "feet" }) Wear(slot, "");
+                for (int tier = 4; tier <= 6; tier++)
+                {
+                    Wear("ring", "jewel_ring_" + tier);
+                    yield return Frames(2);
+                    Note("  city ring " + tier + " (" + J.S(Items.Item("jewel_ring_" + tier), "name") + ", level " + J.I(Items.Item("jewel_ring_" + tier), "level", 1) + "): " + wd.Jewels.Pieces + " pieces: " + wd.Jewels.Info);
+                    Check(Items.Has("jewel_ring_" + tier) && wd.Jewels.Pieces >= 1 && Icons.For("jewel_ring_" + tier) != null, "the ring jewel_ring_" + tier + " is not there, not worn or has no icon");
+                    yield return Portrait("57_city_ring_" + (g == 0 ? "m" : "f") + tier, true, 120f, wd.Bone("ring_01_l"));
+                }
+                Wear("ring", "");
+            }
+            Check(cityNames.Count == 54, "the armourer of Constantinople has " + cityNames.Count + " different names, not 54");
+            foreach (string cityShop in new[] { "c_armorer", "c_weaponsmith", "c_jeweller" })
+            {
+                Person keeper = null;
+                foreach (var n in Person.All)
+                    if (n.Shop == cityShop && keeper == null) keeper = n;
+                int wares = 0;
+                foreach (var tb in Economy.Tabs(cityShop)) wares += tb.Items.Count;
+                Note("  " + cityShop + ": " + (keeper != null ? keeper.name : "nobody") + ", " + Economy.Tabs(cityShop).Count + " tabs, " + wares + " wares");
+                Check(keeper != null && wares == (cityShop == "c_armorer" ? 54 : cityShop == "c_jeweller" ? 3 : 21), cityShop + " has " + wares + " wares" + (keeper == null ? " and no keeper" : ""));
+                if (keeper == null) continue;
+                BagUi.OpenShop(keeper);
+                yield return Shot("57_city_shop_" + cityShop, 6);
+                BagUi.CloseShop();
+            }
+            Looks.SetGender(cityGender);
+            Looks.Touch();
+            yield return Frames(3);
+            wd = Wardrobe.Me;
 
             // costumes: the price, buying, taking off, wearing again; over armour; trying on
             var t0 = Looks.Themes[0];

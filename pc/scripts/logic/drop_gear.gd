@@ -20,11 +20,11 @@ const MAX_LEVEL := 60
 ## The series gives the stats; the look is picked among series + candidates.
 const LINES := {
 	"eastern_weapon": ["weapon", ["eastern_weapon_1", "eastern_weapon_2", "eastern_weapon_3", "eastern_weapon_4", "eastern_weapon_5", "eastern_weapon_6"],
-		["smith_blade_1", "smith_blade_2", "smith_blade_3"]],
+		["smith_blade_1", "smith_blade_2", "smith_blade_3", "smith_blade_4", "smith_blade_5", "smith_blade_6"]],
 	"western_weapon": ["weapon", ["western_weapon_1", "western_weapon_2", "western_weapon_3", "western_weapon_4", "western_weapon_5", "western_weapon_6"],
-		["smith_sword_1", "smith_sword_2", "smith_sword_3"]],
+		["smith_sword_1", "smith_sword_2", "smith_sword_3", "smith_sword_4", "smith_sword_5", "smith_sword_6"]],
 	"archer_weapon": ["weapon", ["archer_weapon_1", "archer_weapon_2", "archer_weapon_3", "archer_weapon_4", "archer_weapon_5", "archer_weapon_6"],
-		["smith_bow_1", "smith_bow_2", "smith_bow_3"]],
+		["smith_bow_1", "smith_bow_2", "smith_bow_3", "smith_bow_4", "smith_bow_5", "smith_bow_6"]],
 	"eastern_chest": ["chest", ["eastern_chest_1", "eastern_chest_2", "eastern_chest_3", "eastern_chest_4", "eastern_chest_5", "eastern_chest_6"], []],
 	"western_chest": ["chest", ["western_chest_1", "western_chest_2", "western_chest_3", "western_chest_4", "western_chest_5", "western_chest_6"], []],
 	"archer_chest": ["chest", ["archer_chest_1", "archer_chest_2", "archer_chest_3", "archer_chest_4", "archer_chest_5", "archer_chest_6"], []],
@@ -33,9 +33,13 @@ const LINES := {
 	"ring": ["jewel", ["ring_1", "ring_2", "ring_3", "ring_4", "ring_5", "ring_6"], []],
 	"jewel_earring": ["jewel", ["jewel_earring_1", "jewel_earring_2", "jewel_earring_3"], []],
 	"jewel_necklace": ["jewel", ["jewel_necklace_1", "jewel_necklace_2", "jewel_necklace_3"], []],
-	"jewel_ring": ["jewel", ["jewel_ring_1", "jewel_ring_2", "jewel_ring_3"], []],
+	"jewel_ring": ["jewel", ["jewel_ring_1", "jewel_ring_2", "jewel_ring_3"], ["jewel_ring_4", "jewel_ring_5", "jewel_ring_6"]],
 }
-## the shop armour sets (ArmorShop): one line per category and slot
+## the shop armour sets (ArmorShop): one line per category and slot. The
+## numbers of a field piece come from the first three bands, as they always
+## have (so a piece found before keeps its numbers); from Lv 32 on it looks
+## like Constantinople's set of its level, as the weapons and rings do.
+const STAT_BANDS := 3
 const SET_CATEGORIES := ["armor", "protector", "garment"]
 const SET_SLOTS := ["head", "shoulders", "chest", "legs", "hands", "feet"]
 ## how often each group is picked when gear drops
@@ -66,9 +70,13 @@ static func register(items: Dictionary) -> void:
 	for cat: String in SET_CATEGORIES:
 		for slot: String in SET_SLOTS:
 			var s := []
-			for i in 3:
-				s.append("shop_%s_%s_%d" % [cat, slot, i + 1])
-			all["set_%s_%s" % [cat, slot]] = {"group": "set", "series": s, "looks": s}
+			var looks := []
+			for i in ArmorShop.BANDS.size():
+				var k := "shop_%s_%s_%d" % [cat, slot, i + 1]
+				looks.append(k)
+				if i < STAT_BANDS:
+					s.append(k)
+			all["set_%s_%s" % [cat, slot]] = {"group": "set", "series": s, "looks": looks}
 	for line: String in all:
 		var ln: Dictionary = all[line]
 		ln.series = (ln.series as Array).filter(func(k): return items.has(k))

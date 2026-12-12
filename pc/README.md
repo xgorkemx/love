@@ -112,8 +112,24 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
     curved, with real open arches and windows built out from the walls.
   - People: Janissaries at all four gates and the palace gate; the
     armorer, the swordsmith, the jeweller, the herbalist and the smith keep
-    shops on the plaza (the same shops as in Dunhuang); townsfolk in the
-    streets. Dying past the ravine's middle brings you back inside the
+    shops on the plaza; townsfolk in the streets. The herbalist and the
+    smith sell what Dunhuang's do; the other three keep **wares of their
+    own, at levels 32, 42 and 52** (shop ids `c_armorer`, `c_weaponsmith`,
+    `c_jeweller`; Dunhuang's merchants do not sell them):
+    - the armourer: nine sets, six pieces each, every piece a mesh of its
+      own on both bodies (`tools/pc/city_armour.py`, called by
+      `build_characters.py`; meshes `A_<kind><4|5|6>_<slot>`). Heavy
+      armour: Sea-Wall (banded sea steel, a fin over the helm),
+      Cataphract (a coat of scales, a plumed spire), Sunforged (fluted
+      white gold, a crown of sun rays). Protectors: Tidehunter, Lionguard,
+      Dawnfeather. Garments: Seafoam, Imperial Brocade, Sunveil;
+    - the swordsmith: a jian, a longsword, a bow, a round shield and a
+      kite shield at each level, fifteen models in three themes
+      (Tidewatch: sea steel, silver, teal; Porphyry: purple and gold;
+      Sunfire: white gold and amber), made by `build_shop_weapons.py`;
+    - the jeweller: three rings (Tidewatch Pearl, Porphyry Signet, Sunfire
+      Halo), made by `build_shop_jewelry.py`.
+    `tools/pc/tests/citygear_test.gd` checks the three shops. Dying past the ravine's middle brings you back inside the
     great gate (`Player.town_spawn`).
   - The world map and the minimap draw the city (walls, towers and gates,
     streets, domes, minarets, roofs) and the ravine road; the area name
@@ -761,8 +777,10 @@ exported from `src/logic` by `tools/pc/export_logic.mjs`.
 
 ## Skills, masteries and builds (chapter 1)
 
-- **Level cap:** chapter 1 caps character and mastery levels at **24**.
-  Saved characters above 24 keep their level and count as 24.
+- **Level cap:** characters level to **60** (`LEVEL_CAP`), so that the
+  gear of Constantinople (levels 32, 42, 52) can be worn. Masteries and
+  skills of chapter 1 still stop at **24**: a character above 24 counts
+  as 24 for them.
 - **Six masteries**, each with its own icon and colour:
   - Shadowblade (dark crimson)
   - Arcanum (royal purple)
@@ -1045,7 +1063,7 @@ All art in it is drawn by the game (no images).
 The development build starts the local accounts (`demo`, `merchant`) from one
 test character, **Tester** (Blade Warden):
 
-- level 24 (the chapter 1 cap), 999,999,999 gold and skill points;
+- level 60 (the level cap; masteries at their cap of 24), 999,999,999 gold and skill points;
 - the strongest piece the class can wear in every slot (armour from the
   line that suits the build: Dragonscale heavy armour for the Blade Warden,
   Moon-Silk robes for the Arcane Destroyer, Wolfhide leather for the archer),

@@ -7,6 +7,14 @@ earring, a necklace and a ring (Blender, procedural, project-original).
   Lv 8   Silver Lotus     silver lotus earring with a jade drop, a silver chain
                           with a jade disc held in lotus petals, a silver ring
                           with a jade stone in a lotus setting
+  Lv 32  Tidewatch Pearl  (ring only) two silver bands crossing like waves, a
+                          big pearl in a ribbed shell, an aquamarine on each
+                          shoulder
+  Lv 42  Porphyry Signet  (ring only) a broad gold signet: an oval of purple
+                          porphyry in a beaded bezel, a gold rosette set into
+                          the stone, a ruby on each shoulder
+  Lv 52  Sunfire Halo     (ring only) white gold: a faceted amber sun in a
+                          halo of twelve rays, flame leaves up the shoulders
   Lv 20  Golden Phoenix   gold phoenix-feather earring with a ruby and pearls,
                           a gold and pearl chain with a phoenix medallion, a
                           ruby and three drops, a gold ring with filigree wings
@@ -49,6 +57,10 @@ def M():
         'leather': mat('Leather', (0.28, 0.15, 0.07), 0.7, 0.0),
         'wood': mat('Wood', (0.46, 0.27, 0.11), 0.55, 0.0),
         'silk': mat('SilkRed', (0.72, 0.05, 0.08), 0.6, 0.0),
+        'aqua': mat('Aquamarine', (0.1, 0.7, 0.72), 0.05, 0.0, emit=(0.02, 0.3, 0.32), emit_k=0.9),
+        'porphyry': mat('Porphyry', (0.36, 0.06, 0.42), 0.16, 0.0, emit=(0.12, 0.01, 0.16), emit_k=0.6),
+        'whitegold': mat('WhiteGold', (0.97, 0.93, 0.82), 0.16, 1.0),
+        'amber': mat('Amber', (1.0, 0.5, 0.06), 0.05, 0.0, emit=(1.0, 0.42, 0.04), emit_k=1.8),
     }
 
 
@@ -373,6 +385,86 @@ def ring_3():
     export('ring_3', p)
 
 
+# ------------------------------------------------------------------ Constantinople (rings only)
+FLAT = Matrix.Rotation(math.pi / 2, 4, 'X')          # a torus lying flat (axis Z)
+
+
+def ring_4():
+    """Tidewatch Pearl Ring."""
+    m = M()
+    p = []
+    for s in (-1, 1):                     # two bands leaning apart: they cross under the shell and under the finger
+        p.append(torus('band%d' % s, 0.0098, 0.0011, m['silver'], Matrix.Rotation(s * 0.2, 4, 'Z'), 36, 8, 1.0, 1.2))
+    # the shell: a shallow dish with seven ribs fanning from the hinge
+    p.append(cabochon('shell', 0.0062, 0.0016, m['silver'], (0, 0, 0.0102), 1.0, 16))
+    hinge = Vector((0, 0.0052, 0.0112))
+    for i in range(7):
+        a = (i - 3) * 0.36
+        tip = Vector((math.sin(a) * 0.0064, 0.0052 - math.cos(a) * 0.0112, 0.0114))
+        mid = (hinge + tip) / 2 + Vector((0, 0, 0.0012))
+        p.append(tube('rib%d' % i, [tuple(hinge), tuple(mid), tuple(tip)], [0.0005, 0.0007, 0.0004], m['silver'], 5))
+    p.append(sphere('hinge', 0.0012, m['silver'], tuple(hinge), 8))
+    p.append(sphere('pearl', 0.0042, m['pearl'], (0, -0.0004, 0.0152), 14))
+    for s in (-1, 1):                     # an aquamarine on each shoulder
+        p.append(loft('seat%d' % s, [(-0.0006, circle(0.0019, 8)), (0.0004, circle(0.0021, 8))], m['silver'], False))
+        place(p[-1], (s * 0.0078, 0, 0.0079), (0, s * 0.78, 0))
+        p.append(gem('aqua%d' % s, 0.0017, 0.0011, 0.0012, m['aqua'], (s * 0.0082, 0, 0.0083), 8, 0.5, (0, s * 0.78, 0)))
+    export('ring_4', p)
+
+
+def ring_5():
+    """Porphyry Signet Ring."""
+    m = M()
+    # a broad band, widest under the stone
+    p = [torus('band', 0.0098, 0.0014, m['gold'], Matrix(), 36, 8, 1.0, 2.1)]
+    p.append(torus('edge1', 0.0099, 0.0005, m['gold_dk'], Matrix.Translation((0, 0.0029, 0)), 36, 5))
+    p.append(torus('edge2', 0.0099, 0.0005, m['gold_dk'], Matrix.Translation((0, -0.0029, 0)), 36, 5))
+    # the oval table: a stepped bezel, a low porphyry cabochon, a ring of gold grains round it
+    p.append(loft('bezel', [(0.0096, circle(0.0052, 20, 1.0, 1.3)), (0.0122, circle(0.0062, 20, 1.0, 1.3)), (0.0128, circle(0.0058, 20, 1.0, 1.3))], m['gold'], False))
+    stone = cabochon('stone', 0.0052, 0.0016, m['porphyry'], (0, 0, 0.0127), 1.0, 20)
+    stone.scale = (1.0, 1.3, 1.0)
+    p.append(stone)
+    for i in range(22):
+        a = i / 22 * TAU
+        p.append(sphere('grain%d' % i, 0.0006, m['gold'], (math.cos(a) * 0.006, math.sin(a) * 0.0078, 0.0127), 6))
+    # the seal: a rosette of four leaves and a boss
+    for i in range(4):
+        a = i / 4 * TAU + math.pi / 4
+        p.append(tube('leaf%d' % i, [(0, 0, 0.0143), (math.cos(a) * 0.0016, math.sin(a) * 0.0021, 0.0144), (math.cos(a) * 0.003, math.sin(a) * 0.004, 0.0139)],
+                      [0.0003, 0.0009, 0.0002], m['gold'], 6, True, 0.45))
+    p.append(sphere('boss', 0.0008, m['gold'], (0, 0, 0.0145), 8, 0.7))
+    for s in (-1, 1):                     # a ruby on each shoulder, in a collar
+        p.append(place(loft('col%d' % s, [(-0.0005, circle(0.0021, 10)), (0.0006, circle(0.0023, 10))], m['gold_dk'], False), (s * 0.0085, 0, 0.0068), (0, s * 0.9, 0)))
+        p.append(cabochon('ruby%d' % s, 0.0018, 0.0012, m['ruby'], (s * 0.009, 0, 0.0072), 1.0, 10, (0, s * 0.9, 0)))
+    export('ring_5', p)
+
+
+def ring_6():
+    """Sunfire Halo Ring."""
+    m = M()
+    p = [torus('band', 0.0098, 0.0013, m['whitegold'], Matrix(), 36, 8, 1.0, 1.2)]
+    p.append(torus('thread', 0.0109, 0.0005, m['gold'], Matrix(), 36, 5))            # a gold thread round the middle
+    top = 0.0136
+    # the sun: a faceted amber in six claws, a halo round it, twelve rays (every other one long)
+    p.append(loft('cup', [(0.0102, circle(0.0026, 12)), (top - 0.0006, circle(0.0042, 12))], m['whitegold'], True))
+    p.append(gem('sun', 0.0044, 0.0024, 0.0032, m['amber'], (0, 0, top), 12, 0.5))
+    for i in range(6):
+        a = i / 6 * TAU + 0.26
+        p.append(tube('claw%d' % i, [(math.cos(a) * 0.0038, math.sin(a) * 0.0038, top - 0.0012), (math.cos(a) * 0.0046, math.sin(a) * 0.0046, top + 0.0012)],
+                      [0.0006, 0.0003], m['gold'], 5))
+    p.append(torus('halo', 0.0064, 0.0006, m['gold'], Matrix.Translation((0, 0, top)) @ FLAT, 28, 6))
+    for i in range(12):
+        a = i / 12 * TAU
+        r1 = 0.0098 if i % 2 == 0 else 0.0082
+        p.append(tube('ray%d' % i, [(math.cos(a) * 0.0064, math.sin(a) * 0.0064, top), (math.cos(a) * r1, math.sin(a) * r1, top - 0.0003)],
+                      [0.0007, 0.00012], m['gold'] if i % 2 == 0 else m['whitegold'], 5, True, 0.6))
+    for s in (-1, 1):                     # flame leaves climbing each shoulder
+        for k in range(3):
+            p.append(feather('fl%d%d' % (s, k), 0.0062 - k * 0.0012, 0.0013, m['gold'] if k != 1 else m['amber'],
+                             (s * 0.004, (k - 1) * 0.0012, 0.0112), s * (2.05 + k * 0.14), s * 0.3))
+    export('ring_6', p)
+
+
 # ------------------------------------------------------------------ export
 def export(name, objs):
     bpy.ops.object.select_all(action='DESELECT')
@@ -398,9 +490,11 @@ BUILD = {
     'earring_1': earring_1, 'necklace_1': necklace_1, 'ring_1': ring_1,
     'earring_2': earring_2, 'necklace_2': necklace_2, 'ring_2': ring_2,
     'earring_3': earring_3, 'necklace_3': necklace_3, 'ring_3': ring_3,
+    'ring_4': ring_4, 'ring_5': ring_5, 'ring_6': ring_6,
 }
 SETS = ['Lv 1  Caravan Copper', 'Lv 8  Silver Lotus', 'Lv 20  Golden Phoenix']
 PREVIEW = None
+ONLY = []
 
 
 def _bbox(o):
@@ -417,7 +511,7 @@ def preview(folder):
     global PREVIEW
     sw.reset()
     PREVIEW = []
-    for k in BUILD:
+    for k in (ONLY or BUILD):
         BUILD[k]()
     sc = bpy.context.scene
     bg = mat('Back', (0.06, 0.05, 0.045), 0.85)
@@ -477,6 +571,7 @@ def preview(folder):
 if __name__ == '__main__':
     args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     if '--preview' in args:
+        ONLY = args[args.index('--preview') + 2:]          # optional: only these pieces
         preview(os.path.abspath(args[args.index('--preview') + 1]))
     else:
         want = args or list(BUILD)
