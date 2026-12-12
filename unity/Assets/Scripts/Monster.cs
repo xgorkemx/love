@@ -26,7 +26,7 @@ namespace Jade
             {"scorpion", new Color(1.3f, 1.02f, 0.62f)}, {"magma", new Color(0.55f, 0.32f, 0.26f)}, {"crab", new Color(1.65f, 0.72f, 0.5f)},
             {"sandstone", new Color(1.2f, 0.98f, 0.68f)}, {"granite", new Color(0.95f, 0.96f, 1.02f)}, {"redrock", new Color(1.4f, 0.78f, 0.56f)},
             {"rubble", new Color(1.05f, 1f, 0.92f)}, {"bog", new Color(0.68f, 0.82f, 0.55f)}, {"moss", new Color(0.7f, 0.92f, 0.55f)},
-            {"ice", new Color(0.85f, 1.15f, 1.55f)}, {"flame", new Color(0.5f, 0.38f, 0.36f)}, {"sun", new Color(1.5f, 1.32f, 0.85f)},
+            {"ice", new Color(0.85f, 1.15f, 1.55f)}, {"flame", new Color(1.45f, 0.5f, 0.28f)}, {"sun", new Color(1.5f, 1.32f, 0.85f)},
         };
         static readonly Dictionary<string, float[]> Size = new Dictionary<string, float[]>
         {
@@ -301,7 +301,7 @@ namespace Jade
             {
                 // embers, frost or sun motes rise off the stone
                 var motes = Fx.Sparkles(transform, new Vector3(0f, col.height * 0.55f, 0f), new Vector3(col.radius * 2.6f, col.height * 0.8f, col.radius * 2.6f),
-                    new Color(glow.r, glow.g, glow.b, 0.95f), 16f, 2.4f * Mathf.Max(1f, col.height / 2.4f));
+                    new Color(glow.r, glow.g, glow.b, 0.95f), 22f, 5f * Mathf.Max(1f, col.height / 2.4f));
                 motes.transform.SetParent(model.transform, true);
             }
             foreach (var t in model.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = G.ActorLayer;

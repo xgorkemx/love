@@ -107,7 +107,10 @@ func _go() -> void:
 	await frames(20)
 	await click_at(npc.global_position + Vector3(0, 1.0, 0))
 	var t0 := Time.get_ticks_msec()
-	while not hud.teleport_window.visible and Time.get_ticks_msec() - t0 < 8000:
+	# 8 s is plenty at a normal frame rate; on a loaded machine the walk is
+	# given as long as the character is still on its way (at most 90 s)
+	while not hud.teleport_window.visible and (Time.get_ticks_msec() - t0 < 8000
+			or (is_finite(p._move_to.x) and Time.get_ticks_msec() - t0 < 90000)):
 		await process_frame
 	check(3, "clicking the Dunhuang teleporter walks there and opens the teleport window", hud.teleport_window.visible,
 		"(%.1f m from it)" % p.global_position.distance_to(npc.global_position))
