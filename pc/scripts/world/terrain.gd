@@ -649,7 +649,9 @@ func _east(x: float, z: float, h: float, wx: float) -> Dictionary:
 	var floor_y := RAVINE_FLOOR + _noise.get_noise_2d(x * 2.0, z * 2.0) * 1.2 + smoothstep(1060.0, 1140.0, x) * (CITY2_Y - RAVINE_FLOOR)
 	# the walls: sheer at the foot, ragged, 70-120 m up to the ridges
 	var rr := _ridge.get_noise_2d(x * 1.6, z * 1.6) * 0.5 + 0.5
-	var top := maxf(h, floor_y + 70.0 + rr * 50.0)
+	# (only along the ravine: further off the shaped ranges stand as they are,
+	# not on one level plinth)
+	var top := maxf(h, lerpf(h, floor_y + 70.0 + rr * 50.0, 1.0 - smoothstep(70.0, 170.0, dd)))
 	var w := smoothstep(0.0, 14.0 + rr * 10.0, dd + _detail.get_noise_2d(x * 0.3, z * 0.3) * 3.0)
 	# ledges: the cliff climbs in steps
 	var stepped := w + sin(w * 9.0 + rr * 4.0) * 0.035 * w
