@@ -136,7 +136,7 @@ class Head:
         self.mouth = np.array([0.0, ty + 0.018, tz - 0.022])
         self.chin = np.array([0.0, ty + 0.022, tz - 0.042])
         self.gonion = np.array([0.050, ty + 0.085, tz - 0.050])
-        self.cheek = np.array([0.054, ey + 0.002, ez - 0.028])
+        self.cheek = np.array([0.054, ey + 0.002, ez - 0.033])
         self.mid = np.array([0.0, ty + 0.03, ez - 0.036])
         self.brow_top = ez + 0.040                          # above this: cranium (fades out)
         self.ear = np.array([0.074, ey + 0.062, ez - 0.012])
@@ -261,8 +261,8 @@ def field(P, f, hd):
     D[:, 2] -= p('chin_z') * _g(P, hd.chin, (0.03, 0.04, 0.03))
     D[:, 0] += x * p('chin_w') * gc
     # cheekbones
-    gk = _g(P, hd.cheek, (0.022, 0.026, 0.02))
-    D[:, 0] += p('cheek_x') * _gx(P, hd.cheek, (0.022, 0.026, 0.02))
+    gk = _g(P, hd.cheek, (0.022, 0.026, 0.017))
+    D[:, 0] += p('cheek_x') * _gx(P, hd.cheek, (0.022, 0.026, 0.017))
     D[:, 1] -= p('cheek_y') * gk
     D[:, 2] += p('cheek_z') * gk
     # midface forward (flatter / fuller face front)

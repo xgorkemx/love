@@ -25,17 +25,17 @@ import numpy as np
 FACES = {
     # 1  Han swordsman, early 30s: heart-shaped face, high smooth forehead, pointed chin,
     #    low straight bridge, upswept almond eyes with a light fold, fine straight brows
-    'Face1': dict(headW=-0.03, headH=0.02, crown=0.006, faceW=-0.006, jawW=-0.006, chinF=0.005,
-                  chinD=0.003, chinW=-0.003, cheek=0.004, cheekHigh=0.004, midF=0.002, nasion=-0.006, bridge=-0.003,
-                  tipF=-0.004, noseW=-0.003, brow=-0.004, glab=-0.003, lipF=0.0, mouthW=-0.002, eyeX=-0.001,
-                  tilt=0.16, lidU=0.14, lidL=0.05, epi=0.10, eyeS=0.0, browT=-0.25, browA=0.25, earS=-0.05),
+    'Face1': dict(headW=-0.03, headH=0.02, crown=0.006, faceW=-0.006, jawW=-0.006, chinF=0.003,
+                  chinD=0.003, chinW=-0.003, cheek=0.002, midF=0.002, nasion=-0.006, bridge=-0.003,
+                  tipF=-0.004, noseW=-0.003, brow=-0.004, glab=-0.003, lipF=0.0, mouthW=0.0, eyeX=-0.001,
+                  tilt=0.16, lidU=0.14, lidL=0.05, epi=0.10, eyeS=0.0, browT=-0.25, browA=0.10, earS=-0.05),
     # 2  Mongolic steppe rider: broad short head, very wide high cheekbones, flat midface and
     #    low bridge, small narrow monolid eyes, wide jaw, thick brows
     'Face2': dict(headW=0.07, headH=-0.04, headD=-0.02, crown=-0.004, faceW=0.012, jawW=0.012, jawLine=0.006,
                   faceL=-0.007, chinF=-0.002, chinW=0.006, cheek=0.007, cheekW=0.010, cheekHigh=0.003, midF=0.006,
                   nasion=-0.009, bridge=-0.008, tipF=-0.006, noseW=0.006, brow=-0.004, glab=-0.004,
                   lidU=0.22, lidL=0.14, epi=0.14, tilt=0.14, eyeX=0.003, eyeY=-0.002, eyeS=-0.08, lipF=0.002,
-                  mouthW=0.002, ear=0.004, browT=0.25, browA=0.10, browZ=-0.001),
+                  mouthW=0.002, ear=0.004, browT=0.25, browA=0.0, browZ=-0.001),
     # 3  northern frontier captain, 40s: tall rectangular head, massive square jaw with a cleft
     #    chin, heavy low brow over hooded eyes, broad straight nose, thin wide mouth
     'Face3': dict(headH=0.03, headW=0.01, fslope=0.004, faceL=0.010, faceW=0.004, jawW=0.016, jawLine=0.012,
@@ -52,10 +52,10 @@ FACES = {
     # 5  Goguryeo mountain archer: long narrow head, tall forehead, very high flat cheekbones,
     #    tapered jaw, long narrow straight nose, slanted single-lid eyes, thin mouth
     'Face5': dict(headW=-0.04, headH=0.05, crown=0.006, faceW=-0.004, faceL=0.010, jawW=-0.003, chinF=0.003,
-                  chinD=0.005, chinW=0.000, cheek=0.005, cheekHigh=0.005, cheekW=0.008, cheekHollow=0.006, midF=0.003,
+                  chinD=0.005, chinW=0.000, cheek=0.005, cheekHigh=0.002, cheekW=0.008, cheekHollow=0.006, midF=0.003,
                   nasion=-0.007, bridge=-0.001, noseW=-0.005, tipF=-0.003, tipD=0.003, brow=-0.004, glab=-0.003,
-                  lidU=0.20, lidL=0.08, epi=0.14, tilt=0.22, eyeS=-0.05, lipF=-0.003, mouthW=-0.003,
-                  browT=-0.20, browA=0.35, browZ=0.002),
+                  lidU=0.20, lidL=0.08, epi=0.14, tilt=0.22, eyeS=-0.05, lipF=-0.003, mouthW=0.0,
+                  browT=-0.20, browA=0.15, browZ=0.002),
     # 6  Turkic caravan blade: diamond face widest at the cheekbones, broad strong jaw, sloped
     #    forehead, hooked nose with a hump, mid-deep eyes, flat straight brows
     'Face6': dict(headD=0.03, fslope=0.008, occ=0.006, faceW=0.008, jawW=0.010, jawLine=0.008, chinF=0.004,
@@ -161,7 +161,7 @@ def global_field(P, L, f):
     D[:, 1] -= 0.6 * a('cheek') * zy
     zh = _g(np.c_[ax, y, z], (0.058, ey + 0.012, ez - 0.016), (0.013, 0.02, 0.011))
     D[:, 0] += a('cheekHigh') * sx * zh
-    cw = np.tanh(x / 0.035) * np.exp(-0.5 * ((z - (ez - 0.022)) / 0.02) ** 2)
+    cw = np.tanh(x / 0.04) * np.exp(-0.5 * ((z - (ez - 0.025)) / 0.03) ** 2)
     D[:, 0] += a('cheekW') * cw                          # zygomatic width: the midface broadens smoothly
     mf = _g(np.c_[ax, y, z], (0.03, ny + 0.035, nz + 0.004), (0.014, 0.02, 0.014))
     D[:, 1] -= a('midF') * mf                            # flat, forward midface beside the nose
@@ -208,6 +208,9 @@ def global_field(P, L, f):
     D[:, 2] += a('crown') * _ss(ez + 0.005, ez + 0.10, z) * mH
     D[:, 1] += a('fslope') * _ss(ez + 0.02, ez + 0.09, z) * (1.0 - _ss(-0.03, 0.05, y))
     D[:, 1] += a('occ') * _g(P, (0, 0.085, ez + 0.025), (0.07, 0.04, 0.05)) * mH
+    # Body_Head also holds the tops of the shoulders (seams with Body_UpperArms): only the
+    # head and the neck move
+    D *= (1.0 - _ss(0.095, 0.13, ax) * (1.0 - _ss(L.neck + 0.06, L.neck + 0.10, z)))[:, None]
     return D
 
 
@@ -321,6 +324,15 @@ def _texels(o, W, H):
     return idx[u], pos[u]
 
 
+def _base_image(nt, hint):
+    """The image that drives the base colour of a material (else the first non-normal one named like hint)."""
+    ims = [n for n in nt.nodes if n.type == 'TEX_IMAGE' and n.image]
+    for n in ims:
+        if any(l.to_socket.name == 'Base Color' for l in n.outputs['Color'].links):
+            return n.image
+    return [n.image for n in ims if hint in n.image.name and 'Normal' not in n.image.name and 'Rough' not in n.image.name][0]
+
+
 def paint_skin(L, by, outdir):
     """T_Face_M<n>.png (the body texture with the face painted for preset n) and T_Eye_M<n>.png."""
     import bpy
@@ -328,8 +340,7 @@ def paint_skin(L, by, outdir):
     os.makedirs(outdir, exist_ok=True)
     head = by['Body_Head']
     nt = head.material_slots[0].material.node_tree
-    img = [n.image for n in nt.nodes if n.type == 'TEX_IMAGE' and n.image and any(
-        l.to_socket.name == 'Base Color' for l in n.outputs['Color'].links)][0]
+    img = _base_image(nt, 'Dark')
     W, H = img.size
     src = np.array(img.pixels[:], np.float32).reshape(-1, 4)
     idx, P = _texels(head, W, H)
@@ -342,14 +353,15 @@ def paint_skin(L, by, outdir):
     front = 1.0 - _ss(-0.01, 0.03, y)
     lip = np.exp(-0.5 * ((x / 0.021) ** 2 + ((z - zm) / 0.0065) ** 2)) * (1 - _ss(yf + 0.012, yf + 0.025, y))
     lipm = _ss(0.35, 0.65, lip)
-    beard = (_ss(L.neck + 0.035, L.neck + 0.06, z) * (1 - _ss(nz - 0.012, nz - 0.004, z)) * front
+    ztop = nz - 0.004 - 0.024 * _ss(0.016, 0.042, ax) + 0.035 * _ss(0.052, 0.07, ax)   # moustache, cheek line, sideburn
+    beard = (_ss(L.neck + 0.035, L.neck + 0.06, z) * (1 - _ss(ztop - 0.008, ztop, z)) * front
              * (1 - lipm) * (1 - _ss(0.062, 0.075, ax)))
     side = _ss(0.055, 0.065, ax) * _ss(-0.03, -0.005, y) * (1 - _ss(0.015, 0.03, y)) * (1 - _ss(ez - 0.01, ez + 0.01, z)) * _ss(zc, zc + 0.02, z)
     beard = np.maximum(beard, side)                                  # sideburns into the jaw shadow
     browc = L.bz0 + L.bz2 * (ax - 0.035) ** 2
     brow = np.exp(-0.5 * ((z - browc) / 0.0045) ** 2) * _ss(0.006, 0.012, ax) * (1 - _ss(0.055, 0.065, ax)) * (1 - _ss(-0.06, -0.04, y))
     fore = _ss(ez + 0.028, ez + 0.035, z) * (1 - _ss(ez + 0.07, ez + 0.08, z)) * (1 - _ss(0.035, 0.05, ax)) * (1 - _ss(-0.07, -0.05, y))
-    flines = fore * np.exp(-0.5 * ((np.mod((z - ez) / 0.0095, 1.0) - 0.5) / 0.09) ** 2)
+    flines = fore * np.exp(-0.5 * ((np.mod((z - ez) / 0.0095 + 0.15 * np.sin(x / 0.012), 1.0) - 0.5) / 0.07) ** 2) * (0.5 + 0.5 * np.cos(x / 0.03))
     crow = sum(np.exp(-0.5 * (_seg(np.c_[ax, y, z], (ex + 0.017, -0.06, ez + o_), (ex + 0.028, -0.045, ez + 1.6 * o_)) / 0.0007) ** 2)
                for o_ in (-0.004, 0.0, 0.004))
     naso = np.exp(-0.5 * (_seg(np.c_[ax, y, z], (0.020, ny + 0.02, nz - 0.002), (0.030, yf + 0.012, zm - 0.004)) / 0.0012) ** 2)
@@ -358,7 +370,7 @@ def paint_skin(L, by, outdir):
         c = src[idx, :3].copy()
         dark = sk.get('stubble', 0) * 0.42 * beard * (0.55 + 0.45 * grain)
         dark += sk.get('browPaint', 0) * 0.5 * brow * (0.6 + 0.4 * grain)
-        dark += sk.get('lines', 0) * 0.25 * np.clip(flines + crow + 1.3 * naso, 0, 1)
+        dark += sk.get('lines', 0) * np.clip(0.12 * flines + 0.25 * crow + 0.3 * naso, 0, 1)
         c *= (1 - np.clip(dark, 0, 0.8))[:, None]
         c = c * (1 - lipm[:, None]) + c * np.array(sk.get('lips', (1, 1, 1)), np.float32) * lipm[:, None]
         if sk.get('cheekFlush'):
@@ -379,8 +391,7 @@ def paint_skin(L, by, outdir):
         names[name] = 'T_Face_M%d.png' % n
     # eye colour: recolour the iris of the eye texture, keeping its light and dark detail
     en = by['Eyes'].material_slots[0].material.node_tree
-    eimg = [n.image for n in en.nodes if n.type == 'TEX_IMAGE' and n.image and any(
-        l.to_socket.name == 'Base Color' for l in n.outputs['Color'].links)][0]
+    eimg = _base_image(en, 'Eye')
     ew, eh = eimg.size
     e = np.array(eimg.pixels[:], np.float32).reshape(-1, 4)
     mx, mn = e[:, :3].max(1), e[:, :3].min(1)
@@ -482,6 +493,11 @@ def check(k, by, L=None):
     head = by['Body_Head']
     P = _world(head)
     seam = P[:, 2] <= L.neck + 1e-4
+    others = set()
+    for n, o in by.items():
+        if n.startswith('Body_') and n != 'Body_Head':
+            others |= set(map(tuple, np.round(_world(o), 5)))
+    seam |= np.array([tuple(p) in others for p in np.round(P, 5)])
     cran = (np.abs(P[:, 0]) < 0.12) & (P[:, 2] > L.neck + 0.03) & ((P[:, 2] > L.ez + 0.03) | (P[:, 1] > 0.045))
     out = {}
     for name, f in FACES.items():
