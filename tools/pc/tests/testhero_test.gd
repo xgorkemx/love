@@ -99,6 +99,44 @@ func _go() -> void:
 	G.account = "zz_notalogin"
 	G.load_characters()
 	check("accounts that are not login accounts are left alone", G.characters.is_empty())
+	# the server's test roster (AccountDB.use_test_roster): once for an account, the old characters kept aside
+	var ADB = load("res://scripts/net/account_db.gd")
+	var sdir := "user://zz_testroster_%d/" % (randi() % 1000000)
+	var db = ADB.new()
+	db.open(sdir)
+	var u := "zz_roster"
+	db.create(u, "a".repeat(32), "b".repeat(64))
+	for n in ["Zzrostera", "Zzrosterb"]:
+		db.create_character(u, {"archetype": "eastern", "gender": "male"}, n)
+	check("server roster: left alone while the switch is off", not db.use_test_roster(u) and db.characters(u).size() == 2)
+	db.test_roster = true
+	var did: bool = db.use_test_roster(u)
+	var sc: Array = db.characters(u)
+	check("server roster: replaced by the test character alone", did and sc.size() == 1 and String(sc[0].name) == TH.NAME, str(sc.map(func(x): return x.name)))
+	if sc.size() == 1:
+		var h: Dictionary = sc[0]
+		check("server roster: the character is at the top", int(h.level) == G.level_cap() and int(h.gold) == TH.MAX_GOLD and int(h.equip_plus.get("weapon", 0)) == AL.max_plus() and String(h.get("id", "")) != "",
+			"Lv %d gold %d weapon +%d" % [int(h.level), int(h.gold), int(h.equip_plus.get("weapon", 0))])
+	var skept := Array(DirAccess.get_files_at(sdir + ADB.BACKUP_DIR))
+	var kept_ok := false
+	if skept.size() == 1:
+		var bf := FileAccess.open(sdir + ADB.BACKUP_DIR + String(skept[0]), FileAccess.READ)
+		var bj = JSON.parse_string(bf.get_as_text()) if bf else null
+		kept_ok = bj is Dictionary and (bj.get("characters", []) as Array).size() == 2 and String(bj.characters[0].name) == "Zzrostera"
+	check("server roster: the old characters are kept in backup/", kept_ok, str(skept))
+	check("server roster: their names are free again, the test name is taken", db.name_problem("Zzrostera") == "" and db.name_problem(TH.NAME) != "")
+	check("server roster: replaced only once", not db.use_test_roster(u) and db.characters(u).size() == 1)
+	db.create("zz_roster2", "a".repeat(32), "b".repeat(64))
+	check("server roster: a second account gets a name of its own", db.use_test_roster("zz_roster2") and String(db.characters("zz_roster2")[0].name) == TH.NAME + "A", str(db.characters("zz_roster2").map(func(x): return x.name)))
+	var db2 = ADB.new()
+	db2.open(sdir)
+	check("server roster: it is what the server reads back", db2.characters(u).size() == 1 and int(db2.accounts[u].get("roster_version", 0)) == TH.ROSTER_VERSION)
+	for sub in [ADB.BACKUP_DIR, "accounts/"]:
+		for n in DirAccess.get_files_at(sdir + sub):
+			DirAccess.remove_absolute(sdir + sub + n)
+		DirAccess.remove_absolute(sdir + sub)
+	DirAccess.remove_absolute(sdir)
+	check("server roster: the test's folder is gone", not DirAccess.dir_exists_absolute(sdir))
 	# clean up
 	for n in added:
 		DirAccess.remove_absolute(TH.BACKUP_DIR + n)

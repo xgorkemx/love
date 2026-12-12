@@ -644,6 +644,7 @@ namespace Jade
             }
             Pets.Tick(this);
             if (Travelling) return;
+            TestHero.Tick(this);
             Save.Write(this);
 
             attackCd -= dt;

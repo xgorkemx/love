@@ -40,8 +40,18 @@ logo and frames (`tools/unity/bake_ui.py` paints them into
    first; when it is refused the client asks for the account to be made, and
    the server's "that ID is taken" leaves the refusal standing, so a wrong
    password to a known account is still refused and makes nothing).
-   Single player (the character saved on this PC) is still in the code and
-   the tests use it, but no button leads to it for now.
+   **When no game server answers** at the address (nothing is listening
+   there), the same ID and password open a *profile on this computer*
+   instead, and the character screen shows its one character, the **test
+   character** (see "The test character" below). The profile keeps a salt
+   and a verifier made from the password, the way the server does
+   (`<persistentDataPath>/local/<id>.account.json`); the password itself is
+   never kept. The first login of an ID makes its profile; after that
+   another password is refused. A server that answers and refuses the
+   login is not "no server": nothing opens then.
+   The old single player (the character of `character.json`) is still in
+   the code and the tests use it, but no button leads to it; the test
+   character has a file of its own and does not touch it.
 2. **Character selection**, after the server has accepted the ID and
    password. Up to six characters of the account stand in a row in the
    city, dressed and armed as the server has them; a click chooses one (it
@@ -71,6 +81,40 @@ player, run it with `-jadefilm <folder> -screen-width 1280 -screen-height 544`
 one JPG a frame; `-jadefilmstills` writes three stills a shot to look at
 first; a `shots.txt` in the folder replaces the built-in shot list), then
 `tools/unity/make_film.sh <folder>` joins the frames with ffmpeg.
+
+
+## The test character
+
+For now the game is played with a maxed test character, in both ways of
+getting in:
+
+- **On a server.** A dedicated server started the usual way replaces every
+  account's roster, once, at its next login, by one character made by the
+  Godot side's `TestHero` (`pc/scripts/logic/test_hero.gd`): the server's
+  highest level (24, the cap of its chapter), 999,999,999 gold and skill
+  points, the best piece of every slot at +10 with every stone at its cap,
+  full stacks of alchemy materials, every skill of its build. The
+  characters the account had are not deleted: they are written to
+  `<data>/backup/<id>_<time>.json` first. `--keep-rosters` starts a server
+  that leaves the rosters alone. On a server this client still shows and
+  moves the character and fights; its bag, skill and character windows are
+  closed there, as before.
+- **Without a server** (`TestHero.cs`). The profile's character is
+  **Tester**: the client's highest level (60), every mastery at 24 and
+  every skill at its top, the stat points in STR, the best piece of every
+  slot at +10 with every stone at its cap and one element, a dao and a
+  shield in the hands and one weapon of each of the other four kinds
+  (jian, spear, bow, longsword) at +10 in the bag, a plain copy of the
+  weapon and the chest piece to try alchemy on, and a full stack of every
+  alchemy material and two of each potion. Gold, skill points, potions
+  and alchemy materials are filled up again every second, so nothing runs
+  out; the Item Mall is free already (its test mode). Everything of the
+  game of one's own works: bag, equipment, shops, alchemy, skills, quests,
+  pets. The character is kept in
+  `<persistentDataPath>/local/<id>.character.json`.
+
+The online walk (`-jadenet host:port`) checks both: a test-roster server
+on the next port, and nobody on the port after it.
 
 ## What is in it
 

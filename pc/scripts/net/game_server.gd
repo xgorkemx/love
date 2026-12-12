@@ -49,6 +49,8 @@ func start(port := NetProto.PORT, data_dir := "user://server_data/", with_world 
 	_secret = Auth.random_hex(16)
 	db.open(data_dir)
 	_log("data: %s (%d accounts)" % [ProjectSettings.globalize_path(db.dir), db.accounts.size()])
+	if db.test_roster:
+		_log("test rosters: on. An account's characters are replaced once by the test character at its next login; the old ones are kept in %s" % ProjectSettings.globalize_path(db.dir + AccountDB.BACKUP_DIR))
 	if with_world:
 		world = load("res://scenes/world.tscn").instantiate()
 		world.on_monster_died = _on_monster_died
@@ -394,6 +396,8 @@ func _auth_login(from: int, m: Dictionary) -> void:
 
 func _logged_in(from: int, u: String) -> void:
 	sessions[from].user = u
+	if db.use_test_roster(u):
+		_log("%s: the roster is the test character now (the characters it had are kept in backup/)" % u)
 	send(from, {"t": "auth_ok", "user": u, "list": db.roster(u), "test": test_mode})
 	_log("%s logged in" % u)
 

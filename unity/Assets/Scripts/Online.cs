@@ -53,9 +53,35 @@ namespace Jade
 
         // ------------------------------------------------------------ what the player asks for
 
+        /// <summary>The last Connect found nobody listening (not a refusal: there was no server to refuse).</summary>
+        public static bool NoServer { get; private set; }
+        /// <summary>The roster is the test character of the profile on this computer: no server answered (TestHero).</summary>
+        public static bool Local { get; private set; }
+
+        /// <summary>
+        /// No server answered: the ID and the password open the profile kept
+        /// on this computer, and its test character stands in the roster.
+        /// "" or why not.
+        /// </summary>
+        public static string LocalLogin(string user, string password)
+        {
+            Close();
+            string why = TestHero.Login(user, password);
+            if (why != "") return why;
+            var line = TestHero.Begin(Player.Me);
+            if (line == null) return "The game is not ready yet.";
+            Local = true;
+            NewAccount = false;
+            User = TestHero.User;
+            Roster = new List<object> { line };
+            At = Step.Chars;
+            return "";
+        }
+
         public static void Connect(string host, int port)
         {
             Close();
+            NoServer = false;
             Host = host.Trim();
             Port = port;
             Note = "";
@@ -70,6 +96,7 @@ namespace Jade
                 Note = "Cannot reach " + Host + ": " + e.Message;
                 net = null;
                 At = Step.Off;
+                NoServer = true;
             }
         }
 
@@ -109,6 +136,7 @@ namespace Jade
         public static void CreateCharacter(string name, string archetype, bool female, int hair, int hairColour, int skin, int outfit, int height = 2, int weight = 2, string gear = "")
         {
             if (At != Step.Chars) return;
+            if (Local) { Note = "Characters are made on a server. Without one there is the test character."; return; }
             Note = "";
             CreateResult = 0;
             At = Step.Working;
@@ -122,6 +150,7 @@ namespace Jade
         public static void DeleteCharacter(string id)
         {
             if (At != Step.Chars) return;
+            if (Local) { Note = "The test character cannot be deleted."; return; }
             At = Step.Working;
             net.Send("char_delete", "id", id);
         }
@@ -129,6 +158,14 @@ namespace Jade
         public static void Enter(string id)
         {
             if (At != Step.Chars) return;
+            if (Local)
+            {
+                // the test character is already the one in play: the login screen only has to step aside
+                Close();
+                LoginUi.Open = false;
+                Hud.Log("No game server answered: this is the test character of your profile on this computer.");
+                return;
+            }
             Note = "";
             At = Step.Entering;
             net.Send("enter", "id", id);
@@ -158,6 +195,7 @@ namespace Jade
             secret = again = null;
             creating = false;
             refusal = "";
+            Local = false;
             At = Step.Off;
             User = "";
             Roster = new List<object>();
@@ -190,9 +228,11 @@ namespace Jade
             if (net.State == EnetClient.Status.Closed)
             {
                 string why = net.Why != "" ? net.Why : "The connection to the server was closed.";
-                if (At == Step.Connecting) why = "No game server answered at " + Host + ":" + Port + ".";
+                bool nobody = At == Step.Connecting;
+                if (nobody) why = "No game server answered at " + Host + ":" + Port + ".";
                 string keep = Note;
                 Close();
+                NoServer = nobody;
                 Note = keep != "" ? keep : why;
                 LoginUi.Open = true;
                 return;

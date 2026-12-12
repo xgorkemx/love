@@ -141,7 +141,7 @@ namespace Jade
         /// <summary>Create: to the design screen, with a fresh design.</summary>
         public static void PressCreate()
         {
-            if (Online.At != Online.Step.Chars || Online.Roster.Count >= MaxChars) return;
+            if (Online.At != Online.Step.Chars || Online.Roster.Count >= MaxChars || Online.Local) return;
             Creating = true;
             NameText = "";
             nameState = 0;
@@ -234,7 +234,18 @@ namespace Jade
                 passText = passAgain = "";          // not kept a moment longer than needed
                 Online.Login(UserText, p, wantCreate, true);
             }
-            else if (wantLogin && Online.At == Online.Step.Off) wantLogin = false;
+            else if (wantLogin && Online.At == Online.Step.Off)
+            {
+                wantLogin = false;
+                if (Online.NoServer && Player.Me != null)
+                {
+                    // nobody is listening there: the same ID and password open the profile on this computer
+                    string p = passText;
+                    passText = passAgain = "";
+                    string why = Online.LocalLogin(UserText, p);
+                    if (why != "") localNote = why;
+                }
+            }
 
             bool inside = Online.User != "" && (Online.At == Online.Step.Chars || Online.At == Online.Step.Working || Online.At == Online.Step.Entering);
             if (inside && !wasInside)
@@ -432,7 +443,7 @@ namespace Jade
             bool busy = Online.At != Online.Step.Chars;
             int sel = st != null ? Mathf.Clamp(st.Selected, 0, Mathf.Max(0, n - 1)) : 0;
             Deco.Bands(h, "CHARACTER SELECT");
-            Deco.Label(new Rect(w - 640f, Deco.BandH - 56f, 600f, 28f), "Account " + Online.User + (Online.NewAccount ? " (new)" : "") + "   ·   " + Online.Host + ":" + Online.Port, Deco.TextRight, Deco.Dim);
+            Deco.Label(new Rect(w - 640f, Deco.BandH - 56f, 600f, 28f), "Account " + Online.User + (Online.NewAccount ? " (new)" : "") + "   ·   " + (Online.Local ? "this computer (no server answered)" : Online.Host + ":" + Online.Port), Deco.TextRight, Deco.Dim);
 
             for (int i = 0; i < n && st != null; i++)
             {
@@ -449,7 +460,7 @@ namespace Jade
             if (Online.Note != "") Note(h, new Rect(w * 0.5f - 260f, view.y + 14f, 520f, 30f), Online.Note, Deco.Bad);
 
             // the page of the roster, and who is chosen
-            Deco.Label(new Rect(w * 0.5f - 120f, bottom + 20f, 240f, 30f), "[  " + n + "  /  " + MaxChars + "  ]", Deco.Caps, Deco.Gold);
+            Deco.Label(new Rect(w * 0.5f - 120f, bottom + 20f, 240f, 30f), "[  " + n + "  /  " + (Online.Local ? 1 : MaxChars) + "  ]", Deco.Caps, Deco.Gold);
             if (n > 0)
             {
                 object c = list[sel];
@@ -462,8 +473,8 @@ namespace Jade
             bool asking = confirmDelete != "";
             GUI.enabled = !asking;
             if (Deco.Press(new Rect(bx, by, bw, 46f), "Start", n > 0 && !busy)) PressStart();
-            if (Deco.Press(new Rect(bx + (bw + gap), by, bw, 46f), "Create", n < MaxChars && !busy)) PressCreate();
-            if (Deco.Press(new Rect(bx + (bw + gap) * 2f, by, bw, 46f), "Delete", n > 0 && !busy)) PressDelete(false);
+            if (Deco.Press(new Rect(bx + (bw + gap), by, bw, 46f), "Create", n < MaxChars && !busy && !Online.Local)) PressCreate();
+            if (Deco.Press(new Rect(bx + (bw + gap) * 2f, by, bw, 46f), "Delete", n > 0 && !busy && !Online.Local)) PressDelete(false);
             if (Deco.Press(new Rect(bx + (bw + gap) * 3f, by, bw, 46f), "Exit"))
             {
                 Online.Close();

@@ -102,6 +102,7 @@ namespace Jade
         /// <summary>Add an item the baked file does not have (Arms: the dao and the spear).</summary>
         public static void Register(string k, Dictionary<string, object> item) => all[k] = item;
 
+        public static IEnumerable<string> Keys => all.Keys;
         public static object Item(string k) => k != null && all.TryGetValue(k, out var v) ? v : null;
         public static bool Has(string k) => k != null && all.ContainsKey(k);
         public static string Name(string k) => J.S(Item(k), "name", k);

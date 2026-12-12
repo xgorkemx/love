@@ -1063,8 +1063,10 @@ save checks keep it as it is. The roster of each account and realm is
 replaced **once**; the characters that were there are not deleted but copied
 to `user://accounts/backup/` (copy a file back over
 `user://accounts/<account>_<realm>.json` to restore it). New characters made
-after that stay. Online characters live on the game server and are not
-changed. `tools/pc/tests/testhero_test.gd` checks all of this (34 checks).
+after that stay. Online characters live on the game server: a dedicated
+server replaces its accounts' rosters the same way, once, unless it is
+started with `--keep-rosters` (see "Test rosters" under the server's
+flags). `tools/pc/tests/testhero_test.gd` checks all of this (43 checks).
 
 ## Quests, settings, multiplayer (party and trade)
 
@@ -1140,7 +1142,18 @@ Launcher.exe --headless --server                      (UDP 24600, real economy)
 Launcher.exe --headless --server --port=25000
 Launcher.exe --headless --server --data=D:\jc-data     (where accounts are kept)
 Launcher.exe --headless --server --test-mode          (test economy for everyone)
+Launcher.exe --headless --server --keep-rosters       (leave the accounts' characters as they are)
 ```
+
+**Test rosters (for now).** Unless it is started with `--keep-rosters`, the
+dedicated server gives every account the test character (see "Test
+character"): at an account's next login its roster is replaced, once
+(`roster_version` in the account file), by one `TestHero` character
+(Tester, TesterA, ... since names are unique on a server). The characters
+the account had are written to `<data>/backup/<id>_<time>.json` before
+that and are never deleted; to put them back, copy the `characters` list
+of that file into `<data>/accounts/<id>.json` and start the server with
+`--keep-rosters`. Characters made afterwards stay (up to six).
 
 The host opens / forwards **UDP 24600**. An empty server address on the
 realm screen means you play alone, exactly as before (characters saved on

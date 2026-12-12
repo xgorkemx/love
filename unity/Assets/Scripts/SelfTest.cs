@@ -2152,9 +2152,14 @@ namespace Jade
             // ID and password are all there is: an ID the server does not know is made an account by its first login
             LoginUi.PressConnect();
             yield return WaitFor(() => (Online.At == Online.Step.Login && Online.Note != "") || Online.At == Online.Step.Off || Online.At == Online.Step.Chars, 30f);
-            Check(Online.At != Online.Step.Off, "no game server answered at " + where + ": " + Online.Note);
-            if (Online.At == Online.Step.Off)
+            yield return Frames(3);
+            Check(Online.At != Online.Step.Off && !Online.Local, "no game server answered at " + where + ": " + Online.Note);
+            if (Online.At == Online.Step.Off || Online.Local)
             {
+                // with nobody listening the profile on this computer opened instead: put everything back
+                Online.Close();
+                TestHero.End(p);
+                TestHero.Forget(user);
                 LoginUi.TypePassword("");
                 LoginUi.Open = false;
                 yield break;
@@ -2490,6 +2495,181 @@ namespace Jade
             Check(Online.At == Online.Step.Off, "the connection was not closed");
             yield return Frames(3);
             Check(Stage.I.Showing == Stage.View.None && !CameraRig.Free && Camera.main.rect.height > 0.99f, "the camera did not come back to the player");
+
+            // a server with test rosters (the next port), then nobody at all (the port after it)
+            yield return TestRoster(p, host, port + 1);
+            yield return LocalHero(p, host, port + 2);
+        }
+
+        /// <summary>A server started without --keep-rosters: an account's roster is the test character alone.</summary>
+        IEnumerator TestRoster(Player p, string host, int port)
+        {
+            Note("TEST ROSTER (" + host + ":" + port + ")");
+            string user = "unity_" + new System.Random().Next(100000, 999999), secret = Guid.NewGuid().ToString("N");
+            LoginUi.Open = true;
+            LoginUi.ServerText = host + ":" + port;
+            LoginUi.UserText = user;
+            LoginUi.TypePassword(secret);
+            LoginUi.PressConnect();
+            yield return WaitFor(() => Online.At == Online.Step.Chars || Online.At == Online.Step.Off || (Online.At == Online.Step.Login && Online.Note != ""), 30f);
+            yield return Frames(3);
+            Check(Online.At == Online.Step.Chars && !Online.Local, "no test-roster server answered at " + host + ":" + port + ": " + Online.Note);
+            if (Online.At != Online.Step.Chars || Online.Local)
+            {
+                Online.Close();
+                TestHero.End(p);
+                TestHero.Forget(user);
+                LoginUi.TypePassword("");
+                LoginUi.Open = false;
+                yield break;
+            }
+            Check(Online.Roster.Count == 1, "the test-roster server gave " + Online.Roster.Count + " characters, not the test character alone");
+            if (Online.Roster.Count > 0)
+            {
+                object c = Online.Roster[0];
+                int plus = J.I(J.Get(c, "equip_plus"), "weapon"), worn = J.D(J.Get(c, "equip")).Count, known = J.D(J.Get(c, "skills")).Count;
+                Note("  the server's test character: " + J.S(c, "name") + " Lv " + J.I(c, "level", 1) + ", gold " + J.I(c, "gold") + ", " + J.S(J.Get(c, "equip"), "weapon") + " +" + plus
+                    + ", " + worn + " pieces worn, " + known + " skills, sp " + J.I(c, "sp"));
+                Check(J.S(c, "name").StartsWith(TestHero.Name) && J.I(c, "level", 1) >= 24 && J.I(c, "gold") == TestHero.MaxGold && plus == Alchemy.MaxPlus && worn >= 10 && known >= 10,
+                    "the server's test character is not at the top");
+                yield return WaitFor(() => LoginUi.Showing == LoginUi.Page.Select, 6f);
+                yield return Frames(12);
+                Note("  on the character screen it wears: " + Stage.I.WornBy(0));
+                yield return Shot("95_net_test_select", 3);
+                LoginUi.PressStart();
+                yield return WaitFor(() => Online.Active, 45f);
+                yield return Frames(12);
+                Check(Online.Active && p.Level == J.I(c, "level", 1) && p.Gold == J.I(c, "gold") && Items.PlusOf("weapon") == plus && p.Title == J.S(c, "name"),
+                    "in the server's world the test character is not itself: " + p.Title + " Lv " + p.Level + " gold " + p.Gold + " weapon +" + Items.PlusOf("weapon"));
+                CameraRig.I.SetView(p.transform.eulerAngles.y + 160f, 12f, 4.5f);
+                yield return Shot("95_net_test_world", 4);
+                if (Online.Active)
+                {
+                    Online.LeaveWorld();
+                    yield return WaitFor(() => Online.At == Online.Step.Chars, 12f);
+                }
+            }
+            Online.Close();
+            LoginUi.Open = false;
+            yield return Frames(3);
+        }
+
+        /// <summary>Nobody listening: the ID and the password open the profile on this computer, with the test character.</summary>
+        IEnumerator LocalHero(Player p, string host, int port)
+        {
+            Note("NO SERVER (" + host + ":" + port + "): the profile on this computer");
+            int gold0 = p.Gold, level0 = p.Level;
+            string title0 = p.Title, weapon0 = Items.Worn.TryGetValue("weapon", out string w0) ? w0 : "";
+            string user = "local_" + new System.Random().Next(100000, 999999), secret = Guid.NewGuid().ToString("N");
+            LoginUi.Open = true;
+            LoginUi.ServerText = host + ":" + port;
+            LoginUi.UserText = user;
+            LoginUi.TypePassword(secret);
+            LoginUi.PressConnect();
+            yield return WaitFor(() => Online.At == Online.Step.Chars || LoginUi.LocalNote != "" || (Online.At == Online.Step.Login && Online.Note != ""), 30f);
+            Check(Online.At == Online.Step.Chars && Online.Local && Online.User == user, "with no server the profile on this computer did not open: " + LoginUi.LocalNote + " " + Online.Note);
+            Check(!LoginUi.HoldsPassword, "the password is still held after the profile opened");
+            if (!Online.Local)
+            {
+                Online.Close();
+                LoginUi.TypePassword("");
+                LoginUi.Open = false;
+                yield break;
+            }
+            Check(TestHero.Made && TestHero.Active && Online.Roster.Count == 1 && J.S(Online.Roster[0], "name") == TestHero.Name && J.I(Online.Roster[0], "level", 1) == p.MaxLevel,
+                "the roster of the profile is not the test character alone");
+            yield return WaitFor(() => LoginUi.Showing == LoginUi.Page.Select, 6f);
+            yield return Frames(12);
+            Note("  on the character screen it wears: " + Stage.I.WornBy(0));
+            yield return Shot("94_local_select", 3);
+            LoginUi.PressCreate();
+            Check(!LoginUi.Creating && Online.Roster.Count == 1, "a character could be designed without a server");
+            LoginUi.PressStart();
+            yield return WaitFor(() => !LoginUi.Open, 6f);
+            yield return Frames(12);
+            Check(!LoginUi.Open && !Online.Active && Online.At == Online.Step.Off && TestHero.Active && p.Title == TestHero.Name, "Start did not bring the test character into the game");
+            Note("  " + TestHero.Describe(p));
+
+            // the top of everything
+            var kinds = new HashSet<string>();
+            if (Items.PlusOf("weapon") >= Alchemy.MaxPlus) kinds.Add(Arms.HeldId);
+            foreach (var e in Items.Bag)
+                if (e != null && Arms.TypeId(e.Key) != "" && e.Plus >= Alchemy.MaxPlus) kinds.Add(Arms.TypeId(e.Key));
+            Check(kinds.Count == TestHero.Kinds.Length, "weapons at +" + Alchemy.MaxPlus + " of " + kinds.Count + " kinds, not of all " + TestHero.Kinds.Length);
+            string low = "";
+            foreach (var kv in Items.Worn)
+                if (Alchemy.Category(kv.Value) != "" && Items.PlusOf(kv.Key) < Alchemy.MaxPlus) low += " " + kv.Key;
+            Check(low == "" && Items.Worn.Count >= 12, "worn " + Items.Worn.Count + " pieces; below +" + Alchemy.MaxPlus + ":" + low);
+            string wornNow = "";
+            foreach (var kv in Items.Worn) wornNow += " " + kv.Key + "=" + kv.Value + "+" + Items.PlusOf(kv.Key);
+            Note("  worn:" + wornNow);
+            int short1 = 0, short2 = 0;
+            foreach (var m in Skills.Masteries) if (Skills.MasteryLevel(m.Id) < Skills.MasteryCap) short1++;
+            foreach (var d in Skills.All) if (Skills.RankOf(d.Id) < Skills.TopRank(d)) short2++;
+            Check(short1 == 0 && short2 == 0, short1 + " masteries and " + short2 + " skills are not at the top");
+            Check(p.Level == p.MaxLevel && p.Gold == TestHero.MaxGold && Skills.Sp == TestHero.MaxSp, "level " + p.Level + ", gold " + p.Gold + ", sp " + Skills.Sp);
+            Check(Skills.Bar[0] != null && Arms.Fits(Skills.Get(Skills.Bar[0])), "the skill bar does not start with an art of the weapon in the hand");
+            var sheet = CharStats.Of(p);
+            Note("  attack " + Mathf.RoundToInt(Arms.BaseAttack(sheet)) + ", life " + p.Stat("maxHP") + ", STR " + CharStats.Str + " INT " + CharStats.Int + " (free " + CharStats.Free(p.Level) + ")");
+
+            // nothing runs out: what is spent is there again a second later
+            string potion = "hpPotion";
+            int potions0 = Items.Count(potion), at = Items.FirstOf(potion);
+            p.Gold -= 123456;
+            Skills.Sp -= 5000;
+            if (at >= 0) Items.Bag[at].N = Mathf.Max(1, Items.Bag[at].N - 7);
+            Items.Version++;
+            yield return WaitFor(() => p.Gold == TestHero.MaxGold && Skills.Sp == TestHero.MaxSp && Items.Count(potion) == potions0, 6f);
+            Check(p.Gold == TestHero.MaxGold && Skills.Sp == TestHero.MaxSp && Items.Count(potion) == potions0 && potions0 > 0,
+                "what was spent did not come back: gold " + p.Gold + ", sp " + Skills.Sp + ", potions " + Items.Count(potion) + " of " + potions0);
+            // another weapon out of the bag: its build, and still at the top
+            string why = Skills.SetBuild(p, "bow");
+            yield return Frames(6);
+            Check(why == "" && Arms.HeldId == "bow" && Items.PlusOf("weapon") == Alchemy.MaxPlus, "the bow could not be taken up at +" + Alchemy.MaxPlus + ": " + why);
+            Skills.SetBuild(p, TestHero.Kinds[0]);
+            yield return Frames(6);
+            Check(Arms.HeldId == TestHero.Kinds[0], "the dao did not come back into the hand");
+
+            CameraRig.I.SetView(p.transform.eulerAngles.y + 160f, 12f, 4.5f);
+            yield return Shot("94_local_world", 4);
+            BagUi.BagOpen = true;
+            yield return Shot("94_local_bag", 4);
+            BagUi.BagOpen = false;
+            SkillWindowController.Open = true;
+            yield return Shot("94_local_skills", 4);
+            SkillWindowController.Open = false;
+            CharacterWindowController.Open = true;
+            yield return Shot("94_local_character", 4);
+            CharacterWindowController.Open = false;
+
+            // its own file beside the profile; the same ID with another password stays out, with the right one it is read back
+            Save.Write(p, true);
+            Check(System.IO.File.Exists(TestHero.CharacterPath(user)), "the test character has no file of its own");
+            LoginUi.Open = true;
+            LoginUi.UserText = user;
+            LoginUi.TypePassword(secret + "x");
+            LoginUi.PressConnect();
+            yield return WaitFor(() => Online.At == Online.Step.Chars || LoginUi.LocalNote != "", 30f);
+            Note("  another password: '" + LoginUi.LocalNote + "'");
+            Check(Online.At != Online.Step.Chars && LoginUi.LocalNote.StartsWith("Invalid") && !LoginUi.HoldsPassword, "another password opened the profile");
+            yield return Shot("94_local_refused", 3);
+            LoginUi.TypePassword(secret);
+            LoginUi.PressConnect();
+            yield return WaitFor(() => Online.At == Online.Step.Chars || LoginUi.LocalNote != "", 30f);
+            Check(Online.At == Online.Step.Chars && Online.Local && !TestHero.Made, "the second login did not read the character from its file: " + LoginUi.LocalNote);
+            short2 = 0;
+            foreach (var d in Skills.All) if (Skills.RankOf(d.Id) < Skills.TopRank(d)) short2++;
+            Check(p.Level == p.MaxLevel && Items.PlusOf("weapon") == Alchemy.MaxPlus && short2 == 0 && Items.Worn.Count >= 12, "the character read from its file is less than it was: " + TestHero.Describe(p));
+
+            // out, and everything as before
+            Online.Close();
+            LoginUi.Open = false;
+            TestHero.End(p);
+            TestHero.Forget(user);
+            yield return Frames(4);
+            Check(!TestHero.Active && p.Title == title0 && p.Gold == gold0 && p.Level == level0 && (Items.Worn.TryGetValue("weapon", out string w1) ? w1 : "") == weapon0,
+                "the character of before did not come back: " + p.Title + " Lv " + p.Level + " gold " + p.Gold);
+            Check(Save.FilePath.EndsWith("character.json") && !System.IO.File.Exists(TestHero.CharacterPath(user)), "the profile of the test was left behind");
         }
 
         void Check(bool ok, string what)

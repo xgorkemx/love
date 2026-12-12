@@ -17,7 +17,16 @@ namespace Jade
         static string last = "";
         static float checkedAt;
 
-        public static string FilePath => Path.Combine(Application.persistentDataPath, "character.json");
+        static string other;        // another file in use: the local test character's (TestHero)
+        public static string FilePath => other ?? Path.Combine(Application.persistentDataPath, "character.json");
+
+        /// <summary>Keep the character in another file from now on (null: the game's own character.json again).</summary>
+        public static void Use(string path)
+        {
+            other = path;
+            last = "";
+            checkedAt = 0f;
+        }
 
         /// <summary>The enhancement and the stones of a piece: ",3,{"patk_pct":4}" (nothing for a plain one).</summary>
         static void Extras(StringBuilder sb, int plus, Dictionary<string, int> opts, bool always = false)

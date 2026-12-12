@@ -15,6 +15,11 @@ const MAX_CHARS := 6
 var dir := "user://server_data/"
 var accounts := {}             # user -> {user, salt, verifier, created, characters: [...]}
 var names := {}                # lower-case character name -> user (unique on the server)
+## Test rosters (the dedicated server switches them on unless it is started with
+## --keep-rosters): at its next login an account's characters are replaced, once,
+## by the test character. The old ones are kept in <data>/backup/.
+var test_roster := false
+const BACKUP_DIR := "backup/"
 
 
 func open(path: String) -> void:
@@ -126,6 +131,52 @@ func create_character(u: String, app: Dictionary, char_name: String) -> Dictiona
 	names[char_name.to_lower()] = u
 	save(u)
 	return {"ok": true, "char": c}
+
+
+## Once for an account: its characters are put aside in <data>/backup/ (kept,
+## never deleted) and its roster becomes the test character alone (TestHero).
+## True if the roster was replaced now.
+func use_test_roster(u: String) -> bool:
+	if not test_roster or not accounts.has(u):
+		return false
+	var a: Dictionary = accounts[u]
+	if int(a.get("roster_version", 0)) >= TestHero.ROSTER_VERSION:
+		return false
+	var old: Array = a.get("characters", [])
+	if not old.is_empty():
+		DirAccess.make_dir_recursive_absolute(dir + BACKUP_DIR)
+		var stamp := Time.get_datetime_string_from_system().replace(":", "-")
+		var f := FileAccess.open(dir + BACKUP_DIR + "%s_%s.json" % [u, stamp], FileAccess.WRITE)
+		if not f:
+			push_warning("test roster: could not back up the characters of %s; they are left as they are." % u)
+			return false
+		f.store_string(JSON.stringify({"user": u, "saved": stamp, "characters": old}))
+		f.close()
+	for c in old:
+		names.erase(String(c.name).to_lower())
+	var hero := TestHero.make("eastern", _test_name())
+	hero.id = "s%d_%d" % [Time.get_unix_time_from_system(), randi() % 100000]
+	a.characters = [hero]
+	a.roster_version = TestHero.ROSTER_VERSION
+	names[String(hero.name).to_lower()] = u
+	save(u)
+	return true
+
+
+## Names are unique on a server: Tester, then TesterA, TesterB, ... TesterAA ...
+func _test_name() -> String:
+	var n := 0
+	while true:
+		var tail := ""
+		var k := n
+		while k > 0:
+			k -= 1
+			tail = char(65 + k % 26) + tail
+			k = k / 26
+		if not names.has((TestHero.NAME + tail).to_lower()):
+			return TestHero.NAME + tail
+		n += 1
+	return TestHero.NAME
 
 
 func delete_character(u: String, id: String) -> bool:

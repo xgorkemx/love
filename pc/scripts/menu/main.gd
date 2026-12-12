@@ -68,6 +68,8 @@ func _server_mode() -> bool:
 	var srv := GameServer.new()
 	srv.name = "GameServer"
 	add_child(srv)
+	# for now every account plays the test character (TestHero); --keep-rosters leaves the characters as they are
+	srv.db.test_roster = not "--keep-rosters" in args
 	if srv.start(port, data, true, "--test-mode" in args) != OK:
 		get_tree().quit(1)
 	return true
