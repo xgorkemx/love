@@ -107,6 +107,8 @@ void fragment() {
 	NORMAL_MAP_DEPTH = 1.0;
 	AO = arm.r;
 	AO_LIGHT_AFFECT = 0.4;
-	ROUGHNESS = clamp(arm.g, 0.35, 1.0);
+	// dry dirt, stone and grass: never glossy (no glare off the roads)
+	ROUGHNESS = clamp(arm.g, 0.88, 1.0);
+	SPECULAR = 0.3;
 	METALLIC = 0.0;
 }

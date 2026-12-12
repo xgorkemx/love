@@ -528,6 +528,17 @@ func _go() -> void:
 		"peaks": peaks,
 		"walk": {"x_min": T.X_MIN + 36.0, "x_max": T.WALK_X_MAX, "z_min": -T.WALK_LIMIT, "z_max": T.WALK_LIMIT},
 	}
+	# the landmarks of the heights (named spots for views and tests) and the
+	# valley mist cards [x, y, z, width, height, alpha] the Unity client draws
+	var lms := []
+	for l: Array in w.outskirts.get("landmarks") if w.outskirts.get("landmarks") != null else []:
+		lms.append([String(l[0])] + _v(l[1]))
+	world["landmarks"] = lms
+	var mist := []
+	for m: Array in w.wilds.get("mist") if w.wilds.get("mist") != null else []:
+		mist.append(_v(m[0]) + [snappedf(float(m[1]), 0.01), snappedf(float(m[2]), 0.01), snappedf(float(m[3]), 0.001)])
+	world["mist"] = mist
+	print("EXPORT landmarks ", lms.size(), " mist ", mist.size())
 	world["wardrobe"] = await _wardrobe(w, G)
 	_items(out_dir, G)
 	var jf := FileAccess.open(out_dir.path_join("world.json"), FileAccess.WRITE)

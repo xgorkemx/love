@@ -42,15 +42,24 @@ func build(t: Terrain) -> void:
 	var lump := FastNoiseLite.new()
 	lump.seed = 43
 	lump.frequency = 0.0009
-	var spike := FastNoiseLite.new()
-	spike.seed = 47
-	spike.frequency = 0.004
 	var am := ArrayMesh.new()
 	for ri in ROWS.size():
 		var row: Array = ROWS[ri]
 		var rows: int = row[2]
 		var col: Color = row[5]
 		ridge.frequency = row[7]
+		var mid: float = lerpf(row[0], row[1], 0.4)
+		# arc length round this row's crest line
+		var arc := PackedFloat32Array()
+		arc.resize(SEGMENTS + 1)
+		var prev := Vector2.ZERO
+		for i in SEGMENTS + 1:
+			var a := TAU * float(i % SEGMENTS) / SEGMENTS
+			var d := Vector2(cos(a), sin(a))
+			var q := C + d * (border(d) + mid)
+			arc[i] = 0.0 if i == 0 else arc[i - 1] + q.distance_to(prev)
+			prev = q
+		var peaks := _massifs(row, ri, arc[SEGMENTS])
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		for i in SEGMENTS + 1:
@@ -59,21 +68,9 @@ func build(t: Terrain) -> void:
 			var r0 := border(d)
 			var e := C + d * r0
 			var h0 := t.height_at(clampf(e.x, Terrain.X_MIN, Terrain.X_MAX), clampf(e.y, Terrain.Z_MIN, Terrain.Z_MAX))
-			# this bearing's crest. The crest line is read from a warped field,
-			# so the peaks stand at uneven spacings: broad massifs (a slow
-			# swell), each either rounded or sharp (a third, slow field), the
-			# sharp ones with a few tall pointed summits
-			var cp := C + d * (r0 + lerpf(row[0], row[1], 0.4))
-			var cw := cp + Vector2(lump.get_noise_2d(cp.x * 1.7, cp.y * 1.7 + 300.0 * ri), lump.get_noise_2d(cp.x * 1.7 + 900.0, cp.y * 1.7)) * 420.0
+			var cp := C + d * (r0 + mid)
+			var crest := _crest(peaks, row, arc[i % SEGMENTS], arc[SEGMENTS], ridge, lump, cp, ri)
 			var sc := 0.3 + 0.22 * (lump.get_noise_2d(cp.x + 500.0 * ri, cp.y) * 0.5 + 0.5)
-			var massif := 0.3 + 0.7 * smoothstep(-0.5, 0.5, lump.get_noise_2d(cw.x * 0.7 - 200.0 * ri, cw.y * 0.7))
-			var sharpness := smoothstep(-0.35, 0.45, lump.get_noise_2d(cw.x * 0.5 + 1700.0, cw.y * 0.5 - 900.0 * ri))
-			var rn := ridge.get_noise_2d(cw.x, cw.y) * 0.5 + 0.5
-			var soft := spike.get_noise_2d(cw.x * 0.35, cw.y * 0.35) * 0.5 + 0.5
-			var shape := lerpf(soft * soft * (3.0 - 2.0 * soft), pow(rn, 1.5 + sharpness * 2.5), sharpness)
-			var crest: float = lerpf(row[3], row[4], massif * (0.35 + 0.65 * shape))
-			var sp := maxf(spike.get_noise_2d(cw.x * 0.5 * (1.0 + ri * 0.3), cw.y * 0.5 * (1.0 + ri * 0.3)), 0.0)
-			crest += pow(clampf(sp * 1.8, 0.0, 1.0), 2.5) * float(row[6]) * sharpness * massif
 			for k in rows + 1:
 				var f := float(k) / rows
 				# (the near row starts a little inside the border and below the
@@ -87,9 +84,10 @@ func build(t: Terrain) -> void:
 				else:
 					var u := (f - sc) / (1.0 - sc)
 					h = crest * (1.0 - 0.8 * u * u)
-				# spurs and gullies down the faces
-				var g := ridge.get_noise_2d(p.x * 3.0, p.y * 3.0) * 0.5 + 0.5
-				h *= 0.78 + 0.3 * g * g
+				# spurs and gullies down the faces (not on the crest line itself,
+				# so the skyline stays the massifs' own)
+				var g := ridge.get_noise_2d(p.x * 2.0, p.y * 2.0) * 0.5 + 0.5
+				h *= 1.0 - 0.2 * (1.0 - g * g) * smoothstep(0.03, 0.3, absf(f - sc))
 				if ri == 0:
 					# the near row grows out of the land's own border mountains
 					h = lerpf(h0 - 25.0, maxf(h, h0), smoothstep(0.0, 0.25, f))
@@ -123,6 +121,60 @@ func build(t: Terrain) -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	extra_cull_margin = 2000.0
 
+
+
+## The massifs along one row: [where along the crest line (m), height,
+## half-width, sharpness 0..1, summit height, summit offset, shoulder side].
+## Broad and unevenly spaced: every massif is at least three times as wide at
+## its foot as it is tall, and the gaps between them vary from a narrow col to
+## a long low saddle.
+static func _massifs(row: Array, ri: int, length: float) -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9100 + ri * 7
+	var out := []
+	var s := rng.randf_range(0.0, 400.0)
+	while s < length - 300.0:
+		var h := lerpf(row[3], row[4], pow(rng.randf(), 0.8))
+		var sharp := rng.randf()
+		var acc: float = float(row[6]) * rng.randf_range(0.5, 1.0) if sharp > 0.55 else 0.0
+		var w := (h + acc) * rng.randf_range(1.6, 2.5)
+		out.append([s, h, w, sharp, acc, rng.randf_range(-0.25, 0.25) * w, 1.0 if rng.randf() < 0.5 else -1.0])
+		s += w * rng.randf_range(0.8, 1.8)
+	return out
+
+
+## Crest height at `s` metres along the row's crest line (of `length`).
+static func _crest(peaks: Array, row: Array, s: float, length: float, ridge: FastNoiseLite, lump: FastNoiseLite, cp: Vector2, ri: int) -> float:
+	# the low saddles between the massifs
+	var c: float = float(row[3]) * (0.5 + 0.15 * lump.get_noise_2d(cp.x * 2.0 + 300.0 * ri, cp.y * 2.0))
+	for pk: Array in peaks:
+		var d: float = s - float(pk[0])
+		if d > length * 0.5:
+			d -= length
+		elif d < -length * 0.5:
+			d += length
+		var w: float = pk[2]
+		if absf(d) >= w * 1.3:
+			continue
+		var hh: float = pk[1]
+		var t := absf(d) / w
+		var v := 0.0
+		if t < 1.0:
+			# rounded (a bell) or sharp (a cone with concave flanks)
+			v = hh * lerpf((1.0 - t * t) * (1.0 - t * t), pow(1.0 - t, 1.5), pk[3])
+		# a lower shoulder on one side
+		var ts := absf(d - 0.5 * w * float(pk[6])) / (0.65 * w)
+		if ts < 1.0:
+			v = maxf(v, 0.6 * hh * (1.0 - ts * ts) * (1.0 - ts * ts))
+		# a pointed summit on the sharp ones (still broad at its foot)
+		var acc: float = pk[4]
+		if acc > 0.0:
+			var ta := absf(d - float(pk[5])) / (1.8 * acc)
+			if ta < 1.0:
+				v += acc * pow(1.0 - ta, 1.4)
+		c = maxf(c, v)
+	# a little roughness, broad enough not to turn into spikes
+	return c * (1.0 + 0.05 * ridge.get_noise_2d(cp.x * 1.5, cp.y * 1.5))
 
 ## Tint the haze with the sky: the world's fog colour of the hour, a little
 ## bluer (aerial perspective).

@@ -166,6 +166,9 @@ func _regional() -> void:
 ## Patches of wild flowers in the eastern meadows: each patch is mostly one
 ## colour (poppies, buttercups, chamomile, irises), a multimesh of tiny crossed
 ## blossoms whose colour rides in the instance data.
+var flower_spots: Array = []         # patch centres (for tests and views)
+
+
 func _flower_fields(rng: RandomNumberGenerator) -> void:
 	# softened field colours: poppy, buttercup, chamomile, iris, pink, pale
 	# blue (flax) and a cream; a patch mixes its own hue with a second one and
@@ -200,6 +203,7 @@ func _flower_fields(rng: RandomNumberGenerator) -> void:
 		patches += 1
 		var hue: Color = HUES[rng.randi() % HUES.size()]
 		var hue2: Color = HUES[rng.randi() % HUES.size()]
+		flower_spots.append(c)
 		var rad := rng.randf_range(7.0, 18.0) if not hills else rng.randf_range(6.0, 13.0)
 		for k in int(rad * rad * 4.0):
 			var o := Vector2(rng.randfn(0.0, rad * 0.5), rng.randfn(0.0, rad * 0.5))
