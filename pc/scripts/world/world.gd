@@ -150,6 +150,7 @@ var _sat0 := 1.06
 
 
 func _ready() -> void:
+	add_child(Peaks.new())   # rock towers and cliffs: they build themselves once the land stands (client and server)
 	if Game.server_mode:
 		_build_server_world()
 		return

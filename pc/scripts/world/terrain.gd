@@ -606,12 +606,20 @@ func _relief(x: float, z: float, wx: float, road: float, old_mt: float) -> Vecto
 			if cv > -0.15:
 				var cd := (_cell.get_noise_2d(x, z) + 1.0) / TOWER_FREQ
 				var tr := 36.0 + 26.0 * fposmod(cv * 7.0, 1.0)
+				# the way out from the tower's axis (the distance's slope), for
+				# buttresses and fluting round it
+				var gx := (_cell.get_noise_2d(x + 1.0, z) + 1.0) / TOWER_FREQ - cd
+				var gz := (_cell.get_noise_2d(x, z + 1.0) + 1.0) / TOWER_FREQ - cd
+				var ang := atan2(gz, gx)
+				var lobes := 3.0 + floorf(fposmod(cv * 29.0, 1.0) * 3.0)
+				tr *= 1.0 + 0.2 * sin(ang * lobes + cv * 17.0) + 0.06 * sin(ang * 19.0 + cv * 5.0)
 				var t := cd / tr
 				if t < 1.7:
 					var th := (140.0 + 120.0 * fposmod(cv * 13.0, 1.0)) * tg
-					var dome := 1.0 - 0.22 * minf(t / 0.72, 1.0) * minf(t / 0.72, 1.0)
-					var tower := th * dome * pow(1.0 - smoothstep(0.72, 1.0, t), 0.35) + th * 0.12 * (1.0 - smoothstep(0.95, 1.7, t))
-					tower = lerpf(tower, _terrace(tower, 22.0, 0.6), 0.5)
+					# a broken crown: crags and notches on top, not a dome
+					var crown := 1.0 - 0.22 * minf(t / 0.72, 1.0) * minf(t / 0.72, 1.0) - 0.16 * (sharp - 0.5) - 0.12 * pow(v, 3.0)
+					var tower := th * crown * pow(1.0 - smoothstep(0.66, 1.0, t), 0.4) + th * 0.14 * (1.0 - smoothstep(0.95, 1.7, t))
+					tower = lerpf(tower, _terrace(tower, 17.0, 0.6), 0.55)
 					ridges = maxf(ridges, ridges * 0.4 + tower)
 		# the foot: a concave apron of scree and soil the faces stand on
 		var apron := (16.0 + 0.5 * depth) * (1.0 - smoothstep(50.0, 110.0, depth)) * (1.0 - west * 0.5)
@@ -738,10 +746,14 @@ func _bake() -> void:
 			control_b.set_pixel(i, j, Color(w[4], w[5], w[6], w[7]))
 
 
-## 0..1: how warm the bare rock is at x: red-brown sandstone in the west by
-## the desert, the cool blue-grey of an ink landscape in the other ranges.
-static func rock_warmth(x: float) -> float:
-	return smoothstep(-340.0, -460.0, x)
+## 0..1: how warm the bare rock is at (x, z): red-brown sandstone and loess
+## in the west by the desert, ochre and tan round the ravine and in the
+## eastern ranges and the south, the cool blue-grey limestone of an ink
+## landscape in the northern range.
+static func rock_warmth(x: float, z: float) -> float:
+	var w := maxf(smoothstep(-340.0, -460.0, x), 0.62 * smoothstep(420.0, 620.0, x))
+	w = maxf(w, 0.45 * smoothstep(150.0, 450.0, z))
+	return w * (1.0 - 0.8 * smoothstep(-260.0, -420.0, z) * (1.0 - smoothstep(-460.0, -560.0, x)))
 
 
 static func canal_mask(x: float, z: float) -> float:
@@ -842,7 +854,7 @@ func _chunk_mesh(ci: int, cj: int, step: int) -> ArrayMesh:
 			norms.append(_grid_normal(i, j))
 			# alpha: how warm the rock is (sandstone by the desert, cool grey in the ranges)
 			var c := RAVINE_TINT.lerp(Color.WHITE, 1.0 - ravine[j * NX + i])
-			c.a = rock_warmth(x)
+			c.a = rock_warmth(x, z)
 			cols.append(c)
 	for b in n - 1:
 		for a in n - 1:
