@@ -24,6 +24,7 @@ import tang as T
 
 TAU = 2 * math.pi
 PH = 0.35                      # the shops' platform height
+OFF = set()                    # parts left out (tri tests)
 
 
 # ================================================================== goods
@@ -289,7 +290,8 @@ def shop_shell(M, tile='t_tile_grey', wall='t_plaster_white', dado='t_brick_grey
     M.box(0, 3.75, zb, 10.1, 0.5, zg - zb + 0.05, wall)
     M.box(0, 3.75, zb, 10.1, 0.58, 0.95, dado)
     # timber frame on the outer faces of the sides and back
-    T.timber_frame(M, W, D, zb, zg, sides=(1, 2, 3), rail=PH + 1.0)
+    if 'frame' not in OFF:
+        T.timber_frame(M, W, D, zb, zg, sides=(1, 2, 3), rail=PH + 1.0)
     # front: columns, architrave, bracket sets under the pent roof
     hb = 0.55
     for x in (-5.25, -1.75, 1.75, 5.25):
@@ -297,7 +299,7 @@ def shop_shell(M, tile='t_tile_grey', wall='t_plaster_white', dado='t_brick_grey
     with M.side(W, D, 0):
         for x in (-1.75, 1.75):
             _queti(M, x, zg - hb - 0.26, m=paint, y=0.15)
-    T.bracket_band(M, W, D, zg, step=3.5, out=0.55, slope=0.45, hb=hb, beam=beam, paint=paint, sides=(0,))
+    if 'br' not in OFF: T.bracket_band(M, W, D, zg, step=3.5, out=0.55, slope=0.45, hb=hb, beam=beam, paint=paint, sides=(0,))
     # the pent roof round the ground floor and the upper storey on its cap
     info = T.roof(M, 'skirt', 0, 0, zg, W + 2.4, D + 2.4, 5.5, tile=tile, over=1.2, u_top=0.4)
     cw, cd, cz = info['cap']
@@ -306,7 +308,7 @@ def shop_shell(M, tile='t_tile_grey', wall='t_plaster_white', dado='t_brick_grey
     z2 = cz + H2
     M.box(0, 0, cz - 0.25, uw, ud, H2 + 0.3, upper_wall)
     M.box(0, 0, cz - 0.25, uw + 0.1, ud + 0.1, 0.5, 't_timber_dark')          # sill beam on the roof
-    T.timber_frame(M, uw, ud, cz + 0.2, z2, bays=None)
+    if 'frame' not in OFF: T.timber_frame(M, uw, ud, cz + 0.2, z2, bays=None)
     with M.side(uw, ud, 0):
         for x in (-3.0, 3.0):
             T.lattice_window(M, x, cz + 0.75, 2.0, 1.35, 'bars', gap=0.2)
@@ -317,12 +319,12 @@ def shop_shell(M, tile='t_tile_grey', wall='t_plaster_white', dado='t_brick_grey
     with M.side(uw, ud, 2):
         for x in (-2.4, 2.4):
             T.lattice_window(M, x, cz + 0.9, 1.1, 1.0, 'bars', gap=0.2)
-    T.bracket_band(M, uw, ud, z2, step=3.2, out=0.5, slope=0.5, hb=0.5, beam=beam, paint=paint)
+    if 'br' not in OFF: T.bracket_band(M, uw, ud, z2, step=3.2, out=0.5, slope=0.5, hb=0.5, beam=beam, paint=paint)
     T.roof(M, 'xieshan', 0, 0, z2, uw + 2.4, ud + 2.4, 2.7, tile=tile, over=1.2, ornament=ridge_orn, orn_m=orn_m)
     # lanterns in the outer bays, the hanging emblem sign on the right front column
     za = zg - hb - 0.26
     for x in (-3.5, 3.5):
-        T.lantern(M, x, -3.92, za + 0.05, r=0.24, m=lanterns)
+        if 'lan' not in OFF: T.lantern(M, x, -3.92, za + 0.05, r=0.24, m=lanterns)
     with M.side(W, D, 0):
         hanging_sign(M, 5.25, za - 0.1, sign, out=1.15, w=0.62, h=1.05, m=sign_m, board=board_m, frame=beam)
     # colliders: platform (a step), side and back walls, the mass above
