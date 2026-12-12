@@ -444,26 +444,26 @@ def armor2(k, A):
 
 # ================================================================== band 3
 def armor3(k, A):
-    """Dawn Mirror: the general's armour of two round chest mirrors on a cross
+    """Bright Mirror: the general's armour of two round chest mirrors on a cross
     of cords, beasts on the shoulders, a beast mask at the belly, a crimson
     apron, a phoenix-winged helmet with a tasselled spike."""
     m, t, a = A['main'], A['trim'], A['accent']
     hd = Hd(k)
     S = {}
     zb = k.P + 0.08
-    zm = k.S3 + 0.02
+    zm = k.S3 + 0.06
     zr = k.S3 - 0.085
-    mx = 0.09 * k.w
+    mx = 0.11 * k.w
     mirrors = []
     for s in (1, -1):
-        c = chest_pt(k, zm, 0.058, s * mx)
-        mirrors += [disc(k, N, c, 0.074, 0.012, t, 'spine_03', rot=(math.pi / 2, 0, 0), verts=20),
-                    disc(k, N, c + Vector((0, -0.008, 0)), 0.058, 0.008, m, 'spine_03', rot=(math.pi / 2, 0, 0), verts=20),
-                    hoop(k, c + Vector((0, -0.02, 0)), 0.04, 0.04, 0.004, t, 'spine_03', rot=(math.pi / 2, 0, 0)),
-                    ball(k, N, c + Vector((0, -0.016, 0)), 0.02, t, 'spine_03', sc=(1, 0.6, 1))]
+        # two small flat mirrors high on the chest, wide apart
+        c = chest_pt(k, zm, 0.05, s * mx)
+        mirrors += [disc(k, N, c, 0.046, 0.006, t, 'spine_03', rot=(math.pi / 2, 0, 0), verts=20),
+                    disc(k, N, c + Vector((0, -0.005, 0)), 0.036, 0.004, m, 'spine_03', rot=(math.pi / 2, 0, 0), verts=20),
+                    ball(k, N, c + Vector((0, -0.008, 0)), 0.012, t, 'spine_03', sc=(1, 0.5, 1))]
     bc = back_pt(k, zm, 0.05)
-    mirrors += [disc(k, N, bc, 0.085, 0.012, t, 'spine_03', rot=(math.pi / 2, 0, 0), verts=24),
-                disc(k, N, bc + Vector((0, 0.008, 0)), 0.068, 0.008, m, 'spine_03', rot=(math.pi / 2, 0, 0), verts=24)]
+    mirrors += [disc(k, N, bc, 0.06, 0.006, t, 'spine_03', rot=(math.pi / 2, 0, 0), verts=20),
+                disc(k, N, bc + Vector((0, 0.005, 0)), 0.048, 0.004, m, 'spine_03', rot=(math.pi / 2, 0, 0), verts=20)]
     # the belly mask: a beast face holding the belt in its jaws
     fc = chest_pt(k, zb + 0.005, 0.085)
     mask = [ball(k, N, fc, 0.056, t, 'spine_01', sc=(1.1, 0.5, 0.95)),
@@ -472,10 +472,10 @@ def armor3(k, A):
             [spike(k, fc + Vector((e * 0.04, -0.01, 0.035)), (e * 0.7, 0.1, 1), 0.04, 0.01, t, 'spine_01') for e in (1, -1)],
             hoop(k, fc + Vector((0, -0.028, -0.045)), 0.022, 0.022, 0.006, t, 'spine_01', rot=(math.pi / 2, 0, 0))]
     S['chest'] = [chest_shell(k, A, 'armor', lambda p, r: 0.024 + lamellar(p, 0.038, 30, 0.01) if p.z < k.S3 - 0.1 else 0.016, trim=1, smooth=8),
-                  # the chest plate behind the mirrors, and a gilt collar
-                  breast(k, [m, t], k.Nc - 0.055, k.S3 - 0.08, half=1.2, bulge=0.02, pad=0.03, nu=14, nv=6),
+                  # the chest plate behind the mirrors: lamellae laced in crimson
+                  lace_grid(breast(k, [m, t], k.Nc - 0.055, k.S3 - 0.08, half=1.2, bulge=0.014, lame=4, pad=0.03, nu=14, nv=12), a, 14, 12, 3, frac=1),
                   breast(k, [m, t], k.Nc - 0.05, k.S3 - 0.06, half=1.1, bulge=0.012, pad=0.03, nv=5, back=True),
-                  gorget(k, t, 0.022, 0.034),
+                  gorget(k, m, 0.022, 0.034),
                   mirrors,
                   # the cords: down from the collar between the mirrors, knotted, round the ribs
                   strip(k, chest_pt(k, k.Nc - 0.03, 0.05), chest_pt(k, zr, 0.056), 0.02, 0.01, a, 'spine_03'),
@@ -504,6 +504,8 @@ def armor3(k, A):
             # the feathered upper edge, sweeping up and back to a point
             pts.append((x0 + s * 0.1 * q, hd.cy + 0.07 + 0.06 * q - 0.012 * (i % 2), k.EY + 0.02 + 0.2 * q ** 1.2 + 0.012 * (i % 2)))
         pts += [(x0 + s * 0.12, hd.cy + 0.1, k.T + 0.11), (x0 + s * 0.07, hd.cy - 0.02, k.EY + 0.13), (x0 + s * 0.02, hd.cy - 0.07, k.EY + 0.04)]
+        # kept small (60 %): a helmet's wings, not a crown
+        pts = [(x0 + (x - x0) * 0.6, root[1] + (y - root[1]) * 0.75, root[2] + (z - root[2]) * 0.6) for x, y, z in pts]
         wings.append(fin(k, pts, t, 'Head', thick=0.012))
         wings.append(disc(k, N, (x0 + s * 0.014, hd.cy - 0.025, k.EY + 0.0), 0.026, 0.005, t, 'Head', rot=(0, math.pi / 2, 0), verts=14))
         wings.append(ball(k, N, (x0 + s * 0.02, hd.cy - 0.025, k.EY + 0.0), 0.012, a, 'Head'))
@@ -516,7 +518,7 @@ def armor3(k, A):
                  brow(k, [(0, 0.035), (-0.055, 0.06), (-0.03, 0.1), (0, 0.125), (0.03, 0.1), (0.055, 0.06)], t),
                  ball(k, N, (0, front_y(k, k.EY + 0.075) - 0.05, k.EY + 0.075), 0.015, a, 'Head', sc=(1, 0.6, 1.2)),
                  # the spike, its cup and the silk tassel round it
-                 seg(k, N, top + Vector((0, 0, -0.025)), top + Vector((0, 0, 0.03)), 0.045, 0.02, t, 'Head', 14),
+                 seg(k, N, top + Vector((0, 0, -0.025)), top + Vector((0, 0, 0.03)), 0.045, 0.02, m, 'Head', 14),
                  ball(k, N, top + Vector((0, 0, 0.04)), 0.022, t, 'Head'),
                  seg(k, N, top + Vector((0, 0, 0.05)), top + Vector((0, 0, 0.17)), 0.009, 0.002, t, 'Head', 8),
                  [leaf(k, top + Vector((0, 0, 0.065)), (math.sin(b) * 0.55, math.cos(b) * 0.55 + 0.25, -0.5), 0.13, 0.02, a, 'Head', flat=0.012) for b in [i * 2 * math.pi / 8 for i in range(8)]]]
@@ -524,7 +526,7 @@ def armor3(k, A):
     for s in (1, -1):
         # a lamellar sleeve to mid arm, out of a beast's mouth
         S['shoulders'] += pauldron(k, s, [m, t], n=2, w=0.08, d=0.098, h=0.09, step=0.04, drop=0.03, grow=0.06, dx=0.13, dz=-0.035, arm=0.85, nu=10, nv=4)
-        S['shoulders'] += beast(k, s, (t, a))
+        S['shoulders'] += beast(k, s, (m, a))
     S['legs'] = [legs_shell(k, A, 'armor', lambda p, r: 0.012 + ((0.01 + lamellar(p, 0.04, 22, 0.008)) if r == 'Thighs' else 0.0), smooth=8)]
     for s in (1, -1):
         kn = knee(k, s, 0.032)
@@ -532,14 +534,14 @@ def armor3(k, A):
         # a lotus knee: a gilt boss in a ring of petals
         S['legs'] += [ball(k, N, kn, 0.05, m, bone, sc=(1, 0.55, 1.05)),
                       ball(k, N, kn + Vector((0, -0.02, 0)), 0.02, t, bone),
-                      [leaf(k, kn, (math.sin(b), -0.35, math.cos(b)), 0.075, 0.028, t, bone, flat=0.008, twist=-b) for b in (-1.9, -0.95, 0.0, 0.95, 1.9)]]
+                      [leaf(k, kn, (math.sin(b), -0.35, math.cos(b)), 0.075, 0.028, m, bone, flat=0.008, twist=-b) for b in (-1.9, -0.95, 0.0, 0.95, 1.9)]]
     S['hands'] = [hands_shell(k, A, 'armor', lambda p, r: 0.007 if r == 'Hands' else 0.02),
                   [cuff(k, s, [m, t], k.LA + 0.1, k.LA - 0.005, 0.06, 0.088, 'lowerarm_' + side(s)) for s in (1, -1)],
                   limb_hoops(k, 'x', k.HA - 0.035, 0.012, t, 0.022, ('lowerarm_l', 'lowerarm_r')),
-                  limb_hoops(k, 'x', k.LA + 0.14, 0.009, t, 0.025, ('lowerarm_l', 'lowerarm_r'))]
+                  limb_hoops(k, 'x', k.LA + 0.14, 0.009, a, 0.025, ('lowerarm_l', 'lowerarm_r'))]
     for s in (1, -1):
         S['hands'].append(ball(k, N, forearm(k, s, 0.5, up=0.042), 0.016, a, 'lowerarm_' + side(s), sc=(1.2, 1, 0.7)))
-    S['feet'] = [boot(k, A, k.CA - 0.04, lambda p: 0.03, cap=t, sole=a, upturn=1.0),
-                 [boot_cuff(k, s, [t, t], k.CA - 0.11, k.CA - 0.03, 0.03, 0.07, peak=0.07) for s in (1, -1)],
+    S['feet'] = [boot(k, A, k.CA - 0.04, lambda p: 0.03, cap=m, sole=a, upturn=1.0),
+                 [boot_cuff(k, s, [m, t], k.CA - 0.11, k.CA - 0.03, 0.03, 0.07, peak=0.07) for s in (1, -1)],
                  limb_hoops(k, 'z', k.FO + 0.09, 0.012, t, 0.034, ('calf_l', 'calf_r'))]
     return uv_box(S)

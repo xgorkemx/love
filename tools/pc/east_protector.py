@@ -42,7 +42,9 @@ def lamellar(p, row=0.05, cols=11, depth=0.011):
 
 def prot_shell(k, A, off, mats, trim=1, smooth=6, subdiv=0):
     """The chest shell over the protector's regions (torso, upper arms, top of the hips)."""
-    return lean(shell(k, A, lambda c, r: r in ('Torso', 'UpperArms') or (r == 'Hips' and c.z > k.P - 0.03), off, trim, smooth, Z(k.P - 0.03), mats, subdiv), 0.5)
+    # a little looser over the hips: the smoothing pulls the seat in, onto the trousers
+    off2 = lambda p, r: off(p, r) + 0.012 * smoothstep(k.Wst + 0.02, k.P - 0.02, p.z)
+    return lean(shell(k, A, lambda c, r: r in ('Torso', 'UpperArms') or (r == 'Hips' and c.z > k.P - 0.03), off2, trim, smooth, Z(k.P - 0.03), mats, subdiv), 0.5)
 
 
 def prot_legs(k, A, off, mats, smooth=6, ratio=0.6):

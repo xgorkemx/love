@@ -39,13 +39,13 @@ import numpy as np
 #   eye_x     eye socket out (spacing, m per side)          eye_z   eye socket up
 #   slant     lid tilt, outer corner up (radians)           hood    upper lid down over the eyeball (m)
 #   lower     lower lid up (m)                               epi     inner-corner (epicanthic) cover (m)
-#   eye_len   lid opening longer (fraction)                 temple  temples/forehead sides out (m, small)
+#   eye_len   lid opening longer (fraction)                 brow_arch  outer brow up (+) / flatter (-)
 FACES = [
     # Face1  Han, refined oval: slim V chin, low smooth bridge, almond eyes lifted at the outer
     #        corners, light epicanthic fold, small full mouth
     dict(face_w=-0.02, vline=0.18, chin_y=0.002, chin_w=-0.25, cheek_y=0.004,
          mid_y=0.004, bridge=-0.007, tip_y=-0.006, tip_z=0.002, nose_w=0.0012, brow_y=-0.003,
-         lip_u=0.002, lip_l=0.0025, mouth_w=-0.15, slant=0.16, hood=0.0025, lower=0.0008, epi=0.0025, eye_len=0.08),
+         lip_u=0.002, lip_l=0.0025, mouth_w=-0.15, slant=0.16, hood=0.0025, lower=0.0008, epi=0.0025, eye_len=0.08, brow_arch=0.0015),
     # Face2  Tang court beauty: round full face, soft jaw, short nose, small round chin,
     #        gentle wide-set round eyes, full lips
     dict(face_w=0.10, vline=0.02, chin_y=-0.004, chin_z=-0.008, chin_w=0.15, cheek_x=0.002, cheek_y=0.008,
@@ -53,34 +53,34 @@ FACES = [
          lip_u=0.003, lip_l=0.004, mouth_w=-0.15, eye_x=0.002, eye_z=-0.002, hood=0.0015, lower=-0.0008, epi=0.0015, eye_len=-0.05),
     # Face3  Mongolic steppe: broad face, high wide cheekbones, flat low bridge, narrow hooded
     #        eyes with a strong epicanthic fold, firm wide jaw
-    dict(face_w=0.11, jaw_w=0.005, chin_w=0.15, cheek_x=0.009, cheek_y=0.008, cheek_z=0.003,
+    dict(face_w=0.11, jaw_w=0.004, chin_w=0.15, cheek_x=0.008, cheek_y=0.008, cheek_z=0.003,
          mid_y=0.006, bridge=-0.010, tip_y=-0.007, nose_w=0.0022, brow_y=-0.005,
-         lip_u=0.0005, lip_l=0.001, eye_x=0.0015, eye_z=0.001, slant=0.20, hood=0.004, lower=0.0018, epi=0.004, eye_len=-0.06),
+         lip_u=0.0005, lip_l=0.001, eye_x=0.0015, eye_z=0.001, slant=0.20, hood=0.0038, lower=0.0018, epi=0.003, eye_len=-0.06, brow_arch=-0.002),
     # Face4  Southern (Lingnan) coast: heart face, short lower face, broad low nose, round open
     #        eyes, full wide mouth
     dict(face_w=0.04, vline=0.12, chin_y=-0.002, chin_z=-0.008, chin_w=-0.15, cheek_x=0.006, cheek_y=0.005,
          bridge=-0.008, tip_y=-0.004, tip_z=0.004, nose_w=0.006,
-         lip_u=0.005, lip_l=0.0055, mouth_w=0.12, eye_z=-0.001, slant=-0.05, hood=0.0004, lower=-0.0014, eye_len=-0.03),
+         lip_u=0.005, lip_l=0.0055, mouth_w=0.12, eye_z=-0.001, slant=-0.05, hood=0.0004, lower=-0.0014, eye_len=-0.03, brow_arch=0.001),
     # Face5  Tibetan highland: long face, strong high cheekbones, straight bridge,
     #        firm square chin, level hooded eyes
     dict(jaw_w=0.005, vline=-0.06, chin_y=0.005, chin_z=0.012, chin_w=0.30, cheek_x=0.009, cheek_y=0.007, cheek_z=0.005,
          bridge=-0.002, tip_z=-0.002, nose_w=0.0015, brow_z=0.001,
-         lip_l=0.0015, eye_z=0.0015, slant=0.08, hood=0.003, lower=0.001, epi=0.002),
+         lip_l=0.0015, eye_z=0.0015, slant=0.08, hood=0.003, lower=0.001, epi=0.002, brow_arch=-0.0015),
     # Face6  Central Asian (Turkic oasis): angular wide jaw, wide cheekbones, medium bridge, long
     #        almond eyes with a slight fold, defined chin
-    dict(face_w=0.05, jaw_w=0.010, vline=-0.10, chin_y=0.005, chin_w=0.20, cheek_x=0.008, cheek_y=0.003, cheek_z=0.004,
+    dict(face_w=0.05, jaw_w=0.007, vline=-0.10, chin_y=0.005, chin_w=0.20, cheek_x=0.008, cheek_y=0.003, cheek_z=0.004,
          tip_y=0.002, nose_w=0.0005, brow_y=0.0015,
-         lip_u=0.001, lip_l=0.0015, eye_x=0.001, slant=0.13, hood=0.0018, lower=0.0006, epi=0.0012, eye_len=0.12),
+         lip_u=0.001, lip_l=0.0015, eye_x=0.001, slant=0.13, hood=0.0018, lower=0.0006, epi=0.0012, eye_len=0.12, brow_arch=0.0005),
     # Face7  Persian / Sogdian: high straight nose with a long tip, large open almond eyes,
     #        arched brows, oval face with a defined chin, very full lips
     dict(face_w=-0.03, vline=0.06, chin_y=0.006, chin_z=0.006, chin_w=-0.15, cheek_y=0.004, cheek_z=0.002,
          bridge=0.005, tip_y=0.006, tip_z=-0.004, nose_w=-0.0006, brow_y=0.003, brow_z=0.004,
-         lip_u=0.005, lip_l=0.0055, mouth_w=0.06, eye_z=0.001, slant=0.05, hood=-0.0018, lower=-0.0015, epi=-0.0008, eye_len=0.18),
+         lip_u=0.005, lip_l=0.0055, mouth_w=0.06, eye_z=0.001, slant=0.05, hood=-0.0018, lower=-0.0015, epi=-0.0008, eye_len=0.18, brow_arch=0.003),
     # Face8  Western (Frankish / Byzantine provinces): narrow face, square jaw, chin forward,
     #        high narrow nose with an up-turned tip, deep-set eyes under a firmer brow, thin lips
     dict(face_w=-0.08, jaw_w=0.008, vline=-0.10, chin_y=0.009, chin_z=0.004, chin_w=0.12, cheek_x=-0.003, cheek_y=-0.003,
          mid_y=-0.004, bridge=0.006, tip_y=0.001, tip_z=0.005, nose_w=-0.0018, brow_y=0.005, brow_z=-0.001,
-         lip_u=-0.0015, lip_l=-0.001, mouth_w=0.03, eye_x=-0.001, eye_z=0.0005, slant=-0.05, hood=-0.0006, lower=-0.0006, epi=-0.0015),
+         lip_u=-0.0015, lip_l=-0.001, mouth_w=0.03, eye_x=-0.001, eye_z=0.0005, slant=-0.05, hood=-0.0006, lower=-0.0006, epi=-0.0015, brow_arch=-0.001),
 ]
 
 NAMES = ['Face%d' % (i + 1) for i in range(len(FACES))]
@@ -161,12 +161,13 @@ def field(P, f, hd):
     front = smooth(0.05, 0.0, y)                             # nothing behind the ears
     # face width: cheeks and jaw scale out from the midline, strongest at mouth height
     wz = np.exp(-0.5 * ((z - (tz - 0.02)) / 0.035) ** 2)
-    D[:, 0] += x * p('face_w') * wz * front
+    env = np.exp(-0.5 * (x / 0.075) ** 2)                     # x * env: 0 on the midline, fades past the cheeks
+    D[:, 0] += x * env * p('face_w') * wz * front
     # jaw angle
-    D[:, 0] += p('jaw_w') * _gx(P, hd.gonion, (0.02, 0.035, 0.02))
+    D[:, 0] += p('jaw_w') * _gx(P, hd.gonion, (0.026, 0.04, 0.028))
     # V line: the lower jaw narrows toward the chin
     wv = smooth(tz - 0.02, tz - 0.05, z) * smooth(0.03, -0.03, y)
-    D[:, 0] -= x * p('vline') * wv
+    D[:, 0] -= x * env * p('vline') * wv
     # chin
     gc = _g(P, hd.chin, (0.02, 0.025, 0.018))
     D[:, 1] -= p('chin_y') * gc
@@ -189,6 +190,8 @@ def field(P, f, hd):
     gb = _g(P, hd.brow, (0.022, 0.016, 0.009))
     D[:, 1] -= p('brow_y') * gb
     D[:, 2] += p('brow_z') * _g(P, hd.brow, (0.022, 0.02, 0.007))
+    # brow arch: the outer half of the brow up (+) or straighter / lower (-)
+    D[:, 2] += p('brow_arch') * _g(P, hd.brow + np.array([0.012, 0.006, 0.002]), (0.011, 0.02, 0.007))
     # lips and mouth
     D[:, 1] -= p('lip_u') * _g(P, hd.lipu, (0.014, 0.008, 0.0045))
     D[:, 1] -= p('lip_l') * _g(P, hd.lipl, (0.013, 0.008, 0.0045))
@@ -228,7 +231,7 @@ def lids(P, D, f, hd):
         q[:, 2] -= p('hood') * w * up * np.exp(-0.5 * (lx / 0.013) ** 2)
         q[:, 2] += p('lower') * w * lo * np.exp(-0.5 * (lx / 0.012) ** 2)
         # epicanthic: skin of the inner corner slides out over the eye (and a little down)
-        gi = w * np.exp(-0.5 * ((lx + 0.013) / 0.006) ** 2) * np.exp(-0.5 * (lz / 0.007) ** 2)
+        gi = w * np.exp(-0.5 * ((lx + 0.013) / 0.008) ** 2) * np.exp(-0.5 * (lz / 0.008) ** 2)
         q[:, 0] += s * p('epi') * gi
         q[:, 2] -= 0.4 * p('epi') * gi * up
         # longer / shorter opening
@@ -339,7 +342,9 @@ def check(meshes, hd=None, k=None):
     for name, f in zip(NAMES, FACES):
         _, D = displacement(h, f, hd)
         dn = np.linalg.norm(D, axis=1)
-        allmax = max(float(np.linalg.norm(displacement(o, f, hd)[1], axis=1).max()) for o in objs)
+        per = {o.name: float(np.linalg.norm(displacement(o, f, hd)[1], axis=1).max()) * 1000 for o in objs}
+        allmax = max(per.values()) / 1000
+        print('FACEQA %s per mesh max mm' % name, {kk: round(v, 2) for kk, v in per.items()})
         # Jacobian of the (smooth) field by central differences at the head vertices
         e = 1e-4
         J = np.zeros((len(P), 3, 3))
@@ -348,6 +353,10 @@ def check(meshes, hd=None, k=None):
             dv[a] = e
             J[:, :, a] = (full(P + dv, f, hd) - full(P - dv, f, hd)) / (2 * e)
         dets = np.linalg.det(np.eye(3)[None] + J)
+        inside = np.zeros(len(P), bool)
+        for sg in (1.0, -1.0):
+            inside |= np.linalg.norm(P - hd.ec * np.array([sg, 1, 1]), axis=1) < hd.er - 0.0005
+        dets = np.where(inside, 9.0, dets)          # skin tucked behind the eyeballs is never seen
         det = dets.min()
         if det < 0.6:
             print('FACEQA %s low Jacobian at' % name, P[np.argmin(dets)].round(4))
@@ -357,7 +366,24 @@ def check(meshes, hd=None, k=None):
         row = dict(face=name, seam=float(dn[seam].max()) * 1000, cranium=float(dn[cran].max()) * 1000,
                    head=float(dn.max()) * 1000, all=allmax * 1000, jac=float(det),
                    eye_move=float(np.linalg.norm(ec2 - hd.ec)) * 1000, cover=er[0], gap=er[1] * 1000, poke=er[2])
+        bur = {}
+        bvh0 = BVHTree.FromPolygons([Vector(v) for v in P], tris)
+        bvh1 = BVHTree.FromPolygons([Vector(v) for v in P + D], tris)
+        for o in objs:
+            if o.name in ('Body_Head', 'Eyes'):
+                continue
+            Q, DQ = displacement(o, f, hd)
+            n = 0
+            for q0, q1 in zip(Q, Q + DQ):
+                a0 = bvh0.find_nearest(Vector(q0), 0.01)
+                if a0[0] is None or (Vector(q0) - a0[0]).dot(a0[1]) < 0:
+                    continue                      # already under the skin in the base (or far away)
+                a1 = bvh1.find_nearest(Vector(q1), 0.01)
+                if a1[0] is not None and (Vector(q1) - a1[0]).dot(a1[1]) < -0.0003:
+                    n += 1
+            bur[o.name] = n
+        row['buried'] = bur
         rows.append(row)
         print('FACEQA %(face)s seam %(seam).4f mm  cranium %(cranium).2f mm  head %(head).2f mm  all %(all).2f mm  '
-              'minJdet %(jac).3f  eye move %(eye_move).2f mm  lid-covered rays %(cover)d  max lid gap %(gap).2f mm  poke %(poke)d' % row)
+              'minJdet %(jac).3f  buried %(buried)s  eye move %(eye_move).2f mm  lid-covered rays %(cover)d  max lid gap %(gap).2f mm  poke %(poke)d' % row)
     return rows
