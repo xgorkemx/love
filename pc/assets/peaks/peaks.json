@@ -170,50 +170,50 @@
     16.34
    ]
   },
-  "height": 99.7,
+  "height": 96.7,
   "kind": "cliff",
   "license": "project-original",
   "size": [
-   138.1,
-   99.7,
+   139.7,
+   96.7,
    45.5
   ],
   "source": "tools/pc/build_peaks.py",
   "tris": [
-   6212,
-   836
+   6660,
+   1016
   ],
   "under": 25.0
  },
  "cliff_slab_b": {
   "colliders": [
    [
-    -19.99,
-    -5.83,
+    -18.99,
+    -5.36,
     14.28,
     40.0
    ],
    [
-    7.01,
-    -5.83,
-    14.28,
+    2.01,
+    -7.36,
+    14.07,
     40.0
    ],
    [
-    23.01,
-    -8.83,
-    12.88,
+    22.01,
+    -8.36,
+    13.01,
     40.0
    ],
    [
-    -34.99,
-    -1.83,
-    9.78,
+    -33.99,
+    -2.36,
+    10.49,
     40.0
    ],
    [
     36.01,
-    -4.83,
+    -4.36,
     8.28,
     40.0
    ]
@@ -230,18 +230,18 @@
     13.0
    ]
   },
-  "height": 108.5,
+  "height": 107.3,
   "kind": "cliff",
   "license": "project-original",
   "size": [
    94.2,
-   108.5,
-   37.0
+   107.3,
+   45.5
   ],
   "source": "tools/pc/build_peaks.py",
   "tris": [
-   5676,
-   776
+   5956,
+   880
   ],
   "under": 25.0
  },
@@ -251,7 +251,7 @@
     -0.05,
     -0.71,
     5.52,
-    35.2
+    36.2
    ]
   ],
   "file": "crag_balanced.glb",
@@ -266,18 +266,18 @@
     6.4
    ]
   },
-  "height": 35.2,
+  "height": 36.2,
   "kind": "crag",
   "license": "project-original",
   "size": [
    18.1,
-   35.2,
-   15.5
+   36.2,
+   15.8
   ],
   "source": "tools/pc/build_peaks.py",
   "tris": [
-   2808,
-   460
+   2880,
+   520
   ],
   "under": 15.0
  },
@@ -285,7 +285,7 @@
   "colliders": [
    [
     -0.22,
-    -0.4,
+    -0.45,
     5.82,
     40.0
    ]
@@ -302,18 +302,18 @@
     7.33
    ]
   },
-  "height": 47.8,
+  "height": 47.4,
   "kind": "crag",
   "license": "project-original",
   "size": [
-   36.3,
-   47.8,
-   24.3
+   35.5,
+   47.4,
+   27.2
   ],
   "source": "tools/pc/build_peaks.py",
   "tris": [
-   3702,
-   544
+   4094,
+   644
   ],
   "under": 25.0
  },
@@ -356,18 +356,18 @@
     21.04
    ]
   },
-  "height": 62.0,
+  "height": 60.3,
   "kind": "danxia",
   "license": "project-original",
   "size": [
    71.5,
-   62.0,
+   60.3,
    43.5
   ],
   "source": "tools/pc/build_peaks.py",
   "tris": [
-   5800,
-   802
+   6096,
+   844
   ],
   "under": 25.0
  },
@@ -404,33 +404,39 @@
     15.3
    ]
   },
-  "height": 88.3,
+  "height": 87.9,
   "kind": "danxia",
   "license": "project-original",
   "size": [
    37.2,
-   88.3,
+   87.9,
    33.0
   ],
   "source": "tools/pc/build_peaks.py",
   "tris": [
-   4872,
-   650
+   5000,
+   724
   ],
   "under": 25.0
  },
  "karst_tower_a": {
   "colliders": [
    [
-    -1.58,
-    -0.16,
-    15.61,
+    -0.58,
+    -0.36,
+    15.23,
     40.0
    ],
    [
-    12.42,
-    -9.16,
+    -15.58,
+    5.64,
     5.52,
+    40.0
+   ],
+   [
+    13.42,
+    -8.36,
+    4.95,
     40.0
    ]
   ],
@@ -446,45 +452,51 @@
     20.05
    ]
   },
-  "height": 135.9,
+  "height": 136.4,
   "kind": "karst",
   "license": "project-original",
   "size": [
-   53.5,
-   135.9,
-   51.7
+   53.0,
+   136.4,
+   52.5
   ],
   "source": "tools/pc/build_peaks.py",
   "tris": [
-   5552,
-   776
+   5984,
+   884
   ],
   "under": 25.0
  },
  "karst_tower_b": {
   "colliders": [
    [
-    -1.26,
-    2.78,
+    -0.72,
+    3.32,
     16.91,
     40.0
    ],
    [
-    13.74,
-    -7.22,
+    13.28,
+    -7.68,
     6.51,
     40.0
    ],
    [
-    16.74,
-    4.78,
-    5.2,
+    -13.72,
+    -9.68,
+    5.82,
     40.0
    ],
    [
-    -12.26,
-    -11.22,
-    5.2,
+    -18.72,
+    3.32,
+    5.36,
+    40.0
+   ],
+   [
+    -3.72,
+    -14.68,
+    5.36,
     40.0
    ]
   ],
@@ -500,18 +512,18 @@
     22.34
    ]
   },
-  "height": 97.9,
+  "height": 93.6,
   "kind": "karst",
   "license": "project-original",
   "size": [
-   55.9,
-   97.9,
-   48.8
+   64.4,
+   93.6,
+   52.4
   ],
   "source": "tools/pc/build_peaks.py",
   "tris": [
-   5672,
-   774
+   6168,
+   976
   ],
   "under": 25.0
  },
@@ -542,18 +554,18 @@
     13.25
    ]
   },
-  "height": 180.3,
+  "height": 178.9,
   "kind": "karst",
   "license": "project-original",
   "size": [
-   41.6,
-   180.3,
-   34.7
+   39.1,
+   178.9,
+   33.5
   ],
   "source": "tools/pc/build_peaks.py",
   "tris": [
-   5688,
-   758
+   5784,
+   816
   ],
   "under": 25.0
  },
@@ -584,39 +596,39 @@
     27.68
    ]
   },
-  "height": 69.9,
+  "height": 68.5,
   "kind": "karst",
   "license": "project-original",
   "size": [
    60.9,
-   69.9,
+   68.5,
    59.8
   ],
   "source": "tools/pc/build_peaks.py",
   "tris": [
-   4720,
-   648
+   4952,
+   772
   ],
   "under": 25.0
  },
  "karst_twin": {
   "colliders": [
    [
-    -0.04,
-    0.22,
+    -0.21,
+    0.16,
     11.96,
     40.0
    ],
    [
-    16.96,
-    -4.78,
-    11.53,
+    17.79,
+    -4.84,
+    11.78,
     40.0
    ],
    [
-    28.96,
-    -6.78,
-    5.6,
+    30.79,
+    -7.84,
+    4.11,
     40.0
    ]
   ],
@@ -632,18 +644,18 @@
     14.33
    ]
   },
-  "height": 112.2,
+  "height": 109.2,
   "kind": "karst",
   "license": "project-original",
   "size": [
-   61.9,
-   112.2,
-   39.2
+   71.7,
+   109.2,
+   40.2
   ],
   "source": "tools/pc/build_peaks.py",
   "tris": [
-   6092,
-   826
+   6532,
+   976
   ],
   "under": 25.0
  },
@@ -728,18 +740,18 @@
     11.76
    ]
   },
-  "height": 57.2,
+  "height": 52.7,
   "kind": "stone",
   "license": "project-original",
   "size": [
    82.3,
-   57.2,
+   52.7,
    26.3
   ],
   "source": "tools/pc/build_peaks.py",
   "tris": [
-   5680,
-   802
+   5848,
+   828
   ],
   "under": 22.5
  }
