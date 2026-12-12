@@ -18,9 +18,9 @@ const C := Vector2((Terrain.X_MIN + Terrain.X_MAX) / 2.0, (Terrain.Z_MIN + Terra
 ## rows across, crest height low..high, colour (sRGB), pointed-peak height,
 ## noise frequency of its crests]
 const ROWS := [
-	[0.0, 820.0, 26, 170.0, 330.0, Color(0.27, 0.32, 0.40), 110.0, 0.0024],
-	[650.0, 1500.0, 16, 250.0, 450.0, Color(0.43, 0.50, 0.61), 170.0, 0.0017],
-	[1300.0, 2300.0, 14, 320.0, 560.0, Color(0.61, 0.68, 0.80), 260.0, 0.0012],
+	[0.0, 820.0, 26, 170.0, 330.0, Color(0.27, 0.32, 0.40), 70.0, 0.0011],
+	[650.0, 1500.0, 16, 250.0, 450.0, Color(0.43, 0.50, 0.61), 150.0, 0.0008],
+	[1300.0, 2300.0, 14, 320.0, 560.0, Color(0.61, 0.68, 0.80), 240.0, 0.0006],
 ]
 ## Snow line of each row (the shaders lay the snow on by height and slope):
 ## only the tallest summits of the middle and far rows carry any
@@ -38,7 +38,7 @@ func build(t: Terrain) -> void:
 	ridge.seed = 41
 	ridge.noise_type = FastNoiseLite.TYPE_SIMPLEX
 	ridge.fractal_type = FastNoiseLite.FRACTAL_RIDGED
-	ridge.fractal_octaves = 3
+	ridge.fractal_octaves = 4
 	var lump := FastNoiseLite.new()
 	lump.seed = 43
 	lump.frequency = 0.0009
@@ -72,7 +72,7 @@ func build(t: Terrain) -> void:
 			var soft := spike.get_noise_2d(cw.x * 0.35, cw.y * 0.35) * 0.5 + 0.5
 			var shape := lerpf(soft * soft * (3.0 - 2.0 * soft), pow(rn, 1.5 + sharpness * 2.5), sharpness)
 			var crest: float = lerpf(row[3], row[4], massif * (0.35 + 0.65 * shape))
-			var sp := maxf(spike.get_noise_2d(cw.x * (1.0 + ri * 0.4), cw.y * (1.0 + ri * 0.4)), 0.0)
+			var sp := maxf(spike.get_noise_2d(cw.x * 0.5 * (1.0 + ri * 0.3), cw.y * 0.5 * (1.0 + ri * 0.3)), 0.0)
 			crest += pow(clampf(sp * 1.8, 0.0, 1.0), 2.5) * float(row[6]) * sharpness * massif
 			for k in rows + 1:
 				var f := float(k) / rows
