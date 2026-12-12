@@ -706,7 +706,7 @@ def _hairline(L, P, front=0.048, nape=0.075):
     f = front - 0.006
     tab_a = [0, 15, 30, 45, 60, 75, 90, 108, 125, 145, 180]
     if front >= SWEPT_FRONT - 0.01:     # hair combed back: a natural, high, gently rounded hairline (no fringe)
-        tab_z = [ez + f - 0.002, ez + f - 0.003, ez + f - 0.007, ez + f - 0.014, ez + 0.036, ez + 0.020, ez + 0.010,
+        tab_z = [ez + f, ez + f - 0.003, ez + f - 0.010, ez + f - 0.019, ez + 0.032, ez + 0.019, ez + 0.010,
                  ez + 0.003, ez - 0.03, L.neck + nape + 0.012, L.neck + nape]
         return np.interp(th, tab_a, tab_z)
     tab_z = [ez + f - 0.011, ez + f - 0.005, ez + f + 0.004, ez + f + 0.003, ez + 0.030, ez + 0.019, ez + 0.010, ez + 0.003, ez - 0.03,
