@@ -909,12 +909,12 @@ def style_crownbun(sc, m):
 
     def stop(b):
         a = abs(math.atan2(math.sin(b), math.cos(b)))
-        if a < 0.95:
+        if a < 1.85:
             return lambda p, s: p[2] < ez + 0.04 and p[1] < -0.02
         return lambda p, s: p[2] < ez - 0.40 + 0.03 * math.cos(b) or (p[1] < 0.0 and p[2] < ez - 0.24)
 
     def stick(b):
-        return abs(math.atan2(math.sin(b), math.cos(b))) < 0.95
+        return abs(math.atan2(math.sin(b), math.cos(b))) < 1.85
     drape(sc, m, pole, nb=104, clump=5, margin=0.013, max_len=lambda b: 0.62, stop=stop, stick_fn=stick, seed=41,
           a0=0.06, front_max=0.0, layers=3)
     g, gn = sc.surface(pole)
@@ -974,7 +974,7 @@ def style_moustachegoatee(sc, m):
     rng = np.random.default_rng(71)
     nose, chin = sc.nose, sc.chin
     zb = sc.chin_bottom
-    zsub = nose[2] - 0.014                         # just under the nose (the subnasale)
+    zsub = nose[2] - 0.0165                        # just under the nose (the subnasale)
     zlip = sc.lip_low[2] + 0.006                   # the mouth line
     # moustache: four rows of roots on each side of the philtrum, combed out and down; the outer
     # clumps run past the mouth corners and droop toward the jaw
@@ -983,7 +983,7 @@ def style_moustachegoatee(sc, m):
             nj = 8
             for j in range(nj):
                 f = j / (nj - 1)
-                xr = 0.0018 + 0.0175 * f + rng.uniform(-0.0007, 0.0007)
+                xr = 0.0030 + 0.0165 * f + rng.uniform(-0.0007, 0.0007)
                 zr = zsub - 0.0018 * row - 0.006 * f ** 1.6 + rng.uniform(-0.0007, 0.0007)
                 root = np.array([sx * xr, nose[1] + 0.02, zr])
                 xt = 0.017 + 0.011 * f + 0.0022 * row + rng.uniform(-0.0015, 0.0015)   # where this clump turns down
@@ -1010,8 +1010,8 @@ def style_moustachegoatee(sc, m):
         u = rng.uniform(-1, 1)
         if k < 12:                                 # soul patch: just under the lower lip, narrowing down
             root = np.array([u * 0.0065, chin[1] - 0.01, zlip - 0.014 + rng.uniform(-0.0015, 0.0015)])
-            ln = 0.014 + rng.uniform(0, 0.006)
-            w = 0.0062 + rng.uniform(-0.0008, 0.0008)
+            ln = 0.021 + rng.uniform(0, 0.006)
+            w = 0.0068 + rng.uniform(-0.0008, 0.0008)
         else:                                      # chin tuft to the point below the chin
             zr = chin[2] + 0.010 - rng.uniform(0, 0.024)
             root = np.array([u * 0.019 * (1 - 0.2 * _ss(chin[2] - 0.004, chin[2] - 0.016, zr)), chin[1] - 0.01, zr])
@@ -1026,7 +1026,7 @@ BUILDERS = {'Hair_Topknot': style_topknot, 'Hair_LowPonytail': style_lowponytail
             'Hair_MoustacheGoatee': style_moustachegoatee}
 
 
-def _unbury(sc, m, deep=0.0008, clamp=0.0012):
+def _unbury(sc, m, deep=0.0006, clamp=0.0004):
     """The clump roots are tucked under the skin at the hairline (a soft edge): drop the faces
     that lie wholly under the head / body surface (never seen) and pull the remaining buried
     vertices up to `clamp` under the skin, so nothing sits deep inside the head (the face keys
