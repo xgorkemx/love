@@ -1033,6 +1033,7 @@ def make_hair(k, by, G=None):
             near = r_[2] < _hairline_soft(L, r_[None], front)[0] + 0.014
             if is_row or near:
                 r_ = r_ + np.array([0.0, 0.0, -rng.uniform(0.0, 0.008 if is_row else 0.005)])
+                w *= rng.uniform(0.5, 0.85) if w0 > 0.0105 else 1.0      # broad styles: finer clumps at the front
             ly = (0.3 if is_row else rng.uniform(0.15, 1.0)) * lay * (1 + 2.0 * _ss(ez + 0.04, ez + 0.10, r_[2]))
             # clumps from the hairline lie flat (no tufts standing off the forehead)
             ly *= 0.25 + 0.75 * _ss(0.008, 0.035, r_[2] - _hairline_soft(L, r_[None], front)[0])

@@ -1016,11 +1016,11 @@ def watchtower_ruin(b):
     """A ruined rammed-earth watchtower for the ridge crests: a tapering
     square tower with timber lacing, one corner fallen in, its broken top
     stepped and gnawed, a doorway high in one side and the slumped earth at
-    its foot. The footing runs 3 m below the origin for uneven crests."""
+    its foot. The footing runs 8 m below the origin for sharp crests."""
     rng = random.Random(400)
     W0, H0 = 6.6, 5.2                               # the sound lower part
     taper = 0.075                                    # width lost per metre of height
-    _frustum(b, 0, 0, -3.0, W0 + 3.0 * taper, W0 - H0 * taper, H0 + 3.0, 'rammed')
+    _frustum(b, 0, 0, -8.0, W0 + 8.0 * taper, W0 - H0 * taper, H0 + 8.0, 'rammed')
     for z in (1.2, 2.9, 4.4):                        # lacing courses of poplar poles
         w = W0 - z * taper + 0.08
         _frustum(b, 0, 0, z, w, w - 0.012, 0.12, 'darkwood')
@@ -1046,7 +1046,7 @@ def watchtower_ruin(b):
         lump(b, math.cos(a) * r, -math.sin(a) * r * 0.9, -0.4, rng.uniform(0.6, 1.3), rng.uniform(0.5, 1.1), rng.uniform(0.4, 1.0), 'rammed', 7, rng)
     for k in range(3):
         b.box(rng.uniform(-3, 3), rng.uniform(3.3, 4.4), -0.15, rng.uniform(1.2, 2.2), 0.16, 0.16, 'darkwood')   # fallen poles
-    b.collider(0, 0, -3.0, W0, W0, H0 + 3.0 + 1.6)
+    b.collider(0, 0, -8.0, W0, W0, H0 + 8.0 + 1.6)
 
 
 def _rammed_run(b, L, base, top_w, z_bot, heights, m='rammed', reeds=True):

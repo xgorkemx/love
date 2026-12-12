@@ -416,7 +416,7 @@ func _low(h: float, x: float, z: float, p: Vector2, meadow: float, meadow_h: flo
 
 # ------------------------------------------------------------------ the shaped ranges
 ## Cellular frequencies (1 / spacing in m) of the karst towers and the knolls.
-const TOWER_FREQ := 0.0042
+const TOWER_FREQ := 0.005
 const KNOLL_FREQ := 0.011
 
 ## Soft steps: flat ledges and short steep risers (`riser`: the share of each
@@ -574,36 +574,40 @@ func _relief(x: float, z: float, wx: float, road: float, old_mt: float) -> Vecto
 	# the ranges
 	if depth > 0.0:
 		var along := _hill.get_noise_2d(x * 0.45 + 517.0, z * 0.45 - 211.0) * 0.5 + 0.5
+		var sharp := _ridge.get_noise_2d(x, z) * 0.5 + 0.5
 		var period := 80.0 + _hill.get_noise_2d(x * 0.3 - 90.0, z * 0.3 + 40.0) * 22.0
 		var u := (depth + _warp.get_noise_2d(x * 2.5, z * 2.5) * 24.0) / period
 		var f := u - floorf(u)
 		var tri := f / 0.32 if f < 0.32 else (1.0 - f) / 0.68
 		var prof := lerpf(tri, tri * tri * (3.0 - 2.0 * tri), 0.3)
-		var top := minf(20.0 + 50.0 * maxf(u, 0.0), 210.0) * (0.72 + 0.56 * along)
+		# crests rise to pointed peaks where the ridged noise's lines cross them
+		var top := minf(26.0 + 56.0 * maxf(u, 0.0), 230.0) * (0.68 + 0.42 * along + 0.4 * sharp * sharp * sharp)
 		var ridges := top - 0.42 * top * (1.0 - prof)
 		ridges *= 1.0 - 0.55 * pow(v, 5.0) * smoothstep(20.0, 120.0, depth)
-		ridges = lerpf(ridges, _terrace(ridges, 15.0, 0.45), 0.5)
+		# ledges up the steep faces (the backs stay smooth)
+		ridges = lerpf(ridges, _terrace(ridges, 14.0, 0.45), 0.6 * (1.0 - smoothstep(0.2, 0.42, f)))
 		if west > 0.0:
 			# mesas: tiers of flat tops, each wall a short sheer step, canyons
-			var s := (depth + _warp.get_noise_2d(x * 1.7, z * 1.7) * 18.0) / 62.0
+			var s := (depth + _warp.get_noise_2d(x * 1.7, z * 1.7) * 18.0) / 58.0
 			var k := floorf(s)
-			var tier := minf((k + smoothstep(0.74, 0.96, s - k)) * 24.0 + 18.0, 125.0)
+			var tier := minf((k + smoothstep(0.72, 0.95, s - k)) * 30.0 + 20.0, 150.0)
 			tier = lerpf(tier, 12.0 + tier * 0.12, smoothstep(0.8, 0.9, v) * smoothstep(30.0, 70.0, depth))
 			tier = _terrace(tier, 6.5, 0.35)
 			ridges = lerpf(ridges, tier, west)
-		# karst towers rising out of the rows
+		# karst towers rising out of the rows: broad columns, near-sheer walls
+		# with shelves, a rounded top, a skirt of scree
 		var tg := smoothstep(40.0, 110.0, depth) * (1.0 - west)
 		if tg > 0.0:
 			var cv := _cellv.get_noise_2d(x, z)
-			if cv > 0.2:
+			if cv > -0.15:
 				var cd := (_cell.get_noise_2d(x, z) + 1.0) / TOWER_FREQ
-				var tr := 40.0 + 26.0 * fposmod(cv * 7.0, 1.0)
+				var tr := 36.0 + 26.0 * fposmod(cv * 7.0, 1.0)
 				var t := cd / tr
-				if t < 2.0:
-					var th := (150.0 + 110.0 * fposmod(cv * 13.0, 1.0)) * tg
-					var core := 1.0 - smoothstep(0.58, 1.0, t)
-					var tower := th * sqrt(core) * (1.0 - 0.2 * t * t) + th * 0.2 * (1.0 - smoothstep(0.9, 2.0, t))
-					tower = lerpf(tower, _terrace(tower, 19.0, 0.55), 0.6)
+				if t < 1.7:
+					var th := (140.0 + 120.0 * fposmod(cv * 13.0, 1.0)) * tg
+					var dome := 1.0 - 0.22 * minf(t / 0.72, 1.0) * minf(t / 0.72, 1.0)
+					var tower := th * dome * pow(1.0 - smoothstep(0.72, 1.0, t), 0.35) + th * 0.12 * (1.0 - smoothstep(0.95, 1.7, t))
+					tower = lerpf(tower, _terrace(tower, 22.0, 0.6), 0.5)
 					ridges = maxf(ridges, ridges * 0.4 + tower)
 		mt += ridges * smoothstep(0.0, 45.0, depth)
 	# passes: near a road the land comes down to the road's own level
@@ -728,6 +732,12 @@ func _bake() -> void:
 			control_b.set_pixel(i, j, Color(w[4], w[5], w[6], w[7]))
 
 
+## 0..1: how warm the bare rock is at x: red-brown sandstone in the west by
+## the desert, the cool blue-grey of an ink landscape in the other ranges.
+static func rock_warmth(x: float) -> float:
+	return smoothstep(-340.0, -460.0, x)
+
+
 static func canal_mask(x: float, z: float) -> float:
 	return (1.0 - smoothstep(CANAL_HALF - 1.8, CANAL_HALF - 0.2, absf(z - CANAL_Z))) * (1.0 - smoothstep(CANAL_X - 2.0, CANAL_X, absf(x)))
 
@@ -824,7 +834,10 @@ func _chunk_mesh(ci: int, cj: int, step: int) -> ArrayMesh:
 			var z := Z_MIN + j * CELL
 			verts.append(Vector3(x, heights[j * NX + i], z))
 			norms.append(_grid_normal(i, j))
-			cols.append(RAVINE_TINT.lerp(Color.WHITE, 1.0 - ravine[j * NX + i]))
+			# alpha: how warm the rock is (sandstone by the desert, cool grey in the ranges)
+			var c := RAVINE_TINT.lerp(Color.WHITE, 1.0 - ravine[j * NX + i])
+			c.a = rock_warmth(x)
+			cols.append(c)
 	for b in n - 1:
 		for a in n - 1:
 			var k := b * n + a

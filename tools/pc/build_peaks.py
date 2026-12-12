@@ -861,6 +861,46 @@ def footprint(m):
             "z": [round(float(-sel[:, 1].max()), 2), round(float(-sel[:, 1].min()), 2)], "r": round(r, 2)}
 
 
+def colliders(m, H):
+    """Upright cylinders that cover the piece's cut through the ground (z 1-3 m),
+    in Godot's axes: [[x, z, radius, height], ...] (radius a little inside the rock)."""
+    bvh = BVHTree.FromPolygons([Vector(p) for p in m.v], m.f)
+    lo, hi = m.v.min(axis=0), m.v.max(axis=0)
+    step = 1.0
+    xs = np.arange(lo[0], hi[0] + step, step)
+    ys = np.arange(lo[1], hi[1] + step, step)
+    inside = np.zeros((len(ys), len(xs)), bool)
+    for j, y in enumerate(ys):
+        for i, x in enumerate(xs):
+            # inside when a ray along +x crosses the surface an odd number of times at z = 2
+            n, p = 0, Vector((x, y, 2.0))
+            for _ in range(40):
+                hit, _, _, _ = bvh.ray_cast(p, Vector((1, 0, 0)))
+                if hit is None:
+                    break
+                n += 1
+                p = hit + Vector((1e-3, 0, 0))
+            inside[j, i] = n % 2 == 1
+    total = inside.sum()
+    out = []
+    left = inside.copy()
+    while left.sum() > 0.06 * total and len(out) < 24:
+        # the cell deepest inside what is left: the centre of the next cylinder
+        best, bi, bj = -1, 0, 0
+        pts = np.argwhere(left)
+        empty = np.argwhere(~inside)
+        for (j, i) in pts[:: max(1, len(pts) // 1500)]:
+            d = np.min(np.hypot(empty[:, 0] - j, empty[:, 1] - i)) if len(empty) else 99
+            if d > best:
+                best, bi, bj = d, i, j
+        r = max(best * step * 0.92, 1.0)
+        cx, cy = xs[bi], ys[bj]
+        yy, xx = np.mgrid[0:len(ys), 0:len(xs)]
+        left &= np.hypot(xs[xx] - cx, ys[yy] - cy) > r * 1.05
+        out.append([round(float(cx), 2), round(float(-cy), 2), round(float(r), 2), round(float(min(H, 40.0)), 1)])
+    return out
+
+
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     qa = "--qa" in argv
@@ -884,11 +924,12 @@ def main():
                                   export_vertex_color='ACTIVE', export_all_vertex_colors=False,
                                   export_normals=True, export_texcoords=False, export_materials='EXPORT')
         lo, hi = l0.v.min(axis=0), l0.v.max(axis=0)
+        rock = M(l0.v, [f for f in l0.f if l0.c[f[0], 3] < 0.9])     # (without the pines)
         man[name] = {"file": name + ".glb", "height": round(float(hi[2]), 1),
                      "size": [round(float(hi[0] - lo[0]), 1), round(float(hi[2]), 1), round(float(hi[1] - lo[1]), 1)],
-                     "under": round(float(-lo[2]), 1), "foot": footprint(l0), "tris": [l0.tris, l1.tris],
+                     "under": round(float(-lo[2]), 1), "foot": footprint(rock), "colliders": colliders(rock, float(hi[2])), "tris": [l0.tris, l1.tris],
                      "kind": name.split("_")[0], "license": "project-original", "source": SOURCE}
-        print("PEAK", name, man[name]["size"], "tris", l0.tris, l1.tris, "foot", man[name]["foot"])
+        print("PEAK", name, man[name]["size"], "tris", l0.tris, l1.tris, "foot", man[name]["foot"], "cols", man[name]["colliders"])
         if qa:
             sys.path.insert(0, "/root/.claude/skills/blender-asset-qa/scripts")
             import qa_check

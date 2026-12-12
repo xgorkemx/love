@@ -20,11 +20,13 @@ uniform bool lite = false;
 varying vec3 wpos;
 varying vec3 wnorm;
 varying vec3 tint_v;   // vertex colour: the ravine darkens its rock
+varying float warm_v;  // vertex alpha: 1 warm sandstone (the west), 0 cool grey rock (the ranges)
 
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnorm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	tint_v = COLOR.rgb;
+	warm_v = COLOR.a;
 	TANGENT = normalize(cross(NORMAL, vec3(0.0, 0.0, 1.0)));
 	BINORMAL = normalize(cross(TANGENT, NORMAL));
 }
@@ -72,7 +74,12 @@ void fragment() {
 		vec3 a2 = texture(albedo_layers, vec3(uv * 0.23 + 0.37, float(k))).rgb;
 		vec3 n1 = texture(normal_layers, vec3(uv, float(k))).rgb;
 		vec3 r1 = texture(arm_layers, vec3(uv, float(k))).rgb;
-		alb += mix(a1, mix(a1, a2, 0.5), far_mix) * layer_tint[k] * wk;
+		vec3 c = mix(a1, mix(a1, a2, 0.5), far_mix) * layer_tint[k];
+		if (k == 3) {
+			// the ranges' rock: the sandstone greyed to cool ink tones away from the desert
+			c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))) * vec3(0.9, 0.98, 1.1), c, 0.25 + 0.75 * warm_v);
+		}
+		alb += c * wk;
 		nrm += n1 * wk;
 		arm += r1 * wk;
 	}
