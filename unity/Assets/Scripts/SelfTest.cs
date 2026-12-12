@@ -4974,6 +4974,12 @@ namespace Jade
                 ("forest", -1220f, -440f, 180f, 12f, 9f),
                 ("forest2", -1220f, -440f, 40f, 18f, 8f),
                 ("city_edge", -84f, 120f, 180f, 14f, 12f),
+                // the rock towers (Peaks): out of the north gate, down the south road, the desert edge, the ravine mouth, Constantinople's plains
+                ("peaks_north_gate", 5f, -200f, 180f, 3f, 12f),
+                ("peaks_south_road", -25f, 400f, 0f, 3f, 12f),
+                ("peaks_west_desert", 400f, -5f, 90f, 3f, 12f),
+                ("peaks_ravine", -470f, -20f, 270f, 3f, 12f),
+                ("peaks_plains", -1300f, -230f, 180f, 3f, 12f),
             };
             foreach (var v in views)
             {
@@ -5002,6 +5008,8 @@ namespace Jade
                 yield return Shot("scene_" + v.name, 14);
                 Note("scene " + v.name + " at " + at + " patches " + (GrassField.I != null ? GrassField.I.PatchCount : 0));
             }
+            Note("scene: peaks " + Peaks.Placed + " placed, " + Peaks.Solid + " solid, from " + Peaks.Templates + " models");
+            Check(Peaks.Placed > 60, "only " + Peaks.Placed + " rock towers and cliffs stand round the region");
             // the scans from nature: they stand in the world, and one of each kind is looked at from close by
             Note("scene: scans ready " + Nature.Ready + ", placed " + Nature.Placed + " in " + Nature.Stands.Count + " spots");
             Check(Nature.Ready, "the scanned trees, rocks and plants are not in this build");

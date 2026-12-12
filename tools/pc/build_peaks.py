@@ -585,7 +585,7 @@ def karst_tower_a():
     H, R = 125.0, 14.0
     prof = lambda t: 1.2 - 0.5 * t + 0.25 * bump(t, 0.58, 0.13) + 0.32 * bump(t, 0.9, 0.06) + 0.25 * bump(t, 0.0, 0.12)
     hi = lathe(H, R, prof, flutes=13, flute_d=0.1, lean=(10.0, -5.0), seed=3, cross=0.3, dome=0.55, notch_d=0.09)
-    return H, finish(hi, H, 3, lambda m: colour_karst(m, H, 3), 4800, 600, karst_veg(H, 10, 14, side=3))
+    return H, finish(hi, H, 3, lambda m: colour_karst(m, H, 3), 4600, 600, karst_veg(H, 10, 14, side=3))
 
 
 @piece
@@ -594,7 +594,7 @@ def karst_tower_b():
     H, R = 85.0, 20.0
     prof = lambda t: 1.15 - 0.42 * t - 0.12 * smooth(0.42, 0.5, t) + 0.1 * bump(t, 0.3, 0.1) + 0.3 * bump(t, 0.88, 0.07)
     hi = lathe(H, R, prof, flutes=16, flute_d=0.08, lean=(-7.0, 4.0), seed=5, cross=0.32, dome=0.45, notches=6, notch_d=0.1)
-    return H, finish(hi, H, 5, lambda m: colour_karst(m, H, 5), 4500, 560, karst_veg(H, 12, 16, side=3, top_frac=0.8))
+    return H, finish(hi, H, 5, lambda m: colour_karst(m, H, 5), 4400, 560, karst_veg(H, 12, 16, side=3, top_frac=0.8))
 
 
 @piece
@@ -626,7 +626,7 @@ def karst_twin():
               lean=(10.0, -3.0), seed=12, cross=0.3, rings=80, under=21.0)
     b.v += np.array([20.0, 6.0, 0.0])
     hi = remesh(a.add(b), 0.9)
-    return H, finish(hi, H, 11, lambda m: colour_karst(m, H, 11), 5200, 680,
+    return H, finish(hi, H, 11, lambda m: colour_karst(m, H, 11), 4700, 600,
                      lambda rock, rng: find_spots(rock, rng, H, 14, 14, 0.55, (8, 14), side_pines=3))
 
 
@@ -663,7 +663,7 @@ def cliff_slab_a():
     hi = remesh(hi, 1.1)
     H = float(hi.v[:, 2].max())
     col = lambda mm: colour_karst(mm, H, 21, moss=1.1)
-    return H, finish(hi, H, 21, col, 5600, 760,
+    return H, finish(hi, H, 21, col, 4700, 600,
                      lambda rock, rng: find_spots(rock, rng, H, 14, 18, 0.5, (8, 14), side_pines=4))
 
 
@@ -674,7 +674,7 @@ def cliff_slab_b():
     hi = remesh(hi, 1.0)
     H = float(hi.v[:, 2].max())
     col = lambda mm: colour_karst(mm, H, 31)
-    return H, finish(hi, H, 31, col, 5200, 700,
+    return H, finish(hi, H, 31, col, 4500, 580,
                      lambda rock, rng: find_spots(rock, rng, H, 10, 14, 0.35, (8, 13), side_pines=4))
 
 
@@ -720,7 +720,7 @@ def danxia_buttress_a():
     in by its beds, a green fleece on its head."""
     H = 60.0
     m = danxia(36.0, 22.0, H, 41, 2.2, 3, 0.6)
-    return H, finish(m, H, 41, lambda mm: colour_danxia(mm, H, 41, 2.2), 5400, 700,
+    return H, finish(m, H, 41, lambda mm: colour_danxia(mm, H, 41, 2.2), 5200, 640,
                      lambda rock, rng: find_spots(rock, rng, H, 5, 20, 0.72, (5, 9), shrub_s=(1.8, 3.5)))
 
 

@@ -55,6 +55,8 @@ namespace Jade
                 foreach (object w in kit.Water) Reflections.Pool(w, root);
             }
             Reflections.CityProbes();
+            // the rock towers and cliffs round the region (world.json "peaks")
+            try { Peaks.Build(parent); } catch (System.Exception e) { Debug.LogException(e); }
         }
 
         /// <summary>The box colliders a manifest lists for a model.</summary>

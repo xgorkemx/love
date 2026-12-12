@@ -13,7 +13,7 @@ city side, z up, the wall's centre line on y = 0.  In the game (Godot axes)
     wall_0  20 m curtain, plain             wtower_0  bastion with a watch pavilion
     wall_1  20 m curtain with a ramp        wtower_1  corner tower, cross-ridged roof
     wall_2  20 m curtain with a guard hut   wtower_2  gate-flank tower, two storeys
-    wall_3  10 m curtain (to the corners)   gate_0 / gate_1  city gates (passage 6.2 m clear)
+    wall_3  10 m curtain (to the corners)   gate_0 / gate_1  city gates (passage 6.4 m clear, 9 m high)
 
 `python3 walls.py place` writes extras_walls.json (placements round the old
 wall line, |x|, |z| = 130, gates on the axes).
@@ -564,7 +564,7 @@ def wtower(M, v):
 
 
 # ------------------------------------------------------------------ gates
-GW_, GD_, GH_ = 30.0, 18.0, 12.0           # gate platform: width along the wall, depth, floor height
+GW_, GD_, GH_ = 30.0, 18.0, 13.0           # gate platform: width along the wall, depth, floor height
 PW, PS, PT, PH = 7.0, 7.0, 5.4, 9.0        # passage: width, height of its upright sides, top width, crown
 FR = 0.85                                  # the stone surround of the passage mouths
 
@@ -587,7 +587,9 @@ def gate_face(M, v):
          (PW / 2 + FR, PS + 0.25), (PW / 2 + FR, -0.6)]
     i = [(PW / 2 - 0.12, -0.6), (PW / 2 - 0.12, PS - 0.05), (PT / 2 - 0.1, PH - 0.1), (-PT / 2 + 0.1, PH - 0.1),
          (-PW / 2 + 0.12, PS - 0.05), (-PW / 2 + 0.12, -0.6)]
-    M.prism(o + i, -GD_ / 2 - 0.4, -GD_ / 2 + 1.3, 't_stone', axis='y')
+    # (put in after the passage is cut, so its reveal stays stone; it stands 0.12 into the mouth,
+    # less than the timber lining does, so the way through is as wide as before)
+    M.prism(o + i, -GD_ / 2 - 0.4, -GD_ / 2 + 1.3, 't_stone', axis='y', k='ins')
     # a moulding round its outer edge and a keystone block at the crown
     o2 = [(-PW / 2 - FR - 0.22, -0.6), (-PW / 2 - FR - 0.22, PS + 0.3), (-PT / 2 - FR * 0.7 - 0.2, PH + FR + 0.22),
           (PT / 2 + FR * 0.7 + 0.2, PH + FR + 0.22), (PW / 2 + FR + 0.22, PS + 0.3), (PW / 2 + FR + 0.22, -0.6)]
@@ -595,7 +597,7 @@ def gate_face(M, v):
                   (-PT / 2 - FR * 0.7 + 0.1, PH + FR - 0.1), (-PW / 2 - FR + 0.1, PS + 0.2), (-PW / 2 - FR + 0.1, -0.6)],
             -GD_ / 2 - 0.28, -GD_ / 2 + 1.0, 't_stone_grey', axis='y')
     M.prism([(-0.75, PH - 0.12), (0.75, PH - 0.12), (0.95, PH + FR + 0.35), (-0.95, PH + FR + 0.35)],
-            -GD_ / 2 - 0.55, -GD_ / 2 + 1.0, 't_stone_grey', axis='y')
+            -GD_ / 2 - 0.55, -GD_ / 2 + 1.0, 't_stone_grey', axis='y', k='ins')
     # the gate's name over the mouth: a lacquered tablet in a red frame on a stone back
     zb = PH + FR + 0.45
     th = min(1.25, zt - 0.5 - zb)
@@ -611,7 +613,7 @@ def gate_face(M, v):
     # their stone feet
     with batch(M):
         for x in bxs:
-            M.box(x, _yf(1.4) - 0.2, 1.38, 1.9, 1.3, 0.3, 't_stone_grey')
+            M.box(x, _yf(1.4) + 0.15, 1.38, 1.9, 1.3, 0.3, 't_stone_grey')
     # stone string courses across the bays (not across the mouth or the buttresses)
     x0 = PW / 2 + FR + 0.1
     with batch(M):
@@ -628,7 +630,7 @@ def gate_face(M, v):
         M.box(0, _yf(z) + 0.4 - out, z, w + 2 * out, 0.8, 0.26, 't_brick_grey' if j else 't_stone_grey')
     # stone rain spouts through the cornice
     with batch(M):
-        for x in (-13.0, -9.2, 9.2, 13.0):
+        for x in (-10.15, -5.4, 5.4, 10.15):
             M.box(x, _yf(zt) - 0.35, zt - 0.95, 0.3, 1.2, 0.26, 't_stone_grey')
     # banners hung from the parapet in the bays between the buttresses: a bracket
     # into the parapet, a cross-bar, the cloth with a dark hem and two tails
@@ -637,7 +639,7 @@ def gate_face(M, v):
     for x in (-9.0, 9.0, -13.4, 13.4):
         zc = GH_ + 0.75
         hang = 5.4 if abs(x) < 10 else 4.2
-        M.box(x, yb + 0.5, zc - 0.1, 0.16, 1.2, 0.16, 't_timber_dark')
+        M.box(x, yb + 0.38, zc - 0.1, 0.16, 0.95, 0.16, 't_timber_dark')
         M.box(x, yb, zc - 0.06, 1.9, 0.12, 0.12, 't_timber_dark')
         M.box(x, yb + 0.06, zc - hang, 1.5, 0.05, hang - 0.02, cloth)
         M.box(x, yb + 0.06, zc - hang - 0.02, 1.56, 0.08, 0.3, 't_cloth_indigo')
