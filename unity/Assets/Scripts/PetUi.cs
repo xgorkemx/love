@@ -133,6 +133,85 @@ namespace Jade
             return Pets.IsOut(d.Id) ? "Send away" : "Call";
         }
 
+        // ------------------------------------------------ the animals that are out, beside the minimap
+
+        const float BarPic = 64f, BarStep = 80f;
+        static GUIStyle barText;
+        static readonly List<PetDef> barPets = new List<PetDef>();
+
+        /// <summary>The animals that are out, in the order they stand in the bar: collector, fighter, mount.</summary>
+        public static List<PetDef> BarPets()
+        {
+            barPets.Clear();
+            foreach (string kind in Pets.Kinds)
+            {
+                var d = Pets.Get(Pets.OutOf(kind));
+                if (d != null) barPets.Add(d);
+            }
+            return barPets;
+        }
+
+        /// <summary>The place of portrait `i` of `n`, left of the minimap (canvas units).</summary>
+        public static Rect BarSlot(float w, int i, int n) => new Rect(w - 204f - 14f - (n - i) * BarStep + 8f, 14f, BarPic + 8f, BarPic + 48f);
+
+        public static bool BarContains(Vector2 m, float w)
+        {
+            int n = BarPets().Count;
+            for (int i = 0; i < n; i++)
+                if (BarSlot(w, i, n).Contains(m)) return true;
+            return false;
+        }
+
+        static Color BarEdge(string kind) => kind == "pickup" ? Gold : kind == "attack" ? new Color(0.75f, 0.35f, 0.28f) : new Color(0.45f, 0.62f, 0.85f);
+
+        /// <summary>
+        /// Portraits of the animals that are out, at the top right beside the
+        /// minimap: the picture in a frame, a fighter's level and the bar of
+        /// its EXP, the name.  A click opens the Companions window at its kind.
+        /// </summary>
+        public static void Portraits(Hud h, Player p)
+        {
+            var list = BarPets();
+            if (list.Count == 0) return;
+            if (barText == null) barText = new GUIStyle(h.Small2) { fontSize = 11, alignment = TextAnchor.MiddleCenter, clipping = TextClipping.Clip, wordWrap = false };
+            Vector2 m = Event.current.mousePosition;
+            for (int i = 0; i < list.Count; i++)
+            {
+                var d = list[i];
+                Rect s = BarSlot(h.W, i, list.Count);
+                var fr = new Rect(s.x + 1f, s.y, BarPic + 6f, BarPic + 6f);
+                bool over = s.Contains(m);
+                h.Box(new Rect(fr.x - 2f, fr.y - 2f, fr.width + 4f, fr.height + 4f), over ? Color.Lerp(BarEdge(d.Kind), Color.white, 0.35f) : BarEdge(d.Kind), 5f);
+                h.Box(fr, new Color(0.06f, 0.05f, 0.04f, 1f), 4f);
+                var pic = Pets.ItemPicture(Pets.ItemOf(d.Id));
+                if (pic != null) GUI.DrawTexture(new Rect(fr.x + 3f, fr.y + 3f, BarPic, BarPic), pic, ScaleMode.ScaleToFit, false);
+                float y = fr.yMax + 5f;
+                if (d.Kind == "attack")
+                {
+                    int lv = Pets.Level(d.Id);
+                    float part = lv >= Pets.MaxLevel(p.Level, p.MaxLevel) ? 1f : Mathf.Clamp01(Pets.ExpOf(d.Id) / (float)Mathf.Max(1, Pets.ExpToNext(lv)));
+                    var br = new Rect(s.x, y, s.width, 7f);
+                    h.Box(br, new Color(0.3f, 0.24f, 0.16f, 1f));
+                    h.Box(new Rect(br.x + 1f, br.y + 1f, br.width - 2f, br.height - 2f), new Color(0.05f, 0.04f, 0.03f, 1f));
+                    if (part > 0.01f) h.Box(new Rect(br.x + 1f, br.y + 1f, (br.width - 2f) * part, br.height - 2f), new Color(0.4f, 0.75f, 0.45f));
+                    y += 9f;
+                    h.Text(new Rect(s.x - 4f, y, s.width + 8f, 14f), "Lv " + lv, barText, Gold);
+                    y += 13f;
+                }
+                h.Text(new Rect(s.x - 4f, y, s.width + 8f, 14f), d.Name, barText, Pets.Green);
+                if (!MMORPGWindowManager.MenuOpen && !OptionsUi.Open && !OptionsUi.HelpOpen && GUI.Button(s, GUIContent.none, GUIStyle.none))
+                {
+                    int tab = System.Array.IndexOf(Pets.Kinds, d.Kind);
+                    if (Open && Tab == tab) Show(false);
+                    else
+                    {
+                        Tab = Mathf.Max(0, tab);
+                        Show(true);
+                    }
+                }
+            }
+        }
+
         public static void Draw(Hud h, Player p)
         {
             if (!Open) return;

@@ -141,7 +141,7 @@ namespace Jade
             if (Loading == "") ItemPics.Tick();
             Rect win = TeleportRect();
             Vector2 m = new Vector2(Input.mousePosition.x / k, (Screen.height - Input.mousePosition.y) / k);
-            MouseOverUi = (TeleportOpen && win.Contains(m)) || MapOpen || MapRect().Contains(m) || BagUi.Contains(m, w) || SkillUi.Contains(m, w) || CharacterWindowController.Contains(m, w) || MMORPGWindowManager.MenuOpen || LookUi.Contains(m, w) || QuestUi.Contains(m, w) || PetUi.Contains(m, w) || MallUi.Contains(m, w) || LoginUi.Open || Typing;
+            MouseOverUi = (TeleportOpen && win.Contains(m)) || MapOpen || MapRect().Contains(m) || BagUi.Contains(m, w) || SkillUi.Contains(m, w) || CharacterWindowController.Contains(m, w) || MMORPGWindowManager.MenuOpen || LookUi.Contains(m, w) || QuestUi.Contains(m, w) || PetUi.Contains(m, w) || PetUi.BarContains(m, w) || MallUi.Contains(m, w) || LoginUi.Open || Typing;
             if (Player.Me != null && Loading == "" && !Online.Active && !LoginUi.Open)
             {
                 BagUi.Tick(Player.Me);
@@ -337,6 +337,7 @@ namespace Jade
                 MapView.Small(mr, p, white, k);
                 if (Options.Now.Hints) Text(new Rect(mr.x, mr.yMax + 4f, mr.width, 18f), KeyboardInputManager.Hint("map") + ": map", small, new Color(1f, 1f, 1f, 0.55f));
             }
+            if (!MapOpen) PetUi.Portraits(this, p);
             LowHealth(p);
             if (MapOpen)
             {

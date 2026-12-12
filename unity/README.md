@@ -434,6 +434,9 @@ fighters and ten mounts. They are bought with gold in the Companions window
 
 - Collectors fetch what lies within their range into the bag (the kitten
   goes for equipment first, the piglet for the most valuable thing).
+- The animals that are out show as portraits at the top right, left of the
+  minimap: picture, name, and for a fighter its level and EXP bar. A click
+  on a portrait opens the Companions window at its kind.
 - Fighters bite the monster being fought. They earn a share of the owner's
   experience, never pass the owner's level, grow in size, bite harder and
   faster with level, and each has its own gift (bleed, slow, stun, critical

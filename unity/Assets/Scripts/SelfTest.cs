@@ -2782,6 +2782,17 @@ namespace Jade
             yield return Frames(3);
             var cat = PetActor.All.Find(a => a.Def == tiger);
             Check(cat != null && cat.Level == 1, "no tiger in the world");
+
+            // both stand in the bar at the top right, beside the minimap, with their pictures
+            var barList = PetUi.BarPets();
+            Check(barList.Count == 2 && barList[0] == corgi && barList[1] == tiger, "the bar beside the minimap does not show the corgi and the tiger");
+            float barW = Hud.I.W;
+            Rect slotA = PetUi.BarSlot(barW, 0, 2), slotB = PetUi.BarSlot(barW, 1, 2);
+            Check(slotA.x > barW * 0.5f && slotA.xMax <= slotB.x && slotB.xMax <= barW - 204f && slotA.y >= 0f, "the pet portraits are not left of the minimap: " + slotA + " " + slotB);
+            Check(PetUi.BarContains(slotB.center, barW) && !PetUi.BarContains(new Vector2(barW * 0.5f, 450f), barW), "the pet portraits do not take the mouse where they stand");
+            yield return Frames(8);
+            Check(Pets.ItemPicture(Pets.ItemOf("pet_corgi")) != null && Pets.ItemPicture(Pets.ItemOf("pet_tiger")) != null, "a pet portrait has no picture");
+            yield return Shot("96_pet_bar", 2);
             if (cat != null)
             {
                 float small = cat.Height;
@@ -4360,7 +4371,8 @@ namespace Jade
             var shown = new HashSet<string>();
             for (int i = 0; i < G.DeckCount; i++)
             {
-                G.DeckEnds(i, 3f, out Vector3 a, out Vector3 b, out string kind);
+                // the ends lie just off the deck: in the city a house or a wall may stand a few steps beyond a bridge
+                G.DeckEnds(i, 1.5f, out Vector3 a, out Vector3 b, out string kind);
                 Check(G.Walkable(a.x, a.z) && G.Walkable(b.x, b.z), "bridge " + i + " (" + kind + "): a bank end is not walkable");
                 Vector3 mid = (a + b) * 0.5f;
                 Check(G.DeckAt(mid.x, mid.z, out float deckY) && deckY > G.TerrainAt(mid.x, mid.z) + 0.3f && G.Walkable(mid.x, mid.z), "bridge " + i + " (" + kind + "): the middle is not a deck over the stream bed");
