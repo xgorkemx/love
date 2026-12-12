@@ -119,6 +119,8 @@ func create_character(u: String, app: Dictionary, char_name: String) -> Dictiona
 		# the body: five heights and five weights, 2 is the middle one
 		"height": clampi(int(app.get("height", 2)), 0, 4), "weight": clampi(int(app.get("weight", 2)), 0, 4)}
 	var c := Game.new_character(clean, char_name)
+	# the first gear: armor, protector or garment, as chosen on the design screen
+	Items.starter_gear(c, String(app.get("gear", "")))
 	c.id = "s%d_%d" % [Time.get_unix_time_from_system(), randi() % 100000]
 	accounts[u].characters.append(c)
 	names[char_name.to_lower()] = u

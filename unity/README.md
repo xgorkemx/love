@@ -45,7 +45,11 @@ logo and frames (`tools/unity/bake_ui.py` paints them into
 3. **Character design.** Name with a **Check** button (the server answers
    whether the name is free and allowed), gender, class (Blade Warden, Iron
    Knight or Wind Archer, each holding its starting weapon), hair and its colour,
-   skin, height, weight, clothes. The figure can be turned by dragging and
+   skin, height, weight, and the kind of the first gear: **Armor**
+   (Ironbound: defence and life), **Protector** (Hardened Leather: even) or
+   **Garment** (Linen: against magic, and spirit). The figure stands in what
+   the server will give: the level 1 chest, legs and feet pieces of that
+   kind and the class's level 1 weapon. It can be turned by dragging and
    looked at close ("Face") or whole. **Confirm** has the server make the
    character and returns to the selection screen with the new one chosen;
    **Cancel** returns without making one.
@@ -380,6 +384,15 @@ materials (`AvatarView.Tinted`).
 - the nine armour sets of the shops in their own materials (Blackened Iron,
   Bronze Scale, Dawn Plate; Rawhide, Oxblood Hide, Stormhide; Hemp Robe,
   Cloudsilk, Sunweave). Armour takes the outfit's place where it is worn;
+  every worn piece is drawn in its own kind and band, slot by slot, on the
+  player's body, on the figures of the character screen and on the other
+  players alike (`Wardrobe.Dress`, `Folk.FromLook`), so a character is seen
+  everywhere in exactly what it has put on. The plain tunic and shoes that
+  characters made before the gear choice still wear are drawn as the cloth
+  and leather they are (`Wardrobe.Plain`). The pieces of an outfit that read
+  as gear (shoulder guard, weapon strap, bound wrists and shins) are worn
+  by the people of the cities only, not by a player's character
+  (`Wardrobe.GearLike`);
 - ten costumes of three pieces each (outfit, headpiece, companion piece),
   bought with gold in the look window and worn over the armour without
   changing its numbers: Moonshadow, Jade Ceremony, Dune Wind, Harvest Fair,

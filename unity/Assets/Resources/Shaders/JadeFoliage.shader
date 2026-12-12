@@ -38,6 +38,9 @@ Shader "Jade/Foliage"
 
         void vert (inout appdata_full v)
         {
+            // a card with bent normals (a far tree) can come without a tangent, and none would poison the light
+            if (dot(v.tangent.xyz, v.tangent.xyz) < 0.25)
+                v.tangent = float4(normalize(cross(abs(v.normal.y) < 0.9 ? float3(0.0, 1.0, 0.0) : float3(1.0, 0.0, 0.0), v.normal)), 1.0);
             float3 world = mul(unity_ObjectToWorld, v.vertex).xyz;
             float3 foot = mul(unity_ObjectToWorld, float4(0.0, 0.0, 0.0, 1.0)).xyz;
             float tall = length(float3(unity_ObjectToWorld[0].y, unity_ObjectToWorld[1].y, unity_ObjectToWorld[2].y));

@@ -142,10 +142,36 @@ namespace Jade
         {
             object it = Items.Item(key);
             string cat = J.S(it, "category");
-            if (cat == "") return "";
-            string set = cat + "/" + Mathf.Clamp(J.I(it, "band", 0), 0, 2);
+            int band = J.I(it, "band", 0);
+            if (cat == "" && !Plain(key, J.I(it, "level", 1), out cat, out band)) return "";
+            string set = cat + "/" + Mathf.Clamp(band, 0, 2);
             return Looks.Armours.ContainsKey(set) && J.Has(J.Get(Data, "armour"), set) ? set : "";
         }
+
+        /// <summary>
+        /// The kind and band the first gear of the three classes is drawn as:
+        /// it was made before armor, protector and garment were told apart,
+        /// and a character who still wears it must be seen in it.
+        /// </summary>
+        static bool Plain(string key, int level, out string cat, out int band)
+        {
+            band = level <= 8 ? 0 : level <= 16 ? 1 : 2;
+            bool first = level < 8;                  // the first tier of each is quilted cloth
+            if (key.StartsWith("eastern_chest_")) cat = first ? "garment" : "protector";
+            else if (key.StartsWith("western_chest_")) cat = first ? "garment" : "armor";
+            else if (key.StartsWith("archer_chest_")) cat = level >= 8 && level < 20 ? "protector" : "garment";
+            else if (key.StartsWith("boots_")) cat = first ? "garment" : level < 35 ? "protector" : "armor";
+            else cat = "";
+            return cat != "";
+        }
+
+        /// <summary>
+        /// The pieces of an outfit that read as gear (a shoulder guard, a
+        /// weapon strap, bound wrists and shins): the people of the cities
+        /// wear them, a player's character does not, so that what is seen on
+        /// it is what it has put on.
+        /// </summary>
+        public static bool GearLike(string part) => part == "L_Pauldron_L" || part == "L_Strap" || part == "L_ArmWraps" || part == "L_ShinWraps";
 
         /// <summary>Show the parts for the look and for what is worn now, in their colours, and hold the worn weapon and shield.</summary>
         public void Dress()
@@ -177,6 +203,7 @@ namespace Jade
             if (dress == "")
                 foreach (var kv in Looks.Worn.Parts)
                 {
+                    if (GearLike(kv.Key)) continue;
                     if (Looks.Zone.TryGetValue(kv.Key, out string zone) && worn.ContainsKey(zone)) continue;
                     cloth[kv.Key] = kv.Value;
                     if (Looks.Covers.TryGetValue(kv.Key, out string cv)) foreach (string r in cv.Split(',')) covered.Add(r);
@@ -431,6 +458,19 @@ namespace Jade
 
         public bool Shown(string part) => shown.Contains(part);
         public IEnumerable<string> ShownParts => shown;
+
+        /// <summary>The shown gear and clothing and what is held, in the words of Stage.WornBy.</summary>
+        public string WornNow
+        {
+            get
+            {
+                var seen = new SortedSet<string>(System.StringComparer.Ordinal);
+                foreach (string n in shown) if (n.StartsWith("A_") || n.StartsWith("L_")) seen.Add(n);
+                if (main != null) seen.Add(main.name);
+                if (off != null) seen.Add(off.name);
+                return string.Join(" ", new List<string>(seen).ToArray());
+            }
+        }
 
         /// <summary>What shows now, in a line (for the test walk).</summary>
         public string Describe()

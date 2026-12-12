@@ -95,7 +95,7 @@ namespace Jade
             if (At == Step.Chars && net != null) net.Send("name_check", "name", name.Trim());
         }
 
-        public static void CreateCharacter(string name, string archetype, bool female, int hair, int hairColour, int skin, int outfit, int height = 2, int weight = 2)
+        public static void CreateCharacter(string name, string archetype, bool female, int hair, int hairColour, int skin, int outfit, int height = 2, int weight = 2, string gear = "")
         {
             if (At != Step.Chars) return;
             Note = "";
@@ -104,7 +104,7 @@ namespace Jade
             net.Send("char_create", "name", name.Trim(), "app", new Dictionary<string, object>
             {
                 { "archetype", archetype }, { "gender", female ? "female" : "male" }, { "hair", hair }, { "hairColor", hairColour },
-                { "skin", skin }, { "outfit", outfit }, { "hat", false }, { "height", height }, { "weight", weight },
+                { "skin", skin }, { "outfit", outfit }, { "hat", false }, { "height", height }, { "weight", weight }, { "gear", gear },
             });
         }
 
@@ -561,7 +561,7 @@ namespace Jade
             var f = Folk.FromLook(look);
             object equip = J.Get(look, "equip");
             int tall = J.I(look, "height", 2), heavy = J.I(look, "weight", 2);
-            string now = f.Gender + "." + f.Skin + "." + f.Hair + "." + f.HairColour + "." + f.Outfit + "." + f.Armour + "." + f.Slots + "." + tall + "." + heavy
+            string now = f.Gender + "." + f.Skin + "." + f.Hair + "." + f.HairColour + "." + f.Outfit + "." + f.Worn + "." + tall + "." + heavy
                 + "." + J.S(look, "archetype") + "." + J.S(equip, "weapon") + "+" + J.I(J.Get(look, "equip_plus"), "weapon") + "." + J.S(equip, "shield");
             if (now == sig) return;
             sig = now;

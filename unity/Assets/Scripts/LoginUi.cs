@@ -24,6 +24,7 @@ namespace Jade
         public static bool Creating;                    // the design screen
         public static bool Registering;                 // the connect screen makes a new account
         public static int Arch, Gender, Hair, HairColour, Skin, Outfit, Height = 2, Weight = 2;
+        public static int Gear = 1;                     // the kind of the first gear: armor, protector or garment
         public static string LocalNote => localNote;
         /// <summary>Whether anything typed as a password is still in memory.</summary>
         public static bool HoldsPassword => passText != "" || passAgain != "";
@@ -31,6 +32,10 @@ namespace Jade
         public static readonly string[] Archetypes = { "eastern", "western", "archer" };
         public static readonly string[] ArchNames = { "Blade Warden", "Iron Knight", "Wind Archer" };
         static readonly string[] weaponNames = { "Jian & shield", "Longsword & kite", "Bow" };
+        public static readonly string[] Gears = { "armor", "protector", "garment" };
+        static readonly string[] gearNames = { "Armor", "Protector", "Garment" };
+        /// <summary>The pieces a new character stands in: the level 1 set of the chosen kind.</summary>
+        public static readonly string[] GearSlots = { "chest", "legs", "feet" };
         static readonly string[] heightNames = { "Short", "Lower", "Middle", "Tall", "Towering" };
         static readonly string[] weightNames = { "Slight", "Lean", "Middle", "Sturdy", "Heavy" };
         static readonly string[] archHelp =
@@ -48,7 +53,7 @@ namespace Jade
             "Skin. The tone of the skin.",
             "Height. Five heights; the middle one is the common build.",
             "Weight. From slight to heavy, on any height.",
-            "Clothes. What is worn under the armour. More are found in the world.",
+            "Gear. What the character starts in, the level 1 set: armor (iron: defence and life), protector (leather: even), garment (linen: against magic, and spirit).",
             "",
         };
 
@@ -163,7 +168,7 @@ namespace Jade
             if (Online.At != Online.Step.Chars) return;
             waitCreate = true;
             Online.Note = "";
-            Online.CreateCharacter(NameText, Archetypes[Arch], Gender == 1, Hair, HairColour, Skin, Outfit, Height, Weight);
+            Online.CreateCharacter(NameText, Archetypes[Arch], Gender == 1, Hair, HairColour, Skin, Outfit, Height, Weight, Gears[Mathf.Clamp(Gear, 0, 2)]);
         }
 
         public static void PressCancel()
@@ -189,12 +194,25 @@ namespace Jade
         }
 
         /// <summary>The design as the server would describe the character.</summary>
-        public static Dictionary<string, object> DesignLook() => new Dictionary<string, object>
+        public static Dictionary<string, object> DesignLook()
         {
-            { "gender", Gender == 1 ? "female" : "male" }, { "archetype", Archetypes[Mathf.Clamp(Arch, 0, 2)] },
-            { "hair", (double)Hair }, { "hairColor", (double)HairColour }, { "skin", (double)Skin }, { "outfit", (double)Outfit },
-            { "height", (double)Height }, { "weight", (double)Weight },
-        };
+            // what the server will put on the new character: the weapon of the class and the first set of the chosen kind
+            string arch = Archetypes[Mathf.Clamp(Arch, 0, 2)];
+            var equip = new Dictionary<string, object>();
+            if (Items.Has(arch + "_weapon_1")) equip["weapon"] = arch + "_weapon_1";
+            if (arch != "archer" && Items.Has("shield_1")) equip["shield"] = "shield_1";
+            foreach (string slot in GearSlots)
+            {
+                string key = "shop_" + Gears[Mathf.Clamp(Gear, 0, 2)] + "_" + slot + "_1";
+                if (Items.Has(key)) equip[slot] = key;
+            }
+            return new Dictionary<string, object>
+            {
+                { "gender", Gender == 1 ? "female" : "male" }, { "archetype", arch },
+                { "hair", (double)Hair }, { "hairColor", (double)HairColour }, { "skin", (double)Skin }, { "outfit", (double)Outfit },
+                { "height", (double)Height }, { "weight", (double)Weight }, { "equip", equip },
+            };
+        }
 
         // ------------------------------------------------------------ every frame
 
@@ -588,7 +606,7 @@ namespace Jade
             Skin = Row(h, ref y, x, wd, "Skin", Skin, SkinCount, Looks.Skins[Mathf.Clamp(Skin, 0, SkinCount - 1)].Name, 4, ref help);
             Height = Row(h, ref y, x, wd, "Height", Height, 5, heightNames[Mathf.Clamp(Height, 0, 4)], 5, ref help);
             Weight = Row(h, ref y, x, wd, "Weight", Weight, 5, weightNames[Mathf.Clamp(Weight, 0, 4)], 6, ref help);
-            Outfit = Row(h, ref y, x, wd, "Clothes", Outfit, OutfitCount, Looks.OutfitsOf(Gender)[Mathf.Clamp(Outfit, 0, OutfitCount - 1)].Name, 7, ref help);
+            Gear = Row(h, ref y, x, wd, "Gear", Gear, 3, gearNames[Mathf.Clamp(Gear, 0, 2)], 7, ref help);
             Arch = Row(h, ref y, x, wd, "Weapon", Arch, 3, weaponNames[Mathf.Clamp(Arch, 0, 2)], 8, ref help);
             GUI.enabled = true;
             Deco.Label(new Rect(x, y - 4f, 100f, 28f), "Class", Deco.CapsLeft, Deco.Gold);

@@ -2209,6 +2209,7 @@ namespace Jade
                 LoginUi.HairColour = d[3];
                 LoginUi.Skin = d[4];
                 LoginUi.Outfit = d[5];
+                LoginUi.Gear = k % 3;
                 LoginUi.Height = d[6];
                 LoginUi.Weight = d[7];
                 if (k == 0)
@@ -2247,6 +2248,12 @@ namespace Jade
                 Note("  design " + (k + 1) + ": " + LoginUi.ArchNames[d[0]] + ", " + (d[1] == 1 ? "woman" : "man") + ", height " + d[6] + " weight " + d[7] + ": " + Stage.I.Describe(-1));
                 Check((size - should).magnitude < 0.001f, "the designed figure is not of the chosen height and weight: " + size.ToString("0.000") + ", should be " + should.ToString("0.000"));
                 Check(holds == (d[0] == 2 ? 1 : 2), "the designed figure holds " + holds + " pieces (the " + LoginUi.ArchNames[d[0]] + ")");
+                // the gear chosen is what the figure stands in: its chest, legs and feet, and nothing that is not gear or plain cloth
+                string kind = LoginUi.Gears[k % 3], designed = Stage.I.WornBy(-1);
+                Note("    in " + kind + ": " + designed);
+                foreach (string slot in LoginUi.GearSlots)
+                    Check(designed.Contains("A_" + kind + "_" + slot), "the designed figure does not wear the " + kind + " " + slot + " piece");
+                Check(!designed.Contains("L_Pauldron") && !designed.Contains("L_Strap") && !designed.Contains("Wraps"), "the designed figure still wears pieces that are not its gear: " + designed);
                 if (k < 3)
                 {
                     Stage.I.Turn = k == 1 ? -35f : k == 2 ? 30f : 0f;
@@ -2270,6 +2277,10 @@ namespace Jade
                 Check(J.S(made, "name") == names[k] && J.I(made, "height", -1) == d[6] && J.I(made, "weight", -1) == d[7] && J.S(made, "archetype") == LoginUi.Archetypes[d[0]],
                     "the server keeps another character than the one designed (height " + J.I(made, "height", -1) + ", weight " + J.I(made, "weight", -1) + ")");
                 Check(Stage.I.Selected == k && Stage.I.Count == k + 1, "the new character is not the chosen one of the row (" + Stage.I.Selected + " of " + Stage.I.Count + ")");
+                // the server gave the first set of the chosen kind, and the row shows the character in exactly what the design showed
+                foreach (string slot in LoginUi.GearSlots)
+                    Check(J.S(J.Get(made, "equip"), slot) == "shop_" + kind + "_" + slot + "_1", "the server did not give the " + kind + " " + slot + " piece: '" + J.S(J.Get(made, "equip"), slot) + "'");
+                Check(Stage.I.WornBy(k) == designed, "the character of the row is not dressed as it was designed: " + Stage.I.WornBy(k));
                 if (k == 0) yield return Shot("97_net_select_one", 3);
             }
             Check(Online.Roster.Count == 6, "the account does not hold six characters: " + Online.Roster.Count);
@@ -2314,6 +2325,8 @@ namespace Jade
             yield return Shot("97_net_characters", 3);
             // START: into the world with the first one
             Stage.I.Selected = 0;
+            yield return Frames(3);
+            string selectWore = Stage.I.WornBy(0);
             int serverGold = J.I(Online.Roster[0], "gold");
             LoginUi.PressStart();
             yield return WaitFor(() => Online.Active, 45f);
@@ -2334,6 +2347,11 @@ namespace Jade
             Check(Wardrobe.Me != null && (Wardrobe.Me.transform.localScale - Looks.BodyScale(3, 1)).magnitude < 0.001f, "in the world the body is not of the designed height and weight");
             string serverWeapon = Online.Roster.Count > 0 ? J.S(J.Get(Online.Roster[0], "equip"), "weapon") : "";
             Check(weapon != "" && weapon == serverWeapon, "the server's equipment is not worn ('" + weapon + "', the server says '" + serverWeapon + "')");
+            // in the world the character is seen in what the character screen showed: the same gear, piece by piece, and the same arms
+            Note("  the character screen showed: " + selectWore);
+            Note("  in the world it wears:      " + Wardrobe.Me.WornNow);
+            Check(selectWore != "" && Wardrobe.Me.WornNow == selectWore, "the character does not wear in the world what the character screen showed");
+            yield return Shot("97_net_world_gear", 4);
             Check(Flat(p.transform.position - new Vector3(0f, 0f, 24f)) < 3f, "not at the server's starting point");
             Check(!LoginUi.Open && !Save.Enabled, "the start window is still open, or the single-player file is still written");
             Check(!p.TryCast(Skills.All[0].Id), "a single-player skill can be cast on the server");
@@ -3894,6 +3912,8 @@ namespace Jade
                     string kinds = "";
                     foreach (var kv in Looks.Worn.Parts)
                     {
+                        // a shoulder guard, a strap and bound wrists read as gear: the player's own body leaves them off
+                        if (Wardrobe.GearLike(kv.Key)) { if (wd.Shown(kv.Key)) wrong++; continue; }
                         if (wd.Shown(kv.Key)) shownParts++; else wrong++;
                         if (Looks.Covers.TryGetValue(kv.Key, out string cv))
                             foreach (string r in cv.Split(',')) if (wd.Shown("Body_" + r)) wrong++;

@@ -1150,7 +1150,12 @@ this PC).
 - **Accounts and characters live on the server** (`--data`, default the
   user data folder → `server_data/accounts/<id>.json`, one file per
   account, written atomically). Up to 4 characters per account; character
-  names are unique on the server. Local single-player saves are never
+  names are unique on the server. A client may name the kind of the first
+  gear when it asks for a character (`gear`: `armor`, `protector` or
+  `garment` in the `char_create` appearance): the server then puts the
+  level 1 chest, legs and feet pieces of that kind on the new character
+  (`Items.starter_gear`) in place of the class's plain tunic and shoes;
+  without it a character starts as before. Local single-player saves are never
   touched, and server characters are never saved on the PC.
 - **Sign-in without sending the password:** realm screen → server address →
   Connect → *Server account* → **Create account** or **Sign in**. When the

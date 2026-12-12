@@ -64,6 +64,23 @@ static func default_equipment(arch: String, level: int) -> Dictionary:
 	return eq
 
 
+## The kinds of the first set a new character can choose to stand in, and
+## the pieces of it that are given (the rest is bought or found).
+const STARTER_KINDS := ["armor", "protector", "garment"]
+const STARTER_SLOTS := ["chest", "legs", "feet"]
+
+
+## Put the level 1 set of `kind` on a new character, in place of the plain
+## tunic and shoes of its class. Any other kind leaves the character as it is.
+static func starter_gear(c: Dictionary, kind: String) -> void:
+	if not kind in STARTER_KINDS or typeof(c.get("equip")) != TYPE_DICTIONARY:
+		return
+	for s in STARTER_SLOTS:
+		var k := "shop_%s_%s_1" % [kind, s]
+		if not item(k).is_empty():
+			c.equip[s] = k
+
+
 static func equip_bonus(c: Dictionary) -> Dictionary:
 	var b := {"atk": 0, "def": 0, "mdef": 0, "hp": 0, "mp": 0, "crit": 0.0, "speed": 0.0}
 	for s in c.get("equip", {}):

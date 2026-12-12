@@ -17,6 +17,7 @@ namespace Jade
         public bool Beard;
         public string Armour = "";       // "armor/1": pieces of this set over the outfit
         public string Slots = "";        // the slots it is worn in: "head,chest,shoulders,hands,legs,feet"
+        public Dictionary<string, string> Wear = new Dictionary<string, string>();   // a player: the set of each worn piece, slot -> "protector/0"
         public string Costume = "";      // a costume theme, outfit and headpiece
         public string Pieces = "dress,hat";   // the pieces of it that are worn ("att" is the companion piece)
         public string Role = "crowd";
@@ -203,13 +204,15 @@ namespace Jade
             f.Outfit = Mathf.Clamp(J.I(look, "outfit"), 0, Looks.OutfitsOf(f.Gender).Length - 1);
             f.Dye = 0;
             f.Headwear = 0;
+            // every piece in its own kind, as the character wears it in the world
             var slots = new List<string>();
-            foreach (var kv in J.D(J.Get(look, "equip")))
+            foreach (string slot in All.Split(','))
             {
-                string set = Wardrobe.SetOf(J.S(kv.Value));
+                string set = Wardrobe.SetOf(J.S(J.Get(look, "equip"), slot));
                 if (set == "" || !Looks.Armours.ContainsKey(set)) continue;
-                if (kv.Key == "chest" || f.Armour == "") f.Armour = set;
-                slots.Add(kv.Key);
+                f.Wear[slot] = set;
+                if (slot == "chest" || f.Armour == "") f.Armour = set;
+                slots.Add(slot);
             }
             f.Slots = string.Join(",", slots.ToArray());
             return f;
@@ -260,9 +263,21 @@ namespace Jade
             return held;
         }
 
+        /// <summary>A player's worn pieces in a line: "chest=garment/0,feet=garment/0".</summary>
+        public string Worn
+        {
+            get
+            {
+                var sb = new System.Text.StringBuilder();
+                foreach (string slot in All.Split(','))
+                    if (Wear.TryGetValue(slot, out string set)) sb.Append(sb.Length > 0 ? "," : "").Append(slot).Append('=').Append(set);
+                return sb.ToString();
+            }
+        }
+
         public string Describe()
         {
-            string wear = Costume != "" ? "costume " + Costume : Looks.OutfitsOf(Gender)[Outfit].Name + (Armour != "" ? " + " + Armour + " (" + Slots + ")" : "");
+            string wear = Costume != "" ? "costume " + Costume : Looks.OutfitsOf(Gender)[Outfit].Name + (Wear.Count > 0 ? " + " + Worn : Armour != "" ? " + " + Armour + " (" + Slots + ")" : "");
             return Role + ", " + Looks.Genders[Gender] + ", " + Looks.Skins[Skin].Name + ", " + wear;
         }
 
@@ -317,6 +332,8 @@ namespace Jade
             var worn = new Dictionary<string, string>();            // slot -> set
             if (f.Armour != "" && Looks.Armours.ContainsKey(f.Armour))
                 foreach (string slot in f.Slots.Split(',')) if (slot != "") worn[slot] = f.Armour;
+            foreach (var kv in f.Wear) worn[kv.Key] = kv.Value;
+            bool player = f.Role == "player";
             string dress = f.Costume != "" && f.Pieces.Contains("dress") ? "X_" + (male ? "m" : "f") + "_dress_" + f.Costume : "";
             string hat = f.Costume != "" && f.Pieces.Contains("hat") ? "X_" + (male ? "m" : "f") + "_hat_" + f.Costume : "";
             string extra = f.Costume != "" && f.Pieces.Contains("att") ? "X_" + (male ? "m" : "f") + "_att_" + f.Costume : "";
@@ -333,6 +350,7 @@ namespace Jade
             if (dress == "")
                 foreach (var kv in Looks.OutfitsOf(f.Gender)[f.Outfit].Parts)
                 {
+                    if (player && Wardrobe.GearLike(kv.Key)) continue;
                     if (Looks.Zone.TryGetValue(kv.Key, out string zone) && worn.ContainsKey(zone)) continue;
                     cloth[kv.Key] = kv.Value;
                     if (Looks.Covers.TryGetValue(kv.Key, out string cv)) foreach (string r in cv.Split(',')) covered.Add(r);

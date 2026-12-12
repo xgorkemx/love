@@ -319,6 +319,27 @@ namespace Jade
             return surfaces + " surfaces, scale " + s.x.ToString("0.00") + " x " + s.y.ToString("0.00") + ", holds " + held;
         }
 
+        /// <summary>
+        /// What figure `i` (-1: the design) is seen in: the shown pieces of
+        /// gear ("A_") and clothing ("L_") and what it holds, in order, so
+        /// that it can be laid beside what the same character wears in the world.
+        /// </summary>
+        public string WornBy(int i)
+        {
+            Figure f = i < 0 ? design : i < figures.Count ? figures[i] : null;
+            if (f == null || f.Body == null) return "";
+            var seen = new SortedSet<string>(System.StringComparer.Ordinal);
+            foreach (var r in f.Body.GetComponentsInChildren<Renderer>(true))
+            {
+                if (!r.enabled) continue;
+                Transform t = r.transform;
+                string n = t.parent != null && t.parent.GetComponent<Renderer>() != null ? t.parent.name : t.name;
+                if (n.StartsWith("A_") || n.StartsWith("L_")) seen.Add(n);
+            }
+            foreach (var t in f.Body.GetComponentsInChildren<Transform>(true)) if (t.name.StartsWith("Held ")) seen.Add(t.name);
+            return string.Join(" ", new List<string>(seen).ToArray());
+        }
+
         public Vector3 SizeOf(int i)
         {
             Figure f = i < 0 ? design : i < figures.Count ? figures[i] : null;
