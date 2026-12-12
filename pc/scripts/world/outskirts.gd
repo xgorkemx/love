@@ -647,7 +647,7 @@ func _ridge_walk(p: Vector2, dir: Vector2, steps: int, top: float, avoid := []) 
 ## western hills above the dunes. Breaches, worn stretches, gaps where it
 ## would cross a road or a monster ground; a tower every 13 lengths.
 func _frontier_wall() -> void:
-	for want: Array in [[Vector2(-480, -300), Vector2(420, -470), Vector2(0, -1)], [Vector2(-610, -330), Vector2(-330, 330), Vector2(-1, 0)]]:
+	for want: Array in [[Vector2(-480, -470), Vector2(420, -300), Vector2(0, -1)], [Vector2(-610, -330), Vector2(-330, 330), Vector2(-1, 0)]]:
 		var lo: Vector2 = want[0]
 		var hi: Vector2 = want[1]
 		var inland: Vector2 = want[2]
