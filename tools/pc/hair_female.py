@@ -118,8 +118,8 @@ class Scene:
 
     # the hairline: height above the eye line by azimuth around the head (0 = front, pi = back);
     # a smooth closed curve: forehead, temples, sideburn, over the ear, behind it, the nape
-    HAIRLINE = [(0.0, 0.066), (0.40, 0.062), (0.78, 0.044), (1.02, 0.020), (1.17, 0.004), (1.32, 0.022),
-                (1.62, 0.026), (1.95, 0.002), (2.30, -0.050), (2.75, -0.078), (math.pi, -0.084)]
+    HAIRLINE = [(0.0, 0.064), (0.40, 0.058), (0.78, 0.038), (1.02, 0.012), (1.17, -0.006), (1.32, 0.012),
+                (1.62, 0.016), (1.95, -0.008), (2.30, -0.052), (2.75, -0.078), (math.pi, -0.084)]
 
     def hairline_z(self, x, y):
         a = abs(math.atan2(x, -(y - self.C[1])))
@@ -304,8 +304,9 @@ def drape(sc, mesh, pole, *, nb=120, clump=5, azim=None, stick_fn=None, margin=0
     e1 = _n(fwd - dp * np.dot(fwd, dp))
     e2 = np.cross(dp, e1)
     strands = []
+    jit = rng.uniform(-0.3, 0.3, nb)
     for i in range(nb):
-        b = 2 * math.pi * i / nb
+        b = 2 * math.pi * (i + jit[i]) / nb
         if azim is not None and not azim(b):
             strands.append(None)
             continue
@@ -320,7 +321,7 @@ def drape(sc, mesh, pole, *, nb=120, clump=5, azim=None, stick_fn=None, margin=0
             L = S[-1]
             for j, (pp, ss) in enumerate(zip(P, S)):
                 loc, nr = sc.nearest(pp, sc.head)
-                m = 0.0012 + (margin - 0.0012) * _ss(L, L - 0.02, ss)
+                m = 0.0012 + (margin - 0.0012) * _ss(L, L - 0.04, ss)
                 P[j] = loc + nr * m
         if tapered:
             # an up-do strand: the same number of rows whatever its length, so the rows of
@@ -361,7 +362,7 @@ def drape(sc, mesh, pole, *, nb=120, clump=5, azim=None, stick_fn=None, margin=0
                 nrm = -nrm
             s = (L * (j / max(n - 1, 1)) ** 0.9) if tapered else (ROWS[j] if j < n - 1 else L)
             NRM.setdefault(i, []).append(nrm)
-            if clumps and not tapered and s > L - 0.03 and j > 0:
+            if clumps and not tapered and s > L - (0.05 if L < 0.3 else 0.035) and j > 0:
                 continue                                  # the clump tips carry the cut ends
             k = i % clump
             c = i // clump
@@ -403,7 +404,7 @@ def _arc(P):
     return np.concatenate([[0.0], np.cumsum(seg)])
 
 
-def clump_tube(mesh, P, N, width, thick, *, sides=5, twist=0.0, curl=0.0, mat=0, uoff=0.0, root=0.5):
+def clump_tube(mesh, P, N, width, thick, *, sides=5, twist=0.0, curl=0.0, mat=0, uoff=0.0, root=0.5, tipexp=2.2):
     """One stylised hair clump: a flattened tube along P (outward normals N), its width and
     thickness tapering to a soft point at the tip; slight twist and an inward curl at the end."""
     P = np.asarray(P, float)
@@ -420,7 +421,7 @@ def clump_tube(mesh, P, N, width, thick, *, sides=5, twist=0.0, curl=0.0, mat=0,
         t = S[i] / L
         nn = _n(N[i] - T[i] * np.dot(N[i], T[i]))
         bb = np.cross(T[i], nn)
-        prof = (root + (1 - root) * _ss(0.0, 0.25, t)) * (1.0 - t ** 2.2)
+        prof = (root + (1 - root) * _ss(0.0, 0.25, t)) * (1.0 - t ** tipexp)
         w, th = width * prof, thick * prof
         a0 = twist * t
         c = P[i] + nn * (th * 0.5) - nn * curl * t ** 3
@@ -468,10 +469,11 @@ def _clumps(mesh, strands, NRM, nb, rng, mat, layers=2, wscale=1.0):
                 N = np.array([_n(x) for x in 0.5 * (N + np.array(NRM[(i + 1) % nb]))])
             if len(R) < 2 or L < 0.01:
                 continue
-            m = int(min(max(L / 0.028 + 4, 6), 12))
+            rel = a[4] if len(a) > 4 else L
+            m = int(min(max(L / 0.026 + 4, 6), 14))
             Q, M = _resample_n(R, N, m)
-            if not tapered:                              # cut ends: a little length variety
-                f = rng.uniform(0.88, 1.0)
+            if not tapered:                              # cut ends: length variety, the ends separate
+                f = rng.uniform(0.72, 1.0) if L < 0.25 else rng.uniform(0.82, 1.0)
                 S = _arc(Q)
                 keep = S <= S[-1] * f + 1e-9
                 Q, M = _resample_n(Q[keep] if keep.sum() >= 2 else Q, M[keep] if keep.sum() >= 2 else M, m)
@@ -483,12 +485,36 @@ def _clumps(mesh, strands, NRM, nb, rng, mat, layers=2, wscale=1.0):
                 if nbs is not None and len(nbs[0]) > j:
                     sp.append(np.linalg.norm(nbs[0][j] - a[0][j]) / 2)
             spacing = min(sp) if sp else 0.006
-            w = float(np.clip(spacing * 2.3 * wscale, 0.006, 0.026)) * rng.uniform(0.85, 1.15)
-            lift = 0.0025 * layer + rng.uniform(0.0, 0.001)
-            Q = Q + M * lift
-            clump_tube(mesh, Q, M, w, w * 0.42, sides=5, twist=rng.uniform(-0.6, 0.6),
-                       curl=(0.0 if tapered else rng.uniform(0.002, 0.006)), mat=mat, uoff=rng.uniform(0, 8),
-                       root=0.35 if tapered else 0.6)
+            # irregular: broad merged locks, ordinary clumps, thin strands, a few loose ones
+            kind = rng.uniform()
+            mult, extra, wob = 1.0, 0.0, 0.002
+            if kind < 0.22:
+                mult = rng.uniform(1.9, 2.8)                 # a broad lock
+            elif kind < 0.45:
+                mult = rng.uniform(0.35, 0.6)                # a thin strand
+                extra = rng.uniform(0.0, 0.002)
+            elif kind > 0.965:
+                mult, extra, wob = 0.3, rng.uniform(0.004, 0.009), 0.008   # loose, breaks the outline
+            w = float(np.clip(spacing * 2.3 * wscale * mult, 0.003, 0.032))
+            lift = 0.0028 * layer + rng.uniform(0.0, 0.0015) + extra
+            Hh = np.array([_ss(rel, rel + 0.08, x) for x in _arc(Q)])
+            S = _arc(Q)
+            T = np.array([_n(Q[min(k + 1, m - 1)] - Q[max(k - 1, 0)]) for k in range(len(Q))])
+            B = np.cross(T, M)
+            t = S / max(S[-1], 1e-9)
+            # jittered direction (a sideways bow) and, where the hair hangs, a gentle S-curve
+            bow = rng.uniform(-1, 1) * wob * np.sin(np.pi * t)
+            hang = np.array([_ss(rel, rel + 0.06, x) for x in S])
+            sc_ = 0.010 * np.sin(2 * np.pi * (S - rel) / 0.26 + rng.uniform(0, 2 * np.pi)) * hang
+            Q = Q + M * (lift + 0.004 * layer * Hh)[:, None] + B * (bow + sc_)[:, None]
+            th = w * (0.42 if not tapered else 0.36) * (1.0 + 0.5 * float(hang[-1]))
+            if tapered:
+                # an up-do clump grows from the hairline and narrows toward the gathering point
+                clump_tube(mesh, Q[::-1], M[::-1], w, th, sides=5, twist=rng.uniform(-0.8, 0.8), curl=0.0, mat=mat,
+                           uoff=rng.uniform(0, 8), root=0.75, tipexp=1.4)
+            else:
+                clump_tube(mesh, Q, M, w, th, sides=5, twist=rng.uniform(-0.8, 0.8), curl=rng.uniform(0.003, 0.008),
+                           mat=mat, uoff=rng.uniform(0, 8), root=0.6, tipexp=1.6)
 
 
 # ------------------------------------------------------------------ tubes, ribbons, ornaments
@@ -541,6 +567,66 @@ def tube(mesh, P, radius, *, clumps=10, per=4, depth=0.28, twist=0.0, flat=1.0, 
                 f = (ring[k], ring[(k + 1) % K], c) if sgn > 0 else (ring[(k + 1) % K], ring[k], c)
                 mesh.face(f, mat)
     return rings
+
+
+def bundle(mesh, P, radius, n, seed=1, mat=0, spread=0.35, wave=0.008):
+    """A tail of n separate clumps around path P: radius(t) sets the cross-section; the clumps
+    spread a little and separate into points toward the end."""
+    P = np.asarray(P, float)
+    rng = np.random.default_rng(seed)
+    T, N, B = _frames(P)
+    S = _arc(P)
+    L = S[-1]
+    t = S / L
+    R = np.array([radius(x) for x in t])
+    for k in range(n):
+        th = rng.uniform(0, 2 * math.pi)
+        rho = math.sqrt(rng.uniform(0.05, 1.0))
+        ln = rng.uniform(0.78, 1.0)
+        keep = t <= ln + 1e-9
+        ph = rng.uniform(0, 2 * math.pi)
+        dth = rng.uniform(-0.4, 0.4)
+        off = []
+        nrm = []
+        for i in range(len(P)):
+            a = th + dth * t[i]
+            r = R[i] * rho * (1.0 + spread * _ss(0.55, 1.0, t[i]) * rng.uniform(0.6, 1.0))
+            dvec = math.cos(a) * N[i] + math.sin(a) * B[i]
+            off.append(P[i] + dvec * r + B[i] * wave * math.sin(2 * math.pi * S[i] / 0.22 + ph) * t[i])
+            nrm.append(dvec)
+        Q, M = np.array(off)[keep], np.array(nrm)[keep]
+        if len(Q) < 3:
+            continue
+        w = float(np.clip(R.max() * rng.uniform(0.35, 0.8), 0.004, 0.024))
+        clump_tube(mesh, Q, M, w, w * 0.45, sides=5, twist=rng.uniform(-1, 1), curl=0.0, mat=mat,
+                   uoff=rng.uniform(0, 8), root=0.9, tipexp=1.5)
+
+
+def head_path(sc, pts, off):
+    """A path over the scalp through (azimuth, z) points: each is projected on the head and
+    pushed out by off(t)."""
+    P, Nn = [], []
+    for i, (a, z) in enumerate(pts):
+        d = _n(np.array([math.sin(a) * 0.085, -math.cos(a) * 0.085, z - sc.C[2]]))
+        p, nr = sc.surface(d)
+        nr = _n(nr) if np.dot(nr, d) > 0 else _n(-np.array(nr))
+        t = i / max(len(pts) - 1, 1)
+        P.append(p + nr * off(t))
+        Nn.append(nr)
+    return np.array(P), np.array(Nn)
+
+
+def fringe(sc, mesh, locks, seed=1, mat=0, m=12):
+    """Bangs as pointed, overlapping clumps lying close over the forehead.
+    locks: (a_root, z_root, a_tip, z_tip, width)."""
+    rng = np.random.default_rng(seed)
+    for k, (a0, z0, a1, z1, w) in enumerate(locks):
+        tt = np.linspace(0, 1, m)
+        pts = [(a0 + (a1 - a0) * x ** 1.3, z0 + (z1 - z0) * x) for x in tt]
+        lift = rng.uniform(0.006, 0.010) + 0.0025 * (k % 2)
+        P, Nn = head_path(sc, pts, lambda t: lift * (1.0 - 0.45 * t ** 2))
+        clump_tube(mesh, P, Nn, w, w * 0.32, sides=5, twist=rng.uniform(-0.5, 0.5), curl=0.0015, mat=mat,
+                   uoff=rng.uniform(0, 8), root=0.85, tipexp=1.35)
 
 
 def strip(mesh, P, width, thick=0.0012, mat=2, side=None):
@@ -650,9 +736,30 @@ def _sph(sc, x, y, z):
     return _n(np.array([x, y, z]))
 
 
-def _gather(sc, mesh, pole, depth=0.0024, nb=96, margin=0.009, seed=1):
+def _gather(sc, mesh, pole, depth=0.0024, nb=96, margin=0.014, seed=1):
     """An up-do cap: every strand from the gathering point to the hairline, hugging the skull."""
     return drape(sc, mesh, pole, nb=nb, stick_fn=lambda b: True, margin=margin, depth=depth, seed=seed, a0=0.12)
+
+
+def wisps(sc, m, seed=5, n=2, long=0.06):
+    """A few short loose wisps at each temple and in front of each ear."""
+    rng = np.random.default_rng(seed)
+    ey, ez = sc.hd.ec[1], sc.ez
+    for sx in (-1, 1):
+        for k in range(n + 1):
+            if k < n:
+                st = np.array([sx * (0.060 + 0.004 * k), ey + 0.016 + 0.008 * k, ez + 0.036 - 0.006 * k])
+            else:
+                st = np.array([sx * 0.071, ey + 0.05, ez + 0.012])
+            L = long * rng.uniform(0.7, 1.2)
+            P = hang(sc, st, L, dx=sx * rng.uniform(0.05, 0.2), dy=rng.uniform(-0.3, 0.0), h=0.005, margin=0.004)
+            if len(P) < 3:
+                continue
+            t = np.linspace(0, 1, len(P))
+            P[:, 0] += sx * 0.004 * np.sin(np.pi * t * 1.5)
+            N = np.array([_n(np.array([q[0], q[1] - sc.C[1], 0.0])) for q in P])
+            clump_tube(m, P, N, rng.uniform(0.003, 0.0045), 0.0018, sides=4, twist=rng.uniform(-1, 1), curl=0.002,
+                       uoff=rng.uniform(0, 8), root=0.5, tipexp=1.5)
 
 
 def _behind(beta, gather=0.6):
@@ -680,18 +787,19 @@ def style_chignon(sc, m):
          clumps=8, per=4, depth=0.30, seed=12, cap0=True)
     # two tall loops leaning back, side by side
     for sx in (-1, 1):
-        base = g + np.array([sx * 0.012, 0.0, 0.02])
+        base = g + np.array([sx * 0.014, 0.018, 0.012])
         P = []
         for t in np.linspace(0, 1, 46):
             a = 2 * math.pi * t
-            P.append(base + np.array([sx * (0.022 * math.sin(a)) + sx * 0.012 * math.sin(a / 2), 0.03 * (1 - math.cos(a)) * 0.5 + 0.012 * math.sin(a), 0.085 * math.sin(a / 2) ** 1.4]))
-        tube(m, P, lambda t: 0.0115 - 0.003 * math.sin(math.pi * t), clumps=7, per=4, depth=0.32, twist=4.0, seed=13 + sx)
+            P.append(base + np.array([sx * (0.026 * math.sin(a)) + sx * 0.016 * math.sin(a / 2), 0.034 * (1 - math.cos(a)) * 0.5 + 0.014 * math.sin(a), 0.058 * math.sin(a / 2) ** 1.3]))
+        tube(m, P, lambda t: 0.0165 - 0.003 * math.sin(math.pi * t), clumps=7, per=4, depth=0.32, twist=4.0, seed=13 + sx)
     # hairpins and the flower
     for sx in (-1, 1):
         a = g + np.array([sx * 0.05, -0.02, 0.012])
         b = g + np.array([-sx * 0.03, 0.05, 0.03])
         pin(m, a, b, mat=1)
         bead(m, a, 0.0045, mat=1)
+    wisps(sc, m, seed=14)
     fc = g + np.array([0.034, -0.016, 0.018])
     flower(m, fc, _n([0.7, -0.6, 0.35]), r=0.013, mat=2, centre_mat=1)
     for k in range(3):
@@ -705,15 +813,17 @@ def style_twinbuns(sc, m):
     """Two coiled buns high on the head, each ringed in gold, with ribbons falling behind."""
     top = sc.top
     _gather(sc, m, np.array([0.0, 0.02, 1.0]), seed=21)
+    wisps(sc, m, seed=24)
     for sx in (-1, 1):
-        c = np.array([sx * 0.056, sc.C[1] + 0.014, top - 0.026])
-        ax = _n([sx * 0.75, 0.15, 0.65])
-        tube(m, coil(c, ax, 0.030, 0.007, 2.3, 0.032, n=100, start=0.3 * sx), lambda t: 0.0135 * (1 - 0.4 * t) + 0.003,
+        ax = _n([sx * 0.62, 0.02, 0.78])
+        p, _ = sc.surface(ax)
+        c = p + ax * 0.004
+        tube(m, coil(c, ax, 0.026, 0.007, 2.4, 0.034, n=110, start=0.3 * sx), lambda t: 0.015 * (1 - 0.35 * t) + 0.003,
              clumps=8, per=4, depth=0.30, seed=22 + sx)
-        ring_torus(m, c + ax * 0.004, ax, 0.036, 0.0024, mat=1)
+        ring_torus(m, c + ax * 0.002, ax, 0.040, 0.0026, mat=1)
         # ribbons: two tails from under each bun
         for k, ang in enumerate((-0.25, 0.25)):
-            st = c + np.array([sx * 0.012, 0.022, -0.012])
+            st = c + np.array([sx * 0.006, 0.026, -0.016])
             P = hang(sc, st, 0.15 + 0.03 * k, dx=sx * (0.12 + ang * 0.3), dy=0.25, margin=0.01, back=True)
             P[:, 0] += 0.006 * np.sin(np.linspace(0, 3 * math.pi, len(P))) * np.linspace(0, 1, len(P))
             if len(P) > 2:
@@ -736,7 +846,19 @@ def style_straightbangs(sc, m):
         if a < 1.05:          # side locks: cut at the jaw line
             return lambda p, s: p[2] < 1.535
         return lambda p, s: p[2] < 1.02 + 0.03 * math.cos(b)
-    drape(sc, m, pole, nb=100, clump=5, margin=0.011, max_len=max_len, stop=stop, depth=0.0028, seed=31, a0=0.05)
+    def stick(b):
+        return abs(math.atan2(math.sin(b), math.cos(b))) < 0.62
+    drape(sc, m, pole, nb=100, clump=5, margin=0.014, max_len=max_len, stop=stop, stick_fn=stick, depth=0.0028, seed=31,
+          a0=0.05, layers=3)
+    # the bangs: pointed overlapping clumps over the forehead, longer toward the temples
+    rng = np.random.default_rng(33)
+    locks = []
+    for k, a in enumerate(np.linspace(-0.66, 0.66, 17)):
+        a = a + rng.uniform(-0.03, 0.03)
+        zt = ez + 0.027 - 0.022 * (abs(a) / 0.66) ** 2 + rng.uniform(-0.005, 0.004)
+        locks.append((a * 0.8, ez + 0.098 - 0.02 * abs(a), a * 1.04 + rng.uniform(-0.05, 0.05), zt, rng.uniform(0.012, 0.021)))
+    locks.sort(key=lambda l: l[4])                  # broad locks first, thin ones on top
+    fringe(sc, m, locks, seed=34)
 
 
 def style_highponytail(sc, m):
@@ -744,14 +866,16 @@ def style_highponytail(sc, m):
     top = sc.top
     g = np.array([0.0, sc.C[1] + 0.062, top - 0.028])
     _gather(sc, m, g - sc.C, seed=41)
-    st = g + np.array([0.0, 0.012, 0.004])
-    P = [st + np.array([0, 0.012 * t, 0.016 * t]) for t in np.linspace(0, 1, 4)]
-    rest = fall(sc, P[-1], _n([0.0, 0.85, 0.25]), 0.42, grav=0.09, margin=0.02)
+    st = g + np.array([0.0, 0.010, 0.010])
+    P = [st + np.array([0, 0.016 * t, 0.034 * t]) for t in np.linspace(0, 1, 5)]
+    rest = fall(sc, P[-1], _n([0.0, 0.75, 0.55]), 0.44, grav=0.075, margin=0.03)
     P = np.vstack([P[:-1], rest])
-    tube(m, P, lambda t: 0.012 + 0.016 * math.sin(math.pi * min(t * 1.6, 1.0) * 0.5) * (1 - t) ** 0.6 + 0.004 * (1 - t),
-         clumps=11, per=4, depth=0.32, twist=1.5, seed=42, clumped_tip=0.8)
+    bundle(m, P, lambda t: 0.011 + 0.017 * math.sin(math.pi * min(t * 1.6, 1.0) * 0.5) * (1 - t) ** 0.45,
+           60, seed=42, spread=0.6)
+    tube(m, P[: max(3, len(P) // 3)], lambda t: 0.012 + 0.006 * t, clumps=8, per=4, depth=0.3, seed=43)
+    wisps(sc, m, seed=44)
     # the tie: a band and two long ribbon tails
-    ring_torus(m, st + np.array([0, 0.012, 0.012]), _n([0, 0.6, 0.8]), 0.0135, 0.004, mat=3)
+    ring_torus(m, st + np.array([0, 0.008, 0.018]), _n([0, 0.4, 0.9]), 0.0165, 0.0045, mat=3)
     for sx in (-1, 1):
         a = st + np.array([sx * 0.012, 0.02, 0.012])
         Q = fall(sc, a, _n([sx * 0.35, 0.7, -0.2]), 0.30 + 0.05 * (sx > 0), grav=0.14, margin=0.018)
@@ -771,12 +895,24 @@ def style_sideswept(sc, m):
                 return True                       # the sweep stays above the eyes
             return p[2] < 1.13
         return f
-    drape(sc, m, pole, nb=100, clump=5, margin=0.011, max_len=lambda b: 0.8, stop=stop, depth=0.0028, seed=51, a0=0.05,
-          front_max=0.0)
+    drape(sc, m, pole, nb=100, clump=5, margin=0.014, max_len=lambda b: 0.8, stop=stop, depth=0.0028, seed=51, a0=0.05,
+          front_max=0.0, layers=3)
+    # the swept fringe: pointed clumps from the part, across the forehead, to the left temple
+    rng = np.random.default_rng(53)
+    locks = []
+    for k in range(12):
+        a0 = 0.55 - 0.05 * k + rng.uniform(-0.03, 0.03)
+        a1 = -0.62 - 0.035 * k + rng.uniform(-0.06, 0.06)
+        z1 = ez + 0.045 - 0.0028 * k + rng.uniform(-0.006, 0.006)
+        locks.append((a0, ez + 0.105 - 0.002 * k, a1, z1, rng.uniform(0.012, 0.022)))
+    fringe(sc, m, locks, seed=54, m=16)
     for sx, ln in ((-1, 0.24), (1, 0.17)):
         st = np.array([sx * 0.066, sc.hd.ec[1] + 0.018, ez + 0.035])
         P = fall(sc, st, _n([sx * 0.2, -0.2, -1.0]), ln, grav=0.2, margin=0.007, h=0.005)
         if len(P) > 3:
+            tt = np.linspace(0, 1, len(P))
+            P[:, 0] += sx * 0.008 * np.sin(2 * math.pi * tt) * tt
+            P[:, 1] -= 0.004 * np.sin(math.pi * tt)
             tube(m, P, lambda t: 0.0075 * (1 - 0.65 * t ** 1.5), clumps=5, per=4, depth=0.30, twist=3.0, flat=0.6, seed=52 + sx,
                  clumped_tip=0.6)
 
@@ -795,8 +931,8 @@ def style_halfup(sc, m):
 
     def stick(b):
         return abs(math.atan2(math.sin(b), math.cos(b))) < 0.9
-    drape(sc, m, pole, nb=100, clump=5, margin=0.011, max_len=lambda b: 0.85, stop=stop, stick_fn=stick, depth=0.0028, seed=61, a0=0.06,
-          front_max=0.0)
+    drape(sc, m, pole, nb=100, clump=5, margin=0.014, max_len=lambda b: 0.85, stop=stop, stick_fn=stick, depth=0.0028, seed=61, a0=0.06,
+          front_max=0.0, layers=3)
     c = sc.C + _n(pole) * 0.0 + np.array([0.0, 0.04, sc.top - sc.C[2] - 0.006])
     tube(m, coil(c, [0, 0.55, 0.85], 0.017, 0.005, 1.8, 0.02, n=60), lambda t: 0.009 * (1 - 0.4 * t) + 0.002,
          clumps=7, per=4, depth=0.30, seed=62)
@@ -804,6 +940,7 @@ def style_halfup(sc, m):
     b = c + np.array([0.04, 0.0, 0.02])
     pin(m, a, b, r=0.0016, mat=1)
     bead(m, b, 0.0055, mat=2, scale=(1, 1, 1.3))
+    wisps(sc, m, seed=64, n=1)
     for sx in (-1, 1):                       # fine locks left loose in front of the ears
         st = np.array([sx * 0.064, sc.hd.ec[1] + 0.03, ez + 0.03])
         P = fall(sc, st, _n([sx * 0.15, -0.1, -1.0]), 0.15, grav=0.2, margin=0.006, h=0.005)

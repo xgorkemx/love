@@ -28,7 +28,7 @@ import numpy as np
 STYLE = dict(headW=-0.015, faceW=-0.003, jawW=-0.004, chinW=0.0, chinF=0.002, chinD=0.001,
              cheekHollow=0.002, nasion=-0.002, bridge=0.001, noseW=-0.003, tipF=-0.004, noseUp=0.006,
              brow=-0.002, glab=-0.002, lipF=-0.001, mouthW=-0.001, tilt=0.10, lidU=0.05, eyeS=0.0,
-             browT=-0.35, earS=-0.05)
+             browT=-0.35, browTaper=-0.35, earS=-0.05)
 
 
 def _face(**kw):
@@ -44,8 +44,8 @@ FACES = {
     # 2  steppe rider (20s): broader slim jaw and cheekbones, small wide-set monolid eyes,
     #    low bridge, thick straight brows, fuller lips
     'Face2': _face(headW=0.0, faceW=0.002, cheek=0.005, cheekW=0.007, jawW=0.002, jawLine=0.004, chinW=0.002, faceL=-0.003,
-                   nasion=-0.005, bridge=-0.002, lidU=0.20, lidL=0.07, epi=0.12, tilt=0.13, eyeS=-0.06, eyeX=0.003,
-                   browA=0.0, browT=0.0, brow=0.0, lipF=0.002),
+                   nasion=-0.005, bridge=-0.002, lidU=0.17, lidL=0.07, epi=0.12, tilt=0.13, eyeS=-0.06, eyeX=0.003,
+                   browA=0.0, browT=-0.15, brow=0.0, lipF=0.002),
     # 3  the elder sword master (late 40s): long lean face, hollow cheeks, heavy calm lids,
     #    thin level brows, thin lips (thin moustache and goatee are a hair piece)
     'Face3': _face(headH=0.02, faceL=0.007, cheekHollow=0.007, cheek=0.002, lidU=0.15, lidL=0.03, tilt=0.05,
@@ -56,22 +56,26 @@ FACES = {
                    lipF=0.004, mouthW=-0.002, chinF=0.0, chinD=0.0, cheek=0.002, cheekHollow=0.0),
     # 5  mountain archer (20s): the narrowest face, close-set narrow monolid eyes strongly
     #    lifted, very thin straight sharp brows, thin lips
-    'Face5': _face(headW=-0.035, headH=0.02, faceL=0.004, cheekHigh=0.003, lidU=0.18, lidL=0.06, epi=0.10, tilt=0.22,
+    'Face5': _face(headW=-0.035, headH=0.02, faceL=0.004, cheekHigh=0.003, lidU=0.15, lidL=0.06, epi=0.10, tilt=0.22,
                    eyeS=-0.04, eyeX=-0.002, browA=0.25, browT=-0.45, lipF=-0.002),
     # 6  caravan blade (30s): broader squarer slim jaw, deeper eyes, thick level brows, a hint
     #    of a hump on the nose, fuller lips, fine stubble (texture)
     'Face6': _face(headW=0.0, jawW=0.004, jawLine=0.006, chinW=0.003, eyeY=0.002, bridge=0.003, hump=0.002, lidU=0.08,
-                   tilt=0.07, browA=0.0, browT=0.10, brow=0.003, glab=0.0, lipF=0.002),
+                   tilt=0.07, browA=0.0, browT=-0.10, brow=0.003, glab=0.0, lipF=0.002),
     # 7  Sogdian noble lancer (20s): long face, high straight nose, large double-lidded eyes
     #    under soft full arches, full lips
     'Face7': _face(headH=0.02, faceL=0.004, nasion=0.003, bridge=0.005, eyeS=0.05, lidU=0.0, tilt=0.05,
-                   eyeY=0.0015, browA=-0.10, browT=0.0, brow=0.002, glab=0.001, lipF=0.003, mouthW=0.0),
+                   eyeY=0.0015, browA=-0.10, browT=-0.20, brow=0.002, glab=0.001, lipF=0.003, mouthW=0.0),
     # 8  western knight (30s): slim long face, high bridge, deep-set eyes under a firm brow,
     #    straight brows, thin lips, firm squarer chin with a faint cleft
     'Face8': _face(headH=0.03, headD=0.02, faceL=0.005, nasion=0.004, bridge=0.006, eyeY=0.004, eyeS=-0.02, tilt=-0.02,
                    lidU=0.06, brow=0.005, glab=0.003, jawW=0.001, jawLine=0.005, chinF=0.004, chinW=0.004, cleft=0.0015,
-                   browA=-0.05, browT=-0.10, lipF=-0.002),
+                   browA=-0.05, browT=-0.25, lipF=-0.002),
 }
+# slightly larger, more open eyes on every face (the lash line reads lighter)
+for _f in FACES.values():
+    _f['eyeS'] = _f.get('eyeS', 0.0) + 0.04
+    _f['lidU'] = _f.get('lidU', 0.0) - 0.02
 
 HEAD_MESHES = ('Body_Head', 'Eyes', 'Brows')
 
@@ -259,21 +263,22 @@ def field(P, L, f, eyeball=False, brows=False):
         # line, outer ends up or down, the whole brow up or down
         zc = L.bz0 + L.bz2 * (ax - 0.035) ** 2
         m = brows if isinstance(brows, np.ndarray) else _ss(ez + 0.006, ez + 0.009, P[:, 2])
-        dz = a('browT') * (P[:, 2] - zc) + a('browA') * (ax - 0.03) + a('browZ')
+        thick = np.maximum(a('browT') + a('browTaper') * _ss(0.028, 0.06, ax), -0.8)   # thinner toward the tail
+        dz = thick * (P[:, 2] - zc) + a('browA') * (ax - 0.03) + a('browZ')
         out[:, 2] += m * dz
     return out - P
 
 
 # per-face skin paint (on a copy of the body texture, head region only) and eye colour
 SKIN = {
-    'Face1': dict(smooth=0.6, lips=(1.05, 0.93, 0.92), browPaint=0.05, eye=(0.20, 0.12, 0.07)),
-    'Face2': dict(smooth=0.6, lips=(1.03, 0.92, 0.90), browPaint=0.08, cheekFlush=0.06, eye=(0.18, 0.11, 0.06)),
-    'Face3': dict(smooth=0.5, lips=(0.99, 0.90, 0.88), browPaint=0.06, lines=0.15, eye=(0.22, 0.13, 0.07)),
-    'Face4': dict(smooth=0.7, lips=(1.08, 0.92, 0.92), browPaint=0.04, eye=(0.20, 0.12, 0.07)),
-    'Face5': dict(smooth=0.6, lips=(1.04, 0.93, 0.92), browPaint=0.05, eye=(0.18, 0.11, 0.06)),
-    'Face6': dict(smooth=0.5, stubble=0.15, lips=(1.02, 0.91, 0.89), browPaint=0.06, eye=(0.40, 0.27, 0.10)),
-    'Face7': dict(smooth=0.6, lips=(1.03, 0.89, 0.88), browPaint=0.06, eye=(0.32, 0.30, 0.14)),
-    'Face8': dict(smooth=0.6, lips=(1.04, 0.91, 0.90), browPaint=0.05, eye=(0.30, 0.42, 0.55)),
+    'Face1': dict(smooth=0.6, lips=(1.05, 0.93, 0.92), browPaint=0.12, eye=(0.20, 0.12, 0.07)),
+    'Face2': dict(smooth=0.6, lips=(1.03, 0.92, 0.90), browPaint=0.20, cheekFlush=0.06, eye=(0.18, 0.11, 0.06)),
+    'Face3': dict(smooth=0.5, lips=(0.99, 0.90, 0.88), browPaint=0.15, lines=0.15, eye=(0.22, 0.13, 0.07)),
+    'Face4': dict(smooth=0.7, lips=(1.10, 0.92, 0.92), browPaint=0.10, warm=(1.0, 0.955, 0.87), cheekFlush=0.08, eye=(0.20, 0.12, 0.07)),
+    'Face5': dict(smooth=0.6, lips=(1.04, 0.93, 0.92), browPaint=0.12, eye=(0.18, 0.11, 0.06)),
+    'Face6': dict(smooth=0.5, stubble=0.15, lips=(1.02, 0.91, 0.89), browPaint=0.15, eye=(0.40, 0.27, 0.10)),
+    'Face7': dict(smooth=0.6, lips=(1.03, 0.89, 0.88), browPaint=0.15, eye=(0.32, 0.30, 0.14)),
+    'Face8': dict(smooth=0.6, lips=(1.07, 0.91, 0.90), browPaint=0.12, warm=(1.0, 0.955, 0.87), cheekFlush=0.07, eye=(0.30, 0.42, 0.55)),
 }
 
 
@@ -390,9 +395,11 @@ def paint_skin(L, by, outdir):
         c = c * (1 - lipm[:, None]) + c * np.array(sk.get('lips', (1, 1, 1)), np.float32) * lipm[:, None]
         # the nose tip and wings take the tone of the cheeks (no red tip)
         c = c * (1 - 0.85 * nose[:, None]) + cheek_tone * 0.85 * nose[:, None] * (c.mean(1, keepdims=True) / cheek_tone.mean())
-        if sk.get('cheekFlush'):
-            fl = np.exp(-0.5 * (((ax - 0.05) / 0.015) ** 2 + ((z - (ez - 0.022)) / 0.012) ** 2)) * front
-            c = c * (1 + sk['cheekFlush'] * fl[:, None] * np.array([0.6, -0.1, -0.2], np.float32))
+        # a little warmth on the face (fading out down the neck to the seam) and a soft cheek flush
+        wm = _ss(L.neck + 0.02, L.neck + 0.07, z)[:, None]
+        c = c * (1 - wm) + c * np.array(sk.get('warm', (1.0, 0.985, 0.95)), np.float32) * wm
+        fl = np.exp(-0.5 * (((ax - 0.048) / 0.017) ** 2 + ((z - (ez - 0.024)) / 0.014) ** 2)) * front
+        c = c * (1 + sk.get('cheekFlush', 0.05) * fl[:, None] * np.array([0.6, -0.1, -0.2], np.float32))
         if sk.get('scar'):
             d = _seg(P, *sk['scar'])
             core, rim = np.exp(-0.5 * (d / 0.0007) ** 2), np.exp(-0.5 * (d / 0.0016) ** 2)
@@ -736,7 +743,7 @@ def _shell(G, L, head, flow, t0, t1, grooves=40, amp=0.0008, front=0.048, nape=0
     kill = []
     for f in bm.faces:
         c = np.array(f.calc_center_median())
-        if c[2] < hl(c) - 0.002:
+        if cuts and c[2] < hl(c) - 0.002:
             kill.append(f)
     bmesh.ops.delete(bm, geom=kill, context='FACES')
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
@@ -1010,7 +1017,7 @@ def make_hair(k, by, G=None):
     rng = np.random.default_rng(7)
     ear = np.array([0.088, 0.025, ez - 0.008])
 
-    def under(flow, front=0.050):
+    def under(flow, front=0.060):
         """The thin inner layer under the clumps (no scalp shows), its edge set back behind the
         hairline so the clumps overlap it."""
         return _shell(G, L, head, flow, 0.0012, 0.0025, grooves=40, amp=0.0003, front=front, cuts=0)
@@ -1047,7 +1054,7 @@ def make_hair(k, by, G=None):
             out.append(_strand(path, w, th, ratio, sides, rng.normal() * 0.5, int(rng.integers(NB)), 0, pw=pw))
         return out
 
-    def hang(starts, n, step, w0, grav, sides=4, ratio=0.4, off=0.006, curl=0.25, inertia=0.6, d0=None):
+    def hang(starts, n, step, w0, grav, sides=4, ratio=0.4, off=0.006, curl=0.25, inertia=0.6, d0=None, pw=2.5):
         """Free clumps hanging from given start points (tails, locks)."""
         out = []
         for s in starts:
@@ -1076,7 +1083,7 @@ def make_hair(k, by, G=None):
                 N.append(rad / (np.linalg.norm(rad) + 1e-9))
             N[0] = N[1]
             out.append(_strand(np.array(P), w0 * rng.uniform(0.8, 1.2), np.array(N), ratio, sides, rng.normal() * 0.6,
-                               int(rng.integers(NB)), 0))
+                               int(rng.integers(NB)), 0, pw=pw))
         return out
 
     def lockset(sx, z1, k_=4, w0=0.0045, front=True):
@@ -1107,7 +1114,7 @@ def make_hair(k, by, G=None):
     parts.append(_sweep(G, *_ring(Bc + (0, 0, -0.012), 0.0175, 0.0042), k=0, amp=0, seg=12, mat=1, closed=True)[:6])
     parts.append(_sweep(G, np.array([Bc + (-0.034, 0, 0.004), Bc + (0.036, 0, 0.004)]), np.array([0.0016, 0.0016]), k=0, amp=0, seg=8, mat=3))
     parts.append(_sweep(G, np.array([Bc + (0.036, 0, 0.004), Bc + (0.040, 0, 0.004), Bc + (0.045, 0, 0.004)]), np.array([0.0035, 0.005, 0.001]), k=0, amp=0, seg=12, mat=2))
-    parts += hang([Bc + (rng.normal() * 0.005, 0.014, -0.006 + rng.normal() * 0.003) for _ in range(14)], 14, 0.018, 0.0055,
+    parts += hang([Bc + (rng.normal() * 0.005, 0.014, -0.006 + rng.normal() * 0.003) for _ in range(14)], 14, 0.018, 0.0075,
                   (0, 0.25, -1), d0=(0, 1, -0.2), off=0.008)
     for sx in (-1, 1):   # the two ends of the cloth band
         parts.append(tail_cloth(Bc + (sx * 0.006, 0.016, -0.012), sx))
@@ -1117,7 +1124,7 @@ def make_hair(k, by, G=None):
     t0 = back(ez - 0.035, gap=0.010)
     parts = [under(ez - 0.04)]
     parts += scalp(t0 + (0, -0.006, 0), n=10, stop_r=0.012, lay=0.0035, upfront=1.5)
-    parts += hang([t0 + (rng.normal() * 0.007, 0.002, rng.normal() * 0.004) for _ in range(34)], 15, 0.019, 0.0058,
+    parts += hang([t0 + (rng.normal() * 0.007, 0.002, rng.normal() * 0.004) for _ in range(34)], 15, 0.019, 0.0085,
                   (0, 0.2, -1), d0=(0, 0.6, -1), off=0.007)
     parts.append(_sweep(G, *_ring(t0 + (0, 0.002, -0.010), 0.0135, 0.004, axis='y'), k=0, amp=0, seg=12, mat=1, closed=True)[:6])
     for sx in (-1, 1):
@@ -1126,7 +1133,7 @@ def make_hair(k, by, G=None):
 
     # 3  slicked back to a small knot held by a small metal crown and a jade pin (the master)
     kc = back(ez + 0.07, gap=0.004)
-    parts = [under(ez + 0.02, front=0.052)]
+    parts = [under(ez + 0.02, front=0.062)]
     parts += scalp(kc + (0, -0.004, 0), n=9, stop_r=0.010, lay=0.0015, w0=0.008, N=140, upfront=1.5)
     parts += _wrap_bun(kc + (0, 0.010, 0.002), 0.0115, 14, rng, scale=(1, 0.8, 1), w0=0.0045)
     parts.append(_sweep(G, *_ring(kc + (0, 0.010, 0.002), 0.0125, 0.0022, axis='y'), k=0, amp=0, seg=12, mat=3, closed=True)[:6])
@@ -1149,14 +1156,14 @@ def make_hair(k, by, G=None):
 
     # 5  short neat warrior cut: combed back, the tips lifting a little, short side locks
     parts = [under(ez - 0.01)]
-    parts += scalp(lambda p: np.array([0.0, 0.18, ez + 0.02]) - p, n=8, length=0.075, lay=0.0035, lift=0.001, N=150)
+    parts += scalp(lambda p: np.array([0.0, 0.18, ez + 0.02]) - p, n=8, length=0.075, lay=0.002, lift=0.0005, N=150, w0=0.0085)
     for sx in (-1, 1):
         parts += lockset(sx, nz - 0.03, 3, 0.004)
     styles['Hair_WarriorCut'] = parts
 
-    # 6  long straight hair past the shoulders, parted in the middle, locks framing the face
+    # 6  long straight hair swept back, falling behind the shoulders, locks framing the face
     parts = [under('up')]
-    parts += scalp(lambda p: np.array([np.sign(p[0]) * 0.4 + 0.001, 0.8, -0.5]), n=7, nfree=9, length=0.075, N=90,
+    parts += scalp(lambda p: np.array([np.sign(p[0]) * 0.2 * _ss(0.01, 0.05, abs(p[0])), 0.9, -0.35]), n=7, nfree=9, length=0.08, N=90,
                    zfree=ez + 0.015, grav=(0, 0.9, -1), w0=0.012, lay=0.0045, curl=0.2, step_min=0.013, fstep=0.038, rowr=0.009, pw=3.0)
     for sx in (-1, 1):
         for j in range(4):
@@ -1269,7 +1276,7 @@ def _hair_material():
     m = bpy.data.materials.get('M_HairSculpt')
     if m:
         return m
-    m = _plain_mat('M_HairSculpt', (1, 1, 1), 0.5)
+    m = _plain_mat('M_HairSculpt', (1, 1, 1), 0.6)
     s = 512
     y, x = np.mgrid[0:s, 0:s] / s
     rng = np.random.default_rng(3)
