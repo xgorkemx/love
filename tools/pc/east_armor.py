@@ -1,31 +1,36 @@
-"""Dunhuang's armour (category armor): three sets of iron, bronze and gilt plate.
+"""Dunhuang's armour (category armor): three sets of iron, bronze and blued steel.
 
 Original designs after Tang-era sources (tomb guardian figures, the Dunhuang
 murals of armoured guardians, excavated lamellae), not after any game:
 
     band 1 (Lv 2)
         Frontier Lamellar   iron, bronze, brown leather: a quilted leather coat under
-                            a front and a back panel of iron lamellae hung from
-                            shoulder straps (the "two-panel" liangdang), a short
-                            lamellar skirt, a round bowl helmet with a knob and a
-                            lamellar curtain, small shoulder caps, wrapped boots
+                            a front and a back panel of iron lamellae laced with
+                            leather, hung from shoulder straps (the "two-panel"
+                            liangdang), a short lamellar skirt, a bowl helmet with
+                            riveted bands, a knob and a lamellar curtain, small
+                            shoulder caps, splinted bracers, wrapped boots
     band 2 (Lv 12)
-        Bronze Scale        bronze, teal lacquer, deep teal cloth: a scale coat to
-                            the knee over a cloth robe, a standing lacquer neck
-                            guard, a cord down the chest knotted round the ribs,
-                            layered shoulder sleeves, a helmet with upturned ear
-                            flaps and a red-less tassel, flared vambraces
+        Bronze Scale        aged bronze, dark teal lacquer, deep teal cloth: a coat
+                            of bronze lames laced with lacquer down to the knee over
+                            a cloth robe, a lacquer neck guard on the shoulders, a
+                            cord down the chest knotted round the ribs, layered
+                            shoulder sleeves, a belt of plaques, a helmet with
+                            upturned ear flaps and a tassel, flared vambraces
     band 3 (Lv 22)
-        Dawn Mirror         ivory lacquer, gold, crimson silk: the general's
-                            "bright light" armour, two round chest mirrors on a
-                            cross of cords, beasts' heads on the shoulders swallowing
-                            the arms, a beast mask at the belly, a crimson apron and
-                            streamers, a helmet with upswept phoenix wings and a
-                            spike with a silk tassel, upturned boot toes
+        Bright Mirror       blued steel, old gold, crimson silk: the general's
+                            "bright light" (mingguang) armour: two small round
+                            mirrors high on a chest of lamellae, a cross of crimson
+                            cords, beasts' heads on the shoulders with the sleeves
+                            coming out of their jaws, a beast mask at the belt, a
+                            crimson apron and streamers, a helmet with small
+                            phoenix wings and a spike in a silk tassel, lotus knees,
+                            upturned boot toes
 
 Every function returns {slot: pieces}; east_armour.py joins each slot into the
 mesh A_armor<band>_<slot> with the materials AM_main / AM_trim / AM_accent and
-injects the helpers of city_armour.py and build_characters.py here.
+injects the helpers of city_armour.py and build_characters.py here (the round
+pieces below override theirs with fewer faces, for this module only).
 """
 import math
 

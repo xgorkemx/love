@@ -157,12 +157,29 @@ def top_z(k, x, y):
 
 
 def fy(k, z, x):
-    """front_y that also answers beside the body (the front of the nearest slice there)."""
-    for xw in (0.03, 0.06, 0.1, 0.2):
-        ps = [p.y for p in _pts(k) if abs(p.z - z) < 0.02 and abs(p.x - x) < xw]
+    """front_y that never fails: beside the body it answers the front of the nearest slice there."""
+    for zw, xw in ((0.02, 0.03), (0.02, 0.06), (0.03, 0.1), (0.05, 0.2), (0.1, 1.0)):
+        ps = [p.y for p in _pts(k) if abs(p.z - z) < zw and abs(p.x - x) < xw]
         if ps:
             return min(ps)
-    return front_y(k, z)
+    return k.b['spine_03'].y - 0.12
+
+
+def by(k, z):
+    """back_y that never fails."""
+    for zw, xw in ((0.03, 0.12), (0.06, 0.2), (0.12, 1.0)):
+        ps = [p.y for p in _pts(k) if abs(p.z - z) < zw and abs(p.x) < xw]
+        if ps:
+            return max(ps)
+    return k.b['spine_03'].y + 0.12
+
+
+def chest_pt(k, z, out=0.04, x=0.0):
+    return Vector((x, fy(k, z, x) - out, z))
+
+
+def back_pt(k, z, out=0.04):
+    return Vector((0, by(k, z) + out, z))
 
 
 def foot_box(k, s):
@@ -417,7 +434,7 @@ def garment3(k, A):
     zs0, zs1 = k.Wst - 0.035, k.Wst + 0.075
     # the apron (bixi) hanging before the skirts
     ap_top, ap_bot, ap_out, ap_fwd = zs0 + 0.01, k.CA + 0.02, 0.075, 0.13
-    ap_y0 = front_y(k, ap_top) - ap_out
+    ap_y0 = fy(k, ap_top, 0.0) - ap_out
 
     def ap_y(z):
         v = clamp01((ap_top - z) / (ap_top - ap_bot))
@@ -493,8 +510,8 @@ def garment3(k, A):
         cy_ = k.b['clavicle_l'].y
         side_pts = [((s * 0.34, sk_y(k.FO + 0.22, 0.34, 1) + 0.08, k.FO + 0.22), (0, 1, 0)),
                     ((s * 0.27, sk_y(k.P - 0.25, 0.27, 1) + 0.06, k.P - 0.25), (0, 1, 0)),
-                    ((s * 0.2, max(back_y(k, k.Wst) + 0.075, sk_y(zt, 0.2, 1) + 0.05), k.Wst + 0.02), (0, 1, 0)),
-                    ((s * 0.16, back_y(k, k.S3) + 0.05, k.S3 + 0.02), (0, 1, 0.3)),
+                    ((s * 0.2, max(by(k, k.Wst) + 0.075, sk_y(zt, 0.2, 1) + 0.05), k.Wst + 0.02), (0, 1, 0)),
+                    ((s * 0.16, by(k, k.S3) + 0.05, k.S3 + 0.02), (0, 1, 0.3)),
                     ((s * sh, cy_ + 0.05, top_z(k, s * sh, cy_ + 0.05) + 0.035), (0, 0.5, 1)),
                     ((s * sh, cy_ - 0.03, top_z(k, s * sh, cy_ - 0.03) + 0.035), (0, -0.5, 1)),
                     ((s * 0.16, fy(k, k.S3 + 0.06, s * 0.16) - 0.045, k.S3 + 0.06), (0, -1, 0.3)),
