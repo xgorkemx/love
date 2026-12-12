@@ -26,7 +26,7 @@ import numpy as np
 # slender tapering jaw, a small refined chin, a narrow straight nose with a fine bridge and a
 # small tip, a small well-cut mouth, almond eyes with lifted outer corners, thin clean brows.
 STYLE = dict(headW=-0.015, faceW=-0.003, jawW=-0.004, chinW=0.0, chinF=0.002, chinD=0.001,
-             cheekHollow=0.002, nasion=-0.002, bridge=0.001, noseW=-0.003, tipF=-0.003, noseUp=0.004,
+             cheekHollow=0.002, nasion=-0.002, bridge=0.001, noseW=-0.003, tipF=-0.004, noseUp=0.006,
              brow=-0.002, glab=-0.002, lipF=-0.001, mouthW=-0.001, tilt=0.10, lidU=0.05, eyeS=0.0,
              browT=-0.35, earS=-0.05)
 
@@ -39,37 +39,38 @@ def _face(**kw):
 
 FACES = {
     # 1  young Han swordsman (20s): the classic hero, long oval face, double-lidded upswept
-    #    almond eyes, sharp rising brows, straight fine nose
-    'Face1': _face(headH=0.02, faceL=0.003, tilt=0.15, lidU=0.04, browA=0.18, browZ=0.001, chinF=0.003),
-    # 2  steppe rider (20s): a touch broader across the cheekbones, single lids with a fold,
-    #    lower bridge, firmer (still slim) jaw
-    'Face2': _face(headW=0.0, cheek=0.005, cheekW=0.006, jawW=0.0, jawLine=0.003, faceL=-0.003, nasion=-0.004, bridge=-0.001,
-                   lidU=0.15, lidL=0.06, epi=0.10, tilt=0.14, eyeS=-0.03, browA=0.05, browT=-0.25),
-    # 3  the elder sword master (late 40s): long lean face, hollow cheeks, calm heavy lids,
-    #    straight level brows, longer nose (thin moustache and goatee are a hair piece)
-    'Face3': _face(headH=0.02, faceL=0.006, cheekHollow=0.005, cheek=0.002, lidU=0.12, lidL=0.02, tilt=0.06,
-                   eyeY=0.001, bridge=0.003, noseUp=0.001, browA=0.0, browT=-0.20, brow=0.001, glab=0.0, chinD=0.003),
-    # 4  young scholar (20s): the softest face, large bright eyes, gently arched brows,
-    #    small full lips, short chin
-    'Face4': _face(faceL=-0.003, eyeS=0.04, lidU=0.0, tilt=0.08, browA=-0.10, browZ=0.0015, lipF=0.002,
-                   mouthW=-0.002, chinF=0.0, chinD=0.0, cheek=0.002, cheekHollow=0.0),
-    # 5  mountain archer (20s): narrowest face, keen narrow single-lidded eyes strongly
-    #    lifted, straight sharp brows, fine high cheekbones
-    'Face5': _face(headW=-0.03, headH=0.02, faceL=0.004, cheekHigh=0.003, lidU=0.14, lidL=0.05, epi=0.08, tilt=0.20,
-                   eyeS=-0.03, browA=0.22, browT=-0.30),
-    # 6  caravan blade (30s): squarer but slim jaw, slightly deeper eyes, a hint of a hump on
-    #    the nose, fine stubble (texture)
-    'Face6': _face(jawW=0.002, jawLine=0.005, chinW=0.003, headW=-0.005, eyeY=0.0015, bridge=0.003, hump=0.002, lidU=0.08,
-                   tilt=0.08, browA=0.0, browT=-0.15, brow=0.002, glab=0.0),
+    #    almond eyes, thin sharp rising brows, straight fine nose
+    'Face1': _face(headH=0.02, faceL=0.003, tilt=0.16, lidU=0.02, browA=0.20, browT=-0.40, browZ=0.001, chinF=0.003),
+    # 2  steppe rider (20s): broader slim jaw and cheekbones, small wide-set monolid eyes,
+    #    low bridge, thick straight brows, fuller lips
+    'Face2': _face(headW=0.0, faceW=0.002, cheek=0.005, cheekW=0.007, jawW=0.002, jawLine=0.004, chinW=0.002, faceL=-0.003,
+                   nasion=-0.005, bridge=-0.002, lidU=0.20, lidL=0.07, epi=0.12, tilt=0.13, eyeS=-0.06, eyeX=0.003,
+                   browA=0.0, browT=0.0, brow=0.0, lipF=0.002),
+    # 3  the elder sword master (late 40s): long lean face, hollow cheeks, heavy calm lids,
+    #    thin level brows, thin lips (thin moustache and goatee are a hair piece)
+    'Face3': _face(headH=0.02, faceL=0.007, cheekHollow=0.007, cheek=0.002, lidU=0.15, lidL=0.03, tilt=0.05,
+                   eyeY=0.0015, bridge=0.003, browA=0.0, browT=-0.30, brow=0.002, glab=0.001, chinD=0.003, lipF=-0.003),
+    # 4  young scholar (about 20): the softest face, large bright double-lidded eyes, thin
+    #    arched brows set high, small full lips, short chin
+    'Face4': _face(faceL=-0.004, eyeS=0.07, eyeX=-0.001, lidU=-0.03, tilt=0.07, browA=-0.15, browZ=0.002, browT=-0.40,
+                   lipF=0.004, mouthW=-0.002, chinF=0.0, chinD=0.0, cheek=0.002, cheekHollow=0.0),
+    # 5  mountain archer (20s): the narrowest face, close-set narrow monolid eyes strongly
+    #    lifted, very thin straight sharp brows, thin lips
+    'Face5': _face(headW=-0.035, headH=0.02, faceL=0.004, cheekHigh=0.003, lidU=0.18, lidL=0.06, epi=0.10, tilt=0.22,
+                   eyeS=-0.04, eyeX=-0.002, browA=0.25, browT=-0.45, lipF=-0.002),
+    # 6  caravan blade (30s): broader squarer slim jaw, deeper eyes, thick level brows, a hint
+    #    of a hump on the nose, fuller lips, fine stubble (texture)
+    'Face6': _face(headW=0.0, jawW=0.004, jawLine=0.006, chinW=0.003, eyeY=0.002, bridge=0.003, hump=0.002, lidU=0.08,
+                   tilt=0.07, browA=0.0, browT=0.10, brow=0.003, glab=0.0, lipF=0.002),
     # 7  Sogdian noble lancer (20s): long face, high straight nose, large double-lidded eyes
-    #    under softly arched brows, defined lips
-    'Face7': _face(headH=0.02, faceL=0.004, nasion=0.003, bridge=0.005, tipF=-0.001, eyeS=0.03, lidU=0.03, tilt=0.05,
-                   eyeY=0.0015, browA=-0.08, browT=-0.20, brow=0.002, glab=0.001, lipF=0.0015, mouthW=0.0),
-    # 8  western knight (30s): slim long face, high bridge, deep-set eyes, firm squarer chin
-    #    with a faint cleft, straight brows
-    'Face8': _face(headH=0.03, headD=0.02, faceL=0.005, nasion=0.004, bridge=0.006, tipF=-0.001, eyeY=0.003, tilt=-0.02,
-                   lidU=0.06, brow=0.004, glab=0.003, jawW=0.001, jawLine=0.005, chinF=0.004, chinW=0.004, cleft=0.0015,
-                   browA=-0.05, browT=-0.20),
+    #    under soft full arches, full lips
+    'Face7': _face(headH=0.02, faceL=0.004, nasion=0.003, bridge=0.005, eyeS=0.05, lidU=0.0, tilt=0.05,
+                   eyeY=0.0015, browA=-0.10, browT=0.0, brow=0.002, glab=0.001, lipF=0.003, mouthW=0.0),
+    # 8  western knight (30s): slim long face, high bridge, deep-set eyes under a firm brow,
+    #    straight brows, thin lips, firm squarer chin with a faint cleft
+    'Face8': _face(headH=0.03, headD=0.02, faceL=0.005, nasion=0.004, bridge=0.006, eyeY=0.004, eyeS=-0.02, tilt=-0.02,
+                   lidU=0.06, brow=0.005, glab=0.003, jawW=0.001, jawLine=0.005, chinF=0.004, chinW=0.004, cleft=0.0015,
+                   browA=-0.05, browT=-0.10, lipF=-0.002),
 }
 
 HEAD_MESHES = ('Body_Head', 'Eyes', 'Brows')
@@ -374,6 +375,9 @@ def paint_skin(L, by, outdir):
     for _ in range(3):
         blur = _box(blur, 5)
     blur = blur.reshape(-1, 3)[idx]
+    nose = np.exp(-0.5 * ((x / 0.016) ** 2 + ((z - (nz + 0.004)) / 0.014) ** 2)) * (1 - _ss(-0.07, -0.05, y))
+    chk = (np.abs(ax - 0.045) < 0.01) & (np.abs(z - (ez - 0.03)) < 0.01) & (y < -0.04)
+    cheek_tone = src[idx[chk], :3].mean(0)
     names = {}
     for n, (name, sk) in enumerate(SKIN.items(), 1):
         c = src[idx, :3].copy()
@@ -384,6 +388,8 @@ def paint_skin(L, by, outdir):
         dark += sk.get('lines', 0) * np.clip(0.12 * flines + 0.25 * crow + 0.3 * naso, 0, 1)
         c *= (1 - np.clip(dark, 0, 0.8))[:, None]
         c = c * (1 - lipm[:, None]) + c * np.array(sk.get('lips', (1, 1, 1)), np.float32) * lipm[:, None]
+        # the nose tip and wings take the tone of the cheeks (no red tip)
+        c = c * (1 - 0.85 * nose[:, None]) + cheek_tone * 0.85 * nose[:, None] * (c.mean(1, keepdims=True) / cheek_tone.mean())
         if sk.get('cheekFlush'):
             fl = np.exp(-0.5 * (((ax - 0.05) / 0.015) ** 2 + ((z - (ez - 0.022)) / 0.012) ** 2)) * front
             c = c * (1 + sk['cheekFlush'] * fl[:, None] * np.array([0.6, -0.1, -0.2], np.float32))
@@ -483,12 +489,31 @@ def follow(o, kd, P, Dh, L, k=None):
     return out
 
 
+def _export_with_parts(objs):
+    """build_characters exports the objects in its local list `parts`; the hook passes a copy of
+    it, so the new hair pieces are added to the caller's list itself."""
+    import sys
+    f = sys._getframe(2)
+    while f is not None:
+        p = f.f_locals.get('parts')
+        if isinstance(p, list) and f.f_code.co_name == 'build':
+            p.extend(o for o in objs if o not in p)
+            return True
+        f = f.f_back
+    return False
+
+
 def build(k, meshes, G=None):
     """Shape keys Face1..Face8 on Body_Head, Eyes, Brows and every Hair_* mesh (the face field),
     and on every garment that sits on the head (the skin displacement at its nearest points);
     the per-face skin and eye textures next to the body's textures."""
     import os
     by = {o.name: o for o in meshes if o.type == 'MESH'}
+    # the sculpted hair pieces first, so they take the keys like the other head pieces
+    hair = make_hair(k, by, G)
+    meshes = list(meshes) + hair
+    by.update({o.name: o for o in hair})
+    _export_with_parts(hair)
     L = Landmarks(k, by)
     head = by['Body_Head']
     Ph = _world(head)
@@ -569,3 +594,382 @@ def check(k, by, L=None):
         s['lid_dclear'] = np.abs(r1 - r0)[zone].max() * 1e3
         out[name] = s
     return out
+
+
+# ------------------------------------------------------------------ sculpted hair
+# Solid, stylised hair pieces (a shell on the cranium with combed strand grooves, plus swept
+# tubes for buns, tails and locks), one mesh per style, rigid on the head bone like the kit's
+# Hair_* meshes; they take the FaceN keys like the other head pieces.
+HAIR_STYLES = ['Hair_Topknot', 'Hair_LowPonytail', 'Hair_SlickedKnot', 'Hair_CrownBun', 'Hair_WarriorCut',
+               'Hair_LongFlowing', 'Hair_MoustacheGoatee']
+
+
+def _frames(pts):
+    """Tangents and a parallel-transported normal / binormal along a polyline."""
+    T = np.gradient(pts, axis=0)
+    T /= np.linalg.norm(T, axis=1, keepdims=True) + 1e-12
+    ref = np.array([1.0, 0.0, 0.0]) if abs(T[0, 0]) < 0.9 else np.array([0.0, 0.0, 1.0])
+    N = np.zeros_like(pts)
+    n = ref - T[0] * (ref @ T[0])
+    n /= np.linalg.norm(n)
+    for i in range(len(pts)):
+        n = n - T[i] * (n @ T[i])
+        n /= np.linalg.norm(n) + 1e-12
+        N[i] = n
+    return T, N, np.cross(T, N)
+
+
+def _sweep(G, pts, radii, ratio=1.0, k=8, amp=0.10, seg=24, mat=0, side=None, closed=False):
+    """A tube along pts (n x 3) with radius radii (n), flattened by ratio along the binormal,
+    with k strand grooves around it. side: a world direction the flat side faces."""
+    pts = np.asarray(pts, float)
+    T, N, B = _frames(pts)
+    if side is not None:
+        s = np.asarray(side, float)
+        N = s - T * (T @ s)[:, None]
+        N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-12
+        B = np.cross(T, N)
+    th = np.arange(seg) / seg * 2 * np.pi
+    prof = 1.0 + amp * np.cos(k * th) - amp * 0.3 * np.cos(2 * k * th)
+    rings = []
+    for i in range(len(pts)):
+        r = radii[i] * prof
+        ring = pts[i] + (np.cos(th) * r)[:, None] * B[i] * 1.0 + (np.sin(th) * r * ratio)[:, None] * N[i]
+        rings.append(ring)
+    V = np.array(rings).reshape(-1, 3)
+    F = []
+    n = len(pts)
+    rng = range(n) if closed else range(n - 1)
+    for i in rng:
+        a, b = i * seg, ((i + 1) % n) * seg
+        for j in range(seg):
+            F.append((a + j, a + (j + 1) % seg, b + (j + 1) % seg, b + j))
+    UV = np.c_[np.tile(np.arange(seg) / seg, n), np.repeat(np.linspace(0, 1, n) * np.linalg.norm(np.diff(pts, axis=0), axis=1).sum() * 6, seg)]
+    caps = [] if closed else [0, n - 1]
+    return V, F, UV, caps, seg, mat
+
+
+def _spline(ctrl, n=40):
+    """Catmull-Rom through control points."""
+    c = np.asarray(ctrl, float)
+    c = np.vstack([c[0] * 2 - c[1], c, c[-1] * 2 - c[-2]])
+    out = []
+    for i in range(1, len(c) - 2):
+        p0, p1, p2, p3 = c[i - 1], c[i], c[i + 1], c[i + 2]
+        for t in np.linspace(0, 1, max(2, n // (len(c) - 3)), endpoint=False):
+            out.append(0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t ** 3))
+    out.append(c[-2])
+    return np.array(out)
+
+
+class _Body:
+    """BVH of the whole rest body, to keep tails and locks off the skin."""
+
+    def __init__(self, by):
+        from mathutils import Vector
+        from mathutils.bvhtree import BVHTree
+        V, F, off = [], [], 0
+        for n, o in by.items():
+            if n.startswith('Body_'):
+                P = _world(o)
+                V += [Vector(p) for p in P]
+                F += [[off + i for i in p.vertices] for p in o.data.polygons]
+                off += len(P)
+        self.bvh = BVHTree.FromPolygons(V, F)
+
+    def keep_out(self, pts, radii, gap=0.003, iters=3):
+        from mathutils import Vector
+        pts = np.array(pts, float)
+        for _ in range(iters):
+            for i, p in enumerate(pts):
+                loc, nor, _, d = self.bvh.find_nearest(Vector(p))
+                if loc is None:
+                    continue
+                v = Vector(p) - loc
+                sd = d if v.dot(nor) >= 0 else -d
+                need = radii[i] + gap
+                if sd < need:
+                    pts[i] = np.array(loc + nor * need)
+            # keep the strand smooth after the pushes
+            pts[1:-1] = 0.25 * pts[:-2] + 0.5 * pts[1:-1] + 0.25 * pts[2:]
+        return pts
+
+    def snap(self, pts, off):
+        from mathutils import Vector
+        out = []
+        for p in pts:
+            loc, nor, _, d = self.bvh.find_nearest(Vector(p))
+            out.append(np.array(loc + nor * off))
+        return np.array(out)
+
+
+def _hairline(L, P, front=0.048, nape=0.075):
+    """Height of the hairline around the head at each point's azimuth (0 = forehead)."""
+    th = np.degrees(np.abs(np.arctan2(P[:, 0], -(P[:, 1] - 0.01))))
+    ez = L.ez
+    tab_a = [0, 30, 55, 75, 95, 108, 125, 145, 180]
+    tab_z = [ez + front, ez + front - 0.004, ez + 0.032, ez + 0.022, ez + 0.020, ez + 0.006, ez - 0.03, L.neck + nape + 0.012, L.neck + nape]
+    return np.interp(th, tab_a, tab_z)
+
+
+def _shell(G, L, head, flow, t0, t1, grooves=40, amp=0.0008, front=0.048, nape=0.075, cuts=3):
+    """The cranium shell: Body_Head faces above the hairline, pushed out (t0 at the hairline
+    rising by t1 on the crown) with grooves combed along `flow` ('up' to the crown, 'back' to
+    a point at height flow_z behind the head)."""
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(head.data)
+    mw = head.matrix_world
+    bm.transform(mw)
+    hl = lambda p: _hairline(L, np.array([p]), front, nape)[0]
+    ear = np.array([0.088, 0.025, L.ez - 0.008])
+    kill = []
+    for f in bm.faces:
+        c = np.array(f.calc_center_median())
+        if c[2] < hl(c) or np.linalg.norm(np.abs(c) * [1, 0, 0] + c * [0, 1, 1] - ear) < 0.028 or abs(c[0]) > 0.12:
+            kill.append(f)
+    bmesh.ops.delete(bm, geom=kill, context='FACES')
+    bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=cuts, use_grid_fill=True, smooth=1.0)
+    inner = [v for v in bm.verts if not v.is_boundary]
+    bm.normal_update()
+    P = np.array([v.co[:] for v in bm.verts])
+    Nn = np.array([v.normal[:] for v in bm.verts])
+    h = _hairline(L, P, front, nape)
+    rise = _ss(0.0, 0.025, P[:, 2] - h)
+    top = _ss(L.ez + 0.03, L.ez + 0.11, P[:, 2])
+    if flow == 'up':
+        coord = np.arctan2(P[:, 0], -(P[:, 1] - 0.0))
+    else:
+        coord = np.arctan2(P[:, 0], P[:, 2] - flow)
+    g = 0.5 + 0.5 * np.cos(grooves * coord)
+    t = (t0 + t1 * top) * rise + 0.0004 + amp * (g - 0.5) * 2 * rise
+    for v, d, n_ in zip(bm.verts, t, Nn):
+        v.co += mathvec(n_ * d)
+    for _ in range(1):
+        bmesh.ops.smooth_vert(bm, verts=[v for v in bm.verts if v.is_boundary], factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    # a thin inner wall so the shell is closed and reads solid from below
+    V = np.array([v.co[:] for v in bm.verts])
+    F = [tuple(v.index for v in f.verts) for f in bm.faces]
+    uv = np.c_[(coord / (2 * np.pi)) * grooves / 4, P[:, 2] * 12]
+    bm.free()
+    return V, F, uv
+
+
+def mathvec(a):
+    from mathutils import Vector
+    return Vector(a)
+
+
+def _ring(c, R, r, axis='z', seg=32, k=0, amp=0.0):
+    """A torus (hair band / ribbon) of radius R around centre c."""
+    a = np.linspace(0, 2 * np.pi, seg, endpoint=False)
+    if axis == 'z':
+        pts = np.c_[c[0] + R * np.cos(a), c[1] + R * np.sin(a), np.full(seg, c[2])]
+    else:   # around the y axis (a band around a tail running down the back)
+        pts = np.c_[c[0] + R * np.cos(a), np.full(seg, c[1]), c[2] + R * np.sin(a)]
+    return pts, np.full(seg, r)
+
+
+def make_hair(k, by, G=None):
+    """Build the sculpted hair meshes (rest pose, world space). Returns the new objects."""
+    import bpy
+    import bmesh
+    L = Landmarks(k, by)
+    body = _Body(by)
+    head = by['Body_Head']
+    arm = head.parent if head.parent and head.parent.type == 'ARMATURE' else bpy.data.objects.get('Armature')
+    T = max(_world(head)[:, 2])
+    ez, ny, nz = L.ez, L.ny, L.nz
+    zm, zc, yf = nz - 0.035, nz - 0.067, ny + 0.03
+    hm = _hair_material()
+    cm = bpy.data.materials.get('M_Silk') or _plain_mat('M_HairCloth', (0.7, 0.15, 0.12), 0.5)
+    gm = bpy.data.materials.get('M_Jade') or _plain_mat('M_HairJade', (0.3, 0.7, 0.5), 0.2)
+    pm = bpy.data.materials.get('M_Metal') or _plain_mat('M_HairGold', (0.8, 0.65, 0.3), 0.3, 0.9)
+
+    def back(z, x=0.0, gap=0.0):
+        """A point on the back surface of the body at height z (pushed out by gap)."""
+        from mathutils import Vector
+        hit = body.bvh.ray_cast(Vector((x, 0.5, z)), Vector((0, -1, 0)))
+        y = hit[0].y if hit[0] is not None else 0.1
+        return np.array([x, y + gap, z])
+
+    def tail(ctrl, r0, r1, ratio=1.0, k_=10, amp=0.10, n=40, gap=0.004, side=None, mat=0, power=1.0):
+        pts = _spline(ctrl, n)
+        t = np.linspace(0, 1, len(pts)) ** power
+        radii = r0 + (r1 - r0) * t
+        radii[-1] = max(radii[-1] * 0.3, 0.0008)
+        pts = body.keep_out(pts, radii * max(ratio, 0.5), gap)
+        return _sweep(G, pts, radii, ratio, k_, amp, mat=mat, side=side)
+
+    def lock(sx, z0, z1, r0=0.007, r1=0.002, out=0.0):
+        """A side lock from the temple down in front of the ear."""
+        c = [(sx * 0.066, -0.046, ez + 0.040), (sx * (0.080 + out), -0.040, ez + 0.005),
+             (sx * (0.084 + out), -0.034, z0 + 0.5 * (z1 - z0) + 0.02), (sx * (0.086 + out), -0.040, z1)]
+        return tail(c, r0, r1, ratio=0.55, k_=6, amp=0.12, side=(sx, -0.3, 0), gap=0.003)
+
+    styles = {}
+    # 1  high topknot with a cloth band and a long tail
+    sh = _shell(G, L, head, 'up', 0.004, 0.004, grooves=44)
+    bun_c = np.array([0.0, 0.012, T + 0.004])
+    parts = [sh,
+             tail([bun_c + (0, 0, -0.012), bun_c + (0, 0, 0.004), bun_c + (0, -0.002, 0.020), bun_c + (0, 0.004, 0.034)],
+                  0.017, 0.006, k_=10, amp=0.10, gap=-1, power=0.6),
+             _sweep(G, *_ring(bun_c + (0, 0, -0.002), 0.0165, 0.0035), k=0, amp=0, seg=12, mat=1, closed=True)[:6],
+             tail([bun_c + (0, 0.004, 0.030), bun_c + (0, 0.035, 0.040), bun_c + (0, 0.075, 0.005), back(1.66, gap=0.03),
+                   back(1.52, gap=0.025), back(1.40, gap=0.02), back(1.30, gap=0.02)], 0.015, 0.003, ratio=0.6, k_=12, amp=0.12,
+                  side=(0, 1, 0))]
+    styles['Hair_Topknot'] = parts
+    # 2  long low ponytail with a ribbon
+    sh = _shell(G, L, head, ez - 0.04, 0.004, 0.005, grooves=46)
+    t0 = back(ez - 0.035, gap=0.012)
+    parts = [sh,
+             tail([t0 + (0, -0.012, 0.01), t0, back(1.56, gap=0.03), back(1.45, gap=0.025), back(1.33, gap=0.02), back(1.24, gap=0.02)],
+                  0.016, 0.003, ratio=0.75, k_=12, amp=0.12, side=(0, 1, 0)),
+             _sweep(G, *_ring(t0 + (0, 0.004, -0.012), 0.017, 0.004, axis='y'), k=0, amp=0, seg=12, mat=1, closed=True)[:6]]
+    for sx in (-1, 1):
+        parts.append(tail([t0 + (sx * 0.012, 0.016, -0.012), t0 + (sx * 0.03, 0.03, -0.05), t0 + (sx * 0.036, 0.035, -0.11)],
+                          0.008, 0.007, ratio=0.15, k_=0, amp=0.0, mat=1, side=(0, 1, 0)))
+    styles['Hair_LowPonytail'] = parts
+    # 3  slicked back with a small knot (the mature master)
+    sh = _shell(G, L, head, ez + 0.02, 0.003, 0.003, grooves=52, front=0.052)
+    kc = np.array([0.0, 0.0, 0.0]) + back(ez + 0.07, gap=0.006)
+    parts = [sh,
+             tail([kc + (0, -0.012, 0), kc + (0, 0.004, 0.002), kc + (0, 0.016, 0.004), kc + (0, 0.024, 0.008)],
+                  0.012, 0.005, k_=8, amp=0.10, gap=-1, power=0.6),
+             _sweep(G, *_ring(kc + (0, 0.004, 0.002), 0.0115, 0.0028, axis='y'), k=0, amp=0, seg=12, mat=1, closed=True)[:6]]
+    styles['Hair_SlickedKnot'] = parts
+    # 4  half-up: a crown bun with a hairpin, the rest falling to the shoulders
+    sh = _shell(G, L, head, 'up', 0.004, 0.004, grooves=44)
+    bc = np.array([0.0, 0.045, T - 0.012])
+    parts = [sh,
+             tail([bc + (0, -0.01, -0.01), bc + (0, 0.0, 0.002), bc + (0, 0.008, 0.012), bc + (0, 0.012, 0.022)],
+                  0.016, 0.005, k_=10, amp=0.10, gap=-1, power=0.6),
+             _sweep(G, np.array([bc + (-0.05, 0.0, 0.006), bc + (0.055, 0.0, 0.006)]), np.array([0.0018, 0.0018]), k=0, amp=0, seg=8, mat=3),
+             _sweep(G, np.array([bc + (0.055, 0, 0.006), bc + (0.060, 0, 0.006), bc + (0.066, 0, 0.006)]), np.array([0.004, 0.006, 0.001]), k=6, amp=0.2, seg=12, mat=2)]
+    for i, a in enumerate(np.radians([125, 150, 180, 210, 235])):
+        x, y = 0.075 * np.sin(a), 0.01 - 0.09 * np.cos(a)
+        p0 = np.array([x, y, ez + 0.0])
+        parts.append(tail([p0, p0 * [1.05, 1.05, 1] + (0, 0.01, -0.05), back(1.53, x=x * 1.2, gap=0.02) + (0, 0, 0), back(1.47, x=x * 1.3, gap=0.02)],
+                          0.012, 0.004, ratio=0.5, k_=8, amp=0.12, side=(x, y - 0.01, 0)))
+    for sx in (-1, 1):
+        parts.append(lock(sx, ez - 0.02, zc - 0.005, 0.006, 0.0018))
+    styles['Hair_CrownBun'] = parts
+    # 5  short neat warrior cut with side locks
+    sh = _shell(G, L, head, ez - 0.01, 0.005, 0.004, grooves=48)
+    parts = [sh] + [lock(sx, ez - 0.03, nz - 0.03, 0.006, 0.0018) for sx in (-1, 1)]
+    styles['Hair_WarriorCut'] = parts
+    # 6  long straight hair past the shoulders, long side locks framing the face
+    sh = _shell(G, L, head, 'up', 0.005, 0.005, grooves=44)
+    parts = [sh]
+    for a in np.radians(np.linspace(112, 248, 9)):
+        x, y = 0.08 * np.sin(a), 0.01 - 0.095 * np.cos(a)
+        p0 = np.array([x, y, ez + 0.02])
+        parts.append(tail([p0, p0 * [1.08, 1.08, 1] + (0, 0.005, -0.06), back(1.52, x=x * 1.25, gap=0.02), back(1.40, x=x * 1.35, gap=0.02),
+                           back(1.30, x=x * 1.4, gap=0.02)], 0.015, 0.004, ratio=0.45, k_=8, amp=0.12, side=(x, y - 0.01, 0)))
+    for sx in (-1, 1):
+        parts.append(tail([(sx * 0.066, -0.046, ez + 0.040), (sx * 0.082, -0.040, ez + 0.0), (sx * 0.085, -0.040, nz - 0.04),
+                           (sx * 0.09, -0.07, 1.52), (sx * 0.10, -0.11, 1.42)], 0.008, 0.002, ratio=0.5, k_=6, amp=0.12,
+                          side=(sx, -0.3, 0), gap=0.004))
+    styles['Hair_LongFlowing'] = parts
+    # 7  a thin long moustache and a small goatee (the mature master)
+    parts = []
+    for sx in (-1, 1):
+        c = body.snap(_spline([(sx * 0.003, ny + 0.013, nz - 0.012), (sx * 0.014, ny + 0.017, nz - 0.017),
+                               (sx * 0.024, yf + 0.004, zm + 0.001), (sx * 0.028, yf + 0.012, zm - 0.014)], 16), 0.0016)
+        c = np.vstack([c, c[-1] + (sx * 0.002, 0.0, -0.018), c[-1] + (sx * 0.003, -0.002, -0.032)])
+        parts.append(_sweep(G, c, np.linspace(0.0016, 0.0006, len(c)), 1.0, 4, 0.15, seg=10))
+    g = body.snap(_spline([(0, yf + 0.0, zm - 0.012), (0, yf + 0.001, zc + 0.006), (0, yf + 0.004, zc - 0.006)], 12), 0.002)
+    g = np.vstack([g, g[-1] + (0, -0.003, -0.014)])
+    parts.append(_sweep(G, g, np.linspace(0.005, 0.0012, len(g)), 0.55, 6, 0.15, seg=14, side=(0, -1, 0)))
+    styles['Hair_MoustacheGoatee'] = parts
+
+    mats = [hm, cm, gm, pm]
+    objs = []
+    for name, ps in styles.items():
+        bm = bmesh.new()
+        uvl = bm.loops.layers.uv.new()
+        for p in ps:
+            V, F, UV = p[0], p[1], p[2]
+            mat = p[5] if len(p) > 5 else 0
+            vs = [bm.verts.new(v) for v in V]
+            for ii, vv in enumerate(vs):
+                vv.index = ii
+            for f in F:
+                try:
+                    face = bm.faces.new([vs[i] for i in f])
+                except ValueError:
+                    continue
+                face.material_index = mat
+                face.smooth = True
+                for l in face.loops:
+                    l[uvl].uv = UV[l.vert.index]
+            if len(p) > 3 and p[3]:
+                seg = p[4]
+                for ci in p[3]:
+                    ring = vs[ci * seg:(ci + 1) * seg]
+                    c = bm.verts.new(np.mean([v.co[:] for v in ring], axis=0))
+                    for j in range(seg):
+                        try:
+                            face = bm.faces.new([ring[j], ring[(j + 1) % seg], c] if ci else [ring[(j + 1) % seg], ring[j], c])
+                            face.material_index = mat
+                            face.smooth = True
+                        except ValueError:
+                            pass
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        if name in bpy.data.objects:
+            bpy.data.objects.remove(bpy.data.objects[name], do_unlink=True)
+        me = bpy.data.meshes.new(name)
+        bm.to_mesh(me)
+        bm.free()
+        o = bpy.data.objects.new(name, me)
+        bpy.context.scene.collection.objects.link(o)
+        for m in mats:
+            me.materials.append(m)
+        g_ = o.vertex_groups.new(name='Head')
+        g_.add(list(range(len(me.vertices))), 1.0, 'REPLACE')
+        if arm is not None:
+            o.parent = arm
+            o.matrix_parent_inverse = arm.matrix_world.inverted()
+            o.modifiers.new('Armature', 'ARMATURE').object = arm
+        objs.append(o)
+    return objs
+
+
+def _plain_mat(name, col, rough, metal=0.0):
+    import bpy
+    m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    m.use_nodes = True
+    b = m.node_tree.nodes['Principled BSDF']
+    b.inputs['Base Color'].default_value = (*col, 1)
+    b.inputs['Roughness'].default_value = rough
+    b.inputs['Metallic'].default_value = metal
+    m.diffuse_color = (*col, 1)
+    return m
+
+
+def _hair_material():
+    """White sculpted-hair material (the game tints it with the hair colour) with a fine strand
+    texture; low roughness for a soft sheen."""
+    import bpy
+    import os
+    m = bpy.data.materials.get('M_HairSculpt')
+    if m:
+        return m
+    m = _plain_mat('M_HairSculpt', (1, 1, 1), 0.38)
+    s = 512
+    y, x = np.mgrid[0:s, 0:s] / s
+    rng = np.random.default_rng(3)
+    ph = rng.random(64)[(x * 64).astype(int) % 64]
+    v = 0.80 + 0.12 * np.sin(x * 2 * np.pi * 96 + ph * 6) + 0.06 * np.sin(x * 2 * np.pi * 37 + y * 3)
+    img = bpy.data.images.new('T_HairSculpt', s, s)
+    px = np.dstack([v, v, v, np.ones_like(v)]).astype(np.float32)
+    img.pixels.foreach_set(px.ravel())
+    out = os.environ.get('CHAR_OUT') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'pc', 'assets', 'characters')
+    os.makedirs(os.path.join(out, 'textures'), exist_ok=True)
+    img.filepath_raw = os.path.join(out, 'textures', 'T_HairSculpt.png')
+    img.file_format = 'PNG'
+    img.save()
+    n = m.node_tree.nodes.new('ShaderNodeTexImage')
+    n.image = img
+    m.node_tree.links.new(n.outputs['Color'], m.node_tree.nodes['Principled BSDF'].inputs['Base Color'])
+    return m

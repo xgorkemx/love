@@ -64,52 +64,52 @@ FACES = [
     # Face1  Jade Swordswoman (Han, ~24): the classic long oval; long almond eyes with a clear
     #        lift, fine straight nose, small full mouth, long thin arched brows
     dict(lash=0.25, skull_w=-0.03, crown=0.03, face_len=0.04, face_w=-0.07, vline=0.06, chin_y=0.002, chin_w=0.10,
-         cheek_y=0.002, bridge=0.002, tip_y=-0.002, tip_z=0.001, nose_w=-0.0018, lip_u=0.002, lip_l=0.0025, lip_t=0.12,
+         cheek_y=0.002, bridge=0.002, tip_y=-0.002, tip_z=0.001, nose_w=-0.0026, lip_u=0.002, lip_l=0.0025, lip_t=0.12,
          mouth_w=-0.16, eye_s=0.10, slant=0.20, hood=0.0010, epi=0.0012, eye_len=0.14, brow_arch=0.0025,
-         brow_t=-0.35, ear_s=-0.10),
+         brow_t=-0.60, ear_s=-0.10),
     # Face2  Peony Blade Dancer (Tang court, ~19): the youngest; a softer, slightly shorter oval
     #        with gentle full cheeks, large bright eyes, small upturned nose, rosebud mouth (red
     #        lip and a forehead flower in the texture)
     dict(lash=0.45, skull_w=-0.01, face_len=-0.02, face_w=-0.03, vline=0.05, chin_y=0.0, chin_w=0.12,
-         cheek_y=0.004, mid_y=0.002, bridge=0.0, tip_y=-0.003, tip_z=0.003, nose_w=-0.0015, lip_u=0.003, lip_l=0.004,
+         cheek_y=0.004, mid_y=0.002, bridge=0.0, tip_y=-0.003, tip_z=0.003, nose_w=-0.0023, lip_u=0.003, lip_l=0.004,
          lip_t=0.24, mouth_w=-0.22, eye_s=0.14, eye_z=-0.001, slant=0.12, hood=0.0004, lower=-0.0006, eye_len=0.04,
-         brow_arch=0.0015, brow_t=-0.30, ear_s=-0.10),
+         brow_arch=0.0015, brow_t=-0.55, ear_s=-0.10),
     # Face3  Steppe Horsewoman (Mongolic, ~22): slim oval with high cheekbones, narrow single-lid
     #        almond eyes with a steep lift, low fine bridge, straight thin brows, calm level mouth
     dict(lash=0.0, skull_w=-0.01, face_w=-0.04, vline=0.05, chin_w=0.08, chin_y=0.002, cheek_x=0.003, cheek_y=0.005,
-         cheek_z=0.004, mid_y=0.002, bridge=-0.004, tip_y=-0.003, nose_w=-0.0008, lip_u=0.001, lip_l=0.002, lip_t=0.05,
+         cheek_z=0.004, mid_y=0.002, bridge=-0.004, tip_y=-0.003, nose_w=-0.0016, lip_u=0.001, lip_l=0.002, lip_t=0.05,
          mouth_w=-0.12, eye_s=0.04, eye_z=0.001, slant=0.24, hood=0.0022, lower=0.0006, epi=0.0020, eye_len=0.10,
-         brow_arch=-0.0005, brow_t=-0.30, ear_s=-0.08),
+         brow_arch=-0.0005, brow_t=-0.55, ear_s=-0.08),
     # Face4  Pearl Coast Acrobat (Lingnan, ~18): youthful heart-oval, high round forehead, big round
     #        open eyes, short nose with a lifted tip, small full lips, soft little chin
     dict(lash=0.15, skull_w=-0.01, crown=0.02, fore_y=0.003, face_len=-0.04, face_w=-0.04, vline=0.06, chin_y=0.0,
-         chin_w=0.12, cheek_y=0.004, bridge=-0.002, tip_y=-0.004, tip_z=0.004, nose_w=-0.0010, lip_u=0.003, lip_l=0.004,
+         chin_w=0.12, cheek_y=0.004, bridge=-0.002, tip_y=-0.004, tip_z=0.004, nose_w=-0.0018, lip_u=0.003, lip_l=0.004,
          lip_t=0.22, mouth_w=-0.18, eye_s=0.16, lower=-0.0012, slant=0.06, eye_len=-0.02, brow_arch=0.002,
-         brow_t=-0.32, ear_s=-0.08),
+         brow_t=-0.57, ear_s=-0.08),
     # Face5  Snowpeak Guardian (Tibetan highland, ~30): long slim face, a calm level gaze under
     #        slightly hooded lids, defined cheekbones, a firmer (still soft) jaw, straight brows
     dict(lash=0.0, skull_w=-0.04, skull_l=0.02, face_len=0.06, face_w=-0.08, vline=0.03, chin_y=0.004, chin_z=0.003,
-         chin_w=0.10, cheek_x=0.002, cheek_y=0.004, cheek_z=0.005, bridge=0.0015, tip_z=-0.001, nose_w=-0.0010,
+         chin_w=0.10, cheek_x=0.002, cheek_y=0.004, cheek_z=0.005, bridge=0.0015, tip_z=-0.001, nose_w=-0.0018,
          lip_u=0.001, lip_l=0.002, lip_t=0.04, mouth_w=-0.10, eye_s=0.06, slant=0.10, hood=0.0018, epi=0.0010,
-         eye_len=0.12, brow_arch=0.0005, brow_t=-0.22, ear_s=-0.08),
+         eye_len=0.12, brow_arch=0.0005, brow_t=-0.47, ear_s=-0.08),
     # Face6  Oasis Archer (Turkic Central Asia, ~26): almond eyes long and lifted, a light lid fold,
     #        a straight slightly higher bridge, defined cheekbones, full lips, gently arched brows
     dict(lash=0.20, skull_w=-0.02, face_len=0.02, face_w=-0.06, vline=0.06, chin_y=0.003, chin_w=0.08, cheek_x=0.003,
-         cheek_z=0.004, bridge=0.004, tip_y=0.001, nose_w=-0.0012, lip_u=0.003, lip_l=0.0035, lip_t=0.15, mouth_w=-0.12,
-         eye_s=0.10, slant=0.16, hood=0.0006, epi=0.0006, eye_len=0.16, brow_arch=0.003, brow_t=-0.25, ear_s=-0.08),
+         cheek_z=0.004, bridge=0.004, tip_y=0.001, nose_w=-0.0020, lip_u=0.003, lip_l=0.0035, lip_t=0.15, mouth_w=-0.12,
+         eye_s=0.10, slant=0.16, hood=0.0006, epi=0.0006, eye_len=0.16, brow_arch=0.003, brow_t=-0.50, ear_s=-0.08),
     # Face7  Saffron Lancer (Persian / Sogdian, ~28): large open almond eyes lined with kohl, a high
     #        straight nose with a fine bridge, high arched brows, full lips (a classic red lip)
     dict(lash=0.80, skull_l=0.03, crown=0.02, face_len=0.03, face_w=-0.06, vline=0.06, chin_y=0.004, chin_w=0.06,
-         bridge=0.007, hump=0.0015, tip_y=0.002, tip_z=0.001, nose_w=-0.0015, brow_y=0.002, brow_z=0.002,
-         brow_arch=0.0035, brow_t=-0.18, lip_u=0.004, lip_l=0.005, lip_t=0.24, mouth_w=-0.08, eye_s=0.14,
+         bridge=0.007, hump=0.0015, tip_y=0.002, tip_z=0.001, nose_w=-0.0023, brow_y=0.002, brow_z=0.002,
+         brow_arch=0.0035, brow_t=-0.43, lip_u=0.004, lip_l=0.005, lip_t=0.24, mouth_w=-0.08, eye_s=0.14,
          eye_len=0.16, hood=-0.0008, lower=-0.0008, slant=0.10, ear_s=-0.08),
     # Face8  Wandering Knight of the West (Frankish, ~32): slim long oval, a higher narrow bridge
     #        with a slightly lifted tip, eyes set a little deeper under a straighter brow, a firmer
     #        rounded chin, thinner lips, a few light freckles
     dict(lash=0.0, skull_w=-0.04, skull_l=0.02, crown=0.02, face_len=0.05, face_w=-0.08, vline=0.04, chin_y=0.005,
-         chin_w=0.10, cheek_z=0.004, mid_y=-0.003, bridge=0.008, tip_y=0.001, tip_z=0.003, nose_w=-0.0018, brow_y=0.004,
+         chin_w=0.10, cheek_z=0.004, mid_y=-0.003, bridge=0.008, tip_y=0.001, tip_z=0.003, nose_w=-0.0026, brow_y=0.004,
          lip_u=0.0, lip_l=0.001, lip_t=-0.05, mouth_w=-0.10, eye_s=0.06, slant=0.04, hood=-0.0004, eye_len=0.08,
-         brow_arch=0.0015, brow_t=-0.25, ear_s=-0.08),
+         brow_arch=0.0015, brow_t=-0.50, ear_s=-0.08),
 ]
 
 NAMES = ['Face%d' % (i + 1) for i in range(len(FACES))]
@@ -620,6 +620,7 @@ def textures(hd, by, out):
     skin_ratio = np.median(ratio[_g(Q, hd.cheek, (0.012, 0.02, 0.012)) > 0.5])
     lipness = smooth(skin_ratio - 0.01, skin_ratio - 0.07, ratio)
     lips = np.clip(_g(Q, hd.lipu, (0.02, 0.012, 0.007)) + _g(Q, hd.lipl, (0.02, 0.012, 0.008)), 0, 1) * lipness
+    lips *= smooth(hd.lipu[2] + 0.009, hd.lipu[2] + 0.004, Q[:, 2])       # not up into the nostrils
     cheeks = _g(Q, hd.cheek + np.array([-0.004, -0.012, -0.004]), (0.014, 0.025, 0.013)) * smooth(0.012, 0.024, np.abs(Q[:, 0]))
     R = hd.er
     shadow = np.zeros(len(Q))
@@ -637,15 +638,14 @@ def textures(hd, by, out):
         c = hd.ec * np.array([s_, 1, 1])
         r = np.linalg.norm(Q - c, axis=1)
         lx = (Q[:, 0] - c[0]) * s_
-        zone = smooth(R + 0.018, R + 0.012, r) * (Q[:, 1] < c[1] + 0.004)
+        zone = smooth(R + 0.024, R + 0.012, r) * (Q[:, 1] < c[1] + 0.004)
         dark = smooth(0.85, 0.55, lum / max(float(skin.mean()), 1e-4))
         liner = np.maximum(liner, zone * dark)
     near = np.zeros(len(Q), bool)
     for s_ in (1.0, -1.0):
         near |= np.linalg.norm(Q - hd.ec * np.array([s_, 1, 1]), axis=1) < R + 0.02
     pick = near & (liner < 0.05) & (lum > 0.8 * skin.mean())
-    ref = np.median(C0[pick], axis=0) if pick.any() else skin
-    ref = ref * 0.88                                   # a little darker: the lid crease and lash shadow
+    ref = skin * 0.95                                  # a touch darker than the cheek: the lid crease
     clean = C0 * (1 - 0.8 * liner[:, None]) + ref * (0.8 * liner[:, None])
     # nose tip toward the skin colour (same brightness)
     nose = 0.9 * np.clip(1.3 * _g(Q, hd.tip + np.array([0, 0.004, 0.0]), (0.013, 0.025, 0.013)), 0, 1)
