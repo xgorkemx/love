@@ -2149,7 +2149,7 @@ namespace Jade
             Check(LoginUi.LocalNote != "" && Online.At == Online.Step.Off, "a server address with a bad port was taken");
             LoginUi.ServerText = host + ":" + port;
             yield return Shot("96_net_login", 3);
-            // an account that does not exist is refused, without saying so
+            // ID and password are all there is: an ID the server does not know is made an account by its first login
             LoginUi.PressConnect();
             yield return WaitFor(() => (Online.At == Online.Step.Login && Online.Note != "") || Online.At == Online.Step.Off || Online.At == Online.Step.Chars, 30f);
             Check(Online.At != Online.Step.Off, "no game server answered at " + where + ": " + Online.Note);
@@ -2159,17 +2159,28 @@ namespace Jade
                 LoginUi.Open = false;
                 yield break;
             }
-            Check(Online.At == Online.Step.Login && Online.Note != "", "a login to an account that does not exist was not refused");
+            Check(Online.At == Online.Step.Chars && Online.User == user && Online.NewAccount && Online.Roster.Count == 0, "the first login of a new ID did not make its account: " + Online.Note);
             Check(!LoginUi.HoldsPassword, "the password is still held after the login was sent");
-            Note("  an unknown account is told: '" + Online.Note + "'");
-            // a new account: typed twice, the two must agree
-            LoginUi.Registering = true;
-            LoginUi.TypePassword(secret);
-            yield return Shot("96_net_new_account", 3);
+            if (Online.At != Online.Step.Chars)
+            {
+                Online.Close();
+                LoginUi.Open = false;
+                yield break;
+            }
+            // the account now stands: another password is refused (and makes nothing), the right one comes in
+            Online.Close();
+            yield return WaitFor(() => LoginUi.Showing == LoginUi.Page.Connect, 6f);
+            LoginUi.TypePassword(secret + "x");
             LoginUi.PressConnect();
-            yield return WaitFor(() => Online.At == Online.Step.Chars, 20f);
-            Check(Online.At == Online.Step.Chars && Online.User == user && Online.Roster.Count == 0, "the new account was not made: " + Online.Note);
-            Check(!LoginUi.HoldsPassword, "the password is still held after the account was made");
+            yield return WaitFor(() => (Online.At == Online.Step.Login && Online.Note != "") || Online.At == Online.Step.Off || Online.At == Online.Step.Chars, 30f);
+            Check(Online.At == Online.Step.Login && Online.Note != "" && Online.User == "", "a wrong password was not refused");
+            Note("  a wrong password is told: '" + Online.Note + "'");
+            yield return Shot("96_net_refused", 3);
+            LoginUi.TypePassword(secret);
+            LoginUi.PressConnect();
+            yield return WaitFor(() => Online.At == Online.Step.Chars || Online.At == Online.Step.Off, 30f);
+            Check(Online.At == Online.Step.Chars && Online.User == user && !Online.NewAccount && Online.Roster.Count == 0, "the account's own password did not come in: " + Online.Note);
+            Check(!LoginUi.HoldsPassword, "the password is still held after the login");
             if (Online.At != Online.Step.Chars)
             {
                 Online.Close();

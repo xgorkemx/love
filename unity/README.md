@@ -34,8 +34,14 @@ logo and frames (`tools/unity/bake_ui.py` paints them into
    is `Assets/StreamingAssets/video/story.webm` (VP8, 1280x544, 40 s, no
    sound), played by Unity's `VideoPlayer`. If the file is missing or cannot
    be played the screen shows the living city from a slowly circling camera
-   instead. "New account" adds a repeat field; "Single player" goes straight
-   into the world with the character saved on this PC.
+   instead. The screen has nothing else but **Connect** and **Exit**: the
+   game is entered with an ID and a password only. An ID the server does
+   not know yet becomes an account with the first login (the login is tried
+   first; when it is refused the client asks for the account to be made, and
+   the server's "that ID is taken" leaves the refusal standing, so a wrong
+   password to a known account is still refused and makes nothing).
+   Single player (the character saved on this PC) is still in the code and
+   the tests use it, but no button leads to it for now.
 2. **Character selection**, after the server has accepted the ID and
    password. Up to six characters of the account stand in a row in the
    city, dressed and armed as the server has them; a click chooses one (it

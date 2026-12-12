@@ -232,7 +232,7 @@ namespace Jade
                 wantLogin = false;
                 string p = passText;
                 passText = passAgain = "";          // not kept a moment longer than needed
-                Online.Login(UserText, p, wantCreate);
+                Online.Login(UserText, p, wantCreate, true);
             }
             else if (wantLogin && Online.At == Online.Step.Off) wantLogin = false;
 
@@ -368,7 +368,8 @@ namespace Jade
             Deco.Bands(h, "CONNECT");
             Deco.Pic(new Rect(w * 0.5f - 290f, view.y + 20f, 580f, 182f), Deco.Logo, Color.white);
 
-            var r = new Rect(w * 0.5f - 230f, view.y + 214f, 460f, Registering ? 322f : 278f);
+            // ID, password and server, Connect and Exit: an ID the server does not know yet is made an account by its first login
+            var r = new Rect(w * 0.5f - 230f, view.y + 214f, 460f, 234f);
             Deco.PanelBox(r);
             float x = r.x + 28f, y = r.y + 24f, wd = r.width - 56f, lab = 92f;
             bool busy = Online.Busy || wantLogin;
@@ -379,12 +380,6 @@ namespace Jade
             Deco.Label(new Rect(x, y, lab, 34f), "PW", Deco.CapsLeft, Deco.Gold);
             passText = GUI.PasswordField(new Rect(x + lab, y, wd - lab, 34f), passText, '*', 64, Deco.Field);
             y += 44f;
-            if (Registering)
-            {
-                Deco.Label(new Rect(x, y, lab, 34f), "Repeat", Deco.CapsLeft, Deco.Gold);
-                passAgain = GUI.PasswordField(new Rect(x + lab, y, wd - lab, 34f), passAgain, '*', 64, Deco.Field);
-                y += 44f;
-            }
             Deco.Label(new Rect(x, y, lab, 34f), "Server", Deco.CapsLeft, Deco.Gold);
             ServerText = GUI.TextField(new Rect(x + lab, y, wd - lab - 50f, 34f), ServerText, 70, Deco.Field);
             if (Deco.Press(new Rect(x + wd - 44f, y, 44f, 34f), "List", true, Deco.SmallButton)) listOpen = !listOpen;
@@ -404,21 +399,8 @@ namespace Jade
             }
             else
             {
-                if (Deco.Press(new Rect(x, y, half, 44f), Registering ? "Create account" : "Connect") || enter) PressConnect();
+                if (Deco.Press(new Rect(x, y, half, 44f), "Connect") || enter) PressConnect();
                 if (Deco.Press(new Rect(x + half + 12f, y, half, 44f), "Exit")) Application.Quit();
-                y += 54f;
-                if (Deco.Press(new Rect(x, y, half, 30f), Registering ? "I have an account" : "New account", true, Deco.SmallButton))
-                {
-                    Registering = !Registering;
-                    passAgain = "";
-                    localNote = "";
-                    Online.Note = "";
-                }
-                if (Deco.Press(new Rect(x + half + 12f, y, half, 30f), "Single player", true, Deco.SmallButton))
-                {
-                    Online.Close();
-                    Open = false;
-                }
             }
             string note = localNote != "" ? localNote : Online.Note;
             Note(h, new Rect(r.x, r.yMax + 8f, r.width, 30f), note, Deco.Bad);
@@ -436,10 +418,7 @@ namespace Jade
                     }
             }
             float bottom = Hud.RefH - Deco.BandH;
-            Color faint = new Color(Deco.Dim.r, Deco.Dim.g, Deco.Dim.b, 0.75f);
             Deco.Label(new Rect(40f, bottom + 28f, w * 0.6f, 22f), "Jade Caravan Online  ·  Unity client", Deco.Text, Deco.Dim);
-            Deco.Label(new Rect(40f, bottom + 50f, w * 0.6f, 22f), "The password never leaves this PC: the server is sent a proof made from it.", Deco.Text, faint);
-            Deco.Label(new Rect(40f, bottom + 72f, w * 0.6f, 22f), "A server is started from the Godot build:  Launcher.exe --headless --server   (UDP 24600)", Deco.Text, faint);
         }
 
         static void Select(Hud h)
@@ -453,7 +432,7 @@ namespace Jade
             bool busy = Online.At != Online.Step.Chars;
             int sel = st != null ? Mathf.Clamp(st.Selected, 0, Mathf.Max(0, n - 1)) : 0;
             Deco.Bands(h, "CHARACTER SELECT");
-            Deco.Label(new Rect(w - 640f, Deco.BandH - 56f, 600f, 28f), "Account " + Online.User + "   ·   " + Online.Host + ":" + Online.Port, Deco.TextRight, Deco.Dim);
+            Deco.Label(new Rect(w - 640f, Deco.BandH - 56f, 600f, 28f), "Account " + Online.User + (Online.NewAccount ? " (new)" : "") + "   ·   " + Online.Host + ":" + Online.Port, Deco.TextRight, Deco.Dim);
 
             for (int i = 0; i < n && st != null; i++)
             {

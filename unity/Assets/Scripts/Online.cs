@@ -74,7 +74,13 @@ namespace Jade
         }
 
         /// <summary>Log in, or make the account. The password stays here: the server is sent a proof made from it.</summary>
-        public static void Login(string user, string password, bool create)
+        /// <summary>Whether the last login made its account (an ID the server did not know).</summary>
+        public static bool NewAccount { get; private set; }
+        static string again;            // the password once more, only until the server has answered the first try
+        static string refusal = "";     // what the server said to that first try
+        static bool creating;
+
+        public static void Login(string user, string password, bool create, bool orCreate = false)
         {
             if (At != Step.Login || net == null) return;
             pendingUser = user.Trim().ToLowerInvariant();
@@ -84,6 +90,11 @@ namespace Jade
                 return;
             }
             secret = password;
+            // with `orCreate` an ID the server does not know becomes an account with this password
+            again = orCreate && !create ? password : null;
+            refusal = "";
+            creating = create;
+            NewAccount = false;
             Note = "";
             At = Step.Working;
             net.Send("auth_salt", "user", pendingUser, "new", create);
@@ -144,7 +155,9 @@ namespace Jade
                 net = null;
             }
             if (Active) Restore();
-            secret = null;
+            secret = again = null;
+            creating = false;
+            refusal = "";
             At = Step.Off;
             User = "";
             Roster = new List<object>();
@@ -241,13 +254,32 @@ namespace Jade
                     else net.Send("auth_login", "proof", NetAuth.Proof(v, J.S(m, "nonce")));
                     return;
                 case "auth_ok":
+                    NewAccount = creating;
+                    again = null;
+                    creating = false;
+                    refusal = "";
                     User = J.S(m, "user");
                     Roster = J.L(J.Get(m, "list"));
                     At = Step.Chars;
                     Note = "";
                     return;
                 case "auth_fail":
-                    Note = J.S(m, "text");
+                    string said = J.S(m, "text");
+                    if (again != null && !creating && !said.StartsWith("Too many"))
+                    {
+                        // the login was refused: ask for the account to be made. A known ID answers that it is taken,
+                        // and then the refusal of the login stands (a wrong password).
+                        refusal = said;
+                        secret = again;
+                        again = null;
+                        creating = true;
+                        net.Send("auth_salt", "user", pendingUser, "new", true);
+                        return;
+                    }
+                    Note = refusal != "" && said.Contains("taken") ? refusal : said;
+                    again = null;
+                    creating = false;
+                    refusal = "";
                     At = Step.Login;
                     return;
                 case "chars":
